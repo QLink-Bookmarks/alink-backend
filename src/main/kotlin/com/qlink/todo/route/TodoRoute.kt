@@ -37,6 +37,7 @@ fun Route.todoRoutes() {
             val response =
                 getTodosService.getTodos(
                     loginId = principal.userId,
+                    query = resource.query,
                     status = resource.status,
                     orderKey = resource.orderKey,
                     order = resource.order,

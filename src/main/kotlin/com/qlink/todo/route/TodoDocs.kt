@@ -26,6 +26,11 @@ internal fun getTodosDocs(): RouteConfig.() -> Unit =
             "reminder_at 정렬에서 알림 없는 액션, completed_at 정렬에서 미완료 액션은 방향과 무관하게 맨 뒤예요. " +
             "status는 isCompleted·reminderAt과 함께 쓸 수 없어요."
         request {
+            queryParameter<String?>("query") {
+                description =
+                    "액션 제목에 연속해서 포함되는 검색어예요. 대소문자를 구분하지 않고 %, _ 같은 문자도 입력한 그대로 찾아요. " +
+                    "양끝 공백을 제거한 검색어가 비어 있으면 제목 조건 없이 조회해요."
+            }
             queryParameter<String?>("status") {
                 description = "상태 필터 (active: 미완료이면서 기간지남 아님 / overdue: 미완료이면서 알림 시각 지남 / completed: 완료)"
             }
@@ -50,6 +55,7 @@ internal fun getTodosDocs(): RouteConfig.() -> Unit =
                 description = "액션 목록 조회 요청이 올바르지 않음"
                 body<ApiResponse<ErrorDetail>> {
                     examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
                         ErrorCode.COMMON_INVALID_SORT_ORDER,
                         ErrorCode.COMMON_INVALID_FILTER,
                         ErrorCode.COMMON_CURSOR_MALFORMED,
@@ -63,6 +69,12 @@ internal fun getTodosDocs(): RouteConfig.() -> Unit =
                 description = "액션 목록 조회에 필요한 리소스 조회 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.TODO_OWNER_NOT_FOUND)
+                }
+            }
+            code(HttpStatusCode.InternalServerError) {
+                description = "액션 목록 조회 중 서버 오류"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
                 }
             }
         }
