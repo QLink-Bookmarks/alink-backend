@@ -36,6 +36,7 @@ class GetTodosService(
         scrollRequest: ScrollRequest,
         isCompleted: Boolean?,
         reminderAt: String?,
+        query: String? = null,
     ): ScrollResponse<GetTodosContentResponse> =
         tx.readOnly {
             userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
@@ -54,6 +55,7 @@ class GetTodosService(
             val queries =
                 todoRepository.search(
                     ownerId = loginId,
+                    query = query?.trim()?.takeIf { it.isNotEmpty() },
                     sort = sort,
                     cursor = cursor,
                     size = size,

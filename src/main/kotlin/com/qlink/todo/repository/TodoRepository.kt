@@ -35,6 +35,7 @@ interface TodoRepository {
 
     suspend fun search(
         ownerId: Long,
+        query: String?,
         sort: TodoSort,
         cursor: TodoSearchCursor?,
         size: Int,

@@ -12,6 +12,7 @@ class TodoResources(
     val size: Int = DEFAULT_TODO_SCROLL_SIZE,
     val isCompleted: Boolean? = null,
     val reminderAt: String? = null,
+    val query: String? = null,
 ) {
     @Resource("counts")
     class Counts(
