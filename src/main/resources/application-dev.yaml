@@ -10,6 +10,8 @@ http:
       - dev.archivelink.app
       - dev.api.archivelink.app
       - admin.archivelink.app
+    extensionIds:
+      - obnlnmdeecgcafhkdcgkidhgjhmaleik
 linkContent:
   lambdaFunction: alink-link-content-dev:live
 worker:

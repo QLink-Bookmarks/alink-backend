@@ -30,6 +30,7 @@ fun pluginModule(config: ApplicationConfig) =
                         headers = config.stringList("http.cors.headers"),
                         anyHost = config.boolean("http.cors.anyHost"),
                         hosts = config.optionalStringList("http.cors.hosts"),
+                        extensionIds = config.optionalStringList("http.cors.extensionIds"),
                         allowCredentials = config.boolean("http.cors.allowCredentials"),
                         allowNonSimpleContentTypes = config.boolean("http.cors.allowNonSimpleContentTypes"),
                     ),
