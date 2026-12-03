@@ -11,6 +11,7 @@ http:
       - archivelink.app
       - api.archivelink.app
       - admin.archivelink.app
+    extensionIds: []
 linkContent:
   lambdaFunction: alink-link-content-prod:live
 worker:

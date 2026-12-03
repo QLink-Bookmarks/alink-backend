@@ -34,6 +34,9 @@ fun Application.configureHttp() {
             config.cors.hosts.forEach { host ->
                 allowHost(host)
             }
+            config.cors.extensionIds.forEach { id ->
+                allowHost(id, schemes = listOf("chrome-extension"))
+            }
         }
     }
     install(Compression)
