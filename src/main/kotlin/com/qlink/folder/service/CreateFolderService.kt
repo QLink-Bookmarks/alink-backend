@@ -4,6 +4,7 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.dto.CreateFolderRequest
 import com.qlink.folder.dto.CreateFolderResponse
@@ -15,6 +16,7 @@ import kotlin.time.Clock
 
 class CreateFolderService(
     private val tx: TransactionRunner,
+    private val linkVersionRepository: LinkVersionRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
     private val userRepository: UserRepository,
@@ -47,6 +49,8 @@ class CreateFolderService(
                     ),
                 )
             }
+
+            linkVersionRepository.increase(listOf(loginId))
 
             CreateFolderResponse(id = created.id!!)
         }

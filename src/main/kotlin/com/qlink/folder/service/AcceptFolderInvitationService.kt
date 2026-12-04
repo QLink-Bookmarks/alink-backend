@@ -7,6 +7,7 @@ import com.auth0.jwt.exceptions.TokenExpiredException
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.transaction.TransactionRunner
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.config.SecurityConfig
 import com.qlink.folder.dto.AcceptFolderInvitationRequest
 import com.qlink.folder.dto.AcceptFolderInvitationResponse
@@ -18,6 +19,7 @@ import kotlin.time.Clock
 
 class AcceptFolderInvitationService(
     private val tx: TransactionRunner,
+    private val linkVersionRepository: LinkVersionRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
     private val userRepository: UserRepository,
@@ -45,6 +47,8 @@ class AcceptFolderInvitationService(
                     joinedAt = Clock.System.now(),
                 ),
             )
+
+            linkVersionRepository.increase(listOf(loginId))
 
             AcceptFolderInvitationResponse(folderId = folderId)
         }

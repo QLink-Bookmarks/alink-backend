@@ -4,6 +4,7 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.folder.dto.UpdateFolderRequest
 import com.qlink.folder.dto.UpdateFolderResponse
 import com.qlink.folder.repository.FolderRepository
@@ -14,6 +15,7 @@ import kotlin.time.Clock
 
 class UpdateFolderService(
     private val tx: TransactionRunner,
+    private val linkVersionRepository: LinkVersionRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
     private val userRepository: UserRepository,
@@ -44,6 +46,8 @@ class UpdateFolderService(
                     emoji = request.emoji,
                     sharedAt = request.sharedAtOrExisting(folder.sharedAt),
                 )
+            val previousReaderIds = linkVersionRepository.findFolderReaderIds(listOf(folderId))
+
             val saved = folderRepository.update(updated)
 
             if (saved.sharedAt != null && folderMemberRepository.existsByFolderId(folderId).not()) {
@@ -56,6 +60,8 @@ class UpdateFolderService(
                     ),
                 )
             }
+
+            linkVersionRepository.increase(previousReaderIds)
 
             UpdateFolderResponse(id = saved.id!!, isPublic = saved.isPublished)
         }

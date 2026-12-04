@@ -246,6 +246,7 @@ fun serviceModule() =
         single {
             DeleteAccountService(
                 tx = get(),
+                linkVersionRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
@@ -321,6 +322,7 @@ fun serviceModule() =
         single {
             CreateFolderService(
                 tx = get(),
+                linkVersionRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
                 userRepository = get(),
@@ -355,6 +357,7 @@ fun serviceModule() =
         single {
             UpdateFolderService(
                 tx = get(),
+                linkVersionRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
                 userRepository = get(),
@@ -364,6 +367,7 @@ fun serviceModule() =
         single {
             DeleteFolderService(
                 tx = get(),
+                linkVersionRepository = get(),
                 folderRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
@@ -377,6 +381,7 @@ fun serviceModule() =
         single {
             TransferFolderOwnerService(
                 tx = get(),
+                linkVersionRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
                 userRepository = get(),
@@ -386,6 +391,7 @@ fun serviceModule() =
         single {
             DeleteFolderMemberService(
                 tx = get(),
+                linkVersionRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
                 userRepository = get(),
@@ -413,6 +419,7 @@ fun serviceModule() =
         single {
             AcceptFolderInvitationService(
                 tx = get(),
+                linkVersionRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
                 userRepository = get(),
@@ -423,6 +430,7 @@ fun serviceModule() =
         single {
             CreateLinkService(
                 tx = get(),
+                linkVersionRepository = get(),
                 linkRepository = get(),
                 todoRepository = get(),
                 userRepository = get(),
@@ -467,6 +475,7 @@ fun serviceModule() =
         single {
             UpdateLinkService(
                 tx = get(),
+                linkVersionRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
@@ -480,6 +489,7 @@ fun serviceModule() =
         single {
             PatchLinkService(
                 tx = get(),
+                linkVersionRepository = get(),
                 linkRepository = get(),
                 todoRepository = get(),
                 userRepository = get(),
@@ -493,6 +503,7 @@ fun serviceModule() =
         single {
             DeleteLinkService(
                 tx = get(),
+                linkVersionRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
             )
@@ -509,6 +520,7 @@ fun serviceModule() =
         single {
             CopyLinkService(
                 tx = get(),
+                linkVersionRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
@@ -599,6 +611,7 @@ fun serviceModule() =
         single {
             UpdateLinkAiSummaryService(
                 tx = get(),
+                linkVersionRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
                 folderAccessValidator = get(),
@@ -636,6 +649,7 @@ fun serviceModule() =
         single {
             CreateTodoService(
                 tx = get(),
+                linkVersionRepository = get(),
                 todoRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
@@ -646,6 +660,7 @@ fun serviceModule() =
         single {
             UpdateTodoService(
                 tx = get(),
+                linkVersionRepository = get(),
                 todoRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
@@ -656,6 +671,7 @@ fun serviceModule() =
         single {
             CompleteTodoService(
                 tx = get(),
+                linkVersionRepository = get(),
                 todoRepository = get(),
                 userRepository = get(),
                 scheduleTodoNotificationService = get(),
@@ -665,6 +681,7 @@ fun serviceModule() =
         single {
             DeleteTodoService(
                 tx = get(),
+                linkVersionRepository = get(),
                 todoRepository = get(),
                 userRepository = get(),
                 scheduleTodoNotificationService = get(),
@@ -702,6 +719,7 @@ fun serviceModule() =
         single {
             CreateImportService(
                 tx = get(),
+                linkVersionRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
                 linkRepository = get(),
@@ -742,6 +760,7 @@ fun serviceModule() =
         single {
             CreateImportReversalService(
                 tx = get(),
+                linkVersionRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
                 linkRepository = get(),

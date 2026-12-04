@@ -48,6 +48,7 @@ fun workerModule(config: ApplicationConfig) =
         single {
             CompleteAiSummaryService(
                 tx = get(),
+                linkVersionRepository = get(),
                 aiJobRepository = get(),
                 dailyUsageRepository = get(),
                 folderRepository = get(),

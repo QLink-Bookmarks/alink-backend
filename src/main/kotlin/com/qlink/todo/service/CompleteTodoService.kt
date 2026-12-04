@@ -4,6 +4,7 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.dto.CompleteTodoRequest
@@ -14,6 +15,7 @@ import kotlin.time.Clock
 
 class CompleteTodoService(
     private val tx: TransactionRunner,
+    private val linkVersionRepository: LinkVersionRepository,
     private val todoRepository: TodoRepository,
     private val userRepository: UserRepository,
     private val scheduleTodoNotificationService: ScheduleTodoNotificationService,
@@ -36,8 +38,11 @@ class CompleteTodoService(
 
                 val completedTodo = todo.completeBy(request.isCompleted)
 
+                val saved = todoRepository.update(completedTodo)
+                linkVersionRepository.increase(linkVersionRepository.findLinkReaderIds(listOf(saved.linkId)))
+
                 CompleteTodoResult(
-                    todo = todoRepository.update(completedTodo),
+                    todo = saved,
                     changed = true,
                 )
             }

@@ -5,6 +5,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.error.requireTrue
 import com.qlink.common.transaction.TransactionRunner
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.MemberRole
 import com.qlink.foldermember.repository.FolderMemberRepository
@@ -12,6 +13,7 @@ import com.qlink.user.repository.UserRepository
 
 class TransferFolderOwnerService(
     private val tx: TransactionRunner,
+    private val linkVersionRepository: LinkVersionRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
     private val userRepository: UserRepository,
@@ -53,6 +55,7 @@ class TransferFolderOwnerService(
                 folderId = folderId,
                 userId = loginId,
             )
+            linkVersionRepository.increase(listOf(loginId))
         }
     }
 }

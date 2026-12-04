@@ -11,6 +11,7 @@ import com.qlink.link.domain.Link
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.dto.UpdateLinkResponse
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.linkcontent.domain.service.LinkContentPlanDomainService
 import com.qlink.linkcontent.repository.LinkContentRepository
 import com.qlink.linkcontent.worker.LinkContentSignal
@@ -19,6 +20,7 @@ import kotlin.time.Clock
 
 class UpdateLinkService(
     private val tx: TransactionRunner,
+    private val linkVersionRepository: LinkVersionRepository,
     private val linkRepository: LinkRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
@@ -60,6 +62,9 @@ class UpdateLinkService(
                         turnsPublicAt = link.publishedAtIn(targetIsPublic),
                     )
 
+                val relocated = updatedLink.isRelocatedFrom(link)
+                val previousReaderIds = if (relocated) linkVersionRepository.findLinkReaderIds(listOf(linkId)) else emptySet()
+
                 val savedLink = linkRepository.update(updatedLink)
                 LinkContentPlanDomainService
                     .forUrlChange(
@@ -67,6 +72,10 @@ class UpdateLinkService(
                         savedLink = savedLink,
                         now = Clock.System.now(),
                     )?.let { linkContentRepository.upsertForLink(it) }
+
+                if (relocated) {
+                    linkVersionRepository.increase(previousReaderIds + linkVersionRepository.findLinkReaderIds(listOf(linkId)))
+                }
 
                 savedLink.toResponse(isPublic = savedLink.isPublishedIn(targetIsPublic))
             }.also { linkContentSignal.wake() }

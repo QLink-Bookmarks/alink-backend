@@ -14,12 +14,14 @@ import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.user.repository.UserRepository
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 class CreateImportReversalService(
     private val tx: TransactionRunner,
+    private val linkVersionRepository: LinkVersionRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
     private val linkRepository: LinkRepository,
@@ -76,13 +78,19 @@ class CreateImportReversalService(
         if (reversal.folderIds.isNotEmpty()) {
             folderRepository.findAllByIdsForUpdate(reversal.folderIds)
         }
+        val readerIds =
+            linkVersionRepository.findLinkReaderIds(reversal.linkIds) +
+                linkVersionRepository.findFolderReaderIds(reversal.folderIds)
+
         linkRepository.detachFolders(reversal.folderIds)
         linkRepository.deleteAllByIds(reversal.linkIds)
         folderRepository.deleteAllByIds(reversal.folderIds)
         bookmarkImportRepository.reverseLinks(importLinkIds = reversal.importLinks.map { it.id!! }, reversedAt = now)
         bookmarkImportRepository.reverseFolders(importFolderIds = reversal.importFolders.map { it.id!! }, reversedAt = now)
 
-        return bookmarkImportRepository.update(reversal.bookmarkImport)
+        val updated = bookmarkImportRepository.update(reversal.bookmarkImport)
+        linkVersionRepository.increase(readerIds)
+        return updated
     }
 
     private fun BookmarkImport.toSummary(counts: ImportItemCountsQuery): ImportSummary =
