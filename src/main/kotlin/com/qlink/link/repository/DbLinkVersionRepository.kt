@@ -51,10 +51,14 @@ class DbLinkVersionRepository : LinkVersionRepository {
 
     override suspend fun findSharedFolderReaderIdsOf(userId: Long): Set<Long> {
         val memberFolderIds = FolderMembers.select(FolderMembers.folderId).where { FolderMembers.userId eq userId }
+        val linkFolderIds = Links.select(Links.folderId).where { Links.ownerId eq userId }
 
         return foldersWithReaders()
             .select(Folders.ownerId, FolderMembers.userId)
-            .where { Folders.sharedAt.isNotNull() and ((Folders.ownerId eq userId) or (Folders.id inSubQuery memberFolderIds)) }
+            .where {
+                Folders.sharedAt.isNotNull() and
+                    ((Folders.ownerId eq userId) or (Folders.id inSubQuery memberFolderIds) or (Folders.id inSubQuery linkFolderIds))
+            }
             .withDistinct()
             .flatMapTo(mutableSetOf()) { listOfNotNull(it[Folders.ownerId], it.getOrNull(FolderMembers.userId)) }
     }

@@ -61,7 +61,9 @@ class UpdateFolderService(
                 )
             }
 
-            linkVersionRepository.increase(previousReaderIds)
+            val restoredReaderIds =
+                if (!folder.isShared && saved.isShared) linkVersionRepository.findFolderReaderIds(listOf(folderId)) else emptySet()
+            linkVersionRepository.increase(previousReaderIds + restoredReaderIds)
 
             UpdateFolderResponse(id = saved.id!!, isPublic = saved.isPublished)
         }
