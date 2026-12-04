@@ -91,6 +91,7 @@ class CompleteAiSummaryServiceRegressionTest :
             fun serviceWith(notificationRepository: NotificationRepository): CompleteAiSummaryService =
                 CompleteAiSummaryService(
                     tx = koinGet(),
+                    linkVersionRepository = koinGet(),
                     aiJobRepository = jobRepository,
                     dailyUsageRepository = usageRepository,
                     folderRepository = folderRepository,

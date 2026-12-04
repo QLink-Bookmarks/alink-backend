@@ -58,8 +58,7 @@ class DbLinkVersionRepository : LinkVersionRepository {
             .where {
                 Folders.sharedAt.isNotNull() and
                     ((Folders.ownerId eq userId) or (Folders.id inSubQuery memberFolderIds) or (Folders.id inSubQuery linkFolderIds))
-            }
-            .withDistinct()
+            }.withDistinct()
             .flatMapTo(mutableSetOf()) { listOfNotNull(it[Folders.ownerId], it.getOrNull(FolderMembers.userId)) }
     }
 

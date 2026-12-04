@@ -122,7 +122,7 @@ class UpdateLinkAiSummaryService(
                 val link =
                     updatedLink?.let { linkRepository.update(it).also { saved -> resetContentForUrlChange(savedLink = saved, now = now) } }
                         ?: createAiPendingLink(loginId = loginId, request = request, folder = fixedFolder, now = now)
-                        .also { createContent(link = it, now = now) }
+                            .also { createContent(link = it, now = now) }
                 val createdTodos =
                     request.todos.orEmpty().map { todoRequest ->
                         todoRepository.insert(

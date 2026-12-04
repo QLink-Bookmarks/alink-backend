@@ -7,13 +7,13 @@ import com.auth0.jwt.exceptions.TokenExpiredException
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.transaction.TransactionRunner
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.config.SecurityConfig
 import com.qlink.folder.dto.AcceptFolderInvitationRequest
 import com.qlink.folder.dto.AcceptFolderInvitationResponse
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.FolderMember
 import com.qlink.foldermember.repository.FolderMemberRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.user.repository.UserRepository
 import kotlin.time.Clock
 

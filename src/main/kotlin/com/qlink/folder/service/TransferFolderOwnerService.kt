@@ -5,10 +5,10 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.error.requireTrue
 import com.qlink.common.transaction.TransactionRunner
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.MemberRole
 import com.qlink.foldermember.repository.FolderMemberRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.user.repository.UserRepository
 
 class TransferFolderOwnerService(
