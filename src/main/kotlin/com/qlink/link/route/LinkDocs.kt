@@ -14,6 +14,7 @@ import com.qlink.link.dto.CopyLinkResponse
 import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.CreateLinkResponse
 import com.qlink.link.dto.GetLinkDetailResponse
+import com.qlink.link.dto.GetLinkVersionResponse
 import com.qlink.link.dto.GetLinksContentResponse
 import com.qlink.link.dto.LinkPrivacyResponse
 import com.qlink.link.dto.PatchLinkRequest
@@ -236,6 +237,25 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                 description = "링크 검색에 필요한 리소스 조회 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.LINK_OWNER_NOT_FOUND, ErrorCode.FOLDER_NOT_FOUND)
+                }
+            }
+        }
+    }
+
+internal fun getLinkVersionDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "링크 변경 확인 API"
+        description = "읽을 수 있는 링크·폴더·액션이 바뀌면 버전이 올라요. 변경 이력이 없으면 0을 반환해요."
+        response {
+            code(HttpStatusCode.OK) {
+                description = "링크 버전 조회 성공"
+                body<ApiResponse<GetLinkVersionResponse>>()
+            }
+            authErrorResponse()
+            code(HttpStatusCode.NotFound) {
+                description = "사용자 조회 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.LINK_OWNER_NOT_FOUND)
                 }
             }
         }

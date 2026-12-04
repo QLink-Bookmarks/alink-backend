@@ -18,6 +18,11 @@ class LinkResources(
         val parent: LinkResources = LinkResources(),
     )
 
+    @Resource("version")
+    class Version(
+        val parent: LinkResources = LinkResources(),
+    )
+
     @Resource("{id}")
     class ById(
         val parent: LinkResources = LinkResources(),

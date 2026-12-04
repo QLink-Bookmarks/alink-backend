@@ -17,6 +17,7 @@ import com.qlink.link.service.CopyLinkService
 import com.qlink.link.service.CreateLinkService
 import com.qlink.link.service.DeleteLinkService
 import com.qlink.link.service.GetLinkDetailService
+import com.qlink.link.service.GetLinkVersionService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.PatchLinkService
 import com.qlink.link.service.SetLinkFavoriteService
@@ -41,6 +42,7 @@ import org.koin.ktor.ext.inject
 fun Route.linkRoutes() {
     val createLinkService by inject<CreateLinkService>()
     val getLinkDetailService by inject<GetLinkDetailService>()
+    val getLinkVersionService by inject<GetLinkVersionService>()
     val getLinksService by inject<GetLinksService>()
     val updateLinkService by inject<UpdateLinkService>()
     val setLinkPrivacyService by inject<SetLinkPrivacyService>()
@@ -51,6 +53,11 @@ fun Route.linkRoutes() {
     val updateLinkAiSummaryService by inject<UpdateLinkAiSummaryService>()
 
     authenticate {
+        get<LinkResources.Version>(getLinkVersionDocs()) {
+            val principal = call.principal<JwtPrincipal>()!!
+            call.respondSuccess(HttpStatusCode.OK, getLinkVersionService.getLinkVersion(principal.userId))
+        }
+
         post<LinkResources>(createLinkDocs()) {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<CreateLinkRequest>()
