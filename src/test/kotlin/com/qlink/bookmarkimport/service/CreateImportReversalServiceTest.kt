@@ -13,11 +13,14 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.folder.service.SetFolderPrivacyService
+import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
+import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.ImportFixture
 import com.qlink.support.fixture.ImportRequestFixture
 import com.qlink.support.fixture.LinkFixture
@@ -481,6 +484,58 @@ class CreateImportReversalServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.IMPORT_OWNER_NOT_FOUND.message) {
                         reverse()
                     }
+                }
+            }
+        }
+
+        Given("폴더와 그 안의 링크를 가져온 사용자") {
+            val versions = koinGet<LinkVersionRepository>()
+            val members = koinGet<FolderMemberRepository>()
+            val createImport = koinGet<CreateImportService>()
+
+            var ownerId = 0L
+            var importId = 0L
+            var folderId = 0L
+            var linkId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val folder = ImportRequestFixture.createFolderRequest()
+                val request =
+                    ImportRequestFixture.createImportRequest(
+                        folders = listOf(folder),
+                        links = listOf(ImportRequestFixture.createLinkRequest(folderKey = folder.key)),
+                    )
+                importId = createImport.createImport(ownerId, request).id
+                folderId = bookmarkImportRepository.findFoldersByImportId(importId).single().folderId
+                linkId = bookmarkImportRepository.findLinksByImportId(importId).single().linkId
+            }
+
+            When("가져온 링크와 폴더를 되돌리면") {
+                Then("사용자의 버전이 다시 오른다") {
+                    val version = versions.findVersion(ownerId)
+                    val request = ImportRequestFixture.createReversalRequest(linkIds = listOf(linkId), folderIds = listOf(folderId))
+                    createImportReversalService.createReversal(ownerId, importId, request)
+                    versions.findVersion(ownerId) shouldBe version + 1L
+                }
+            }
+
+            When("가져온 폴더를 공유한 뒤 되돌리면") {
+                var memberId = 0L
+                beforeTest {
+                    memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                    val folder = folderRepository.findById(folderId)!!
+                    folderRepository.update(
+                        folder.update(name = folder.name, emoji = folder.emoji, sharedAt = RandomFixture.randomPastInstant()),
+                    )
+                    members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folderId, userId = memberId))
+                }
+
+                Then("폴더 멤버의 버전도 오른다") {
+                    val request = ImportRequestFixture.createReversalRequest(linkIds = listOf(linkId))
+                    createImportReversalService.createReversal(ownerId, importId, request)
+                    versions.findVersion(memberId) shouldBe 1L
                 }
             }
         }

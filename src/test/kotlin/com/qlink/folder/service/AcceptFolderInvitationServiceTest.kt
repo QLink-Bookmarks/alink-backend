@@ -10,14 +10,17 @@ import com.qlink.folder.dto.AcceptFolderInvitationRequest
 import com.qlink.folder.dto.CreateFolderInvitationRequest
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
+import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Instant
@@ -200,6 +203,40 @@ class AcceptFolderInvitationServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) {
                         accept()
                     }
+                }
+            }
+        }
+
+        Given("가입할 수 있는 공유 폴더의 초대") {
+            val versions = koinGet<LinkVersionRepository>()
+
+            var ownerId = 0L
+            var memberId = 0L
+            var otherId = 0L
+            lateinit var folder: Folder
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId))
+                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
+                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
+            }
+
+            When("초대를 받은 사용자가 가입하면") {
+                Then("가입한 사용자의 버전이 오른다") {
+                    val invitation =
+                        koinGet<CreateFolderInvitationService>()
+                            .createInvitation(ownerId, folder.id!!, CreateFolderInvitationRequest())
+                            .invitation
+                    acceptFolderInvitationService.acceptInvitation(
+                        otherId,
+                        folder.id!!,
+                        AcceptFolderInvitationRequest(invitation),
+                    )
+                    versions.findVersion(otherId) shouldBe 1L
                 }
             }
         }

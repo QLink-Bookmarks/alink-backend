@@ -11,6 +11,7 @@ import com.qlink.image.service.PreviewImageUrlResolver
 import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.CreateLinkTodoRequest
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.CreateLinkService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.worker.LinkPreviewFillSignal
@@ -504,6 +505,61 @@ class CreateLinkServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
                     previewFillSignal.drainLinkIds().shouldBeEmpty()
+                }
+            }
+        }
+
+        Given("링크를 저장하는 사용자") {
+            val versions = koinGet<LinkVersionRepository>()
+
+            var ownerId = 0L
+            var memberId = 0L
+            var otherId = 0L
+            var folderId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                folderId = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId)).id!!
+                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folderId, userId = memberId))
+            }
+
+            When("미분류 링크를 생성하면") {
+                Then("저장한 사용자의 버전이 오른다") {
+                    createLinkService.createLink(ownerId, LinkFixture.createValidLinkRequest())
+                    versions.findVersion(ownerId) shouldBe 1L
+                }
+            }
+
+            When("공유 폴더에서 멤버가 링크를 생성하면") {
+                Then("폴더 소유자와 멤버의 버전이 오르고 다른 사용자의 버전은 유지된다") {
+                    createLinkService.createLink(memberId, LinkFixture.createValidLinkRequest(folderId = folderId))
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
+                    versions.findVersion(otherId) shouldBe 0L
+                }
+            }
+
+            When("액션을 포함한 링크를 생성하면") {
+                Then("저장한 사용자의 버전이 한 번 오른다") {
+                    val request =
+                        LinkFixture.createValidLinkRequest(
+                            todos = listOf(CreateLinkTodoRequest(title = RandomFixture.randomSentenceWithMax(50))),
+                        )
+                    createLinkService.createLink(ownerId, request)
+                    versions.findVersion(ownerId) shouldBe 1L
+                }
+            }
+
+            When("이전 멤버 행이 남은 비공유 폴더에 링크를 생성하면") {
+                Then("폴더 소유자만 버전이 오른다") {
+                    val folder = folderRepository.findById(folderId)!!
+                    folderRepository.update(folder.update(name = folder.name, emoji = folder.emoji, sharedAt = null))
+                    createLinkService.createLink(ownerId, LinkFixture.createValidLinkRequest(folderId = folderId))
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 0L
                 }
             }
         }

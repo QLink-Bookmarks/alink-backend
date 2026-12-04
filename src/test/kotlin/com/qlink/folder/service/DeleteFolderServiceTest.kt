@@ -17,6 +17,7 @@ import com.qlink.folderinvite.repository.table.FolderInvites
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.GetLinksService
 import com.qlink.notification.domain.Notification
 import com.qlink.notification.domain.NotificationContext
@@ -40,6 +41,7 @@ import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -616,6 +618,59 @@ class DeleteFolderServiceTest :
                         targetLinkIds shouldBe if (option == "move") listOf(link.id) else emptyList()
                         notifications.findById(pending.id!!)?.id shouldBe pendingAfter?.id
                     }
+                }
+            }
+        }
+
+        Given("링크를 저장한 사용자와 멤버가 있는 공유 폴더") {
+            val versions = koinGet<LinkVersionRepository>()
+
+            var ownerId = 0L
+            var memberId = 0L
+            lateinit var folder: Folder
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
+                memberId = users.insert(UserFixture.createRandomValidUser()).id!!
+                folder = folders.insert(FolderFixture.createSharedFolderOf(ownerId))
+                members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
+                members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
+                links.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folder.id))
+            }
+
+            When("링크와 폴더를 함께 삭제하면") {
+                val action =
+                    suspend {
+                        service.deleteFolder(loginId = ownerId, folderId = folder.id!!, onDelete = "cascade")
+                    }
+                Then("소유자와 멤버의 버전이 오른다") {
+                    shouldNotThrow<BusinessException> { action() }
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
+                }
+            }
+
+            When("개인 폴더 링크를 공유 폴더로 옮기며 개인 폴더를 삭제하면") {
+                lateinit var source: Folder
+                beforeTest {
+                    source = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId))
+                    links.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = source.id))
+                }
+
+                val delete =
+                    suspend {
+                        service.deleteFolder(
+                            loginId = ownerId,
+                            folderId = source.id!!,
+                            onDelete = "move",
+                            targetFolderId = folder.id,
+                        )
+                    }
+                Then("대상 폴더 멤버의 버전도 오른다") {
+                    shouldNotThrow<BusinessException> { delete() }
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
                 }
             }
         }

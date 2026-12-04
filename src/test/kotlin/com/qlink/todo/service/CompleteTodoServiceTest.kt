@@ -2,13 +2,18 @@ package com.qlink.todo.service
 
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
+import com.qlink.folder.repository.FolderRepository
+import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.domain.Notification
 import com.qlink.notification.domain.NotificationContext
 import com.qlink.notification.repository.NotificationRepository
 import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.support.BaseServiceTest
+import com.qlink.support.fixture.FolderFixture
+import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.NotificationFixture
 import com.qlink.support.fixture.RandomFixture
@@ -20,6 +25,7 @@ import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlin.time.toKotlinInstant
@@ -306,6 +312,57 @@ class CompleteTodoServiceTest :
 
                     todoRepository.findById(todo.id!!)!!.completedAt shouldBe null
                     notificationsOf(todo).map { it.id } shouldBe listOf(failed.id)
+                }
+            }
+        }
+
+        Given("공유 폴더 링크에 액션을 저장한 사용자") {
+            val versions = koinGet<LinkVersionRepository>()
+            val folders = koinGet<FolderRepository>()
+            val members = koinGet<FolderMemberRepository>()
+
+            var ownerId = 0L
+            var memberId = 0L
+            var openTodoId = 0L
+            var completedTodoId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val folder = folders.insert(FolderFixture.createSharedFolderOf(ownerId))
+                members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
+                val sharedLinkId = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folder.id)).id!!
+                openTodoId =
+                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = sharedLinkId, ownerId = ownerId, reminderAt = null)).id!!
+                completedTodoId =
+                    todoRepository.insert(TodoFixture.createOverdueCompletedTodoOf(linkId = sharedLinkId, ownerId = ownerId)).id!!
+            }
+
+            When("미완료 액션을 완료하면") {
+                Then("소유자와 멤버의 버전이 오른다") {
+                    val request = TodoFixture.createCompleteTodoRequest(isCompleted = true)
+                    completeTodoService.completeTodo(ownerId, openTodoId, request)
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
+                }
+            }
+
+            When("완료한 액션을 미완료로 바꾸면") {
+                Then("소유자와 멤버의 버전이 오른다") {
+                    val request = TodoFixture.createCompleteTodoRequest(isCompleted = false)
+                    completeTodoService.completeTodo(ownerId, completedTodoId, request)
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
+                }
+            }
+
+            When("완료한 액션을 다시 완료하면") {
+                Then("소유자와 멤버의 버전이 유지된다") {
+                    val request = TodoFixture.createCompleteTodoRequest(isCompleted = true)
+                    completeTodoService.completeTodo(ownerId, completedTodoId, request)
+                    versions.findVersion(ownerId) shouldBe 0L
+                    versions.findVersion(memberId) shouldBe 0L
                 }
             }
         }

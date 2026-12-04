@@ -6,6 +6,7 @@ import com.qlink.folder.dto.CreateFolderRequest
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.MemberRole
 import com.qlink.foldermember.repository.FolderMemberRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.RandomFixture
@@ -14,6 +15,7 @@ import com.qlink.support.koinGet
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 
@@ -132,6 +134,25 @@ class CreateFolderServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DUPLICATE_NAME.message) {
                         create()
                     }
+                }
+            }
+        }
+
+        Given("로그인 사용자") {
+            val versions = koinGet<LinkVersionRepository>()
+
+            var ownerId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+            }
+
+            When("새 폴더를 만들면") {
+                Then("소유자의 버전이 오른다") {
+                    val request = CreateFolderRequest(name = RandomFixture.randomSentenceWithMax(100))
+                    createFolderService.createFolder(ownerId, request)
+                    versions.findVersion(ownerId) shouldBe 1L
                 }
             }
         }

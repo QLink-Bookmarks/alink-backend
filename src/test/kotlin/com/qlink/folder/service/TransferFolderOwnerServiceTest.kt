@@ -15,6 +15,7 @@ import com.qlink.foldermember.domain.MemberRole
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.domain.Notification
 import com.qlink.notification.repository.NotificationRepository
 import com.qlink.support.BaseServiceTest
@@ -33,6 +34,7 @@ import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jetbrains.exposed.v1.core.eq
@@ -229,6 +231,34 @@ class TransferFolderOwnerServiceTest :
                 Then("FOLDER_NOT_FOUND이고 기존 폴더는 유지된다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_TRANSFER_FOLDER_NOT_FOUND.message) { transfer() }
                     folders.findById(folder.id!!)?.ownerId shouldBe owner.id
+                }
+            }
+        }
+
+        Given("공유 폴더 소유자와 멤버") {
+            val versions = koinGet<LinkVersionRepository>()
+
+            var ownerId = 0L
+            var memberId = 0L
+            lateinit var folder: Folder
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
+                memberId = users.insert(UserFixture.createRandomValidUser()).id!!
+                folder = folders.insert(FolderFixture.createSharedFolderOf(ownerId))
+                members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
+                members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
+            }
+
+            When("폴더 소유권을 넘기면") {
+                val action =
+                    suspend {
+                        service.transferOwner(loginId = ownerId, folderId = folder.id!!, ownerId = memberId)
+                    }
+                Then("이전 소유자의 버전이 오른다") {
+                    shouldNotThrow<BusinessException> { action() }
+                    versions.findVersion(ownerId) shouldBe 1L
                 }
             }
         }

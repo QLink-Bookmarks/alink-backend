@@ -6,15 +6,18 @@ import com.qlink.common.scroll.ScrollRequest
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
+import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.GetLinksService
 import com.qlink.notification.domain.NotificationContext
 import com.qlink.notification.repository.NotificationRepository
 import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
+import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
@@ -32,6 +35,7 @@ import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -700,6 +704,80 @@ class PatchLinkServiceTest :
 
                     actual.folderId shouldBe folder.id
                     actual.tags shouldBe aiTags
+                }
+            }
+        }
+
+        Given("공유 폴더에 링크를 저장한 사용자") {
+            val versions = koinGet<LinkVersionRepository>()
+            val members = koinGet<FolderMemberRepository>()
+
+            var ownerId = 0L
+            var memberId = 0L
+            var otherId = 0L
+            var folderId = 0L
+            lateinit var link: Link
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                folderId = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId)).id!!
+                members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folderId, userId = memberId))
+                link =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = ownerId,
+                            folderId = folderId,
+                            thumbnailUrl = null,
+                            sourceType = LinkFixture.randomRequestSourceType(),
+                        ),
+                    )
+            }
+
+            When("부분 수정으로 다른 공유 폴더로 이동하면") {
+                Then("이전 폴더와 새 폴더의 멤버 버전이 오른다") {
+                    val target = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId))
+                    members.insertIfAbsent(FolderMemberFixture.createMember(folderId = target.id!!, userId = otherId))
+                    patchLinkService.patchLink(ownerId, link.id!!, LinkFixture.createPatchLinkRequest(folderId = target.id))
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
+                    versions.findVersion(otherId) shouldBe 1L
+                }
+            }
+
+            When("부분 수정으로 액션을 추가하면") {
+                Then("소유자와 멤버의 버전이 오른다") {
+                    val request = LinkFixture.createPatchLinkRequest(todos = listOf(LinkFixture.createPatchLinkTodoRequest()))
+                    patchLinkService.patchLink(ownerId, link.id!!, request)
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
+                }
+            }
+
+            When("부분 수정으로 액션을 삭제하면") {
+                beforeTest {
+                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
+                }
+                Then("소유자와 멤버의 버전이 오른다") {
+                    val request = LinkFixture.createPatchLinkRequest(todos = emptyList())
+                    patchLinkService.patchLink(ownerId, link.id!!, request)
+                    versions.findVersion(ownerId) shouldBe 1L
+                    versions.findVersion(memberId) shouldBe 1L
+                }
+            }
+
+            When("부분 수정으로 메모와 태그만 바꾸면") {
+                Then("소유자와 멤버의 버전이 유지된다") {
+                    val request =
+                        LinkFixture.createPatchLinkRequest(
+                            memo = RandomFixture.randomSentenceWithMax(100),
+                            tags = listOf(RandomFixture.randomSentenceWithMax(10)),
+                        )
+                    patchLinkService.patchLink(ownerId, link.id!!, request)
+                    versions.findVersion(ownerId) shouldBe 0L
+                    versions.findVersion(memberId) shouldBe 0L
                 }
             }
         }

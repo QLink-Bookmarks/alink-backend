@@ -23,6 +23,7 @@ import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.CreateLinkTodoRequest
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.CreateLinkService
 import com.qlink.link.worker.LinkPreviewFillSignal
 import com.qlink.linkcontent.domain.ContentPriority
@@ -1292,6 +1293,65 @@ class UpdateLinkAiSummaryServiceTest :
 
                     linkRepository.findById(link.id!!)!!.thumbnailUrl shouldBe null
                     previewFillSignal.drainLinkIds().shouldBeEmpty()
+                }
+            }
+        }
+
+        Given("AI 제공자와 등록된 링크가 있는 사용자") {
+            val versions = koinGet<LinkVersionRepository>()
+
+            var ownerId = 0L
+            lateinit var provider: UserProvider
+            lateinit var model: AvailableModel
+            lateinit var link: Link
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val context = insertAiContext(userId = ownerId)
+                provider = context.first
+                model = context.second
+                link =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = ownerId,
+                            status = LinkStatus.G,
+                            workModelId = model.id,
+                            thumbnailUrl = null,
+                        ),
+                    )
+            }
+
+            When("새 링크에 AI 정리를 요청하면") {
+                Then("사용자의 버전이 오른다") {
+                    val request = AiSummaryRequest(userProviderId = provider.id!!, modelId = model.id!!, url = RandomFixture.randomUrl())
+                    service.updateLinkAiSummary(ownerId, request)
+                    withTimeout(1_000) { commandChannel.receive() }
+                    versions.findVersion(ownerId) shouldBe 1L
+                }
+            }
+
+            When("기존 링크의 주소를 바꿔 AI 정리를 요청하면") {
+                Then("사용자의 버전이 오른다") {
+                    val request =
+                        AiSummaryRequest(
+                            id = link.id,
+                            userProviderId = provider.id!!,
+                            modelId = model.id!!,
+                            url = RandomFixture.randomUrl(),
+                        )
+                    service.updateLinkAiSummary(ownerId, request)
+                    withTimeout(1_000) { commandChannel.receive() }
+                    versions.findVersion(ownerId) shouldBe 1L
+                }
+            }
+
+            When("기존 링크의 주소와 폴더를 유지한 채 AI 정리를 요청하면") {
+                Then("사용자의 버전이 유지된다") {
+                    val request = AiSummaryRequest(id = link.id, userProviderId = provider.id!!, modelId = model.id!!, url = link.url)
+                    service.updateLinkAiSummary(ownerId, request)
+                    withTimeout(1_000) { commandChannel.receive() }
+                    versions.findVersion(ownerId) shouldBe 0L
                 }
             }
         }
