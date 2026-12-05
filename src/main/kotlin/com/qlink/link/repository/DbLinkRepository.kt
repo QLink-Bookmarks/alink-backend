@@ -17,7 +17,6 @@ import com.qlink.common.database.intLiteral
 import com.qlink.common.database.likeQuery
 import com.qlink.common.database.longLiteral
 import com.qlink.common.database.lowerText
-import com.qlink.common.database.select
 import com.qlink.common.database.sumOrZero
 import com.qlink.common.database.textLiteral
 import com.qlink.common.database.textPosition
@@ -115,86 +114,59 @@ class DbLinkRepository : LinkRepository {
             }
 
     private fun ownLinksAggregate(userId: Long): Query =
-        select(
-            ownLinksPart,
-            countAll(),
-            ownLinkIdSum,
-            ownLinkUpdatedAtSum,
-            from = Links.join(otherTable = Folders, joinType = JoinType.LEFT, additionalConstraint = { Links.folderId eq Folders.id }),
-        ).where { Links.ownerId eq userId }
+        Links
+            .join(otherTable = Folders, joinType = JoinType.LEFT, additionalConstraint = { Links.folderId eq Folders.id })
+            .select(ownLinksPart, countAll(), ownLinkIdSum, ownLinkUpdatedAtSum)
+            .where { Links.ownerId eq userId }
 
     private fun otherSharedLinksAggregate(userId: Long): Query =
-        select(
-            intLiteral(2),
-            countAll(),
-            Links.id.sumOrZero(),
-            Links.updatedAt.epochMicros().sumOrZero(),
-            from =
-                FolderMembers
-                    .innerJoin(Folders)
-                    .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId }),
-        ).where {
-            (FolderMembers.userId eq userId) and
-                Folders.sharedAt.isNotNull() and
-                (Links.ownerId neq userId)
-        }
+        FolderMembers
+            .innerJoin(Folders)
+            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
+            .select(intLiteral(2), countAll(), Links.id.sumOrZero(), Links.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Links.ownerId neq userId)
+            }
 
     private fun ownFoldersAggregate(userId: Long): Query =
-        select(
-            intLiteral(3),
-            countAll(),
-            Folders.id.sumOrZero(),
-            Folders.updatedAt.epochMicros().sumOrZero(),
-            from = Folders,
-        ).where { Folders.ownerId eq userId }
+        Folders
+            .select(intLiteral(3), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
+            .where { Folders.ownerId eq userId }
 
     private fun otherSharedFoldersAggregate(userId: Long): Query =
-        select(
-            intLiteral(4),
-            countAll(),
-            Folders.id.sumOrZero(),
-            Folders.updatedAt.epochMicros().sumOrZero(),
-            from = FolderMembers.innerJoin(Folders),
-        ).where {
-            (FolderMembers.userId eq userId) and
-                Folders.sharedAt.isNotNull() and
-                (Folders.ownerId neq userId)
-        }
+        FolderMembers
+            .innerJoin(Folders)
+            .select(intLiteral(4), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Folders.ownerId neq userId)
+            }
 
     private fun ownMembershipsAggregate(userId: Long): Query =
-        select(
-            intLiteral(5),
-            countAll(),
-            FolderMembers.folderId.sumOrZero(),
-            FolderMembers.updatedAt.epochMicros().sumOrZero(),
-            from = FolderMembers,
-        ).where { FolderMembers.userId eq userId }
+        FolderMembers
+            .select(intLiteral(5), countAll(), FolderMembers.folderId.sumOrZero(), FolderMembers.updatedAt.epochMicros().sumOrZero())
+            .where { FolderMembers.userId eq userId }
 
     private fun ownLinkTodosAggregate(userId: Long): Query =
-        select(
-            intLiteral(6),
-            countAll(),
-            Todos.id.sumOrZero(),
-            Todos.updatedAt.epochMicros().sumOrZero(),
-            from = Links.innerJoin(Todos),
-        ).where { Links.ownerId eq userId }
+        Links
+            .innerJoin(Todos)
+            .select(intLiteral(6), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
+            .where { Links.ownerId eq userId }
 
     private fun otherSharedLinkTodosAggregate(userId: Long): Query =
-        select(
-            intLiteral(7),
-            countAll(),
-            Todos.id.sumOrZero(),
-            Todos.updatedAt.epochMicros().sumOrZero(),
-            from =
-                FolderMembers
-                    .innerJoin(Folders)
-                    .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
-                    .innerJoin(Todos),
-        ).where {
-            (FolderMembers.userId eq userId) and
-                Folders.sharedAt.isNotNull() and
-                (Links.ownerId neq userId)
-        }
+        FolderMembers
+            .innerJoin(Folders)
+            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
+            .innerJoin(Todos)
+            .select(intLiteral(7), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Links.ownerId neq userId)
+            }
 
     override suspend fun findPublicDetailById(linkId: Long): PublicLinkDetailQuery? {
         val folderName = Folders.name.alias("folder_name")
