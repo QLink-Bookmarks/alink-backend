@@ -245,7 +245,7 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
 internal fun getLinkVersionDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크 변경 확인 API"
-        description = "읽을 수 있는 링크·폴더·액션이 바뀌면 버전이 올라요. 변경 이력이 없으면 0을 반환해요."
+        description = "읽을 수 있는 링크와 관련 폴더·멤버십·액션의 상태를 64자리 해시로 반환해요. 이전 값과 같은지만 비교해요."
         response {
             code(HttpStatusCode.OK) {
                 description = "링크 버전 조회 성공"

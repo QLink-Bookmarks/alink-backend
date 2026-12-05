@@ -25,6 +25,7 @@ import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
+import com.qlink.link.dto.LinkChangeAggregateQuery
 import com.qlink.link.dto.LinkDetailQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
@@ -32,6 +33,7 @@ import com.qlink.link.dto.LinkSnippetQuery
 import com.qlink.link.dto.PublicLinkDetailQuery
 import com.qlink.link.dto.PublicLinkQuery
 import com.qlink.link.dto.SearchLinksQuery
+import com.qlink.link.dto.toLinkChangeAggregateQuery
 import com.qlink.link.dto.toPublicLinkQuery
 import com.qlink.link.repository.table.Links
 import com.qlink.link.repository.table.fromDomain
@@ -40,8 +42,11 @@ import com.qlink.link.repository.table.refreshUpdatedAt
 import com.qlink.link.repository.table.searchTextExpression
 import com.qlink.link.repository.table.toLinkDomain
 import com.qlink.linkcontent.repository.table.LinkContents
+import com.qlink.todo.repository.table.Todos
 import org.jetbrains.exposed.v1.core.Case
 import org.jetbrains.exposed.v1.core.ColumnSet
+import org.jetbrains.exposed.v1.core.CustomFunction
+import org.jetbrains.exposed.v1.core.DecimalColumnType
 import org.jetbrains.exposed.v1.core.DoubleColumnType
 import org.jetbrains.exposed.v1.core.EqOp
 import org.jetbrains.exposed.v1.core.Expression
@@ -50,7 +55,9 @@ import org.jetbrains.exposed.v1.core.GreaterOp
 import org.jetbrains.exposed.v1.core.Join
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LessOp
+import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.Op
+import org.jetbrains.exposed.v1.core.QueryBuilder
 import org.jetbrains.exposed.v1.core.QueryParameter
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -66,6 +73,7 @@ import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.minus
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.core.times
@@ -79,11 +87,73 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.unionAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
+import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
+import org.jetbrains.exposed.v1.core.longLiteral as sqlLongLiteral
 
 class DbLinkRepository : LinkRepository {
+    private val changeRowCount =
+        object : ExpressionWithColumnType<Long>() {
+            override val columnType = LongColumnType()
+
+            override fun toQueryBuilder(queryBuilder: QueryBuilder) {
+                queryBuilder.append("COUNT(*)")
+            }
+        }
+
+    override suspend fun findChangeAggregates(userId: Long): List<LinkChangeAggregateQuery> {
+        val ownLinks = Links.ownerId eq userId
+        val ownMemberships = FolderMembers.userId eq userId
+        val sharedMemberships = ownMemberships and Folders.sharedAt.isNotNull()
+        val otherSharedLinks = sharedMemberships and (Links.ownerId neq userId)
+        val memberFolders = FolderMembers.innerJoin(Folders)
+        val memberLinks =
+            memberFolders.join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
+
+        val part = intLiteral(1)
+        val folderUpdatedAt = CustomFunction("COALESCE", LongColumnType(), epochMicros(Folders.updatedAt), sqlLongLiteral(0))
+        val idSum = changeSum(Links.id)
+        val updatedAtSum = changeSum(epochMicros(Links.updatedAt) + folderUpdatedAt)
+        return Links
+            .join(otherTable = Folders, joinType = JoinType.LEFT, additionalConstraint = { Links.folderId eq Folders.id })
+            .select(part, changeRowCount, idSum, updatedAtSum)
+            .where { ownLinks }
+            .unionAll(memberLinks.changeAggregate(2, Links.id, Links.updatedAt, otherSharedLinks))
+            .unionAll(Folders.changeAggregate(3, Folders.id, Folders.updatedAt, Folders.ownerId eq userId))
+            .unionAll(
+                memberFolders.changeAggregate(4, Folders.id, Folders.updatedAt, sharedMemberships and (Folders.ownerId neq userId)),
+            ).unionAll(FolderMembers.changeAggregate(5, FolderMembers.folderId, FolderMembers.updatedAt, ownMemberships))
+            .unionAll(Links.innerJoin(Todos).changeAggregate(6, Todos.id, Todos.updatedAt, ownLinks))
+            .unionAll(memberLinks.innerJoin(Todos).changeAggregate(7, Todos.id, Todos.updatedAt, otherSharedLinks))
+            .map { it.toLinkChangeAggregateQuery(part = part, rowCount = changeRowCount, idSum = idSum, updatedAtSum = updatedAtSum) }
+    }
+
+    private fun ColumnSet.changeAggregate(
+        part: Int,
+        id: Expression<Long>,
+        updatedAt: Expression<java.time.Instant>,
+        predicate: Op<Boolean>,
+    ): Query =
+        select(intLiteral(part), changeRowCount, changeSum(id), changeSum(epochMicros(updatedAt)))
+            .where { predicate }
+
+    private fun changeSum(expression: Expression<Long>): Expression<BigDecimal> {
+        val columnType = DecimalColumnType(38, 0)
+        val sum = CustomFunction("SUM", columnType, expression)
+        return CustomFunction("COALESCE", columnType, sum, sqlLongLiteral(0))
+    }
+
+    private fun epochMicros(timestamp: Expression<java.time.Instant>): ExpressionWithColumnType<Long> =
+        object : ExpressionWithColumnType<Long>() {
+            override val columnType = LongColumnType()
+
+            override fun toQueryBuilder(queryBuilder: QueryBuilder) {
+                queryBuilder.append("(EXTRACT(EPOCH FROM ").append(timestamp).append(") * 1000000)::bigint")
+            }
+        }
+
     override suspend fun findPublicDetailById(linkId: Long): PublicLinkDetailQuery? {
         val folderName = Folders.name.alias("folder_name")
         val row =

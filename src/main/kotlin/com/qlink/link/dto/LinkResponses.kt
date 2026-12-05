@@ -52,7 +52,7 @@ data class LinkContentResponse(
 
 @Serializable
 data class GetLinkVersionResponse(
-    val version: Long,
+    val version: String,
 )
 
 @Serializable
