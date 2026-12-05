@@ -14,7 +14,6 @@ import com.qlink.link.domain.Link
 import com.qlink.link.dto.CopyLinkRequest
 import com.qlink.link.dto.CreateLinkTodoRequest
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.CopyLinkService
 import com.qlink.link.service.CreateLinkService
 import com.qlink.link.service.GetLinksService
@@ -746,54 +745,6 @@ class UpdateFolderServiceTest :
                     update()
                     folderRepository.findById(transferred.id!!)?.ownerId shouldBe target.id
                     folderRepository.findById(transferred.id!!)?.name shouldBe request.name
-                }
-            }
-        }
-
-        Given("멤버가 있는 공유 폴더의 소유자") {
-            val versions = koinGet<LinkVersionRepository>()
-
-            var ownerId = 0L
-            var memberId = 0L
-            lateinit var folder: Folder
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
-            }
-
-            When("공유 폴더의 이름이나 이모지를 바꾸면") {
-                Then("소유자와 멤버의 버전이 오른다") {
-                    val request = UpdateFolderRequest(name = RandomFixture.randomSentenceWithMax(100), emoji = RandomFixture.randomEmoji())
-                    updateFolderService.updateFolder(ownerId, folder.id!!, request)
-                    versions.findVersion(ownerId) shouldBe 1L
-                    versions.findVersion(memberId) shouldBe 1L
-                }
-            }
-
-            When("공유를 끄면") {
-                Then("소유자와 이전 멤버의 버전이 오른다") {
-                    val request = UpdateFolderRequest(name = folder.name, emoji = folder.emoji, isShared = false)
-                    updateFolderService.updateFolder(ownerId, folder.id!!, request)
-                    versions.findVersion(ownerId) shouldBe 1L
-                    versions.findVersion(memberId) shouldBe 1L
-                }
-            }
-
-            When("멤버 행이 남아 있는 폴더의 공유를 다시 켜면") {
-                beforeTest {
-                    folderRepository.update(folder.update(name = folder.name, emoji = folder.emoji, sharedAt = null))
-                }
-
-                Then("소유자와 다시 읽을 수 있게 된 멤버의 버전이 오른다") {
-                    val request = UpdateFolderRequest(name = folder.name, emoji = folder.emoji, isShared = true)
-                    updateFolderService.updateFolder(ownerId, folder.id!!, request)
-                    versions.findVersion(ownerId) shouldBe 1L
-                    versions.findVersion(memberId) shouldBe 1L
                 }
             }
         }

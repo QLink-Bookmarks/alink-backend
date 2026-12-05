@@ -10,13 +10,11 @@ import com.qlink.folder.dto.CreateFolderResponse
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.FolderMember
 import com.qlink.foldermember.repository.FolderMemberRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.user.repository.UserRepository
 import kotlin.time.Clock
 
 class CreateFolderService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
     private val userRepository: UserRepository,
@@ -49,8 +47,6 @@ class CreateFolderService(
                     ),
                 )
             }
-
-            linkVersionRepository.increase(listOf(loginId))
 
             CreateFolderResponse(id = created.id!!)
         }

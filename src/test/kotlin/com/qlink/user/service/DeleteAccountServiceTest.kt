@@ -10,13 +10,9 @@ import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.FolderMember
 import com.qlink.foldermember.domain.MemberRole
 import com.qlink.foldermember.repository.FolderMemberRepository
-import com.qlink.link.domain.Link
-import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
-import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.StoredRefreshTokenFixture
 import com.qlink.support.fixture.UserFixture
@@ -25,7 +21,6 @@ import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
-import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -203,72 +198,6 @@ class DeleteAccountServiceTest :
                     shouldNotThrow<BusinessException> { withdraw() }
                     userTokens.forEach { refreshTokenRepository.findByToken(it.token).shouldBeNull() }
                     refreshTokenRepository.findByToken(otherUserToken.token) shouldBe otherUserToken
-                }
-            }
-        }
-
-        Given("멤버가 있는 공유 폴더와 탈퇴할 사용자") {
-            val versions = koinGet<LinkVersionRepository>()
-            val links = koinGet<LinkRepository>()
-
-            var ownerId = 0L
-            var memberId = 0L
-            var otherId = 0L
-            lateinit var folder: Folder
-            lateinit var link: Link
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
-            }
-
-            When("공유 폴더에 링크를 저장한 멤버가 탈퇴하면") {
-                beforeTest {
-                    folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = otherId))
-                    links.insert(LinkFixture.createRandomLinkOf(ownerId = memberId, folderId = folder.id))
-                }
-
-                val action =
-                    suspend {
-                        service.deleteAccount(memberId)
-                    }
-                Then("소유자와 다른 멤버의 버전이 오른다") {
-                    shouldNotThrow<BusinessException> { action() }
-                    versions.findVersion(ownerId) shouldBe 1L
-                    versions.findVersion(otherId) shouldBe 1L
-                }
-            }
-
-            When("공유 폴더에서 나가며 링크를 남긴 사용자가 탈퇴하면") {
-                beforeTest {
-                    link = links.insert(LinkFixture.createRandomLinkOf(ownerId = otherId, folderId = folder.id))
-                }
-
-                val action =
-                    suspend {
-                        service.deleteAccount(otherId)
-                    }
-                Then("링크가 삭제되고 현재 소유자와 멤버의 버전이 오른다") {
-                    shouldNotThrow<BusinessException> { action() }
-                    links.findById(link.id!!) shouldBe null
-                    versions.findVersion(ownerId) shouldBe 1L
-                    versions.findVersion(memberId) shouldBe 1L
-                }
-            }
-
-            When("공유 폴더 소유자가 탈퇴하면") {
-                val action =
-                    suspend {
-                        service.deleteAccount(ownerId)
-                    }
-                Then("남은 멤버의 버전이 오른다") {
-                    shouldNotThrow<BusinessException> { action() }
-                    versions.findVersion(memberId) shouldBe 1L
                 }
             }
         }

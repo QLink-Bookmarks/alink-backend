@@ -11,7 +11,6 @@ import com.qlink.link.domain.Link
 import com.qlink.link.dto.CopyLinkRequest
 import com.qlink.link.dto.CopyLinkResponse
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.LinkContent
 import com.qlink.linkcontent.repository.LinkContentRepository
@@ -21,7 +20,6 @@ import kotlin.time.Clock
 
 class CopyLinkService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
@@ -92,8 +90,6 @@ class CopyLinkService(
                         ),
                     ),
                 )
-
-                linkVersionRepository.increase(linkVersionRepository.findLinkReaderIds(listOf(copiedLink.id)))
 
                 CopyLinkResponse(copiedLink.id)
             }.also { linkContentSignal.wake() }

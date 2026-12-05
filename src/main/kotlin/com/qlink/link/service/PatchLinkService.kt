@@ -12,7 +12,6 @@ import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.dto.PatchLinkResponse
 import com.qlink.link.dto.PatchLinkTodoRequest
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.repository.TodoRepository
@@ -21,7 +20,6 @@ import kotlin.time.Clock
 
 class PatchLinkService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val linkRepository: LinkRepository,
     private val todoRepository: TodoRepository,
     private val userRepository: UserRepository,
@@ -71,9 +69,6 @@ class PatchLinkService(
                         turnsPublicAt = link.publishedAtIn(targetIsPublic),
                     )
 
-                val relocated = updatedLink.isRelocatedFrom(link)
-                val previousReaderIds = if (relocated) linkVersionRepository.findLinkReaderIds(listOf(linkId)) else emptySet()
-
                 val savedLink =
                     if (updatedLink.hasSamePatchFieldsAs(link)) {
                         link
@@ -94,10 +89,6 @@ class PatchLinkService(
                         .orEmpty()
                 val updatedTodos = todoChangeSet?.todosToUpdate?.map { todoRepository.update(it) }.orEmpty()
                 val createdTodos = todoChangeSet?.todosToCreate?.map { todoRepository.insert(it) }.orEmpty()
-
-                if (relocated || deletedTodoIds.isNotEmpty() || updatedTodos.isNotEmpty() || createdTodos.isNotEmpty()) {
-                    linkVersionRepository.increase(previousReaderIds + linkVersionRepository.findLinkReaderIds(listOf(linkId)))
-                }
 
                 PatchLinkResult(
                     response =

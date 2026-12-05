@@ -11,7 +11,6 @@ import com.qlink.folder.dto.FolderDeletionResult
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.domain.NotificationContext
 import com.qlink.notification.repository.NotificationRepository
 import com.qlink.notification.worker.TaskScheduler
@@ -21,7 +20,6 @@ import kotlin.time.Clock
 
 class DeleteFolderService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val folderRepository: FolderRepository,
     private val linkRepository: LinkRepository,
     private val userRepository: UserRepository,
@@ -74,10 +72,6 @@ class DeleteFolderService(
                         callerId = loginId,
                         options = options,
                     )
-                val previousReaderIds =
-                    linkVersionRepository.findFolderReaderIds(listOf(folderId)) +
-                        linkVersionRepository.findLinkReaderIds(links.mapNotNull { it.id })
-
                 val todos = todoRepository.findAllByLinkIdsForUpdate(plan.deleteLinkIds)
                 val cancelNotificationIds =
                     notificationRepository.deletePendingByContextIds(
@@ -94,8 +88,6 @@ class DeleteFolderService(
                 linkRepository.assignFolderByIds(linkIds = plan.detachLinkIds, folderId = null, now = now)
                 linkRepository.deleteAllByIds(plan.deleteLinkIds)
                 folderRepository.deleteById(folderId)
-                val targetReaderIds = linkVersionRepository.findFolderReaderIds(listOfNotNull(options.targetFolderId))
-                linkVersionRepository.increase(previousReaderIds + targetReaderIds)
                 FolderDeletionResult(cancelNotificationIds = cancelNotificationIds)
             }
         result.cancelNotificationIds.forEach(taskScheduler::cancel)

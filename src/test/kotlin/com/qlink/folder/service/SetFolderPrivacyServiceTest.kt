@@ -7,7 +7,6 @@ import com.qlink.folder.dto.CreateFolderRequest
 import com.qlink.folder.dto.FolderPrivacyResponse
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
@@ -17,7 +16,6 @@ import com.qlink.support.fixture.withPublication
 import com.qlink.support.koinGet
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
-import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 
@@ -107,31 +105,6 @@ class SetFolderPrivacyServiceTest :
 
                 Then("폴더를 찾을 수 없다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) { change() }
-                }
-            }
-        }
-
-        Given("멤버가 있는 공유 폴더의 소유자") {
-            val versions = koinGet<LinkVersionRepository>()
-
-            var ownerId = 0L
-            var memberId = 0L
-            lateinit var folder: Folder
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = users.insert(UserFixture.createRandomValidUser()).id!!
-                folder = folders.insert(FolderFixture.createSharedFolderOf(ownerId))
-                members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
-                members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
-            }
-
-            When("폴더 공개 설정만 바꾸면") {
-                Then("소유자와 멤버의 버전이 유지된다") {
-                    service.setPrivacy(loginId = ownerId, folderId = folder.id!!, isPublic = true)
-                    versions.findVersion(ownerId) shouldBe 0L
-                    versions.findVersion(memberId) shouldBe 0L
                 }
             }
         }

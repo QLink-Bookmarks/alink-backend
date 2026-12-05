@@ -51,8 +51,6 @@ class Link(
 
     fun hasFolderChangedSince(startedFolderId: Long?): Boolean = folderId != startedFolderId
 
-    fun isRelocatedFrom(previous: Link): Boolean = !hasUrl(previous.url) || hasFolderChangedSince(previous.folderId)
-
     fun publishedAtIn(folderIsPublic: Boolean): Instant? = turnsPublicAt.takeIf { folderId != null && folderIsPublic }
 
     fun isPublishedIn(folderIsPublic: Boolean): Boolean = publishedAtIn(folderIsPublic) != null

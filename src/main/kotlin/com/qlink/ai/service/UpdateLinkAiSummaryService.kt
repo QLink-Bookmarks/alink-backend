@@ -22,7 +22,6 @@ import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.SourceType
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.worker.LinkPreviewFillSignal
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.LinkContent
@@ -43,7 +42,6 @@ import kotlin.time.Instant
 
 class UpdateLinkAiSummaryService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
     private val folderAccessValidator: FolderAccessValidator,
@@ -89,40 +87,35 @@ class UpdateLinkAiSummaryService(
                         folderAccessValidator.validateWritable(locked, loginId)
                     }
                 val now = Clock.System.now()
-                val existingLink =
+                val link =
                     request.id
                         ?.let { linkId ->
                             linkRepository
                                 .findByIdForUpdate(linkId)
                                 ?.also { it.validateOwner(loginId) }
                                 ?: throw BusinessException(ErrorCode.LINK_NOT_FOUND)
-                        }
-                val updatedLink =
-                    existingLink?.let {
-                        it
-                            .update(
-                                folderId = fixedFolder?.id ?: it.folderId,
-                                url = request.url,
-                                title = request.title ?: it.title,
-                                summary = it.summary,
-                                memo = it.memo,
-                                tags = it.tags,
-                                thumbnailUrl = request.thumbnailUrl,
-                                sourceType = it.sourceType,
-                                faviconUrl = request.faviconUrl,
-                                isVideo = request.isVideo,
-                                previewPublicBaseUrl = urlResolver.publicBaseUrl,
-                                previewEnvironment = urlResolver.environment,
-                                turnsPublicAt = it.publishedAtIn(fixedFolder?.isPublished != false),
-                            ).copyAiStatus(status = LinkStatus.G, workModelId = requestModel.id)
-                    }
-                val relocated = existingLink != null && updatedLink?.isRelocatedFrom(existingLink) == true
-                val previousReaderIds =
-                    if (relocated) linkVersionRepository.findLinkReaderIds(listOf(existingLink!!.id!!)) else emptySet()
-                val link =
-                    updatedLink?.let { linkRepository.update(it).also { saved -> resetContentForUrlChange(savedLink = saved, now = now) } }
-                        ?: createAiPendingLink(loginId = loginId, request = request, folder = fixedFolder, now = now)
-                            .also { createContent(link = it, now = now) }
+                        }?.let {
+                            linkRepository
+                                .update(
+                                    it
+                                        .update(
+                                            folderId = fixedFolder?.id ?: it.folderId,
+                                            url = request.url,
+                                            title = request.title ?: it.title,
+                                            summary = it.summary,
+                                            memo = it.memo,
+                                            tags = it.tags,
+                                            thumbnailUrl = request.thumbnailUrl,
+                                            sourceType = it.sourceType,
+                                            faviconUrl = request.faviconUrl,
+                                            isVideo = request.isVideo,
+                                            previewPublicBaseUrl = urlResolver.publicBaseUrl,
+                                            previewEnvironment = urlResolver.environment,
+                                            turnsPublicAt = it.publishedAtIn(fixedFolder?.isPublished != false),
+                                        ).copyAiStatus(status = LinkStatus.G, workModelId = requestModel.id),
+                                ).also { resetContentForUrlChange(savedLink = it, now = now) }
+                        } ?: createAiPendingLink(loginId = loginId, request = request, folder = fixedFolder, now = now)
+                        .also { createContent(link = it, now = now) }
                 val createdTodos =
                     request.todos.orEmpty().map { todoRequest ->
                         todoRepository.insert(
@@ -160,10 +153,6 @@ class UpdateLinkAiSummaryService(
                                 ),
                         ),
                     )
-
-                if (existingLink == null || relocated || createdTodos.isNotEmpty()) {
-                    linkVersionRepository.increase(previousReaderIds + linkVersionRepository.findLinkReaderIds(listOf(link.id!!)))
-                }
 
                 UpdateLinkAiSummaryResult(
                     job = createdJob,

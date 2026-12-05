@@ -21,7 +21,6 @@ import com.qlink.folder.service.SetFolderPrivacyService
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.SourceType
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.repository.table.Links
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.ContentStatus
@@ -41,7 +40,6 @@ import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
-import io.kotest.core.test.TestType
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -751,44 +749,6 @@ class CreateImportServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.IMPORT_OWNER_NOT_FOUND.message) {
                         create()
                     }
-                }
-            }
-        }
-
-        Given("북마크를 가져오는 로그인 사용자") {
-            val versions = koinGet<LinkVersionRepository>()
-
-            var ownerId = 0L
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-            }
-
-            When("새 링크를 가져오면") {
-                Then("사용자의 버전이 오른다") {
-                    createImportService.createImport(ownerId, ImportRequestFixture.createImportRequest())
-                    versions.findVersion(ownerId) shouldBe 1L
-                }
-            }
-
-            When("가져올 링크가 모두 이미 저장된 주소이면") {
-                val url = RandomFixture.randomUrl()
-                beforeTest {
-                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, url = url))
-                }
-
-                val importDuplicate =
-                    suspend {
-                        val request =
-                            ImportRequestFixture.createImportRequest(
-                                links = listOf(ImportRequestFixture.createLinkRequest(url = url)),
-                            )
-                        createImportService.createImport(ownerId, request)
-                    }
-                Then("저장할 링크가 없다는 오류가 발생하고 버전이 유지된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.IMPORT_NOTHING_TO_IMPORT.message) { importDuplicate() }
-                    versions.findVersion(ownerId) shouldBe 0L
                 }
             }
         }

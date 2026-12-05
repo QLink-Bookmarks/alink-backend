@@ -9,7 +9,6 @@ import com.qlink.link.domain.Link
 import com.qlink.link.domain.SourceType
 import com.qlink.link.dto.CopyLinkRequest
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.ContentStatus
 import com.qlink.linkcontent.repository.LinkContentRepository
@@ -25,7 +24,6 @@ import com.qlink.support.koinGet
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
-import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlin.time.Clock
@@ -385,41 +383,6 @@ class CopyLinkServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_COPY_FOLDER_MISMATCH.message) {
                         copy()
                     }
-                }
-            }
-        }
-
-        Given("공유 폴더의 링크를 읽을 수 있는 사용자") {
-            val versions = koinGet<LinkVersionRepository>()
-
-            var ownerId = 0L
-            var memberId = 0L
-            var folderId = 0L
-            lateinit var link: Link
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                folderId = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId)).id!!
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folderId, userId = memberId))
-                link =
-                    linkRepository.insert(
-                        LinkFixture.createRandomLinkOf(
-                            ownerId = ownerId,
-                            folderId = folderId,
-                            thumbnailUrl = null,
-                            sourceType = LinkFixture.randomRequestSourceType(),
-                        ),
-                    )
-            }
-
-            When("공유 폴더의 링크를 내 폴더로 복사하면") {
-                Then("복사한 멤버의 버전이 오른다") {
-                    val target = folderRepository.insert(FolderFixture.createValidUnsharedFolder(memberId))
-                    val request = CopyLinkRequest(fromFolderId = folderId, toFolderId = target.id)
-                    copyLinkService.copyLink(memberId, link.id!!, request)
-                    versions.findVersion(memberId) shouldBe 1L
                 }
             }
         }

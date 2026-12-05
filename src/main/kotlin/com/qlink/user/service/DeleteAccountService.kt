@@ -8,12 +8,10 @@ import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.MemberRole
 import com.qlink.foldermember.repository.FolderMemberRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.user.repository.UserRepository
 
 class DeleteAccountService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
@@ -22,8 +20,6 @@ class DeleteAccountService(
         tx.required {
             userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
 
-            val readerIds = linkVersionRepository.findSharedFolderReaderIdsOf(loginId)
-
             val ownedFolderIds = folderRepository.findAllByOwnerId(loginId).map { it.id!! }
             folderRepository
                 .findAllByIdsForUpdate(ownedFolderIds)
@@ -31,7 +27,6 @@ class DeleteAccountService(
                 .forEach { folder -> handOverSharedFolder(folder = folder, loginId = loginId) }
 
             userRepository.deleteById(loginId)
-            linkVersionRepository.increase(readerIds - loginId)
         }
     }
 

@@ -6,13 +6,11 @@ import com.qlink.common.scroll.ScrollRequest
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
-import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.image.service.PreviewImageUrlResolver
 import com.qlink.link.domain.Link
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.dto.UpdateLinkResponse
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.GetLinksService
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.ContentStatus
@@ -20,7 +18,6 @@ import com.qlink.linkcontent.domain.LinkContent
 import com.qlink.linkcontent.repository.LinkContentRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
-import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.LinkContentFixture
 import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.RandomFixture
@@ -36,7 +33,6 @@ import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
-import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -577,61 +573,6 @@ class UpdateLinkServiceTest :
 
                     actual.folderId shouldBe folder.id
                     actual.favoriteAt.shouldNotBeNull()
-                }
-            }
-        }
-
-        Given("공유 폴더에 링크를 저장한 사용자") {
-            val versions = koinGet<LinkVersionRepository>()
-            val members = koinGet<FolderMemberRepository>()
-
-            var ownerId = 0L
-            var memberId = 0L
-            var folderId = 0L
-            lateinit var link: Link
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                folderId = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId)).id!!
-                members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folderId, userId = memberId))
-                link =
-                    linkRepository.insert(
-                        LinkFixture.createRandomLinkOf(
-                            ownerId = ownerId,
-                            folderId = folderId,
-                            thumbnailUrl = null,
-                            sourceType = LinkFixture.randomRequestSourceType(),
-                        ),
-                    )
-            }
-
-            When("공유 폴더에 있는 링크의 주소를 변경하면") {
-                Then("소유자와 멤버의 버전이 오른다") {
-                    val request = LinkFixture.createUpdateLinkRequestFrom(link).copy(url = RandomFixture.randomUrl())
-                    updateLinkService.updateLink(ownerId, link.id!!, request)
-                    versions.findVersion(ownerId) shouldBe 1L
-                    versions.findVersion(memberId) shouldBe 1L
-                }
-            }
-
-            When("다른 개인 폴더로 링크를 수정하면") {
-                Then("소유자와 이전 멤버의 버전이 오른다") {
-                    val target = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
-                    val request = LinkFixture.createUpdateLinkRequestFrom(link).copy(folderId = target.id)
-                    updateLinkService.updateLink(ownerId, link.id!!, request)
-                    versions.findVersion(ownerId) shouldBe 1L
-                    versions.findVersion(memberId) shouldBe 1L
-                }
-            }
-
-            When("링크의 제목만 수정하면") {
-                Then("소유자와 멤버의 버전이 유지된다") {
-                    val request = LinkFixture.createUpdateLinkRequestFrom(link).copy(title = RandomFixture.randomSentenceWithMax(100))
-                    updateLinkService.updateLink(ownerId, link.id!!, request)
-                    versions.findVersion(ownerId) shouldBe 0L
-                    versions.findVersion(memberId) shouldBe 0L
                 }
             }
         }

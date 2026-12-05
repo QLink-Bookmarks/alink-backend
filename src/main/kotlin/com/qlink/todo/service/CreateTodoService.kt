@@ -5,7 +5,6 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.dto.CreateTodoRequest
@@ -16,7 +15,6 @@ import kotlin.time.Clock
 
 class CreateTodoService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val todoRepository: TodoRepository,
     private val linkRepository: LinkRepository,
     private val userRepository: UserRepository,
@@ -48,9 +46,7 @@ class CreateTodoService(
                         now = Clock.System.now(),
                     )
 
-                val saved = todoRepository.insert(todo)
-                linkVersionRepository.increase(linkVersionRepository.findLinkReaderIds(listOf(saved.linkId)))
-                saved
+                todoRepository.insert(todo)
             }
 
         scheduleTodoNotificationService.createForTodo(savedTodo)

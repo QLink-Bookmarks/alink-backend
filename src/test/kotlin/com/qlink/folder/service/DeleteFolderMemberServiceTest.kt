@@ -14,7 +14,6 @@ import com.qlink.foldermember.domain.MemberRole
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.domain.Notification
 import com.qlink.notification.repository.NotificationRepository
 import com.qlink.support.BaseServiceTest
@@ -33,7 +32,6 @@ import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
-import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 
@@ -153,45 +151,6 @@ class DeleteFolderMemberServiceTest :
                 Then("FOLDER_NOT_FOUND이며 기존 폴더는 유지된다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) { delete() }
                     folders.findById(folder.id!!)?.ownerId shouldBe owner.id
-                }
-            }
-        }
-
-        Given("멤버가 있는 공유 폴더의 버전") {
-            val versions = koinGet<LinkVersionRepository>()
-
-            var ownerId = 0L
-            var memberId = 0L
-            lateinit var folder: Folder
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = users.insert(UserFixture.createRandomValidUser()).id!!
-                folder = folders.insert(FolderFixture.createSharedFolderOf(ownerId))
-                members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
-                members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
-            }
-
-            When("멤버가 스스로 나가면") {
-                val action =
-                    suspend {
-                        service.deleteMember(loginId = memberId, folderId = folder.id!!, memberId = memberId)
-                    }
-                Then("나간 멤버의 버전이 오른다") {
-                    shouldNotThrow<BusinessException> { action() }
-                    versions.findVersion(memberId) shouldBe 1L
-                }
-            }
-
-            When("소유자가 멤버를 내보내면") {
-                val action =
-                    suspend {
-                        service.deleteMember(loginId = ownerId, folderId = folder.id!!, memberId = memberId)
-                    }
-                Then("내보낸 멤버의 버전이 오른다") {
-                    shouldNotThrow<BusinessException> { action() }
-                    versions.findVersion(memberId) shouldBe 1L
                 }
             }
         }

@@ -12,7 +12,6 @@ import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.CreateLinkResponse
 import com.qlink.link.dto.CreateLinkTodoRequest
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.worker.LinkPreviewFillSignal
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.LinkContent
@@ -26,7 +25,6 @@ import kotlin.time.Clock
 
 class CreateLinkService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val linkRepository: LinkRepository,
     private val todoRepository: TodoRepository,
     private val userRepository: UserRepository,
@@ -97,8 +95,6 @@ class CreateLinkService(
                             ),
                         )
                     }
-
-                linkVersionRepository.increase(linkVersionRepository.findLinkReaderIds(listOf(createdLink.id!!)))
 
                 CreateLinkResult(
                     response = CreateLinkResponse(createdLink.id!!),

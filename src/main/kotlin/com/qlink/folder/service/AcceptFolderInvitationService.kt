@@ -13,13 +13,11 @@ import com.qlink.folder.dto.AcceptFolderInvitationResponse
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.domain.FolderMember
 import com.qlink.foldermember.repository.FolderMemberRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.user.repository.UserRepository
 import kotlin.time.Clock
 
 class AcceptFolderInvitationService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
     private val userRepository: UserRepository,
@@ -47,8 +45,6 @@ class AcceptFolderInvitationService(
                     joinedAt = Clock.System.now(),
                 ),
             )
-
-            linkVersionRepository.increase(listOf(loginId))
 
             AcceptFolderInvitationResponse(folderId = folderId)
         }

@@ -4,7 +4,6 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.link.domain.Link
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.RandomFixture
@@ -15,7 +14,6 @@ import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
-import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 
@@ -168,34 +166,6 @@ class SetLinkFavoriteServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_DIFFERENT_OWNER.message) {
                         setFavorite()
                     }
-                }
-            }
-        }
-
-        Given("링크를 저장한 사용자") {
-            val versions = koinGet<LinkVersionRepository>()
-
-            var ownerId = 0L
-            lateinit var link: Link
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                link =
-                    linkRepository.insert(
-                        LinkFixture.createRandomLinkOf(
-                            ownerId = ownerId,
-                            thumbnailUrl = null,
-                            sourceType = LinkFixture.randomRequestSourceType(),
-                        ),
-                    )
-            }
-
-            When("즐겨찾기만 바꾸면") {
-                val setFavorite = suspend { setLinkFavoriteService.setFavorite(ownerId, link.id!!, true) }
-                Then("소유자의 버전이 유지된다") {
-                    shouldNotThrow<BusinessException> { setFavorite() }
-                    versions.findVersion(ownerId) shouldBe 0L
                 }
             }
         }

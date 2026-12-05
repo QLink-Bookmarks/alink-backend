@@ -12,7 +12,6 @@ import com.qlink.image.service.PreviewImageUrlResolver
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.service.LinkAiFolderDomainService
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.repository.TodoRepository
@@ -24,7 +23,6 @@ import kotlin.time.Clock
 
 class CompleteAiSummaryService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val aiJobRepository: AiJobRepository,
     private val dailyUsageRepository: DailyUsageRepository,
     private val folderRepository: FolderRepository,
@@ -105,10 +103,6 @@ class CompleteAiSummaryService(
                             previewPublicBaseUrl = urlResolver.publicBaseUrl,
                             previewEnvironment = urlResolver.environment,
                         ).copyAiStatus(status = LinkStatus.A, workModelId = completion.responseModelId)
-                val relocated = summarizedLink.isRelocatedFrom(link)
-                val linkIds = listOf(snapshot.linkId)
-                val previousReaderIds = if (relocated) linkVersionRepository.findLinkReaderIds(linkIds) else emptySet()
-
                 linkRepository.updateAiResult(
                     linkId = link.id!!,
                     folderId = summarizedLink.folderId,
@@ -130,10 +124,6 @@ class CompleteAiSummaryService(
                             ),
                         )
                     }
-                if (relocated || todos.isNotEmpty()) {
-                    linkVersionRepository.increase(previousReaderIds + linkVersionRepository.findLinkReaderIds(linkIds))
-                }
-
                 AppliedAiSummary(
                     createdTodos = todos,
                     folderKeptAfterMove = link.hasFolderChangedSince(snapshot.folderId),

@@ -14,49 +14,6 @@ import io.kotest.matchers.shouldNotBe
 
 class LinkTest :
     BehaviorSpec({
-        Given("폴더에 저장된 링크") {
-            val ownerId = RandomFixture.randomId()
-            val folderId = RandomFixture.randomId()
-            val url = RandomFixture.randomUrl()
-            val link = LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId, url = url)
-
-            When("주소만 바뀐 링크와 비교하면") {
-                val updated = LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId)
-                Then("이동으로 판단한다") {
-                    updated.isRelocatedFrom(link) shouldBe true
-                }
-            }
-
-            When("다른 폴더의 링크와 비교하면") {
-                val updated = LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = RandomFixture.randomId(), url = url)
-                Then("이동으로 판단한다") {
-                    updated.isRelocatedFrom(link) shouldBe true
-                }
-            }
-
-            When("미분류로 옮긴 링크와 비교하면") {
-                val updated = LinkFixture.createRandomLinkOf(ownerId = ownerId, url = url)
-                Then("이동으로 판단한다") {
-                    updated.isRelocatedFrom(link) shouldBe true
-                }
-            }
-
-            When("제목·메모·태그만 다른 링크와 비교하면") {
-                val updated =
-                    LinkFixture.createRandomLinkOf(
-                        ownerId = ownerId,
-                        folderId = folderId,
-                        url = url,
-                        title = RandomFixture.randomSentenceWithMax(100),
-                        memo = RandomFixture.randomSentenceWithMax(100),
-                        tags = listOf(RandomFixture.randomSentenceWithMax(10)),
-                    )
-                Then("이동으로 판단하지 않는다") {
-                    updated.isRelocatedFrom(link) shouldBe false
-                }
-            }
-        }
-
         Given("폴더의 현재 공개 상태와 링크의 공개 상태") {
             val link =
                 LinkFixture.createRandomLinkOf(

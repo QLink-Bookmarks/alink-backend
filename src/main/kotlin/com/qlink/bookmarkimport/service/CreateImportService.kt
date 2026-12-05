@@ -18,7 +18,6 @@ import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.LinkContent
 import com.qlink.linkcontent.repository.LinkContentRepository
@@ -30,7 +29,6 @@ import kotlin.uuid.Uuid
 
 class CreateImportService(
     private val tx: TransactionRunner,
-    private val linkVersionRepository: LinkVersionRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
     private val linkRepository: LinkRepository,
@@ -128,8 +126,6 @@ class CreateImportService(
             ImportPlanDomainService.importLinks(importId = importId, savedLinks = savedLinks, savedImportFolders = savedImportFolders),
         )
         bookmarkImportRepository.insertFailures(plan.failures.map { ImportFailure.create(importId = importId, failure = it) })
-
-        linkVersionRepository.increase(linkVersionRepository.findLinkReaderIds(savedLinks.mapNotNull { it.id }))
 
         return summaryOf(bookmarkImport)
     }

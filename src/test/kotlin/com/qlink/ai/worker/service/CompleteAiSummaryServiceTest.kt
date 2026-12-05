@@ -1,9 +1,7 @@
 package com.qlink.ai.worker.service
 
 import com.qlink.ai.domain.AiJobStatus
-import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.DailyUsage
-import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiSummaryCompletion
 import com.qlink.ai.dto.AiSummaryTodo
 import com.qlink.ai.repository.AiJobRepository
@@ -24,7 +22,6 @@ import com.qlink.image.service.PreviewImageUrlResolver
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.repository.LinkVersionRepository
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.notification.domain.Notification
@@ -567,7 +564,6 @@ class CompleteAiSummaryServiceTest :
             fun serviceWith(notificationRepository: NotificationRepository): CompleteAiSummaryService =
                 CompleteAiSummaryService(
                     tx = koinGet(),
-                    linkVersionRepository = koinGet(),
                     aiJobRepository = jobRepository,
                     dailyUsageRepository = usageRepository,
                     folderRepository = folderRepository,
@@ -717,75 +713,6 @@ class CompleteAiSummaryServiceTest :
                     inputTodos() shouldHaveSize 2
                     pendingOf(reminderTodo).single().message shouldBe
                         Notification.todo(todo = reminderTodo, linkTitle = link.title, linkUrl = link.url)!!.message
-                }
-            }
-        }
-
-        Given("AI 정리를 기다리는 링크") {
-            val versions = koinGet<LinkVersionRepository>()
-            val providers = koinGet<AiProviderRepository>()
-            val models = koinGet<AvailableModelRepository>()
-            val userProviders = koinGet<UserProviderRepository>()
-
-            var ownerId = 0L
-            lateinit var provider: UserProvider
-            lateinit var model: AvailableModel
-            lateinit var link: Link
-
-            beforeTest {
-                if (it.type != TestType.Test) return@beforeTest
-                ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                val context =
-                    insertAiContext(
-                        userId = ownerId,
-                        aiProviderRepository = providers,
-                        availableModelRepository = models,
-                        userProviderRepository = userProviders,
-                    )
-                provider = context.first
-                model = context.second
-                link =
-                    linkRepository.insert(
-                        LinkFixture.createRandomLinkOf(
-                            ownerId = ownerId,
-                            status = LinkStatus.G,
-                            workModelId = model.id,
-                            thumbnailUrl = null,
-                        ),
-                    )
-            }
-
-            suspend fun completionFor(candidateFolderId: Long?) =
-                AiFixture.createAiSummaryCompletionOf(
-                    job =
-                        jobRepository.insert(
-                            AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!),
-                        ),
-                    link = link,
-                    candidateFolderId = candidateFolderId,
-                )
-
-            When("AI 결과가 링크를 다른 폴더로 옮기면") {
-                Then("소유자의 버전이 오른다") {
-                    val target = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
-                    val completion = completionFor(target.id)
-                    service.complete(completion.copy(response = completion.response.copy(todos = emptyList())))
-                    versions.findVersion(ownerId) shouldBe 1L
-                }
-            }
-
-            When("AI 결과가 액션을 만들면") {
-                Then("소유자의 버전이 오른다") {
-                    service.complete(completionFor(candidateFolderId = null))
-                    versions.findVersion(ownerId) shouldBe 1L
-                }
-            }
-
-            When("AI 결과가 폴더를 바꾸지 않고 액션도 만들지 않으면") {
-                Then("소유자의 버전이 유지된다") {
-                    val completion = completionFor(candidateFolderId = null)
-                    service.complete(completion.copy(response = completion.response.copy(todos = emptyList())))
-                    versions.findVersion(ownerId) shouldBe 0L
                 }
             }
         }
