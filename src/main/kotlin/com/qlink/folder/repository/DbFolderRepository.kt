@@ -1,11 +1,11 @@
 package com.qlink.folder.repository
 
-import com.qlink.common.search.SortCollated
+import com.qlink.common.database.SortCollated
+import com.qlink.common.database.bigmSimilarity
+import com.qlink.common.database.doubleLiteral
+import com.qlink.common.database.longLiteral
+import com.qlink.common.database.lowerText
 import com.qlink.common.search.SortDirection
-import com.qlink.common.search.bigmSimilarity
-import com.qlink.common.search.doubleLiteral
-import com.qlink.common.search.longLiteral
-import com.qlink.common.search.lowerText
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.domain.FolderOrderKey
 import com.qlink.folder.domain.FolderSort

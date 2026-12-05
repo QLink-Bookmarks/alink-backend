@@ -6,7 +6,7 @@ import com.qlink.ai.repository.table.AiJobs
 import com.qlink.ai.repository.table.fromDomain
 import com.qlink.ai.repository.table.refreshAiJobUpdatedAt
 import com.qlink.ai.repository.table.toAiJobDomain
-import com.qlink.common.search.DbNowMinus
+import com.qlink.common.database.DbNowMinus
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
