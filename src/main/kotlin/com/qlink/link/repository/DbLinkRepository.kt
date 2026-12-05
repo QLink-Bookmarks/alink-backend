@@ -8,13 +8,17 @@ import com.qlink.common.search.bigmSimilarity
 import com.qlink.common.search.boolOf
 import com.qlink.common.search.boolOr
 import com.qlink.common.search.boolToInt
+import com.qlink.common.search.coalesceLong
 import com.qlink.common.search.coalesceText
+import com.qlink.common.search.countAll
 import com.qlink.common.search.doubleLiteral
+import com.qlink.common.search.epochMicros
 import com.qlink.common.search.greatestInt
 import com.qlink.common.search.intLiteral
 import com.qlink.common.search.likeQuery
 import com.qlink.common.search.longLiteral
 import com.qlink.common.search.lowerText
+import com.qlink.common.search.sumOrZero
 import com.qlink.common.search.textLiteral
 import com.qlink.common.search.textPosition
 import com.qlink.folder.repository.table.Folders
@@ -45,8 +49,6 @@ import com.qlink.linkcontent.repository.table.LinkContents
 import com.qlink.todo.repository.table.Todos
 import org.jetbrains.exposed.v1.core.Case
 import org.jetbrains.exposed.v1.core.ColumnSet
-import org.jetbrains.exposed.v1.core.CustomFunction
-import org.jetbrains.exposed.v1.core.DecimalColumnType
 import org.jetbrains.exposed.v1.core.DoubleColumnType
 import org.jetbrains.exposed.v1.core.EqOp
 import org.jetbrains.exposed.v1.core.Expression
@@ -55,9 +57,7 @@ import org.jetbrains.exposed.v1.core.GreaterOp
 import org.jetbrains.exposed.v1.core.Join
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LessOp
-import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.Op
-import org.jetbrains.exposed.v1.core.QueryBuilder
 import org.jetbrains.exposed.v1.core.QueryParameter
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -87,72 +87,86 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.unionAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
-import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
-import org.jetbrains.exposed.v1.core.longLiteral as sqlLongLiteral
 
 class DbLinkRepository : LinkRepository {
-    private val changeRowCount =
-        object : ExpressionWithColumnType<Long>() {
-            override val columnType = LongColumnType()
+    private val ownLinksPart = intLiteral(1)
+    private val ownLinkIdSum = Links.id.sumOrZero()
+    private val ownLinkUpdatedAtSum = (Links.updatedAt.epochMicros() + Folders.updatedAt.epochMicros().coalesceLong()).sumOrZero()
 
-            override fun toQueryBuilder(queryBuilder: QueryBuilder) {
-                queryBuilder.append("COUNT(*)")
+    override suspend fun findChangeAggregates(userId: Long): List<LinkChangeAggregateQuery> =
+        ownLinksAggregate(userId)
+            .unionAll(otherSharedLinksAggregate(userId))
+            .unionAll(ownFoldersAggregate(userId))
+            .unionAll(otherSharedFoldersAggregate(userId))
+            .unionAll(ownMembershipsAggregate(userId))
+            .unionAll(ownLinkTodosAggregate(userId))
+            .unionAll(otherSharedLinkTodosAggregate(userId))
+            .map {
+                it.toLinkChangeAggregateQuery(
+                    part = ownLinksPart,
+                    rowCount = countAll(),
+                    idSum = ownLinkIdSum,
+                    updatedAtSum = ownLinkUpdatedAtSum,
+                )
             }
-        }
 
-    override suspend fun findChangeAggregates(userId: Long): List<LinkChangeAggregateQuery> {
-        val ownLinks = Links.ownerId eq userId
-        val ownMemberships = FolderMembers.userId eq userId
-        val sharedMemberships = ownMemberships and Folders.sharedAt.isNotNull()
-        val otherSharedLinks = sharedMemberships and (Links.ownerId neq userId)
-        val memberFolders = FolderMembers.innerJoin(Folders)
-        val memberLinks =
-            memberFolders.join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
-
-        val part = intLiteral(1)
-        val folderUpdatedAt = CustomFunction("COALESCE", LongColumnType(), epochMicros(Folders.updatedAt), sqlLongLiteral(0))
-        val idSum = changeSum(Links.id)
-        val updatedAtSum = changeSum(epochMicros(Links.updatedAt) + folderUpdatedAt)
-        return Links
+    private fun ownLinksAggregate(userId: Long): Query =
+        Links
             .join(otherTable = Folders, joinType = JoinType.LEFT, additionalConstraint = { Links.folderId eq Folders.id })
-            .select(part, changeRowCount, idSum, updatedAtSum)
-            .where { ownLinks }
-            .unionAll(memberLinks.changeAggregate(2, Links.id, Links.updatedAt, otherSharedLinks))
-            .unionAll(Folders.changeAggregate(3, Folders.id, Folders.updatedAt, Folders.ownerId eq userId))
-            .unionAll(
-                memberFolders.changeAggregate(4, Folders.id, Folders.updatedAt, sharedMemberships and (Folders.ownerId neq userId)),
-            ).unionAll(FolderMembers.changeAggregate(5, FolderMembers.folderId, FolderMembers.updatedAt, ownMemberships))
-            .unionAll(Links.innerJoin(Todos).changeAggregate(6, Todos.id, Todos.updatedAt, ownLinks))
-            .unionAll(memberLinks.innerJoin(Todos).changeAggregate(7, Todos.id, Todos.updatedAt, otherSharedLinks))
-            .map { it.toLinkChangeAggregateQuery(part = part, rowCount = changeRowCount, idSum = idSum, updatedAtSum = updatedAtSum) }
-    }
+            .select(ownLinksPart, countAll(), ownLinkIdSum, ownLinkUpdatedAtSum)
+            .where { Links.ownerId eq userId }
 
-    private fun ColumnSet.changeAggregate(
-        part: Int,
-        id: Expression<Long>,
-        updatedAt: Expression<java.time.Instant>,
-        predicate: Op<Boolean>,
-    ): Query =
-        select(intLiteral(part), changeRowCount, changeSum(id), changeSum(epochMicros(updatedAt)))
-            .where { predicate }
-
-    private fun changeSum(expression: Expression<Long>): Expression<BigDecimal> {
-        val columnType = DecimalColumnType(38, 0)
-        val sum = CustomFunction("SUM", columnType, expression)
-        return CustomFunction("COALESCE", columnType, sum, sqlLongLiteral(0))
-    }
-
-    private fun epochMicros(timestamp: Expression<java.time.Instant>): ExpressionWithColumnType<Long> =
-        object : ExpressionWithColumnType<Long>() {
-            override val columnType = LongColumnType()
-
-            override fun toQueryBuilder(queryBuilder: QueryBuilder) {
-                queryBuilder.append("(EXTRACT(EPOCH FROM ").append(timestamp).append(") * 1000000)::bigint")
+    private fun otherSharedLinksAggregate(userId: Long): Query =
+        FolderMembers
+            .innerJoin(Folders)
+            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
+            .select(intLiteral(2), countAll(), Links.id.sumOrZero(), Links.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Links.ownerId neq userId)
             }
-        }
+
+    private fun ownFoldersAggregate(userId: Long): Query =
+        Folders
+            .select(intLiteral(3), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
+            .where { Folders.ownerId eq userId }
+
+    private fun otherSharedFoldersAggregate(userId: Long): Query =
+        FolderMembers
+            .innerJoin(Folders)
+            .select(intLiteral(4), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Folders.ownerId neq userId)
+            }
+
+    private fun ownMembershipsAggregate(userId: Long): Query =
+        FolderMembers
+            .select(intLiteral(5), countAll(), FolderMembers.folderId.sumOrZero(), FolderMembers.updatedAt.epochMicros().sumOrZero())
+            .where { FolderMembers.userId eq userId }
+
+    private fun ownLinkTodosAggregate(userId: Long): Query =
+        Links
+            .innerJoin(Todos)
+            .select(intLiteral(6), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
+            .where { Links.ownerId eq userId }
+
+    private fun otherSharedLinkTodosAggregate(userId: Long): Query =
+        FolderMembers
+            .innerJoin(Folders)
+            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
+            .innerJoin(Todos)
+            .select(intLiteral(7), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Links.ownerId neq userId)
+            }
 
     override suspend fun findPublicDetailById(linkId: Long): PublicLinkDetailQuery? {
         val folderName = Folders.name.alias("folder_name")
