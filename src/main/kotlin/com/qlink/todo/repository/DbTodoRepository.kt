@@ -1,9 +1,9 @@
 package com.qlink.todo.repository
 
+import com.qlink.common.database.likeQuery
+import com.qlink.common.database.longLiteral
+import com.qlink.common.database.lowerText
 import com.qlink.common.search.SortDirection
-import com.qlink.common.search.likeQuery
-import com.qlink.common.search.longLiteral
-import com.qlink.common.search.lowerText
 import com.qlink.link.repository.table.Links
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.domain.TodoOrderKey

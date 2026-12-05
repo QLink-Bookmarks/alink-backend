@@ -1,4 +1,4 @@
-package com.qlink.common.search
+package com.qlink.common.database
 
 import org.jetbrains.exposed.v1.core.ExpressionWithColumnType
 import org.jetbrains.exposed.v1.core.IColumnType

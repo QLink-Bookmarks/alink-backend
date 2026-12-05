@@ -50,6 +50,7 @@ import com.qlink.link.service.CreateLinkPreviewService
 import com.qlink.link.service.CreateLinkService
 import com.qlink.link.service.DeleteLinkService
 import com.qlink.link.service.GetLinkDetailService
+import com.qlink.link.service.GetLinkVersionService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.PatchLinkService
 import com.qlink.link.service.SetLinkFavoriteService
@@ -440,6 +441,14 @@ fun serviceModule() =
                 tx = get(),
                 linkRepository = get(),
                 todoRepository = get(),
+            )
+        }
+
+        single {
+            GetLinkVersionService(
+                tx = get(),
+                linkRepository = get(),
+                userRepository = get(),
             )
         }
 

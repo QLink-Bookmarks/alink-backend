@@ -51,6 +51,11 @@ data class LinkContentResponse(
 )
 
 @Serializable
+data class GetLinkVersionResponse(
+    val version: String,
+)
+
+@Serializable
 data class GetLinksContentResponse(
     val id: Long,
     val folderId: Long?,

@@ -9,9 +9,31 @@ import com.qlink.link.domain.SourceType
 import com.qlink.link.repository.table.Links
 import com.qlink.linkcontent.repository.table.LinkContents
 import kotlinx.serialization.Serializable
+import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ResultRow
+import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
+
+data class LinkChangeAggregateQuery(
+    val part: Int,
+    val rowCount: Long,
+    val idSum: BigDecimal,
+    val updatedAtSum: BigDecimal,
+)
+
+fun ResultRow.toLinkChangeAggregateQuery(
+    part: Expression<Int>,
+    rowCount: Expression<Long>,
+    idSum: Expression<BigDecimal>,
+    updatedAtSum: Expression<BigDecimal>,
+): LinkChangeAggregateQuery =
+    LinkChangeAggregateQuery(
+        part = this[part],
+        rowCount = this[rowCount],
+        idSum = this[idSum],
+        updatedAtSum = this[updatedAtSum],
+    )
 
 data class PublicLinkDetailQuery(
     val id: Long,

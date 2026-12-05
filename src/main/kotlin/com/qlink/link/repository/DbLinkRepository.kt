@@ -1,22 +1,26 @@
 package com.qlink.link.repository
 
 import com.qlink.ai.repository.table.AvailableModels
-import com.qlink.common.search.SortCollated
+import com.qlink.common.database.SortCollated
+import com.qlink.common.database.arrayToString
+import com.qlink.common.database.bigmSimilarity
+import com.qlink.common.database.boolOf
+import com.qlink.common.database.boolOr
+import com.qlink.common.database.boolToInt
+import com.qlink.common.database.coalesceLong
+import com.qlink.common.database.coalesceText
+import com.qlink.common.database.countAll
+import com.qlink.common.database.doubleLiteral
+import com.qlink.common.database.epochMicros
+import com.qlink.common.database.greatestInt
+import com.qlink.common.database.intLiteral
+import com.qlink.common.database.likeQuery
+import com.qlink.common.database.longLiteral
+import com.qlink.common.database.lowerText
+import com.qlink.common.database.sumOrZero
+import com.qlink.common.database.textLiteral
+import com.qlink.common.database.textPosition
 import com.qlink.common.search.SortDirection
-import com.qlink.common.search.arrayToString
-import com.qlink.common.search.bigmSimilarity
-import com.qlink.common.search.boolOf
-import com.qlink.common.search.boolOr
-import com.qlink.common.search.boolToInt
-import com.qlink.common.search.coalesceText
-import com.qlink.common.search.doubleLiteral
-import com.qlink.common.search.greatestInt
-import com.qlink.common.search.intLiteral
-import com.qlink.common.search.likeQuery
-import com.qlink.common.search.longLiteral
-import com.qlink.common.search.lowerText
-import com.qlink.common.search.textLiteral
-import com.qlink.common.search.textPosition
 import com.qlink.folder.repository.table.Folders
 import com.qlink.foldermember.repository.table.FolderMembers
 import com.qlink.link.domain.Link
@@ -25,6 +29,7 @@ import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
+import com.qlink.link.dto.LinkChangeAggregateQuery
 import com.qlink.link.dto.LinkDetailQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
@@ -32,6 +37,7 @@ import com.qlink.link.dto.LinkSnippetQuery
 import com.qlink.link.dto.PublicLinkDetailQuery
 import com.qlink.link.dto.PublicLinkQuery
 import com.qlink.link.dto.SearchLinksQuery
+import com.qlink.link.dto.toLinkChangeAggregateQuery
 import com.qlink.link.dto.toPublicLinkQuery
 import com.qlink.link.repository.table.Links
 import com.qlink.link.repository.table.fromDomain
@@ -40,6 +46,7 @@ import com.qlink.link.repository.table.refreshUpdatedAt
 import com.qlink.link.repository.table.searchTextExpression
 import com.qlink.link.repository.table.toLinkDomain
 import com.qlink.linkcontent.repository.table.LinkContents
+import com.qlink.todo.repository.table.Todos
 import org.jetbrains.exposed.v1.core.Case
 import org.jetbrains.exposed.v1.core.ColumnSet
 import org.jetbrains.exposed.v1.core.DoubleColumnType
@@ -66,6 +73,7 @@ import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.minus
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.core.times
@@ -84,6 +92,82 @@ import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 
 class DbLinkRepository : LinkRepository {
+    private val ownLinksPart = intLiteral(1)
+    private val ownLinkIdSum = Links.id.sumOrZero()
+    private val ownLinkUpdatedAtSum = (Links.updatedAt.epochMicros() + Folders.updatedAt.epochMicros().coalesceLong()).sumOrZero()
+
+    override suspend fun findChangeAggregates(userId: Long): List<LinkChangeAggregateQuery> =
+        ownLinksAggregate(userId)
+            .unionAll(otherSharedLinksAggregate(userId))
+            .unionAll(ownFoldersAggregate(userId))
+            .unionAll(otherSharedFoldersAggregate(userId))
+            .unionAll(ownMembershipsAggregate(userId))
+            .unionAll(ownLinkTodosAggregate(userId))
+            .unionAll(otherSharedLinkTodosAggregate(userId))
+            .map {
+                it.toLinkChangeAggregateQuery(
+                    part = ownLinksPart,
+                    rowCount = countAll(),
+                    idSum = ownLinkIdSum,
+                    updatedAtSum = ownLinkUpdatedAtSum,
+                )
+            }
+
+    private fun ownLinksAggregate(userId: Long): Query =
+        Links
+            .join(otherTable = Folders, joinType = JoinType.LEFT, additionalConstraint = { Links.folderId eq Folders.id })
+            .select(ownLinksPart, countAll(), ownLinkIdSum, ownLinkUpdatedAtSum)
+            .where { Links.ownerId eq userId }
+
+    private fun otherSharedLinksAggregate(userId: Long): Query =
+        FolderMembers
+            .innerJoin(Folders)
+            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
+            .select(intLiteral(2), countAll(), Links.id.sumOrZero(), Links.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Links.ownerId neq userId)
+            }
+
+    private fun ownFoldersAggregate(userId: Long): Query =
+        Folders
+            .select(intLiteral(3), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
+            .where { Folders.ownerId eq userId }
+
+    private fun otherSharedFoldersAggregate(userId: Long): Query =
+        FolderMembers
+            .innerJoin(Folders)
+            .select(intLiteral(4), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Folders.ownerId neq userId)
+            }
+
+    private fun ownMembershipsAggregate(userId: Long): Query =
+        FolderMembers
+            .select(intLiteral(5), countAll(), FolderMembers.folderId.sumOrZero(), FolderMembers.updatedAt.epochMicros().sumOrZero())
+            .where { FolderMembers.userId eq userId }
+
+    private fun ownLinkTodosAggregate(userId: Long): Query =
+        Links
+            .innerJoin(Todos)
+            .select(intLiteral(6), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
+            .where { Links.ownerId eq userId }
+
+    private fun otherSharedLinkTodosAggregate(userId: Long): Query =
+        FolderMembers
+            .innerJoin(Folders)
+            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
+            .innerJoin(Todos)
+            .select(intLiteral(7), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
+            .where {
+                (FolderMembers.userId eq userId) and
+                    Folders.sharedAt.isNotNull() and
+                    (Links.ownerId neq userId)
+            }
+
     override suspend fun findPublicDetailById(linkId: Long): PublicLinkDetailQuery? {
         val folderName = Folders.name.alias("folder_name")
         val row =
