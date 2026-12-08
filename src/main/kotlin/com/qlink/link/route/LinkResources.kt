@@ -42,5 +42,10 @@ class LinkResources(
         class Copy(
             val parent: ById,
         )
+
+        @Resource("todos")
+        class Todos(
+            val parent: ById,
+        )
     }
 }

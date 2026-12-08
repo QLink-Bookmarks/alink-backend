@@ -69,8 +69,10 @@ import com.qlink.post.service.UpdatePostService
 import com.qlink.todo.service.CompleteTodoService
 import com.qlink.todo.service.CreateTodoService
 import com.qlink.todo.service.DeleteTodoService
+import com.qlink.todo.service.GetLinkTodosService
 import com.qlink.todo.service.GetTodoCountsService
 import com.qlink.todo.service.GetTodosService
+import com.qlink.todo.service.PatchTodoService
 import com.qlink.todo.service.UpdateTodoService
 import com.qlink.user.service.DeleteAccountService
 import com.qlink.user.service.GetMyProfileService
@@ -650,6 +652,26 @@ fun serviceModule() =
                 linkRepository = get(),
                 userRepository = get(),
                 scheduleTodoNotificationService = get(),
+            )
+        }
+
+        single {
+            PatchTodoService(
+                tx = get(),
+                todoRepository = get(),
+                userRepository = get(),
+                scheduleTodoNotificationService = get(),
+            )
+        }
+
+        single {
+            GetLinkTodosService(
+                tx = get(),
+                todoRepository = get(),
+                linkRepository = get(),
+                folderRepository = get(),
+                folderMemberRepository = get(),
+                userRepository = get(),
             )
         }
 

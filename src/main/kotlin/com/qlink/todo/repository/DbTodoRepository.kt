@@ -121,6 +121,7 @@ class DbTodoRepository : TodoRepository {
                 Todos.repeatUntil,
                 Todos.repeatDays,
                 Todos.repeatTime,
+                Todos.repeatTimezone,
             ).where { Todos.linkId eq linkId }
             .orderBy(Todos.id to SortOrder.ASC)
             .map { it.toLinkDetailTodoQuery() }

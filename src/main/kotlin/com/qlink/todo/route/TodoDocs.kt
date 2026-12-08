@@ -13,6 +13,8 @@ import com.qlink.todo.dto.CreateTodoRequest
 import com.qlink.todo.dto.CreateTodoResponse
 import com.qlink.todo.dto.GetTodoCountsResponse
 import com.qlink.todo.dto.GetTodosContentResponse
+import com.qlink.todo.dto.PatchTodoRequest
+import com.qlink.todo.dto.PatchTodoResponse
 import com.qlink.todo.dto.UpdateTodoRequest
 import com.qlink.todo.dto.UpdateTodoResponse
 import io.github.smiley4.ktoropenapi.config.RouteConfig
@@ -118,6 +120,7 @@ internal fun createTodoDocs(): RouteConfig.() -> Unit =
                         ErrorCode.TODO_REPEAT_DAYS_EMPTY,
                         ErrorCode.TODO_REPEAT_TIME_INVALID,
                         ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
+                        ErrorCode.TODO_REMINDER_AT_INVALID,
                     )
                 }
             }
@@ -143,6 +146,7 @@ internal fun createTodoDocs(): RouteConfig.() -> Unit =
 internal fun completeTodoDocs(): RouteConfig.() -> Unit =
     {
         summary = "액션 완료 상태 변경 API"
+        description = "완료 시각은 completedAt과 기존 completeAt에 같은 값으로 반환해요."
         request {
             pathParameter<Long>("id") { description = "액션 ID" }
             body<CompleteTodoRequest>()
@@ -151,6 +155,9 @@ internal fun completeTodoDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.OK) {
                 description = "액션 완료 상태 변경 성공"
                 body<ApiResponse<CompleteTodoResponse>>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
             }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) {
@@ -193,6 +200,7 @@ internal fun updateTodoDocs(): RouteConfig.() -> Unit =
                         ErrorCode.TODO_REPEAT_DAYS_EMPTY,
                         ErrorCode.TODO_REPEAT_TIME_INVALID,
                         ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
+                        ErrorCode.TODO_REMINDER_AT_INVALID,
                     )
                 }
             }
@@ -214,6 +222,52 @@ internal fun updateTodoDocs(): RouteConfig.() -> Unit =
                         ErrorCode.TODO_NOT_FOUND,
                         ErrorCode.TODO_LINK_NOT_FOUND,
                     )
+                }
+            }
+        }
+    }
+
+internal fun patchTodoDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "액션 부분 수정 API"
+        description =
+            "보내지 않거나 null로 보낸 필드는 기존 값을 유지해요. 알림이나 반복을 지우려면 전체 수정 API를 사용해요. " +
+            "반복이 설정된 액션의 알림 시각은 다음 반복 회차로 계산해요."
+        request {
+            pathParameter<Long>("id") { description = "액션 ID" }
+            body<PatchTodoRequest>()
+        }
+        response {
+            code(HttpStatusCode.OK) {
+                description = "액션 부분 수정 성공"
+                body<ApiResponse<PatchTodoResponse>>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                description = "액션 부분 수정 요청 유효성 검증 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
+                        ErrorCode.TODO_TITLE_BLANK,
+                        ErrorCode.TODO_TITLE_OVER_MAX,
+                        ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE,
+                        ErrorCode.TODO_REPEAT_DAYS_EMPTY,
+                        ErrorCode.TODO_REPEAT_TIME_INVALID,
+                        ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
+                        ErrorCode.TODO_REMINDER_AT_INVALID,
+                    )
+                }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) {
+                description = "액션 부분 수정 권한 검증 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.TODO_DIFFERENT_OWNER)
+                }
+            }
+            code(HttpStatusCode.NotFound) {
+                description = "액션 부분 수정에 필요한 리소스 조회 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.TODO_OWNER_NOT_FOUND, ErrorCode.TODO_NOT_FOUND)
                 }
             }
         }

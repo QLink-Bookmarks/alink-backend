@@ -178,7 +178,7 @@ below is written in section 2 with its reason.
 | O3 | `UpdateLinkResponse`, `UpdateTodoResponse` | echo the request | O3 |
 | O1 | `GET /api/ai/providers`, `GET /api/ai/providers/models` | `data` is an array | `{ providers: [] }` in a separate Refactor Issue |
 | O3 | `UpdateFolderResponse`, `AcceptFolderInvitationResponse` | echo the path id; `sharedAt` is derived but not returned | O3 |
-| O6 | `CompleteTodoResponse` | `completeAt` | `completedAt` |
+| O6 | `CompleteTodoResponse` | `completeAt` and `completedAt` | `completedAt` |
 | L2 | `TodoResources` | `size` defaults to 50 | 15 |
 | L2 | `NotificationResources` | `size` defaults to 30 | 15 |
 | F4 | `ApiExceptionHandler`, `respondError` | 5xx bodies expose `cause` / `causeMessage` | removed |

@@ -65,6 +65,26 @@ class Todo(
 
     fun isDifferentLink(linkId: Long): Boolean = this.linkId != linkId
 
+    fun patch(
+        title: String? = null,
+        reminderAt: Instant? = null,
+        repeatUntil: Instant? = null,
+        repeatDays: List<RepeatDay>? = null,
+        repeatTime: String? = null,
+        repeatTimezone: String? = null,
+        now: Instant,
+    ): Todo =
+        update(
+            linkId = linkId,
+            title = title ?: this.title,
+            reminderAt = reminderAt ?: this.reminderAt,
+            repeatUntil = repeatUntil ?: this.repeatUntil,
+            repeatDays = repeatDays ?: this.repeatDays,
+            repeatTime = repeatTime ?: this.repeatTime?.toString(),
+            repeatTimezone = repeatTimezone ?: this.repeatTimezone?.id,
+            now = now,
+        )
+
     fun update(
         linkId: Long,
         title: String,
@@ -89,6 +109,7 @@ class Todo(
             createdAt = this.createdAt,
             updatedAt = this.updatedAt,
             now = now,
+            previousReminderAt = this.reminderAt,
         )
 
     fun setNextReminder(now: Instant): Todo {
@@ -210,10 +231,43 @@ class Todo(
             createdAt: Instant? = null,
             updatedAt: Instant? = null,
             now: Instant,
+        ): Todo =
+            create(
+                id = id,
+                linkId = linkId,
+                ownerId = ownerId,
+                title = title,
+                reminderAt = reminderAt,
+                repeatUntil = repeatUntil,
+                repeatDays = repeatDays,
+                repeatTime = repeatTime,
+                repeatTimezone = repeatTimezone,
+                completedAt = completedAt,
+                createdAt = createdAt,
+                updatedAt = updatedAt,
+                now = now,
+                previousReminderAt = null,
+            )
+
+        private fun create(
+            id: Long?,
+            linkId: Long,
+            ownerId: Long,
+            title: String,
+            reminderAt: Instant?,
+            repeatUntil: Instant?,
+            repeatDays: List<RepeatDay>?,
+            repeatTime: String?,
+            repeatTimezone: String?,
+            completedAt: Instant?,
+            createdAt: Instant?,
+            updatedAt: Instant?,
+            now: Instant,
+            previousReminderAt: Instant?,
         ): Todo {
             val parsedRepeatTime = parseRepeatTime(repeatTime)
             val hasCompleteRepeat = hasCompleteRepeat(repeatUntil, repeatDays, parsedRepeatTime)
-            if (!hasCompleteRepeat && reminderAt != null) {
+            if (!hasCompleteRepeat && reminderAt != null && reminderAt != previousReminderAt) {
                 (reminderAt > now).requireTrue(ErrorCode.TODO_REMINDER_AT_INVALID)
             }
             val parsedRepeatTimezone =

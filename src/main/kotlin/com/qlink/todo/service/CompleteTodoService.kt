@@ -68,5 +68,6 @@ class CompleteTodoService(
     private fun Todo.toResponse(): CompleteTodoResponse =
         CompleteTodoResponse(
             completeAt = completedAt,
+            completedAt = completedAt,
         )
 }
