@@ -488,6 +488,92 @@ class LinkTest :
             }
         }
 
+        Given("수정할 링크") {
+            val link = LinkFixture.createRandomLinkOf(ownerId = RandomFixture.randomId())
+            val previewBaseUrl = RandomFixture.randomPreviewBaseUrl()
+            val previewEnvironment = RandomFixture.randomPreviewEnvironment()
+
+            fun updateTitle(title: String): Link =
+                link.update(
+                    folderId = link.folderId,
+                    url = link.url,
+                    title = title,
+                    summary = link.summary,
+                    memo = link.memo,
+                    tags = link.tags,
+                    thumbnailUrl = link.thumbnailUrl,
+                    sourceType = link.sourceType,
+                    previewPublicBaseUrl = previewBaseUrl,
+                    previewEnvironment = previewEnvironment,
+                )
+
+            When("다른 제목으로 수정하면") {
+                val title = " ${RandomFixture.randomUuid()} "
+                val updated = updateTitle(title)
+
+                Then("새 제목을 그대로 담고 다른 입력값을 유지한다") {
+                    updated.title shouldBe title
+                    updated.folderId shouldBe link.folderId
+                    updated.url shouldBe link.url
+                    updated.summary shouldBe link.summary
+                    updated.memo shouldBe link.memo
+                    updated.tags shouldBe link.tags
+                    updated.thumbnailUrl shouldBe link.thumbnailUrl
+                    updated.sourceType shouldBe link.sourceType
+                }
+            }
+
+            When("제목이 빈 문자열이면") {
+                val update = { updateTitle("") }
+
+                Then("빈 제목 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_TITLE_BLANK.message) { update() }
+                }
+            }
+
+            When("제목이 공백 문자만 있으면") {
+                val update = { updateTitle(" \t\n") }
+
+                Then("빈 제목 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_TITLE_BLANK.message) { update() }
+                }
+            }
+
+            When("제목이 최대 길이인 300자이면") {
+                val title = RandomFixture.randomFixedSentence(300)
+                val updated = updateTitle(title)
+
+                Then("제목을 그대로 담는다") {
+                    updated.title shouldBe title
+                }
+            }
+
+            When("제목이 최대 길이를 1자 넘으면") {
+                val title = RandomFixture.randomFixedSentence(301)
+                val update = { updateTitle(title) }
+
+                Then("제목 길이 초과 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_TITLE_OVER_MAX.message) { update() }
+                }
+            }
+
+            When("제목만 달라지면") {
+                val updated = updateTitle(RandomFixture.randomUuid())
+
+                Then("부분 수정 필드가 다르다고 판단한다") {
+                    updated.hasSamePatchFieldsAs(link) shouldBe false
+                }
+            }
+
+            When("같은 제목을 다시 적용하면") {
+                val updated = updateTitle(link.title)
+
+                Then("부분 수정 필드가 같다고 판단한다") {
+                    updated.hasSamePatchFieldsAs(link) shouldBe true
+                }
+            }
+        }
+
         Given("가져온 링크를 만들 때") {
             val ownerId = RandomFixture.randomId()
             val folderId = RandomFixture.randomId()

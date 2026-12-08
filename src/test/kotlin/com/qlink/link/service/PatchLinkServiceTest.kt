@@ -8,6 +8,7 @@ import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
+import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.repository.LinkRepository
 import com.qlink.link.service.GetLinksService
 import com.qlink.notification.domain.NotificationContext
@@ -34,6 +35,7 @@ import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.CoroutineScope
@@ -591,6 +593,231 @@ class PatchLinkServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_DIFFERENT_OWNER.message) {
                         patch()
                     }
+                }
+            }
+        }
+
+        Given("폴더·메모·태그·액션이 있는 로그인 사용자의 링크") {
+            lateinit var link: Link
+
+            beforeTest {
+                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val folder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
+                link =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = ownerId,
+                            folderId = folder.id,
+                            title = RandomFixture.randomUuid(),
+                            memo = RandomFixture.randomSentenceWithMax(1000),
+                            faviconUrl = RandomFixture.randomPreviewUrl(kind = "favicon"),
+                            createdAt = RandomFixture.randomPastInstant(),
+                        ),
+                    )
+                todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
+            }
+
+            When("제목만 보내면") {
+                val title = " '${RandomFixture.randomUuid()}' "
+                val request = PatchLinkRequest(title = title)
+
+                Then("제목을 그대로 저장해 응답에 싣고 다른 필드를 유지한다") {
+                    val linkId = link.id!!
+                    val todos = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+                    val response = patchLinkService.patchLink(link.ownerId, linkId, request)
+                    val stored = linkRepository.findById(linkId)!!
+
+                    stored.title shouldBe title
+                    response.title shouldBe stored.title
+                    stored.folderId shouldBe link.folderId
+                    stored.memo shouldBe link.memo
+                    stored.tags shouldBe link.tags
+                    stored.url shouldBe link.url
+                    stored.summary shouldBe link.summary
+                    stored.thumbnailUrl shouldBe link.thumbnailUrl
+                    stored.faviconUrl shouldBe link.faviconUrl
+                    todoRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe todos
+                }
+            }
+
+            When("제목을 생략하고 메모만 보내면") {
+                val memo = RandomFixture.randomUuid()
+                val request = LinkFixture.createPatchLinkRequest(memo = memo)
+
+                Then("메모를 저장하고 응답에 기존 제목을 싣는다") {
+                    val response = patchLinkService.patchLink(link.ownerId, link.id!!, request)
+                    val stored = linkRepository.findById(link.id!!)!!
+
+                    stored.memo shouldBe memo
+                    stored.title shouldBe link.title
+                    response.title shouldBe link.title
+                }
+            }
+
+            When("제목·메모·태그·폴더를 함께 보내면") {
+                lateinit var target: Folder
+                val title = RandomFixture.randomUuid()
+                val memo = RandomFixture.randomSentenceWithMax(1000)
+                val tags = listOf(RandomFixture.randomUuid())
+
+                beforeTest {
+                    target = folderRepository.insert(FolderFixture.createValidUnsharedFolder(link.ownerId))
+                }
+
+                Then("네 값을 모두 저장한다") {
+                    val request = PatchLinkRequest(folderId = target.id, title = title, memo = memo, tags = tags)
+                    patchLinkService.patchLink(link.ownerId, link.id!!, request)
+                    val stored = linkRepository.findById(link.id!!)!!
+
+                    stored.folderId shouldBe target.id
+                    stored.title shouldBe title
+                    stored.memo shouldBe memo
+                    stored.tags shouldBe tags
+                }
+            }
+
+            When("제목을 바꾸면") {
+                val title = RandomFixture.randomUuid()
+                val request = PatchLinkRequest(title = title)
+
+                Then("검색 값에는 새 제목과 기존 URL·메모·태그·요약이 들어 있다") {
+                    patchLinkService.patchLink(link.ownerId, link.id!!, request)
+
+                    searchTextOf(link.id!!) shouldBe
+                        listOf(title, link.url, link.tags.joinToString(" "), link.summary.orEmpty(), link.memo.orEmpty()).joinToString(" ")
+                }
+            }
+
+            When("다른 제목을 보내면") {
+                val request = PatchLinkRequest(title = RandomFixture.randomUuid())
+
+                Then("링크의 수정 시각이 늦어진다") {
+                    patchLinkService.patchLink(link.ownerId, link.id!!, request)
+
+                    linkRepository.findById(link.id!!)!!.updatedAt!! shouldBeGreaterThan link.updatedAt!!
+                }
+            }
+
+            When("지금과 같은 제목만 보내면") {
+                Then("링크의 수정 시각을 유지한다") {
+                    val request = PatchLinkRequest(title = link.title)
+                    patchLinkService.patchLink(link.ownerId, link.id!!, request)
+
+                    linkRepository.findById(link.id!!)!!.updatedAt shouldBe link.updatedAt
+                }
+            }
+
+            When("같은 새 제목을 두 번 보내면") {
+                val title = RandomFixture.randomUuid()
+                val request = PatchLinkRequest(title = title)
+
+                Then("첫 요청에서 제목을 저장하고 두 번째 요청에서도 수정 시각을 유지한다") {
+                    val linkId = link.id!!
+                    patchLinkService.patchLink(link.ownerId, linkId, request)
+                    val first = linkRepository.findById(linkId)!!
+                    patchLinkService.patchLink(link.ownerId, linkId, request)
+                    val second = linkRepository.findById(linkId)!!
+
+                    first.title shouldBe title
+                    second.title shouldBe title
+                    second.updatedAt shouldBe first.updatedAt
+                }
+            }
+
+            When("공백 제목과 메모·액션을 함께 보내면") {
+                val request =
+                    PatchLinkRequest(
+                        title = " \t",
+                        memo = RandomFixture.randomUuid(),
+                        todos = listOf(LinkFixture.createPatchLinkTodoRequest()),
+                    )
+                val patch = suspend { patchLinkService.patchLink(link.ownerId, link.id!!, request) }
+
+                Then("요청이 거절되고 제목·메모·액션을 유지한다") {
+                    val linkId = link.id!!
+                    val todos = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_TITLE_BLANK.message) { patch() }
+
+                    val stored = linkRepository.findById(linkId)!!
+                    stored.title shouldBe link.title
+                    stored.memo shouldBe link.memo
+                    todoRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe todos
+                }
+            }
+        }
+
+        Given("존재하지 않는 링크") {
+            lateinit var owner: User
+
+            beforeTest {
+                owner = userRepository.insert(UserFixture.createRandomValidUser())
+            }
+
+            When("제목을 보내면") {
+                val linkId = RandomFixture.randomId()
+                val request = PatchLinkRequest(title = RandomFixture.randomUuid())
+                val patch = suspend { patchLinkService.patchLink(owner.id!!, linkId, request) }
+
+                Then("링크를 찾을 수 없다는 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) { patch() }
+                }
+            }
+        }
+
+        Given("다른 트랜잭션이 링크를 잠그고 AI 결과(요약·태그)를 쓰는 중인 커밋된 링크") {
+            lateinit var link: Link
+
+            beforeTest {
+                link =
+                    CoroutineScope(Dispatchers.IO)
+                        .async {
+                            tx.required {
+                                val owner = userRepository.insert(UserFixture.createRandomValidUser())
+                                linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
+                            }
+                        }.await()
+            }
+
+            afterTest {
+                CoroutineScope(Dispatchers.IO)
+                    .async { tx.required { userRepository.deleteById(link.ownerId) } }
+                    .await()
+            }
+
+            When("제목만 보내면") {
+                val title = RandomFixture.randomUuid()
+                val aiSummary = RandomFixture.randomSentenceWithMax(1000)
+                val aiTags = listOf(RandomFixture.randomUuid())
+                val request = PatchLinkRequest(title = title)
+
+                Then("잠금을 기다린 뒤 AI의 요약과 태그를 유지하고 요청 제목을 저장한다") {
+                    val stored =
+                        CoroutineScope(Dispatchers.IO)
+                            .async {
+                                val linkId = link.id!!
+                                runWhileLinkLocked(
+                                    tx = tx,
+                                    holdLock = {
+                                        linkRepository.findByIdForUpdate(linkId)
+                                        linkRepository.updateAiResult(
+                                            linkId = linkId,
+                                            folderId = link.folderId,
+                                            title = link.title,
+                                            summary = aiSummary,
+                                            tags = aiTags,
+                                            status = LinkStatus.A,
+                                            workModelId = null,
+                                        )
+                                    },
+                                    action = { patchLinkService.patchLink(link.ownerId, linkId, request) },
+                                )
+                                tx.readOnly { linkRepository.findById(linkId)!! }
+                            }.await()
+
+                    stored.title shouldBe title
+                    stored.summary shouldBe aiSummary
+                    stored.tags shouldBe aiTags
                 }
             }
         }
