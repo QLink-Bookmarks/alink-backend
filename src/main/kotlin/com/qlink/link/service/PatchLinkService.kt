@@ -58,7 +58,7 @@ class PatchLinkService(
                     link.update(
                         folderId = target?.id,
                         url = link.url,
-                        title = link.title,
+                        title = request.resolveTitle(link),
                         summary = link.summary,
                         memo = targetMemo,
                         tags = targetTags,
@@ -76,6 +76,7 @@ class PatchLinkService(
                         linkRepository.updatePatchFields(
                             linkId = linkId,
                             folderId = updatedLink.folderId,
+                            title = updatedLink.title,
                             memo = updatedLink.memo,
                             tags = updatedLink.tags,
                             turnsPublicAt = updatedLink.turnsPublicAt,
@@ -94,6 +95,7 @@ class PatchLinkService(
                     response =
                         PatchLinkResponse(
                             folderId = savedLink.folderId,
+                            title = savedLink.title,
                             memo = savedLink.memo,
                             tags = savedLink.tags,
                             todos = todoRepository.findAllByLinkIdForLinkDetail(linkId),
@@ -111,6 +113,8 @@ class PatchLinkService(
 
         return result.response
     }
+
+    private fun PatchLinkRequest.resolveTitle(link: Link): String = title ?: link.title
 
     private fun PatchLinkRequest.resolveMemo(link: Link): String? =
         when (memo) {
@@ -192,12 +196,6 @@ class PatchLinkService(
             todoIdsToDelete = todoIdsToDelete,
         )
     }
-
-    private fun Link.hasSamePatchFieldsAs(other: Link): Boolean =
-        folderId == other.folderId &&
-            memo == other.memo &&
-            tags == other.tags &&
-            turnsPublicAt == other.turnsPublicAt
 
     private data class TodoChangeSet(
         val todosToUpdate: List<Todo>,

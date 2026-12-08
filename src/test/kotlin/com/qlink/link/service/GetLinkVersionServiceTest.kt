@@ -263,6 +263,7 @@ class GetLinkVersionServiceTest :
                         links.updatePatchFields(
                             linkId = link.id!!,
                             folderId = target.id,
+                            title = link.title,
                             memo = link.memo,
                             tags = link.tags,
                             turnsPublicAt = null,
@@ -551,6 +552,7 @@ class GetLinkVersionServiceTest :
                         links.updatePatchFields(
                             linkId = link.id!!,
                             folderId = null,
+                            title = link.title,
                             memo = link.memo,
                             tags = link.tags,
                             turnsPublicAt = null,

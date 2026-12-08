@@ -137,6 +137,13 @@ class Link(
         )
     }
 
+    fun hasSamePatchFieldsAs(other: Link): Boolean =
+        folderId == other.folderId &&
+            title == other.title &&
+            memo == other.memo &&
+            tags == other.tags &&
+            turnsPublicAt == other.turnsPublicAt
+
     fun addToFolder(
         newOwnerId: Long,
         folderId: Long?,

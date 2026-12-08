@@ -20,6 +20,7 @@ data class PatchLinkTodoRequest(
 @Serializable
 data class PatchLinkRequest(
     val folderId: Long? = null,
+    val title: String? = null,
     val memo: String? = null,
     val tags: List<String>? = null,
     val todos: List<PatchLinkTodoRequest>? = null,
