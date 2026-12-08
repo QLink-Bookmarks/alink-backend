@@ -216,6 +216,23 @@ class ServerTest :
                         client.get("/api/links/$privateLink") { bearerAuth(token(viewer)) }.status shouldBe HttpStatusCode.OK
                     }
 
+                    for (filter in listOf(
+                        "isOwner",
+                        "isOwner=",
+                        "isOwner=TRUE",
+                        "isOwner=1",
+                        "isOwner=true&isOwner=true",
+                        "isOwner=true&isOwner=false",
+                    )) {
+                        val rejected = client.get("/api/folders?$filter") { bearerAuth(token(member)) }
+                        rejected.status shouldBe HttpStatusCode.BadRequest
+                        apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                    }
+                    for (filter in listOf(true, false)) {
+                        val filtered = client.get("/api/folders?isOwner=$filter") { bearerAuth(token(member)) }
+                        filtered.status shouldBe HttpStatusCode.OK
+                    }
+
                     val guestDetail = client.get(detailPath).readData()
                     client.get(detailPath) { bearerAuth(token(outsider)) }.readData() shouldBe guestDetail
                     guestDetail.keys shouldBe
