@@ -2,7 +2,6 @@ package com.qlink.folder.route
 
 import com.qlink.auth.domain.JwtPrincipal
 import com.qlink.common.error.ErrorCode
-import com.qlink.common.http.rejectValuelessBooleanQueryParameter
 import com.qlink.common.http.validateBooleanQueryParameter
 import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
@@ -85,7 +84,7 @@ fun Route.folderRoutes() {
                 )
 
             call.respondSuccess(HttpStatusCode.OK, response)
-        }.rejectValuelessBooleanQueryParameter("isOwner", ErrorCode.COMMON_INVALID_FILTER)
+        }
 
         post<FolderResources>(createFolderDocs()) {
             val principal = call.principal<JwtPrincipal>()!!

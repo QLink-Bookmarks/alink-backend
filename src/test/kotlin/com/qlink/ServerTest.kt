@@ -226,7 +226,8 @@ class ServerTest :
                     )) {
                         val rejected = client.get("/api/folders?$filter") { bearerAuth(token(member)) }
                         rejected.status shouldBe HttpStatusCode.BadRequest
-                        apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                        val expectedCode = if (filter == "isOwner") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
+                        apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
                     }
                     for (filter in listOf(true, false)) {
                         val filtered = client.get("/api/folders?isOwner=$filter") { bearerAuth(token(member)) }
@@ -301,7 +302,8 @@ class ServerTest :
                         val rejected = client.get("$linksPath&$filter")
                         rejected.status shouldBe HttpStatusCode.BadRequest
                         rejected.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
-                        apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                        val expectedCode = if (filter == "isPublic") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
+                        apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
                     }
                     val previousCursor = memberLinks.getValue("nextCursor").jsonPrimitive.content
                     val wrongCursor =
