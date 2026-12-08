@@ -5,7 +5,8 @@ import com.qlink.ai.service.UpdateLinkAiSummaryService
 import com.qlink.auth.domain.JwtPrincipal
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
-import com.qlink.common.error.readStrictBooleanQueryParameter
+import com.qlink.common.http.rejectValuelessBooleanQueryParameter
+import com.qlink.common.http.validateBooleanQueryParameter
 import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
 import com.qlink.link.dto.CopyLinkRequest
@@ -74,8 +75,8 @@ fun Route.linkRoutes() {
                 return@get
             }
             val isPublic =
-                readStrictBooleanQueryParameter(
-                    call = call,
+                call.validateBooleanQueryParameter(
+                    value = resource.isPublic,
                     name = "isPublic",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
@@ -109,7 +110,7 @@ fun Route.linkRoutes() {
                     )
                 call.respondSuccess(HttpStatusCode.OK, public)
             }
-        }
+        }.rejectValuelessBooleanQueryParameter("isPublic", ErrorCode.COMMON_INVALID_FILTER)
 
         get<LinkResources.ById>(getLinkDetailDocs()) { resource ->
             val viewerId = call.principal<JwtPrincipal>()?.userId
