@@ -574,6 +574,79 @@ class LinkTest :
             }
         }
 
+        Given("제목·메모·태그가 있는 링크") {
+            val link =
+                LinkFixture.createRandomLinkOf(
+                    ownerId = RandomFixture.randomId(),
+                    memo = RandomFixture.randomUuid(),
+                    tags = listOf(RandomFixture.randomUuid()),
+                )
+            val previewBaseUrl = RandomFixture.randomPreviewBaseUrl()
+            val previewEnvironment = RandomFixture.randomPreviewEnvironment()
+
+            fun patch(
+                title: String? = null,
+                memo: String? = null,
+                tags: List<String>? = null,
+            ): Link =
+                link.patch(
+                    folderId = link.folderId,
+                    title = title,
+                    memo = memo,
+                    tags = tags,
+                    targetIsPublic = false,
+                    previewPublicBaseUrl = previewBaseUrl,
+                    previewEnvironment = previewEnvironment,
+                )
+
+            When("제목·메모·태그가 모두 null이면") {
+                val patched = patch()
+
+                Then("제목·메모·태그를 유지한다") {
+                    patched.title shouldBe link.title
+                    patched.memo shouldBe link.memo
+                    patched.tags shouldBe link.tags
+                }
+            }
+
+            When("새 제목·메모·태그로 부분 수정하면") {
+                val title = " ${RandomFixture.randomUuid()} "
+                val memo = RandomFixture.randomUuid()
+                val tags = listOf(RandomFixture.randomUuid())
+                val patched = patch(title = title, memo = memo, tags = tags)
+
+                Then("제목·메모·태그를 새 값으로 바꾼다") {
+                    patched.title shouldBe title
+                    patched.memo shouldBe memo
+                    patched.tags shouldBe tags
+                }
+            }
+
+            When("메모를 빈 문자열로 부분 수정하면") {
+                val patched = patch(memo = "")
+
+                Then("메모를 지운다") {
+                    patched.memo shouldBe null
+                }
+            }
+
+            When("태그를 빈 목록으로 부분 수정하면") {
+                val patched = patch(tags = emptyList())
+
+                Then("태그를 모두 지운다") {
+                    patched.tags shouldBe emptyList()
+                }
+            }
+
+            When("제목을 빈 문자열로 부분 수정하면") {
+                val patchWithEmptyTitle = { patch(title = "") }
+
+                Then("빈 제목 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_TITLE_BLANK.message) { patchWithEmptyTitle() }
+                }
+            }
+        }
+
         Given("가져온 링크를 만들 때") {
             val ownerId = RandomFixture.randomId()
             val folderId = RandomFixture.randomId()
