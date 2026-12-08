@@ -150,9 +150,11 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크 상세 조회 API"
         description =
-            "로그인은 선택이에요. 소유자와 멤버의 응답에서 본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
+            "로그인은 선택이에요. 소유자와 멤버의 응답은 access가 MEMBER예요. " +
+            "본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
             "로그인한 사용자가 링크를 소유하면 isOwner가 true예요. " +
-            "외부 열람 응답은 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공하고 todos는 null이에요. " +
+            "외부 열람 응답은 access가 PUBLIC이고 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공해요. " +
+            "todos는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
         protected = false
         request {

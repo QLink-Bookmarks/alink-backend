@@ -68,6 +68,12 @@ internal fun getFoldersDocs(): RouteConfig.() -> Unit =
         summary = "폴더 목록 조회 API"
         request {
             queryParameter<String?>("query") { description = "검색어" }
+            queryParameter<Boolean?>("isOwner") {
+                description =
+                    "소유 필터 (true: 내 폴더만, false: 내가 멤버인 공유 폴더만, 미지정: 전체). " +
+                    "소문자 true 또는 false를 한 번만 보내요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
+            }
             queryParameter<String?>("orderKey") {
                 description =
                     "정렬 기준 (created_at: 기본 desc / name: 기본 asc / similarity: desc만), 기본값: created_at. " +
@@ -90,6 +96,7 @@ internal fun getFoldersDocs(): RouteConfig.() -> Unit =
                 description = "폴더 목록 조회 요청이 올바르지 않음"
                 body<ApiResponse<ErrorDetail>> {
                     examples(
+                        ErrorCode.COMMON_INVALID_FILTER,
                         ErrorCode.COMMON_INVALID_SORT_ORDER,
                         ErrorCode.COMMON_CURSOR_MALFORMED,
                         ErrorCode.COMMON_CURSOR_ORDER_MISMATCH,

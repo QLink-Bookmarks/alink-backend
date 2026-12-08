@@ -9,6 +9,7 @@ class FolderResources(
     val order: String? = null,
     val cursor: String? = null,
     val size: Int = 15,
+    val isOwner: Boolean? = null,
 ) {
     @Resource("{id}")
     class ById(

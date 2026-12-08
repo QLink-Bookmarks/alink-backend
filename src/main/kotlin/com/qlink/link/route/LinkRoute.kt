@@ -5,6 +5,7 @@ import com.qlink.ai.service.UpdateLinkAiSummaryService
 import com.qlink.auth.domain.JwtPrincipal
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
+import com.qlink.common.http.validateBooleanQueryParameter
 import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
 import com.qlink.link.dto.CopyLinkRequest
@@ -30,11 +31,9 @@ import io.github.smiley4.ktoropenapi.resources.patch
 import io.github.smiley4.ktoropenapi.resources.post
 import io.github.smiley4.ktoropenapi.resources.put
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.decodeURLQueryComponent
 import io.ktor.server.application.install
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
-import io.ktor.server.request.queryString
 import io.ktor.server.request.receive
 import io.ktor.server.routing.Route
 import org.koin.ktor.ext.inject
@@ -74,21 +73,12 @@ fun Route.linkRoutes() {
                 call.respondMissingAccessToken()
                 return@get
             }
-            val filterCount =
-                call.request
-                    .queryString()
-                    .splitToSequence('&')
-                    .count { it.substringBefore('=').decodeURLQueryComponent() == "isPublic" }
             val isPublic =
-                if (filterCount == 0) {
-                    null
-                } else {
-                    resource.isPublic
-                        .singleOrNull()
-                        ?.toBooleanStrictOrNull()
-                        ?.takeIf { filterCount == 1 }
-                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
-                }
+                call.validateBooleanQueryParameter(
+                    value = resource.isPublic,
+                    name = "isPublic",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
             val scrollRequest = ScrollRequest(cursor = resource.cursor, size = resource.size)
             val member =
                 viewerId?.let {

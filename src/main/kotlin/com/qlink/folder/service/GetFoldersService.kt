@@ -29,6 +29,7 @@ class GetFoldersService(
         orderKey: String? = null,
         order: String? = null,
         scrollRequest: ScrollRequest,
+        isOwner: Boolean? = null,
     ): ScrollResponse<GetFoldersContentResponse> =
         tx.readOnly {
             userRepository.emptyById(loginId).requireFalse(ErrorCode.FOLDER_OWNER_NOT_FOUND)
@@ -43,6 +44,7 @@ class GetFoldersService(
                     sort = sort,
                     cursor = cursor,
                     size = size,
+                    isOwner = isOwner,
                 )
             val hasNext = queries.size > size
             val contents = queries.take(size)
