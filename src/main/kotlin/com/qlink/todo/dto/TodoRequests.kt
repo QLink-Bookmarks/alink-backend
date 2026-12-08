@@ -40,13 +40,13 @@ data class PatchTodoRequest(
 
 @Serializable
 data class PatchLinkTodosRequest(
-    val todosToCreate: List<CreateLinkTodoRequest>? = null,
-    val todosToUpdate: List<UpdateLinkTodoRequest>? = null,
+    val todosToCreate: List<LinkTodoToCreateRequest>? = null,
+    val todosToUpdate: List<LinkTodoToUpdateRequest>? = null,
     val todoIdsToDelete: List<Long>? = null,
 )
 
 @Serializable
-data class CreateLinkTodoRequest(
+data class LinkTodoToCreateRequest(
     val title: String,
     val reminderAt: Instant? = null,
     val repeatUntil: Instant? = null,
@@ -56,7 +56,7 @@ data class CreateLinkTodoRequest(
 )
 
 @Serializable
-data class UpdateLinkTodoRequest(
+data class LinkTodoToUpdateRequest(
     val id: Long,
     val title: String,
     val reminderAt: Instant? = null,

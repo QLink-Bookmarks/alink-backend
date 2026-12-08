@@ -3,8 +3,8 @@ package com.qlink.support.fixture
 import com.qlink.todo.domain.RepeatDay
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.dto.CompleteTodoRequest
-import com.qlink.todo.dto.CreateLinkTodoRequest
-import com.qlink.todo.dto.UpdateLinkTodoRequest
+import com.qlink.todo.dto.LinkTodoToCreateRequest
+import com.qlink.todo.dto.LinkTodoToUpdateRequest
 import com.qlink.todo.dto.UpdateTodoRequest
 import java.time.LocalTime
 import java.time.ZoneId
@@ -107,8 +107,8 @@ object TodoFixture {
     fun createLinkTodoRequest(
         title: String = RandomFixture.randomSentenceWithMax(50),
         reminderAt: Instant? = null,
-    ): CreateLinkTodoRequest =
-        CreateLinkTodoRequest(
+    ): LinkTodoToCreateRequest =
+        LinkTodoToCreateRequest(
             title = title,
             reminderAt = reminderAt,
         )
@@ -117,8 +117,8 @@ object TodoFixture {
         todo: Todo,
         title: String = RandomFixture.randomSentenceWithMax(50),
         reminderAt: Instant? = todo.reminderAt,
-    ): UpdateLinkTodoRequest =
-        UpdateLinkTodoRequest(
+    ): LinkTodoToUpdateRequest =
+        LinkTodoToUpdateRequest(
             id = todo.id!!,
             title = title,
             reminderAt = reminderAt,
