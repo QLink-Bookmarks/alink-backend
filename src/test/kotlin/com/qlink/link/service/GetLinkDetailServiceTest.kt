@@ -104,7 +104,7 @@ class GetLinkDetailServiceTest :
                             .shouldNotBeNull()
 
                     detail.access shouldBe LinkAccess.MEMBER
-                    detail.isOwner shouldBe (stored.ownerId == user.id)
+                    detail.isOwner shouldBe true
                 }
             }
 
@@ -343,7 +343,7 @@ class GetLinkDetailServiceTest :
                             .shouldNotBeNull()
 
                     detail.access shouldBe LinkAccess.MEMBER
-                    detail.isOwner shouldBe (stored.ownerId == member.id)
+                    detail.isOwner shouldBe false
                 }
             }
 
