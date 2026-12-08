@@ -8,7 +8,6 @@ import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
-import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.repository.LinkRepository
 import com.qlink.link.service.GetLinksService
 import com.qlink.notification.domain.NotificationContext
@@ -619,7 +618,7 @@ class PatchLinkServiceTest :
 
             When("제목만 보내면") {
                 val title = " '${RandomFixture.randomUuid()}' "
-                val request = PatchLinkRequest(title = title)
+                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
 
                 Then("제목을 그대로 저장해 응답에 싣고 다른 필드를 유지한다") {
                     val linkId = link.id!!
@@ -665,7 +664,7 @@ class PatchLinkServiceTest :
                 }
 
                 Then("네 값을 모두 저장한다") {
-                    val request = PatchLinkRequest(folderId = target.id, title = title, memo = memo, tags = tags)
+                    val request = LinkFixture.createPatchLinkRequest(folderId = target.id, memo = memo, tags = tags).copy(title = title)
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
                     val stored = linkRepository.findById(link.id!!)!!
 
@@ -678,7 +677,7 @@ class PatchLinkServiceTest :
 
             When("제목을 바꾸면") {
                 val title = RandomFixture.randomUuid()
-                val request = PatchLinkRequest(title = title)
+                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
 
                 Then("검색 값에는 새 제목과 기존 URL·메모·태그·요약이 들어 있다") {
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
@@ -689,7 +688,7 @@ class PatchLinkServiceTest :
             }
 
             When("다른 제목을 보내면") {
-                val request = PatchLinkRequest(title = RandomFixture.randomUuid())
+                val request = LinkFixture.createPatchLinkRequest().copy(title = RandomFixture.randomUuid())
 
                 Then("링크의 수정 시각이 늦어진다") {
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
@@ -700,7 +699,7 @@ class PatchLinkServiceTest :
 
             When("지금과 같은 제목만 보내면") {
                 Then("링크의 수정 시각을 유지한다") {
-                    val request = PatchLinkRequest(title = link.title)
+                    val request = LinkFixture.createPatchLinkRequest().copy(title = link.title)
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
 
                     linkRepository.findById(link.id!!)!!.updatedAt shouldBe link.updatedAt
@@ -709,7 +708,7 @@ class PatchLinkServiceTest :
 
             When("같은 새 제목을 두 번 보내면") {
                 val title = RandomFixture.randomUuid()
-                val request = PatchLinkRequest(title = title)
+                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
 
                 Then("첫 요청에서 제목을 저장하고 두 번째 요청에서도 수정 시각을 유지한다") {
                     val linkId = link.id!!
@@ -726,11 +725,11 @@ class PatchLinkServiceTest :
 
             When("공백 제목과 메모·액션을 함께 보내면") {
                 val request =
-                    PatchLinkRequest(
-                        title = " \t",
-                        memo = RandomFixture.randomUuid(),
-                        todos = listOf(LinkFixture.createPatchLinkTodoRequest()),
-                    )
+                    LinkFixture
+                        .createPatchLinkRequest(
+                            memo = RandomFixture.randomUuid(),
+                            todos = listOf(LinkFixture.createPatchLinkTodoRequest()),
+                        ).copy(title = " \t")
                 val patch = suspend { patchLinkService.patchLink(link.ownerId, link.id!!, request) }
 
                 Then("요청이 거절되고 제목·메모·액션을 유지한다") {
@@ -756,7 +755,7 @@ class PatchLinkServiceTest :
 
             When("제목을 보내면") {
                 val linkId = RandomFixture.randomId()
-                val request = PatchLinkRequest(title = RandomFixture.randomUuid())
+                val request = LinkFixture.createPatchLinkRequest().copy(title = RandomFixture.randomUuid())
                 val patch = suspend { patchLinkService.patchLink(owner.id!!, linkId, request) }
 
                 Then("링크를 찾을 수 없다는 오류를 반환한다") {
@@ -789,7 +788,7 @@ class PatchLinkServiceTest :
                 val title = RandomFixture.randomUuid()
                 val aiSummary = RandomFixture.randomSentenceWithMax(1000)
                 val aiTags = listOf(RandomFixture.randomUuid())
-                val request = PatchLinkRequest(title = title)
+                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
 
                 Then("잠금을 기다린 뒤 AI의 요약과 태그를 유지하고 요청 제목을 저장한다") {
                     val stored =
