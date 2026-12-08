@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class PatchLinkResponse(
     val folderId: Long?,
+    val title: String,
     val memo: String?,
     val tags: List<String>,
     val todos: List<LinkDetailTodoQuery>,

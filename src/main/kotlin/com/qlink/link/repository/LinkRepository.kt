@@ -85,6 +85,7 @@ interface LinkRepository {
     suspend fun updatePatchFields(
         linkId: Long,
         folderId: Long?,
+        title: String,
         memo: String?,
         tags: List<String>,
         turnsPublicAt: Instant?,

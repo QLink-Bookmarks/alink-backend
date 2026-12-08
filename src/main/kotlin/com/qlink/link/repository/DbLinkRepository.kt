@@ -474,6 +474,7 @@ class DbLinkRepository : LinkRepository {
     override suspend fun updatePatchFields(
         linkId: Long,
         folderId: Long?,
+        title: String,
         memo: String?,
         tags: List<String>,
         turnsPublicAt: Instant?,
@@ -482,11 +483,12 @@ class DbLinkRepository : LinkRepository {
             .updateReturning(where = { Links.id eq linkId }) {
                 it[Links.folderId] = folderId
                 it[Links.turnsPublicAt] = turnsPublicAt?.toJavaInstant()
+                it[Links.title] = title
                 it[Links.memo] = memo
                 it[Links.tags] = tags
                 it[Links.searchText] =
                     searchTextExpression(
-                        title = Links.title,
+                        title = textLiteral(title),
                         url = Links.url,
                         tags = textLiteral(tags.joinToString(" ")),
                         summary = coalesceText(Links.summary),

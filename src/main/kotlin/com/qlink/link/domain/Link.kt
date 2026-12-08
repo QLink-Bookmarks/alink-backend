@@ -137,6 +137,44 @@ class Link(
         )
     }
 
+    fun patch(
+        folderId: Long?,
+        title: String?,
+        memo: String?,
+        tags: List<String>?,
+        targetIsPublic: Boolean,
+        previewPublicBaseUrl: String,
+        previewEnvironment: String,
+    ): Link {
+        val updatedMemo =
+            when (memo) {
+                null -> this.memo
+                "" -> null
+                else -> memo
+            }
+
+        return update(
+            folderId = folderId,
+            url = url,
+            title = title ?: this.title,
+            summary = summary,
+            memo = updatedMemo,
+            tags = tags ?: this.tags,
+            thumbnailUrl = thumbnailUrl,
+            sourceType = sourceType,
+            previewPublicBaseUrl = previewPublicBaseUrl,
+            previewEnvironment = previewEnvironment,
+            turnsPublicAt = publishedAtIn(targetIsPublic),
+        )
+    }
+
+    fun hasSamePatchFieldsAs(other: Link): Boolean =
+        folderId == other.folderId &&
+            title == other.title &&
+            memo == other.memo &&
+            tags == other.tags &&
+            turnsPublicAt == other.turnsPublicAt
+
     fun addToFolder(
         newOwnerId: Long,
         folderId: Long?,

@@ -329,6 +329,8 @@ internal fun patchLinkDocs(): RouteConfig.() -> Unit =
                 body<ApiResponse<ErrorDetail>> {
                     examples(
                         ErrorCode.COMMON_BAD_REQUEST,
+                        ErrorCode.LINK_TITLE_BLANK,
+                        ErrorCode.LINK_TITLE_OVER_MAX,
                         ErrorCode.TODO_TITLE_BLANK,
                         ErrorCode.TODO_TITLE_OVER_MAX,
                         ErrorCode.TODO_DIFFERENT_LINK,
