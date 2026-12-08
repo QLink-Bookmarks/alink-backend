@@ -8,4 +8,5 @@ data class ErrorDetail(
     val message: String,
     val cause: String? = null,
     val causeMessage: String? = null,
+    val target: String? = null,
 )

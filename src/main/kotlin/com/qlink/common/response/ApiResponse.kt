@@ -49,6 +49,7 @@ suspend fun ApplicationCall.respondError(
     cause: Throwable? = null,
     causeName: String? = null,
     causeMessage: String? = null,
+    target: String? = null,
 ) {
     respond(
         status = HttpStatusCode.fromValue(errorCode.status),
@@ -61,6 +62,7 @@ suspend fun ApplicationCall.respondError(
                         message = errorCode.message,
                         cause = cause?.javaClass?.name ?: causeName,
                         causeMessage = cause?.message ?: causeMessage,
+                        target = target,
                     ),
             ),
     )

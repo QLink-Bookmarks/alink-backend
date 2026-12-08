@@ -147,6 +147,9 @@ below is written in section 2 with its reason.
   4xx (`AUTH_PROVIDER_TOKEN_INVALID`, `AI_API_KEY_INVALID`), never 502/503.
 - F4. A 5xx body never exposes internal class names or exception messages.
 - F5. ErrorCode naming and messages follow `references/domain-review.md` E.
+- F6. A failure caused by one item of a list in the request body sets `error.target` to that
+  item's path, `<field>[<index>]` with a zero-based index (`todosToUpdate[1]`). Every other
+  failure leaves `target` null.
 
 ## V. Changing an existing contract
 
