@@ -350,6 +350,38 @@ class PatchLinkTodosServiceTest :
                 }
             }
 
+            When("한 요청의 수정 목록에 같은 액션 ID를 두 번 넣으면") {
+                val patch =
+                    suspend {
+                        val update = TodoFixture.createUpdateLinkTodoRequest(pastTodo)
+                        val request = PatchLinkTodosRequest(todosToUpdate = listOf(update, update))
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("항목 위치 없이 중복 오류를 반환하고 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
+
+                    exception.target shouldBe null
+                    assertUnchanged()
+                }
+            }
+
+            When("한 요청의 삭제 목록에 같은 액션 ID를 두 번 넣으면") {
+                val patch =
+                    suspend {
+                        val todoId = repeatingTodo.id!!
+                        val request = PatchLinkTodosRequest(todoIdsToDelete = listOf(todoId, todoId))
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("항목 위치 없이 중복 오류를 반환하고 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
+
+                    exception.target shouldBe null
+                    assertUnchanged()
+                }
+            }
+
             When("같은 액션을 수정과 삭제에 함께 넣으면") {
                 val patch =
                     suspend {

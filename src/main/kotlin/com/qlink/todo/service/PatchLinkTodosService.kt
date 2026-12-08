@@ -1,13 +1,14 @@
 package com.qlink.todo.service
 
+import com.qlink.common.collection.isDistinct
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
+import com.qlink.common.error.requireTrue
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.link.repository.LinkRepository
 import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.todo.domain.Todo
-import com.qlink.todo.domain.TodoChangeTargets
 import com.qlink.todo.dto.LinkTodosResponse
 import com.qlink.todo.dto.PatchLinkTodosRequest
 import com.qlink.todo.repository.TodoRepository
@@ -34,13 +35,11 @@ class PatchLinkTodosService(
                 val existingTodos = todoRepository.findAllByLinkId(linkId).associateBy { it.id!! }
 
                 link.validateOwner(loginId)
-                val targets =
-                    TodoChangeTargets(
-                        updateIds = request.todosToUpdate.orEmpty().map { it.id },
-                        deleteIds = request.todoIdsToDelete.orEmpty(),
-                    )
+                val updateIds = request.todosToUpdate.orEmpty().map { it.id }
+                val deleteIds = request.todoIdsToDelete.orEmpty()
+                (updateIds + deleteIds).isDistinct().requireTrue(ErrorCode.TODO_DUPLICATE_ID)
 
-                targets.deleteIds.forEachIndexed { index, todoId ->
+                deleteIds.forEachIndexed { index, todoId ->
                     rejectedAs("todoIdsToDelete[$index]") {
                         val todo = existingTodos[todoId] ?: throw BusinessException(ErrorCode.TODO_NOT_FOUND)
                         todo.validateOwner(loginId)
@@ -82,13 +81,13 @@ class PatchLinkTodosService(
                         }
                     }
 
-                targets.deleteIds.forEach { todoRepository.deleteById(it) }
+                deleteIds.forEach { todoRepository.deleteById(it) }
                 val updatedTodos = todosToUpdate.map { todoRepository.update(it) }
                 val createdTodos = todosToCreate.map { todoRepository.insert(it) }
 
                 PatchLinkTodosResult(
                     response = LinkTodosResponse(todos = todoRepository.findAllByLinkIdForLinkDetail(linkId)),
-                    deletedTodoIds = targets.deleteIds,
+                    deletedTodoIds = deleteIds,
                     updatedTodos = updatedTodos,
                     createdTodos = createdTodos,
                 )
