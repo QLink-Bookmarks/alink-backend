@@ -24,6 +24,7 @@ import com.qlink.link.service.SetLinkFavoriteService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.link.service.UpdateLinkService
 import com.qlink.plugin.respondMissingAccessToken
+import com.qlink.todo.service.GetLinkTodosService
 import io.github.smiley4.ktoropenapi.resources.delete
 import io.github.smiley4.ktoropenapi.resources.get
 import io.github.smiley4.ktoropenapi.resources.patch
@@ -42,6 +43,7 @@ import org.koin.ktor.ext.inject
 fun Route.linkRoutes() {
     val createLinkService by inject<CreateLinkService>()
     val getLinkDetailService by inject<GetLinkDetailService>()
+    val getLinkTodosService by inject<GetLinkTodosService>()
     val getLinkVersionService by inject<GetLinkVersionService>()
     val getLinksService by inject<GetLinksService>()
     val updateLinkService by inject<UpdateLinkService>()
@@ -133,6 +135,13 @@ fun Route.linkRoutes() {
     }
 
     authenticate {
+        get<LinkResources.ById.Todos>(getLinkTodosDocs()) { resource ->
+            val principal = call.principal<JwtPrincipal>()!!
+            val response = getLinkTodosService.getLinkTodos(principal.userId, resource.parent.id)
+
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+
         put<LinkResources.Ai>(updateLinkAiSummaryDocs()) {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<AiSummaryRequest>()

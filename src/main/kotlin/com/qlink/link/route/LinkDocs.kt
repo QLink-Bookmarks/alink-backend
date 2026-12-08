@@ -23,6 +23,7 @@ import com.qlink.link.dto.SetLinkFavoriteRequest
 import com.qlink.link.dto.SetLinkPrivacyRequest
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.dto.UpdateLinkResponse
+import com.qlink.todo.dto.LinkTodosResponse
 import io.github.smiley4.ktoropenapi.config.ResponsesConfig
 import io.github.smiley4.ktoropenapi.config.RouteConfig
 import io.ktor.http.HttpStatusCode
@@ -171,6 +172,31 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
                 description = "링크 상세 조회 대상 리소스 조회 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.LINK_NOT_FOUND)
+                }
+            }
+        }
+    }
+
+internal fun getLinkTodosDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "링크별 액션 조회 API"
+        description = "링크 주인과 공유 폴더 멤버가 링크의 액션을 ID 오름차순으로 조회해요."
+        request {
+            pathParameter<Long>("id") { description = "링크 ID" }
+        }
+        response {
+            code(HttpStatusCode.OK) {
+                description = "링크별 액션 조회 성공"
+                body<ApiResponse<LinkTodosResponse>>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.NotFound) {
+                description = "링크별 액션 조회에 필요한 리소스 조회 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.TODO_OWNER_NOT_FOUND, ErrorCode.TODO_LINK_NOT_FOUND)
                 }
             }
         }

@@ -43,6 +43,7 @@ data class LinkDetailTodoQuery(
     val repeatUntil: Instant?,
     val repeatDays: List<RepeatDay>?,
     val repeatTime: String?,
+    val repeatTimezone: String?,
 )
 
 data class SearchTodosQuery(
@@ -70,6 +71,7 @@ fun ResultRow.toLinkDetailTodoQuery(): LinkDetailTodoQuery =
         repeatUntil = this[Todos.repeatUntil]?.toKotlinInstant(),
         repeatDays = this[Todos.repeatDays]?.map { RepeatDay.valueOf(it) },
         repeatTime = this[Todos.repeatTime]?.toString(),
+        repeatTimezone = this[Todos.repeatTimezone],
     )
 
 fun ResultRow.toSearchTodosQuery(linkTitle: Expression<String>): SearchTodosQuery =

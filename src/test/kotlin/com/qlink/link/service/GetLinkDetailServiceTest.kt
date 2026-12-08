@@ -447,6 +447,7 @@ private fun Todo.toExpectedTodo() =
         repeatUntil = repeatUntil,
         repeatDays = repeatDays,
         repeatTime = repeatTime?.toString(),
+        repeatTimezone = repeatTimezone?.id,
     )
 
 private class ContentDetailFixture(

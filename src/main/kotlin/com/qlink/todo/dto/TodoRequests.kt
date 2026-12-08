@@ -29,6 +29,16 @@ data class UpdateTodoRequest(
 )
 
 @Serializable
+data class PatchTodoRequest(
+    val title: String? = null,
+    val reminderAt: Instant? = null,
+    val repeatUntil: Instant? = null,
+    val repeatDays: List<RepeatDay>? = null,
+    val repeatTime: String? = null,
+    val repeatTimezone: String? = null,
+)
+
+@Serializable
 data class CompleteTodoRequest(
     val isCompleted: Boolean,
 )
