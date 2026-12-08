@@ -231,6 +231,7 @@ class ServerTest :
                             "faviconUrl",
                             "isVideo",
                             "content",
+                            "access",
                         )
                     guestDetail.getValue("todos") shouldBe JsonNull
 
