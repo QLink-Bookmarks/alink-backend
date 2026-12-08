@@ -25,7 +25,9 @@ import com.qlink.link.service.SetLinkFavoriteService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.link.service.UpdateLinkService
 import com.qlink.plugin.respondMissingAccessToken
+import com.qlink.todo.dto.PatchLinkTodosRequest
 import com.qlink.todo.service.GetLinkTodosService
+import com.qlink.todo.service.PatchLinkTodosService
 import io.github.smiley4.ktoropenapi.resources.delete
 import io.github.smiley4.ktoropenapi.resources.get
 import io.github.smiley4.ktoropenapi.resources.patch
@@ -48,6 +50,7 @@ fun Route.linkRoutes() {
     val updateLinkService by inject<UpdateLinkService>()
     val setLinkPrivacyService by inject<SetLinkPrivacyService>()
     val patchLinkService by inject<PatchLinkService>()
+    val patchLinkTodosService by inject<PatchLinkTodosService>()
     val deleteLinkService by inject<DeleteLinkService>()
     val setLinkFavoriteService by inject<SetLinkFavoriteService>()
     val copyLinkService by inject<CopyLinkService>()
@@ -128,6 +131,14 @@ fun Route.linkRoutes() {
         get<LinkResources.ById.Todos>(getLinkTodosDocs()) { resource ->
             val principal = call.principal<JwtPrincipal>()!!
             val response = getLinkTodosService.getLinkTodos(principal.userId, resource.parent.id)
+
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+
+        patch<LinkResources.ById.Todos>(patchLinkTodosDocs()) { resource ->
+            val principal = call.principal<JwtPrincipal>()!!
+            val request = call.receive<PatchLinkTodosRequest>()
+            val response = patchLinkTodosService.patchLinkTodos(principal.userId, resource.parent.id, request)
 
             call.respondSuccess(HttpStatusCode.OK, response)
         }
