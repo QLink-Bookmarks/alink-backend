@@ -18,6 +18,53 @@ import kotlin.time.Instant
 
 class TodoTest :
     BehaviorSpec({
+        Given("일괄 저장의 수정·삭제 ID") {
+            val updateId = RandomFixture.randomId()
+            val deleteId = RandomFixture.randomId()
+
+            When("수정 ID와 삭제 ID가 모두 다르면") {
+                Then("두 목록이 그대로 담긴다") {
+                    val targets = TodoChangeTargets(updateIds = listOf(updateId), deleteIds = listOf(deleteId))
+
+                    targets.updateIds shouldBe listOf(updateId)
+                    targets.deleteIds shouldBe listOf(deleteId)
+                }
+            }
+
+            When("두 목록이 모두 비어 있으면") {
+                Then("빈 목록으로 만들어진다") {
+                    val targets = TodoChangeTargets(updateIds = emptyList(), deleteIds = emptyList())
+
+                    targets.updateIds shouldBe emptyList()
+                    targets.deleteIds shouldBe emptyList()
+                }
+            }
+
+            When("같은 ID를 두 번 수정하면") {
+                val create = { TodoChangeTargets(updateIds = listOf(updateId, updateId), deleteIds = listOf(deleteId)) }
+
+                Then("액션 ID 중복 오류가 발생한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { create() }
+                }
+            }
+
+            When("같은 ID를 수정과 삭제에 함께 넣으면") {
+                val create = { TodoChangeTargets(updateIds = listOf(updateId), deleteIds = listOf(updateId)) }
+
+                Then("액션 ID 중복 오류가 발생한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { create() }
+                }
+            }
+
+            When("같은 ID를 두 번 삭제하면") {
+                val create = { TodoChangeTargets(updateIds = listOf(updateId), deleteIds = listOf(deleteId, deleteId)) }
+
+                Then("액션 ID 중복 오류가 발생한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { create() }
+                }
+            }
+        }
+
         Given("생성 테스트") {
             val linkId = RandomFixture.randomId()
             val ownerId = RandomFixture.randomId()

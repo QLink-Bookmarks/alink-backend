@@ -1,0 +1,404 @@
+package com.qlink.todo.service
+
+import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
+import com.qlink.link.repository.LinkRepository
+import com.qlink.notification.domain.NotificationContext
+import com.qlink.notification.repository.NotificationRepository
+import com.qlink.notification.service.ScheduleTodoNotificationService
+import com.qlink.support.BaseServiceTest
+import com.qlink.support.fixture.LinkFixture
+import com.qlink.support.fixture.RandomFixture
+import com.qlink.support.fixture.TodoFixture
+import com.qlink.support.fixture.UserFixture
+import com.qlink.support.koinGet
+import com.qlink.support.truncatedToSecond
+import com.qlink.todo.domain.Todo
+import com.qlink.todo.dto.LinkDetailTodoQuery
+import com.qlink.todo.dto.PatchLinkTodosRequest
+import com.qlink.todo.repository.TodoRepository
+import com.qlink.user.repository.UserRepository
+import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+class PatchLinkTodosServiceTest :
+    BaseServiceTest({
+        val service = koinGet<PatchLinkTodosService>()
+        val userRepository = koinGet<UserRepository>()
+        val linkRepository = koinGet<LinkRepository>()
+        val todoRepository = koinGet<TodoRepository>()
+        val notificationRepository = koinGet<NotificationRepository>()
+        val scheduleTodoNotificationService = koinGet<ScheduleTodoNotificationService>()
+
+        Given("로그인 사용자의 링크, 지난 알림·반복·알림 없는 액션, 다른 링크의 액션") {
+            var loginId = 0L
+            var linkId = 0L
+            lateinit var pastTodo: Todo
+            lateinit var repeatingTodo: Todo
+            lateinit var todoWithoutReminder: Todo
+            lateinit var otherLinkTodo: Todo
+            lateinit var originalTodos: List<LinkDetailTodoQuery>
+            lateinit var originalOtherLinkTodos: List<LinkDetailTodoQuery>
+            lateinit var originalTodoTimestamps: Map<Long?, Instant?>
+            lateinit var originalNotificationTimestamps: Map<Long?, Instant?>
+
+            suspend fun todoTimestamps(): Map<Long?, Instant?> =
+                (todoRepository.findAllByLinkId(linkId) + todoRepository.findAllByLinkId(otherLinkTodo.linkId))
+                    .associate { it.id to it.updatedAt }
+
+            suspend fun notificationTimestamps(todos: List<LinkDetailTodoQuery>): Map<Long?, Instant?> =
+                todos
+                    .flatMap { notificationRepository.findByContext(NotificationContext.TODO, it.id) }
+                    .associate { it.id to it.updatedAt }
+
+            suspend fun assertUnchanged() {
+                val storedTodos = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+                val storedOtherLinkTodos = todoRepository.findAllByLinkIdForLinkDetail(otherLinkTodo.linkId)
+
+                storedTodos shouldBe originalTodos
+                storedOtherLinkTodos shouldBe originalOtherLinkTodos
+                todoTimestamps() shouldBe originalTodoTimestamps
+                notificationTimestamps(storedTodos + storedOtherLinkTodos) shouldBe originalNotificationTimestamps
+            }
+
+            beforeTest {
+                loginId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                linkId = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = loginId)).id!!
+                val otherLinkId = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = loginId)).id!!
+                pastTodo =
+                    todoRepository.insert(
+                        TodoFixture.createRandomTodoOf(
+                            linkId = linkId,
+                            ownerId = loginId,
+                            reminderAt = RandomFixture.randomPastInstant(),
+                        ),
+                    )
+                repeatingTodo =
+                    todoRepository.insert(
+                        TodoFixture
+                            .createRepeatingTodoOf(
+                                linkId = linkId,
+                                ownerId = loginId,
+                            ).setNextReminder(Clock.System.now()),
+                    )
+                todoWithoutReminder =
+                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = loginId, reminderAt = null))
+                otherLinkTodo =
+                    todoRepository.insert(
+                        TodoFixture.createRandomTodoOf(
+                            linkId = otherLinkId,
+                            ownerId = loginId,
+                            reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
+                        ),
+                    )
+
+                listOf(pastTodo, repeatingTodo, otherLinkTodo).forEach { scheduleTodoNotificationService.createForTodo(it) }
+                originalTodos = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+                originalOtherLinkTodos = todoRepository.findAllByLinkIdForLinkDetail(otherLinkId)
+                originalTodoTimestamps = todoTimestamps()
+                originalNotificationTimestamps = notificationTimestamps(originalTodos + originalOtherLinkTodos)
+            }
+
+            When("하나를 삭제·하나를 수정·둘을 생성하면") {
+                Then("요청한 변경만 저장되고 생성된 액션은 해당 링크와 로그인 사용자에 속한다") {
+                    val update = TodoFixture.createUpdateLinkTodoRequest(pastTodo)
+                    val creates = List(2) { TodoFixture.createLinkTodoRequest() }
+                    val request =
+                        PatchLinkTodosRequest(
+                            todosToCreate = creates,
+                            todosToUpdate = listOf(update),
+                            todoIdsToDelete = listOf(repeatingTodo.id!!),
+                        )
+
+                    service.patchLinkTodos(loginId, linkId, request)
+
+                    todoRepository.findById(repeatingTodo.id!!) shouldBe null
+                    val stored = todoRepository.findAllByLinkId(linkId)
+                    val updated = stored.single { it.id == pastTodo.id }
+                    updated.title shouldBe update.title
+                    updated.reminderAt shouldBe update.reminderAt
+                    val created = stored.filter { it.id != pastTodo.id && it.id != todoWithoutReminder.id }
+                    created.map { it.title }.sorted() shouldBe creates.map { it.title }.sorted()
+                    created.forEach {
+                        it.linkId shouldBe linkId
+                        it.ownerId shouldBe loginId
+                    }
+                    todoRepository.findAllByLinkIdForLinkDetail(linkId).single { it.id == todoWithoutReminder.id } shouldBe
+                        originalTodos.single { it.id == todoWithoutReminder.id }
+                    todoRepository.findAllByLinkIdForLinkDetail(otherLinkTodo.linkId) shouldBe originalOtherLinkTodos
+                }
+            }
+
+            When("삭제·수정·생성 항목에 알림이 있으면") {
+                Then("삭제한 액션의 알림은 취소되고 수정한 알림과 생성한 알림이 예약된다") {
+                    val update =
+                        TodoFixture.createUpdateLinkTodoRequest(
+                            todo = pastTodo,
+                            reminderAt = RandomFixture.randomFutureInstantAfterTomorrow().truncatedToSecond(),
+                        )
+                    val create =
+                        TodoFixture.createLinkTodoRequest(reminderAt = RandomFixture.randomFutureInstantAfterTomorrow().truncatedToSecond())
+                    val request =
+                        PatchLinkTodosRequest(
+                            todosToCreate = listOf(create),
+                            todosToUpdate = listOf(update),
+                            todoIdsToDelete = listOf(repeatingTodo.id!!),
+                        )
+                    notificationRepository.findPendingByContext(NotificationContext.TODO, repeatingTodo.id!!).single().willFireAt shouldBe
+                        repeatingTodo.reminderAt
+
+                    service.patchLinkTodos(loginId, linkId, request)
+
+                    val created = todoRepository.findAllByLinkId(linkId).single { it.id != pastTodo.id && it.id != todoWithoutReminder.id }
+                    notificationRepository.findPendingByContext(NotificationContext.TODO, repeatingTodo.id!!) shouldBe emptyList()
+                    notificationRepository.findPendingByContext(NotificationContext.TODO, pastTodo.id!!).single().willFireAt shouldBe
+                        update.reminderAt
+                    notificationRepository.findPendingByContext(NotificationContext.TODO, created.id!!).single().willFireAt shouldBe
+                        create.reminderAt
+                }
+            }
+
+            When("반복 액션을 추가하고 저장 응답을 받으면") {
+                Then("생성 ID와 계산된 알림 시각을 포함한 전체 목록이 저장값과 같다") {
+                    val create =
+                        TodoFixture.createLinkTodoRequest().copy(
+                            repeatUntil = repeatingTodo.repeatUntil,
+                            repeatDays = repeatingTodo.repeatDays,
+                            repeatTime = repeatingTodo.repeatTime?.toString(),
+                            repeatTimezone = repeatingTodo.repeatTimezone?.id,
+                        )
+
+                    val response = service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToCreate = listOf(create)))
+
+                    val stored = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+                    val created = stored.single { todo -> originalTodos.none { it.id == todo.id } }
+                    response.todos shouldBe stored
+                    response.todos.map { it.id } shouldBe stored.map { it.id }.sorted()
+                    created.title shouldBe create.title
+                    created.reminderAt.shouldNotBeNull()
+                }
+            }
+
+            When("지난 알림을 그대로 보내고 제목을 바꾸면") {
+                Then("제목이 바뀌고 지난 알림 시각이 유지된다") {
+                    val update = TodoFixture.createUpdateLinkTodoRequest(pastTodo)
+
+                    service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToUpdate = listOf(update)))
+
+                    val stored = todoRepository.findById(pastTodo.id!!).shouldNotBeNull()
+                    stored.title shouldBe update.title
+                    stored.reminderAt shouldBe pastTodo.reminderAt
+                }
+            }
+
+            When("반복 액션의 반복 필드와 시간대를 그대로 보내고 제목을 바꾸면") {
+                Then("제목이 바뀌고 반복 설정과 시간대가 유지된다") {
+                    val update = TodoFixture.createUpdateLinkTodoRequest(repeatingTodo)
+
+                    service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToUpdate = listOf(update)))
+
+                    val stored = todoRepository.findById(repeatingTodo.id!!).shouldNotBeNull()
+                    stored.title shouldBe update.title
+                    stored.repeatUntil shouldBe repeatingTodo.repeatUntil
+                    stored.repeatDays shouldBe repeatingTodo.repeatDays
+                    stored.repeatTime shouldBe repeatingTodo.repeatTime
+                    stored.repeatTimezone shouldBe repeatingTodo.repeatTimezone
+                }
+            }
+
+            When("반복 액션의 수정 항목에서 알림과 반복 필드를 생략하면") {
+                Then("기존 알림과 반복 설정이 지워진다") {
+                    val update =
+                        TodoFixture.createUpdateLinkTodoRequest(todo = repeatingTodo, reminderAt = null).copy(
+                            repeatUntil = null,
+                            repeatDays = null,
+                            repeatTime = null,
+                            repeatTimezone = null,
+                        )
+
+                    service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToUpdate = listOf(update)))
+
+                    val stored = todoRepository.findById(repeatingTodo.id!!).shouldNotBeNull()
+                    stored.title shouldBe update.title
+                    stored.hasRepeat shouldBe false
+                    stored.reminderAt shouldBe null
+                    stored.repeatUntil shouldBe null
+                    stored.repeatDays shouldBe null
+                    stored.repeatTime shouldBe null
+                    stored.repeatTimezone shouldBe null
+                }
+            }
+
+            When("세 목록을 모두 생략하면") {
+                Then("액션과 알림은 그대로이고 현재 목록을 반환한다") {
+                    val response = service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest())
+
+                    response.todos shouldBe originalTodos
+                    assertUnchanged()
+                }
+            }
+
+            When("같은 수정 항목을 두 번 보내면") {
+                Then("저장값이 한 번 보냈을 때와 같다") {
+                    val update = TodoFixture.createUpdateLinkTodoRequest(pastTodo)
+                    val request = PatchLinkTodosRequest(todosToUpdate = listOf(update))
+
+                    service.patchLinkTodos(loginId, linkId, request)
+                    val once = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+                    service.patchLinkTodos(loginId, linkId, request)
+
+                    once.single { it.id == pastTodo.id }.title shouldBe update.title
+                    todoRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe once
+                }
+            }
+
+            When("첫 수정은 유효하고 두 번째 수정의 제목이 공백이면") {
+                val patch =
+                    suspend {
+                        val request =
+                            PatchLinkTodosRequest(
+                                todosToCreate = listOf(TodoFixture.createLinkTodoRequest()),
+                                todosToUpdate =
+                                    listOf(
+                                        TodoFixture.createUpdateLinkTodoRequest(pastTodo),
+                                        TodoFixture.createUpdateLinkTodoRequest(todo = todoWithoutReminder, title = " "),
+                                    ),
+                                todoIdsToDelete = listOf(repeatingTodo.id!!),
+                            )
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("두 번째 수정의 위치를 반환하고 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) { patch() }
+
+                    exception.target shouldBe "todosToUpdate[1]"
+                    assertUnchanged()
+                }
+            }
+
+            When("첫 생성 항목에 지난 알림을 보내면") {
+                val patch =
+                    suspend {
+                        val create = TodoFixture.createLinkTodoRequest(reminderAt = RandomFixture.randomPastInstant())
+                        val request =
+                            PatchLinkTodosRequest(
+                                todosToCreate = listOf(create),
+                                todosToUpdate = listOf(TodoFixture.createUpdateLinkTodoRequest(pastTodo)),
+                                todoIdsToDelete = listOf(repeatingTodo.id!!),
+                            )
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("첫 생성 항목의 위치를 반환하고 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_REMINDER_AT_INVALID.message) { patch() }
+
+                    exception.target shouldBe "todosToCreate[0]"
+                    assertUnchanged()
+                }
+            }
+
+            When("다른 링크의 액션을 삭제하려 하면") {
+                val patch =
+                    suspend {
+                        val request = PatchLinkTodosRequest(todoIdsToDelete = listOf(otherLinkTodo.id!!))
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("첫 삭제 대상이 없다는 오류를 반환하고 두 링크의 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
+
+                    exception.target shouldBe "todoIdsToDelete[0]"
+                    assertUnchanged()
+                }
+            }
+
+            When("존재하지 않는 액션을 수정하려 하면") {
+                val patch =
+                    suspend {
+                        val update = TodoFixture.createUpdateLinkTodoRequest(pastTodo).copy(id = RandomFixture.randomId())
+                        val request = PatchLinkTodosRequest(todosToUpdate = listOf(update))
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("첫 수정 대상이 없다는 오류를 반환하고 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
+
+                    exception.target shouldBe "todosToUpdate[0]"
+                    assertUnchanged()
+                }
+            }
+
+            When("두 번째 삭제 ID는 다른 링크에 속하고 첫 생성 제목도 공백이면") {
+                val patch =
+                    suspend {
+                        val request =
+                            PatchLinkTodosRequest(
+                                todosToCreate = listOf(TodoFixture.createLinkTodoRequest(title = " ")),
+                                todoIdsToDelete = listOf(repeatingTodo.id!!, otherLinkTodo.id!!),
+                            )
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("먼저 판단한 두 번째 삭제 항목의 위치를 반환하고 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
+
+                    exception.target shouldBe "todoIdsToDelete[1]"
+                    assertUnchanged()
+                }
+            }
+
+            When("같은 액션을 수정과 삭제에 함께 넣으면") {
+                val patch =
+                    suspend {
+                        val request =
+                            PatchLinkTodosRequest(
+                                todosToUpdate = listOf(TodoFixture.createUpdateLinkTodoRequest(pastTodo)),
+                                todoIdsToDelete = listOf(pastTodo.id!!),
+                            )
+                        service.patchLinkTodos(loginId, linkId, request)
+                    }
+
+                Then("항목 위치 없이 중복 오류를 반환하고 액션과 알림은 그대로다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
+
+                    exception.target shouldBe null
+                    assertUnchanged()
+                }
+            }
+        }
+
+        Given("로그인 사용자와 존재하지 않는 링크") {
+            var loginId = 0L
+            val linkId = RandomFixture.randomId()
+
+            beforeTest {
+                loginId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+            }
+
+            When("일괄 저장하면") {
+                val patch = suspend { service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest()) }
+
+                Then("항목 위치 없이 링크 없음 오류를 반환한다") {
+                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_LINK_NOT_FOUND.message) { patch() }
+
+                    exception.target shouldBe null
+                }
+            }
+        }
+
+        Given("존재하지 않는 로그인 사용자") {
+            val loginId = RandomFixture.randomId()
+            val linkId = RandomFixture.randomId()
+
+            When("일괄 저장하면") {
+                val patch = suspend { service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest()) }
+
+                Then("사용자 없음 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_OWNER_NOT_FOUND.message) { patch() }
+                }
+            }
+        }
+    })
