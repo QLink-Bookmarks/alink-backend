@@ -1173,7 +1173,7 @@ class GetFoldersServiceTest :
                         FolderFixture.createFolderWith(ownerId = user.id!!, name = "blue $keyword", createdAt = base + 1.hours),
                         FolderFixture.createFolderWith(ownerId = user.id!!, name = "apple $keyword", createdAt = base + 3.hours),
                         FolderFixture.createFolderWith(ownerId = user.id!!, name = "blue $keyword", createdAt = base + 3.hours),
-                        FolderFixture.createFolderWith(ownerId = user.id!!, name = "cherry", createdAt = base),
+                        FolderFixture.createFolderWith(ownerId = user.id!!, name = "cherry", sharedAt = base, createdAt = base),
                     ).map { folderRepository.insert(it) }
                 sharedFolder =
                     folderRepository.insert(
@@ -1191,6 +1191,14 @@ class GetFoldersServiceTest :
                     folderRepository.insert(
                         FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "apple $keyword", createdAt = base + 5.hours),
                     )
+                val unsharedFolder =
+                    folderRepository.insert(
+                        FolderFixture.createFolderWith(ownerId = otherUser.id!!, sharedAt = base, createdAt = base + 4.hours),
+                    )
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = unsharedFolder.id!!, userId = user.id!!),
+                )
+                folderRepository.update(unsharedFolder.update(name = unsharedFolder.name, emoji = unsharedFolder.emoji, sharedAt = null))
                 visibleIds = ownFolders.map { it.id!! } + sharedFolder.id!!
             }
 
@@ -1200,23 +1208,26 @@ class GetFoldersServiceTest :
                 query: String? = null,
                 cursor: String? = null,
                 size: Int = 10,
+                isOwner: Boolean? = null,
             ) = getFoldersService.getFolders(
                 loginId = user.id!!,
                 query = query,
                 orderKey = orderKey,
                 order = order,
                 scrollRequest = ScrollRequest(cursor = cursor, size = size),
+                isOwner = isOwner,
             )
 
             suspend fun readAll(
                 orderKey: String? = null,
                 order: String? = null,
                 size: Int,
+                isOwner: Boolean? = null,
             ): List<ScrollResponse<GetFoldersContentResponse>> {
                 val pages = mutableListOf<ScrollResponse<GetFoldersContentResponse>>()
                 var cursor: String? = null
                 do {
-                    val page = getFolders(orderKey = orderKey, order = order, cursor = cursor, size = size)
+                    val page = getFolders(orderKey = orderKey, order = order, cursor = cursor, size = size, isOwner = isOwner)
                     pages += page
                     cursor = page.nextCursor
                 } while (cursor != null)
@@ -1231,6 +1242,101 @@ class GetFoldersServiceTest :
             val collatedNames = listOf("apple $keyword", "blue $keyword", "cherry")
             val nameAsc = compareBy<Folder> { collatedNames.indexOf(it.name) }.thenBy { it.id }
             val nameDesc = compareByDescending<Folder> { collatedNames.indexOf(it.name) }.thenByDescending { it.id }
+
+            When("소유 필터를 생략하면") {
+                Then("내 개인·공유 폴더와 참여 중인 공유 폴더를 반환한다") {
+                    val page = getFoldersService.getFolders(loginId = user.id!!, query = null, scrollRequest = ScrollRequest())
+
+                    page.contents.map { it.id } shouldBe stored(createdAtDesc)
+                }
+            }
+
+            When("isOwner가 true이면") {
+                Then("내 개인·공유 폴더만 반환한다") {
+                    val owned = folderRepository.findAllByOwnerId(user.id!!)
+                    val page = getFolders(isOwner = true)
+
+                    page.contents.map { it.id } shouldBe owned.sortedWith(createdAtDesc).map { it.id }
+                }
+            }
+
+            When("isOwner가 false이면") {
+                Then("다른 사용자가 소유한 참여 중인 공유 폴더만 반환한다") {
+                    val stored = folderRepository.findById(sharedFolder.id!!).shouldNotBeNull()
+                    val page = getFolders(isOwner = false)
+
+                    page.contents.map { it.id } shouldBe listOf(stored.id)
+                }
+            }
+
+            When("isOwner가 true이고 폴더 이름을 검색하면") {
+                Then("검색어와 일치하는 내 폴더만 반환한다") {
+                    val owned = folderRepository.findAllByOwnerId(user.id!!)
+                    val page = getFolders(query = keyword, isOwner = true)
+
+                    page.contents.map { it.id } shouldBe owned.filter { keyword in it.name }.sortedWith(createdAtDesc).map { it.id }
+                }
+            }
+
+            When("isOwner가 true이고 생성일 커서로 끝까지 조회하면") {
+                Then("내 폴더를 한 번에 조회한 순서대로 빠짐이나 중복 없이 반환한다") {
+                    val owned = folderRepository.findAllByOwnerId(user.id!!)
+                    val pages = readAll(orderKey = "created_at", size = 2, isOwner = true)
+                    val singlePage = getFolders(orderKey = "created_at", isOwner = true)
+
+                    pages shouldHaveSize 2
+                    pages.flatMap { it.contents }.map { it.id } shouldBe singlePage.contents.map { it.id }
+                    singlePage.contents.map { it.id } shouldBe owned.sortedWith(createdAtDesc).map { it.id }
+                }
+            }
+
+            When("isOwner가 true이고 이름 커서로 끝까지 조회하면") {
+                Then("내 폴더를 이름순으로 빠짐이나 중복 없이 반환한다") {
+                    val owned = folderRepository.findAllByOwnerId(user.id!!)
+                    val pages = readAll(orderKey = "name", size = 2, isOwner = true)
+
+                    pages shouldHaveSize 2
+                    pages.flatMap { it.contents }.map { it.id } shouldBe owned.sortedWith(nameAsc).map { it.id }
+                }
+            }
+
+            When("isOwner가 true이고 내 폴더 수가 페이지 크기와 같으며 더 오래된 참여 폴더가 있으면") {
+                beforeTest {
+                    val oldest = folderRepository.findAllByOwnerId(user.id!!).minWith(createdAtAsc)
+                    val createdAt = oldest.createdAt!! - 1.hours
+                    val olderSharedFolder =
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(ownerId = sharedFolder.ownerId, sharedAt = createdAt, createdAt = createdAt),
+                        )
+                    folderMemberRepository.insertIfAbsent(
+                        FolderMemberFixture.createMember(folderId = olderSharedFolder.id!!, userId = user.id!!),
+                    )
+                }
+
+                Then("내 폴더를 모두 반환하고 다음 페이지가 없다") {
+                    val owned = folderRepository.findAllByOwnerId(user.id!!)
+                    val page = getFolders(size = owned.size, isOwner = true)
+
+                    page.contents.map { it.id } shouldBe owned.sortedWith(createdAtDesc).map { it.id }
+                    page.hasNext shouldBe false
+                    page.nextCursor shouldBe null
+                }
+            }
+
+            When("isOwner가 true이고 내 폴더 수가 페이지 크기보다 하나 많으면") {
+                Then("첫 페이지 다음에 나머지 내 폴더 하나를 반환한다") {
+                    val ownedIds = folderRepository.findAllByOwnerId(user.id!!).sortedWith(createdAtDesc).map { it.id }
+                    val size = ownedIds.size - 1
+                    val first = getFolders(size = size, isOwner = true)
+                    val next = getFolders(cursor = first.nextCursor.shouldNotBeNull(), size = size, isOwner = true)
+
+                    first.contents.map { it.id } shouldBe ownedIds.take(size)
+                    first.hasNext shouldBe true
+                    next.contents.map { it.id } shouldBe ownedIds.takeLast(1)
+                    next.hasNext shouldBe false
+                    next.nextCursor shouldBe null
+                }
+            }
 
             When("정렬 없이 조회하면") {
                 val get = suspend { getFolders() to getFolders(order = "latest") }
@@ -1531,6 +1637,62 @@ class GetFoldersServiceTest :
                         page.contents.map { it.id } shouldNotContain hiddenFolder.id!!
                     }
                     folderRepository.findById(hiddenFolder.id!!).shouldNotBeNull()
+                }
+            }
+        }
+
+        Given("소유한 폴더가 없고 다른 사용자의 공유 폴더에 참여 중인 로그인 사용자") {
+            lateinit var user: User
+            lateinit var sharedFolder: Folder
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser())
+                val owner = userRepository.insert(UserFixture.createRandomValidUser())
+                sharedFolder = folderRepository.insert(FolderFixture.createSharedFolderOf(owner.id!!))
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = sharedFolder.id!!, userId = user.id!!),
+                )
+            }
+
+            When("isOwner가 true이면") {
+                Then("빈 목록을 반환하고 다음 페이지가 없다") {
+                    val owned = folderRepository.findAllByOwnerId(user.id!!)
+                    val page =
+                        getFoldersService.getFolders(loginId = user.id!!, query = null, scrollRequest = ScrollRequest(), isOwner = true)
+
+                    owned shouldHaveSize 0
+                    page.contents shouldHaveSize 0
+                    page.isEmpty shouldBe true
+                    page.hasNext shouldBe false
+                    page.nextCursor shouldBe null
+                }
+            }
+
+            When("isOwner가 false이면") {
+                Then("참여 중인 공유 폴더를 반환한다") {
+                    val stored = folderRepository.findById(sharedFolder.id!!).shouldNotBeNull()
+                    val page =
+                        getFoldersService.getFolders(loginId = user.id!!, query = null, scrollRequest = ScrollRequest(), isOwner = false)
+
+                    page.contents.map { it.id } shouldBe listOf(stored.id)
+                }
+            }
+        }
+
+        Given("존재하지 않는 로그인 사용자") {
+            When("isOwner가 true이면") {
+                val get =
+                    suspend {
+                        getFoldersService.getFolders(
+                            loginId = RandomFixture.randomId(),
+                            query = null,
+                            scrollRequest = ScrollRequest(),
+                            isOwner = true,
+                        )
+                    }
+
+                Then("FOLDER_OWNER_NOT_FOUND를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_OWNER_NOT_FOUND.message) { get() }
                 }
             }
         }

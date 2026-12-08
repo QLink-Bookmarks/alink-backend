@@ -1,6 +1,8 @@
 package com.qlink.folder.route
 
 import com.qlink.auth.domain.JwtPrincipal
+import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
 import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
 import com.qlink.folder.dto.AcceptFolderInvitationRequest
@@ -26,8 +28,10 @@ import io.github.smiley4.ktoropenapi.resources.post
 import io.github.smiley4.ktoropenapi.resources.put
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.decodeURLQueryComponent
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
+import io.ktor.server.request.queryString
 import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.routing.Route
@@ -61,6 +65,21 @@ fun Route.folderRoutes() {
     authenticate {
         get<FolderResources>(getFoldersDocs()) { resource ->
             val principal = call.principal<JwtPrincipal>()!!
+            val filterCount =
+                call.request
+                    .queryString()
+                    .splitToSequence('&')
+                    .count { it.substringBefore('=').decodeURLQueryComponent() == "isOwner" }
+            val isOwner =
+                if (filterCount == 0) {
+                    null
+                } else {
+                    resource.isOwner
+                        .singleOrNull()
+                        ?.toBooleanStrictOrNull()
+                        ?.takeIf { filterCount == 1 }
+                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+                }
             val response =
                 getFoldersService.getFolders(
                     loginId = principal.userId,
@@ -72,6 +91,7 @@ fun Route.folderRoutes() {
                             cursor = resource.cursor,
                             size = resource.size,
                         ),
+                    isOwner = isOwner,
                 )
 
             call.respondSuccess(HttpStatusCode.OK, response)

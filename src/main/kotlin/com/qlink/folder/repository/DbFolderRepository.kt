@@ -144,6 +144,7 @@ class DbFolderRepository : FolderRepository {
         cursor: FolderSearchCursor?,
         size: Int,
         folderId: Long?,
+        isOwner: Boolean?,
     ): List<SearchFoldersQuery> {
         val normalizedQuery = query?.trim()?.takeIf { it.isNotEmpty() }
         val loweredQuery = normalizedQuery?.lowercase()
@@ -188,6 +189,7 @@ class DbFolderRepository : FolderRepository {
                         )
                 }.apply {
                     folderId?.let { andWhere { Folders.id eq it } }
+                    isOwner?.let { andWhere { if (it) Folders.ownerId eq ownerId else Folders.ownerId neq ownerId } }
                     loweredQuery?.let { keyword ->
                         andWhere { lowerText(Folders.name) like "%$keyword%" }
                     }
