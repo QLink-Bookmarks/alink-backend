@@ -2,6 +2,7 @@
 
 package com.qlink.link.dto
 
+import com.qlink.link.domain.LinkAccess
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.MatchedField
 import com.qlink.link.domain.SourceType
@@ -42,6 +43,7 @@ data class GetLinkDetailResponse(
     val content: LinkContentResponse?,
     val isPublic: Boolean,
     val isOwner: Boolean,
+    val access: LinkAccess,
 )
 
 @Serializable
@@ -140,6 +142,7 @@ data class PublicLinkDetailResponse(
     val isVideo: Boolean,
     val content: PublicLinkContentResponse,
     val todos: List<LinkDetailTodoQuery>?,
+    val access: LinkAccess,
 )
 
 @Serializable
