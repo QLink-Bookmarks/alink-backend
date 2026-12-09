@@ -11,7 +11,8 @@ http:
       - archivelink.app
       - api.archivelink.app
       - admin.archivelink.app
-    extensionIds: []
+    extensionIds:
+      - nmicmlalhjbheafhedlocfdkebgemkjh
 linkContent:
   lambdaFunction: alink-link-content-prod:live
 worker:
