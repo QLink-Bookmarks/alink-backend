@@ -3,6 +3,7 @@ package com.qlink.link.service
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.transaction.TransactionRunner
+import com.qlink.link.domain.LinkAccess
 import com.qlink.link.dto.GetLinkDetailResponse
 import com.qlink.link.dto.LinkContentResponse
 import com.qlink.link.dto.LinkDetailQuery
@@ -40,6 +41,7 @@ class GetLinkDetailService(
                 isVideo = detail.isVideo,
                 content = PublicLinkContentResponse(excerpt = detail.contentExcerpt),
                 todos = null,
+                access = LinkAccess.PUBLIC,
             )
         }
 
@@ -77,5 +79,6 @@ class GetLinkDetailService(
                 } else {
                     null
                 },
+            access = LinkAccess.MEMBER,
         )
 }

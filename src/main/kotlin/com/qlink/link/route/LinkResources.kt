@@ -11,10 +11,15 @@ class LinkResources(
     val order: String? = null,
     val cursor: String? = null,
     val size: Int = 15,
-    val isPublic: List<String> = emptyList(),
+    val isPublic: Boolean? = null,
 ) {
     @Resource("ai")
     class Ai(
+        val parent: LinkResources = LinkResources(),
+    )
+
+    @Resource("version")
+    class Version(
         val parent: LinkResources = LinkResources(),
     )
 
@@ -35,6 +40,11 @@ class LinkResources(
 
         @Resource("copy")
         class Copy(
+            val parent: ById,
+        )
+
+        @Resource("todos")
+        class Todos(
             val parent: ById,
         )
     }

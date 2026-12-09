@@ -5,15 +5,18 @@ import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
 import com.qlink.todo.dto.CompleteTodoRequest
 import com.qlink.todo.dto.CreateTodoRequest
+import com.qlink.todo.dto.PatchTodoRequest
 import com.qlink.todo.dto.UpdateTodoRequest
 import com.qlink.todo.service.CompleteTodoService
 import com.qlink.todo.service.CreateTodoService
 import com.qlink.todo.service.DeleteTodoService
 import com.qlink.todo.service.GetTodoCountsService
 import com.qlink.todo.service.GetTodosService
+import com.qlink.todo.service.PatchTodoService
 import com.qlink.todo.service.UpdateTodoService
 import io.github.smiley4.ktoropenapi.resources.delete
 import io.github.smiley4.ktoropenapi.resources.get
+import io.github.smiley4.ktoropenapi.resources.patch
 import io.github.smiley4.ktoropenapi.resources.post
 import io.github.smiley4.ktoropenapi.resources.put
 import io.ktor.http.HttpStatusCode
@@ -26,6 +29,7 @@ import org.koin.ktor.ext.inject
 fun Route.todoRoutes() {
     val createTodoService by inject<CreateTodoService>()
     val updateTodoService by inject<UpdateTodoService>()
+    val patchTodoService by inject<PatchTodoService>()
     val completeTodoService by inject<CompleteTodoService>()
     val deleteTodoService by inject<DeleteTodoService>()
     val getTodosService by inject<GetTodosService>()
@@ -37,6 +41,7 @@ fun Route.todoRoutes() {
             val response =
                 getTodosService.getTodos(
                     loginId = principal.userId,
+                    query = resource.query,
                     status = resource.status,
                     orderKey = resource.orderKey,
                     order = resource.order,
@@ -71,6 +76,14 @@ fun Route.todoRoutes() {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<UpdateTodoRequest>()
             val response = updateTodoService.updateTodo(principal.userId, resource.id, request)
+
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+
+        patch<TodoResources.ById>(patchTodoDocs()) { resource ->
+            val principal = call.principal<JwtPrincipal>()!!
+            val request = call.receive<PatchTodoRequest>()
+            val response = patchTodoService.patchTodo(principal.userId, resource.id, request)
 
             call.respondSuccess(HttpStatusCode.OK, response)
         }

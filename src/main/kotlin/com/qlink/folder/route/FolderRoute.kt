@@ -1,6 +1,8 @@
 package com.qlink.folder.route
 
 import com.qlink.auth.domain.JwtPrincipal
+import com.qlink.common.error.ErrorCode
+import com.qlink.common.http.validateBooleanQueryParameter
 import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
 import com.qlink.folder.dto.AcceptFolderInvitationRequest
@@ -61,6 +63,12 @@ fun Route.folderRoutes() {
     authenticate {
         get<FolderResources>(getFoldersDocs()) { resource ->
             val principal = call.principal<JwtPrincipal>()!!
+            val isOwner =
+                call.validateBooleanQueryParameter(
+                    value = resource.isOwner,
+                    name = "isOwner",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
             val response =
                 getFoldersService.getFolders(
                     loginId = principal.userId,
@@ -72,6 +80,7 @@ fun Route.folderRoutes() {
                             cursor = resource.cursor,
                             size = resource.size,
                         ),
+                    isOwner = isOwner,
                 )
 
             call.respondSuccess(HttpStatusCode.OK, response)

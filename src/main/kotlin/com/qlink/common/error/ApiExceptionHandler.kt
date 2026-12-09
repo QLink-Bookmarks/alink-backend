@@ -13,8 +13,8 @@ class ApiExceptionHandler(
 ) {
     val exceptionHandlerConfig: StatusPagesConfig.() -> Unit = {
         exception<BusinessException> { call, cause ->
-            logError(cause.errorCode, cause)
-            call.respondError(cause.errorCode, cause.cause)
+            logError(cause.errorCode, cause, target = cause.target)
+            call.respondError(cause.errorCode, cause.cause, target = cause.target)
         }
 
         exception<BadRequestException> { call, cause ->
@@ -45,14 +45,15 @@ class ApiExceptionHandler(
     private fun logError(
         errorCode: ErrorCode,
         cause: Throwable?,
+        target: String? = null,
     ) {
-        val format = "[API_ERROR] code={} status={} message={} cause={} causeMessage={}"
+        val format = "[API_ERROR] code={} status={} message={} cause={} causeMessage={} target={}"
         val causeName = cause?.javaClass?.name
         val causeMessage = cause?.message
         if (errorCode.status >= HttpStatusCode.InternalServerError.value) {
-            log.error(format, errorCode.code, errorCode.status, errorCode.message, causeName, causeMessage, cause)
+            log.error(format, errorCode.code, errorCode.status, errorCode.message, causeName, causeMessage, target, cause)
         } else {
-            log.warn(format, errorCode.code, errorCode.status, errorCode.message, causeName, causeMessage)
+            log.warn(format, errorCode.code, errorCode.status, errorCode.message, causeName, causeMessage, target)
         }
     }
 

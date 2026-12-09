@@ -1,7 +1,9 @@
 package com.qlink.todo.repository
 
+import com.qlink.common.database.likeQuery
+import com.qlink.common.database.longLiteral
+import com.qlink.common.database.lowerText
 import com.qlink.common.search.SortDirection
-import com.qlink.common.search.longLiteral
 import com.qlink.link.repository.table.Links
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.domain.TodoOrderKey
@@ -35,6 +37,7 @@ import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.javatime.JavaInstantColumnType
@@ -118,6 +121,7 @@ class DbTodoRepository : TodoRepository {
                 Todos.repeatUntil,
                 Todos.repeatDays,
                 Todos.repeatTime,
+                Todos.repeatTimezone,
             ).where { Todos.linkId eq linkId }
             .orderBy(Todos.id to SortOrder.ASC)
             .map { it.toLinkDetailTodoQuery() }
@@ -141,6 +145,7 @@ class DbTodoRepository : TodoRepository {
 
     override suspend fun search(
         ownerId: Long,
+        query: String?,
         sort: TodoSort,
         cursor: TodoSearchCursor?,
         size: Int,
@@ -175,6 +180,9 @@ class DbTodoRepository : TodoRepository {
                 Links.faviconUrl,
             ).where { Todos.ownerId eq ownerId }
             .apply {
+                query?.let { keyword ->
+                    andWhere { lowerText(Todos.title) like lowerText(likeQuery(keyword)) }
+                }
                 status?.let { filter ->
                     andWhere { filter.condition(nowValue) }
                 }

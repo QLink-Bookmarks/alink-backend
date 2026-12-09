@@ -7,7 +7,6 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.image.service.PreviewImageUrlResolver
-import com.qlink.link.domain.Link
 import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.dto.PatchLinkResponse
 import com.qlink.link.dto.PatchLinkTodoRequest
@@ -50,23 +49,17 @@ class PatchLinkService(
                         else -> folderAccessValidator.validateWritable(lockedTarget, loginId)
                     }
                 val targetIsPublic = target?.isPublished == true
-                val targetMemo = request.resolveMemo(link)
-                val targetTags = request.resolveTags(link)
                 val todoChangeSet = request.resolveTodoChangeSet(linkId, loginId)
 
                 val updatedLink =
-                    link.update(
+                    link.patch(
                         folderId = target?.id,
-                        url = link.url,
-                        title = link.title,
-                        summary = link.summary,
-                        memo = targetMemo,
-                        tags = targetTags,
-                        thumbnailUrl = link.thumbnailUrl,
-                        sourceType = link.sourceType,
+                        title = request.title,
+                        memo = request.memo,
+                        tags = request.tags,
+                        targetIsPublic = targetIsPublic,
                         previewPublicBaseUrl = urlResolver.publicBaseUrl,
                         previewEnvironment = urlResolver.environment,
-                        turnsPublicAt = link.publishedAtIn(targetIsPublic),
                     )
 
                 val savedLink =
@@ -76,6 +69,7 @@ class PatchLinkService(
                         linkRepository.updatePatchFields(
                             linkId = linkId,
                             folderId = updatedLink.folderId,
+                            title = updatedLink.title,
                             memo = updatedLink.memo,
                             tags = updatedLink.tags,
                             turnsPublicAt = updatedLink.turnsPublicAt,
@@ -94,6 +88,7 @@ class PatchLinkService(
                     response =
                         PatchLinkResponse(
                             folderId = savedLink.folderId,
+                            title = savedLink.title,
                             memo = savedLink.memo,
                             tags = savedLink.tags,
                             todos = todoRepository.findAllByLinkIdForLinkDetail(linkId),
@@ -111,15 +106,6 @@ class PatchLinkService(
 
         return result.response
     }
-
-    private fun PatchLinkRequest.resolveMemo(link: Link): String? =
-        when (memo) {
-            null -> link.memo
-            "" -> null
-            else -> memo
-        }
-
-    private fun PatchLinkRequest.resolveTags(link: Link): List<String> = tags ?: link.tags
 
     private suspend fun PatchLinkRequest.resolveTodoChangeSet(
         linkId: Long,
@@ -192,12 +178,6 @@ class PatchLinkService(
             todoIdsToDelete = todoIdsToDelete,
         )
     }
-
-    private fun Link.hasSamePatchFieldsAs(other: Link): Boolean =
-        folderId == other.folderId &&
-            memo == other.memo &&
-            tags == other.tags &&
-            turnsPublicAt == other.turnsPublicAt
 
     private data class TodoChangeSet(
         val todosToUpdate: List<Todo>,

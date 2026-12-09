@@ -14,6 +14,7 @@ import com.qlink.link.dto.CopyLinkResponse
 import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.CreateLinkResponse
 import com.qlink.link.dto.GetLinkDetailResponse
+import com.qlink.link.dto.GetLinkVersionResponse
 import com.qlink.link.dto.GetLinksContentResponse
 import com.qlink.link.dto.LinkPrivacyResponse
 import com.qlink.link.dto.PatchLinkRequest
@@ -22,6 +23,8 @@ import com.qlink.link.dto.SetLinkFavoriteRequest
 import com.qlink.link.dto.SetLinkPrivacyRequest
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.dto.UpdateLinkResponse
+import com.qlink.todo.dto.LinkTodosResponse
+import com.qlink.todo.dto.PatchLinkTodosRequest
 import io.github.smiley4.ktoropenapi.config.ResponsesConfig
 import io.github.smiley4.ktoropenapi.config.RouteConfig
 import io.ktor.http.HttpStatusCode
@@ -149,9 +152,11 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크 상세 조회 API"
         description =
-            "로그인은 선택이에요. 소유자와 멤버의 응답에서 본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
+            "로그인은 선택이에요. 소유자와 멤버의 응답은 access가 MEMBER예요. " +
+            "본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
             "로그인한 사용자가 링크를 소유하면 isOwner가 true예요. " +
-            "외부 열람 응답은 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공하고 todos는 null이에요. " +
+            "외부 열람 응답은 access가 PUBLIC이고 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공해요. " +
+            "todos는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
         protected = false
         request {
@@ -170,6 +175,81 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
                 description = "링크 상세 조회 대상 리소스 조회 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.LINK_NOT_FOUND)
+                }
+            }
+        }
+    }
+
+internal fun getLinkTodosDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "링크별 액션 조회 API"
+        description = "링크 주인과 공유 폴더 멤버가 링크의 액션을 ID 오름차순으로 조회해요."
+        request {
+            pathParameter<Long>("id") { description = "링크 ID" }
+        }
+        response {
+            code(HttpStatusCode.OK) {
+                description = "링크별 액션 조회 성공"
+                body<ApiResponse<LinkTodosResponse>>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.NotFound) {
+                description = "링크별 액션 조회에 필요한 리소스 조회 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.TODO_OWNER_NOT_FOUND, ErrorCode.TODO_LINK_NOT_FOUND)
+                }
+            }
+        }
+    }
+
+internal fun patchLinkTodosDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "링크별 액션 일괄 저장 API"
+        description =
+            "링크 주인이 액션의 추가·수정·삭제를 한 번에 저장해요. 요청에 없는 액션은 유지해요. " +
+            "수정 항목에서 생략한 알림·반복 필드는 지워요. 한 항목이라도 거절되면 전체 저장을 취소해요. " +
+            "삭제, 수정, 생성 순서로 각 목록의 앞부터 확인하며 처음 거절된 항목의 위치를 error.target에 표시해요."
+        request {
+            pathParameter<Long>("id") { description = "링크 ID" }
+            body<PatchLinkTodosRequest>()
+        }
+        response {
+            code(HttpStatusCode.OK) {
+                description = "저장된 링크의 액션 전체 목록 (ID 오름차순)"
+                body<ApiResponse<LinkTodosResponse>>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                description = "액션 일괄 저장 요청 유효성 검증 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.COMMON_BAD_REQUEST, ErrorCode.TODO_DUPLICATE_ID)
+                    examples(
+                        ErrorCode.TODO_TITLE_BLANK,
+                        ErrorCode.TODO_TITLE_OVER_MAX,
+                        ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE,
+                        ErrorCode.TODO_REPEAT_DAYS_EMPTY,
+                        ErrorCode.TODO_REPEAT_TIME_INVALID,
+                        ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
+                        target = "todosToUpdate[0]",
+                    )
+                    examples(ErrorCode.TODO_REMINDER_AT_INVALID, target = "todosToCreate[0]")
+                }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) {
+                description = "액션 일괄 저장 권한 검증 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.LINK_DIFFERENT_OWNER)
+                    examples(ErrorCode.TODO_DIFFERENT_OWNER, target = "todosToUpdate[0]")
+                }
+            }
+            code(HttpStatusCode.NotFound) {
+                description = "액션 일괄 저장에 필요한 리소스 조회 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.TODO_OWNER_NOT_FOUND, ErrorCode.TODO_LINK_NOT_FOUND)
+                    examples(ErrorCode.TODO_NOT_FOUND, target = "todoIdsToDelete[0]")
                 }
             }
         }
@@ -236,6 +316,25 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                 description = "링크 검색에 필요한 리소스 조회 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.LINK_OWNER_NOT_FOUND, ErrorCode.FOLDER_NOT_FOUND)
+                }
+            }
+        }
+    }
+
+internal fun getLinkVersionDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "링크 변경 확인 API"
+        description = "읽을 수 있는 링크와 관련 폴더·멤버십·액션의 상태를 64자리 해시로 반환해요. 이전 값과 같은지만 비교해요."
+        response {
+            code(HttpStatusCode.OK) {
+                description = "링크 버전 조회 성공"
+                body<ApiResponse<GetLinkVersionResponse>>()
+            }
+            authErrorResponse()
+            code(HttpStatusCode.NotFound) {
+                description = "사용자 조회 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.LINK_OWNER_NOT_FOUND)
                 }
             }
         }
@@ -309,6 +408,8 @@ internal fun patchLinkDocs(): RouteConfig.() -> Unit =
                 body<ApiResponse<ErrorDetail>> {
                     examples(
                         ErrorCode.COMMON_BAD_REQUEST,
+                        ErrorCode.LINK_TITLE_BLANK,
+                        ErrorCode.LINK_TITLE_OVER_MAX,
                         ErrorCode.TODO_TITLE_BLANK,
                         ErrorCode.TODO_TITLE_OVER_MAX,
                         ErrorCode.TODO_DIFFERENT_LINK,

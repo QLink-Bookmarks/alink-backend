@@ -12,6 +12,7 @@ import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
+import com.qlink.link.domain.LinkAccess
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.LinkContentResponse
 import com.qlink.link.repository.LinkRepository
@@ -44,6 +45,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -85,6 +87,25 @@ class GetLinkDetailServiceTest :
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 otherUser = userRepository.insert(UserFixture.createRandomValidUser())
                 folder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(user.id!!))
+            }
+
+            When("소유자가 본인 링크를 멤버 상세로 조회하면") {
+                lateinit var ownedLink: Link
+
+                beforeTest {
+                    ownedLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id))
+                }
+
+                Then("MEMBER와 소유자 여부를 반환한다") {
+                    val stored = linkRepository.findById(ownedLink.id!!).shouldNotBeNull()
+                    val detail =
+                        getLinkDetailService
+                            .getMemberLinkDetailOrNull(viewerId = user.id!!, linkId = stored.id!!)
+                            .shouldNotBeNull()
+
+                    detail.access shouldBe LinkAccess.MEMBER
+                    detail.isOwner shouldBe true
+                }
             }
 
             When("폴더와 할 일이 있는 본인 링크 상세 조회를") {
@@ -289,13 +310,89 @@ class GetLinkDetailServiceTest :
                 }
             }
 
-            When("비회원이 공개 링크 상세를 조회하면") {
+            When("소유자가 공개 링크를 멤버 상세로 조회하면") {
+                Then("MEMBER를 반환한다") {
+                    val stored = linkRepository.findById(sharedLink.id!!).shouldNotBeNull()
+                    val detail =
+                        getLinkDetailService
+                            .getMemberLinkDetailOrNull(viewerId = stored.ownerId, linkId = stored.id!!)
+                            .shouldNotBeNull()
+
+                    detail.access shouldBe LinkAccess.MEMBER
+                    detail.isPublic shouldBe true
+                }
+            }
+
+            When("공유 폴더 멤버가 다른 멤버가 저장한 링크를 조회하면") {
+                lateinit var memberLink: Link
+
+                beforeTest {
+                    val writer = userRepository.insert(UserFixture.createRandomValidUser())
+                    val folderId = sharedLink.folderId!!
+                    folderMemberRepository.insertIfAbsent(
+                        FolderMemberFixture.createMember(folderId = folderId, userId = writer.id!!),
+                    )
+                    memberLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = writer.id, folderId = folderId))
+                }
+
+                Then("MEMBER와 소유자가 아님을 반환한다") {
+                    val stored = linkRepository.findById(memberLink.id!!).shouldNotBeNull()
+                    val detail =
+                        getLinkDetailService
+                            .getMemberLinkDetailOrNull(viewerId = member.id!!, linkId = stored.id!!)
+                            .shouldNotBeNull()
+
+                    detail.access shouldBe LinkAccess.MEMBER
+                    detail.isOwner shouldBe false
+                }
+            }
+
+            When("비회원이 공개 링크를 멤버 상세로 조회하면") {
+                Then("멤버 상세가 없다") {
+                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = outsider.id!!, linkId = sharedLink.id!!) shouldBe null
+                }
+            }
+
+            When("비회원이 공개 링크를 공개 상세로 조회하면") {
                 Then("익명과 같은 공개 상세가 보인다") {
                     val linkId = sharedLink.id!!
-                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = outsider.id!!, linkId = linkId) shouldBe null
-                    val stored = linkRepository.findById(linkId)!!.let { it.title to it.url }
+                    val stored = linkRepository.findById(linkId).shouldNotBeNull()
                     val detail = getLinkDetailService.getPublicLinkDetail(linkId)
-                    (detail.title to detail.url) shouldBe stored
+                    val storedFolder = folderRepository.findById(stored.folderId!!).shouldNotBeNull()
+                    val json = Json.encodeToJsonElement(detail).jsonObject
+
+                    (detail.title to detail.url) shouldBe (stored.title to stored.url)
+                    detail.id shouldBe linkId
+                    detail.folderId shouldBe storedFolder.id
+                    detail.folderName shouldBe storedFolder.name
+                    detail.folderEmoji shouldBe storedFolder.emoji
+                    detail.thumbnailUrl shouldBe stored.thumbnailUrl
+                    detail.faviconUrl shouldBe stored.faviconUrl
+                    detail.isVideo shouldBe stored.isVideo
+                    detail.content.excerpt shouldBe null
+                    detail.access shouldBe LinkAccess.PUBLIC
+                    json["todos"] shouldBe JsonNull
+                    json.keys shouldBe
+                        setOf(
+                            "id",
+                            "folderId",
+                            "title",
+                            "url",
+                            "folderName",
+                            "folderEmoji",
+                            "thumbnailUrl",
+                            "faviconUrl",
+                            "isVideo",
+                            "content",
+                            "todos",
+                            "access",
+                        )
+                }
+            }
+
+            When("비회원이 비공개 링크를 멤버 상세로 조회하면") {
+                Then("멤버 상세가 없다") {
+                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = outsider.id!!, linkId = privateLink.id!!) shouldBe null
                 }
             }
 
@@ -303,7 +400,6 @@ class GetLinkDetailServiceTest :
                 val getDetail = suspend { getLinkDetailService.getPublicLinkDetail(privateLink.id!!) }
 
                 Then("찾을 수 없는 링크와 같은 예외를 반환한다") {
-                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = outsider.id!!, linkId = privateLink.id!!) shouldBe null
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) { getDetail() }
                 }
             }
@@ -447,6 +543,7 @@ private fun Todo.toExpectedTodo() =
         repeatUntil = repeatUntil,
         repeatDays = repeatDays,
         repeatTime = repeatTime?.toString(),
+        repeatTimezone = repeatTimezone?.id,
     )
 
 private class ContentDetailFixture(

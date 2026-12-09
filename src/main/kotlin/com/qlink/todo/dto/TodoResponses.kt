@@ -23,8 +23,26 @@ data class UpdateTodoResponse(
 )
 
 @Serializable
+data class PatchTodoResponse(
+    val id: Long,
+    val title: String,
+    val completedAt: Instant?,
+    val reminderAt: Instant?,
+    val repeatUntil: Instant?,
+    val repeatDays: List<RepeatDay>?,
+    val repeatTime: String?,
+    val repeatTimezone: String?,
+)
+
+@Serializable
+data class LinkTodosResponse(
+    val todos: List<LinkDetailTodoQuery>,
+)
+
+@Serializable
 data class CompleteTodoResponse(
     val completeAt: Instant?,
+    val completedAt: Instant?,
 )
 
 @Serializable

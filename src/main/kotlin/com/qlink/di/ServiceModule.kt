@@ -50,6 +50,7 @@ import com.qlink.link.service.CreateLinkPreviewService
 import com.qlink.link.service.CreateLinkService
 import com.qlink.link.service.DeleteLinkService
 import com.qlink.link.service.GetLinkDetailService
+import com.qlink.link.service.GetLinkVersionService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.PatchLinkService
 import com.qlink.link.service.SetLinkFavoriteService
@@ -68,8 +69,11 @@ import com.qlink.post.service.UpdatePostService
 import com.qlink.todo.service.CompleteTodoService
 import com.qlink.todo.service.CreateTodoService
 import com.qlink.todo.service.DeleteTodoService
+import com.qlink.todo.service.GetLinkTodosService
 import com.qlink.todo.service.GetTodoCountsService
 import com.qlink.todo.service.GetTodosService
+import com.qlink.todo.service.PatchLinkTodosService
+import com.qlink.todo.service.PatchTodoService
 import com.qlink.todo.service.UpdateTodoService
 import com.qlink.user.service.DeleteAccountService
 import com.qlink.user.service.GetMyProfileService
@@ -444,6 +448,14 @@ fun serviceModule() =
         }
 
         single {
+            GetLinkVersionService(
+                tx = get(),
+                linkRepository = get(),
+                userRepository = get(),
+            )
+        }
+
+        single {
             GetLinksService(
                 tx = get(),
                 linkRepository = get(),
@@ -636,6 +648,36 @@ fun serviceModule() =
 
         single {
             UpdateTodoService(
+                tx = get(),
+                todoRepository = get(),
+                linkRepository = get(),
+                userRepository = get(),
+                scheduleTodoNotificationService = get(),
+            )
+        }
+
+        single {
+            PatchTodoService(
+                tx = get(),
+                todoRepository = get(),
+                userRepository = get(),
+                scheduleTodoNotificationService = get(),
+            )
+        }
+
+        single {
+            GetLinkTodosService(
+                tx = get(),
+                todoRepository = get(),
+                linkRepository = get(),
+                folderRepository = get(),
+                folderMemberRepository = get(),
+                userRepository = get(),
+            )
+        }
+
+        single {
+            PatchLinkTodosService(
                 tx = get(),
                 todoRepository = get(),
                 linkRepository = get(),

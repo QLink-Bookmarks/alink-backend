@@ -1,4 +1,4 @@
-package com.qlink.common.search
+package com.qlink.common.database
 
 import org.jetbrains.exposed.v1.core.BooleanColumnType
 import org.jetbrains.exposed.v1.core.Case

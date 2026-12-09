@@ -43,6 +43,7 @@ interface FolderRepository {
         cursor: FolderSearchCursor?,
         size: Int,
         folderId: Long? = null,
+        isOwner: Boolean? = null,
     ): List<SearchFoldersQuery>
 
     suspend fun update(folder: Folder): Folder

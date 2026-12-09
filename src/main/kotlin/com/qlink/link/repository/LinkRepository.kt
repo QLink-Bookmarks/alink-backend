@@ -4,6 +4,7 @@ import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.SearchKeyword
+import com.qlink.link.dto.LinkChangeAggregateQuery
 import com.qlink.link.dto.LinkDetailQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.PublicLinkDetailQuery
@@ -60,6 +61,8 @@ interface LinkRepository {
         loginId: Long,
     ): LinkDetailQuery?
 
+    suspend fun findChangeAggregates(userId: Long): List<LinkChangeAggregateQuery>
+
     suspend fun search(
         ownerId: Long,
         keyword: SearchKeyword?,
@@ -82,6 +85,7 @@ interface LinkRepository {
     suspend fun updatePatchFields(
         linkId: Long,
         folderId: Long?,
+        title: String,
         memo: String?,
         tags: List<String>,
         turnsPublicAt: Instant?,

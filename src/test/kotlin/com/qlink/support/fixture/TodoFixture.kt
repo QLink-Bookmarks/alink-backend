@@ -3,11 +3,15 @@ package com.qlink.support.fixture
 import com.qlink.todo.domain.RepeatDay
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.dto.CompleteTodoRequest
+import com.qlink.todo.dto.LinkTodoToCreateRequest
+import com.qlink.todo.dto.LinkTodoToUpdateRequest
 import com.qlink.todo.dto.UpdateTodoRequest
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
@@ -51,6 +55,25 @@ object TodoFixture {
             now = Clock.System.now(),
         )
 
+    fun createRepeatingTodoOf(
+        linkId: Long,
+        ownerId: Long,
+        reminderAt: Instant? = RandomFixture.randomPastInstant(),
+        repeatUntil: Instant = Clock.System.now() + 14.days,
+        repeatDays: List<RepeatDay> = listOf(RepeatDay.entries[RandomFixture.randomInt(0, RepeatDay.entries.lastIndex)]),
+        repeatTime: LocalTime = RandomFixture.randomTime().truncatedTo(ChronoUnit.MINUTES),
+        repeatTimezone: ZoneId = ZoneId.of("Asia/Seoul"),
+    ): Todo =
+        createRandomTodoOf(
+            linkId = linkId,
+            ownerId = ownerId,
+            reminderAt = reminderAt,
+            repeatUntil = repeatUntil,
+            repeatDays = repeatDays,
+            repeatTime = repeatTime,
+            repeatTimezone = repeatTimezone,
+        )
+
     fun createOverdueCompletedTodoOf(
         linkId: Long,
         ownerId: Long,
@@ -79,6 +102,30 @@ object TodoFixture {
             repeatDays = repeatDays,
             repeatTime = repeatTime,
             repeatTimezone = repeatTimezone,
+        )
+
+    fun createLinkTodoRequest(
+        title: String = RandomFixture.randomSentenceWithMax(50),
+        reminderAt: Instant? = null,
+    ): LinkTodoToCreateRequest =
+        LinkTodoToCreateRequest(
+            title = title,
+            reminderAt = reminderAt,
+        )
+
+    fun createUpdateLinkTodoRequest(
+        todo: Todo,
+        title: String = RandomFixture.randomSentenceWithMax(50),
+        reminderAt: Instant? = todo.reminderAt,
+    ): LinkTodoToUpdateRequest =
+        LinkTodoToUpdateRequest(
+            id = todo.id!!,
+            title = title,
+            reminderAt = reminderAt,
+            repeatUntil = todo.repeatUntil,
+            repeatDays = todo.repeatDays,
+            repeatTime = todo.repeatTime?.toString(),
+            repeatTimezone = todo.repeatTimezone?.id,
         )
 
     fun createCompleteTodoRequest(isCompleted: Boolean): CompleteTodoRequest =

@@ -21,7 +21,10 @@ fun ResponsesConfig.authErrorResponse() {
     }
 }
 
-fun SimpleBodyConfig.examples(vararg errorCodes: ErrorCode) {
+fun SimpleBodyConfig.examples(
+    vararg errorCodes: ErrorCode,
+    target: String? = null,
+) {
     errorCodes.forEach { errorCode ->
         example(errorCode.code) {
             description = errorCode.message
@@ -32,6 +35,7 @@ fun SimpleBodyConfig.examples(vararg errorCodes: ErrorCode) {
                         ErrorDetail(
                             code = errorCode.code,
                             message = errorCode.message,
+                            target = target,
                         ),
                 )
         }

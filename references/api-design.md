@@ -147,6 +147,9 @@ below is written in section 2 with its reason.
   4xx (`AUTH_PROVIDER_TOKEN_INVALID`, `AI_API_KEY_INVALID`), never 502/503.
 - F4. A 5xx body never exposes internal class names or exception messages.
 - F5. ErrorCode naming and messages follow `references/domain-review.md` E.
+- F6. A failure caused by one item of a list in the request body sets `error.target` to that
+  item's path, `<field>[<index>]` with a zero-based index (`todosToUpdate[1]`). Every other
+  failure leaves `target` null.
 
 ## V. Changing an existing contract
 
@@ -175,7 +178,7 @@ below is written in section 2 with its reason.
 | O3 | `UpdateLinkResponse`, `UpdateTodoResponse` | echo the request | O3 |
 | O1 | `GET /api/ai/providers`, `GET /api/ai/providers/models` | `data` is an array | `{ providers: [] }` in a separate Refactor Issue |
 | O3 | `UpdateFolderResponse`, `AcceptFolderInvitationResponse` | echo the path id; `sharedAt` is derived but not returned | O3 |
-| O6 | `CompleteTodoResponse` | `completeAt` | `completedAt` |
+| O6 | `CompleteTodoResponse` | `completeAt` and `completedAt` | `completedAt` |
 | L2 | `TodoResources` | `size` defaults to 50 | 15 |
 | L2 | `NotificationResources` | `size` defaults to 30 | 15 |
 | F4 | `ApiExceptionHandler`, `respondError` | 5xx bodies expose `cause` / `causeMessage` | removed |

@@ -208,6 +208,233 @@ class TodoTest :
             }
         }
 
+        Given("지난 알림이 있는 반복 없는 액션") {
+            val now = Clock.System.now()
+            val reminderAt = RandomFixture.randomPastInstant()
+            val todo =
+                TodoFixture.createRandomTodoOf(
+                    linkId = RandomFixture.randomId(),
+                    ownerId = RandomFixture.randomId(),
+                    reminderAt = reminderAt,
+                )
+
+            fun update(
+                reminderAt: Instant?,
+                title: String = todo.title,
+            ): Todo =
+                todo.update(
+                    linkId = todo.linkId,
+                    title = title,
+                    reminderAt = reminderAt,
+                    repeatUntil = null,
+                    repeatDays = null,
+                    repeatTime = null,
+                    repeatTimezone = null,
+                    now = now,
+                )
+
+            When("전체 수정에서 알림을 그대로 보내고 제목을 바꾸면") {
+                val title = RandomFixture.randomSentenceWithMax(50)
+
+                Then("제목이 바뀌고 지난 알림은 유지된다") {
+                    val actual = update(reminderAt = reminderAt, title = title)
+
+                    actual.title shouldBe title
+                    actual.reminderAt shouldBe reminderAt
+                }
+            }
+
+            When("전체 수정에서 다른 지난 시각으로 바꾸면") {
+                val replaceReminder = { update(reminderAt = reminderAt - 1.hours) }
+
+                Then("지난 알림 시각은 거절된다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_REMINDER_AT_INVALID.message) {
+                        replaceReminder()
+                    }
+                }
+            }
+
+            When("전체 수정에서 미래 시각으로 바꾸면") {
+                val futureReminderAt = RandomFixture.randomFutureInstantAfterTomorrow()
+
+                Then("새 알림 시각이 담긴다") {
+                    update(reminderAt = futureReminderAt).reminderAt shouldBe futureReminderAt
+                }
+            }
+
+            When("전체 수정에서 알림을 지우면") {
+                Then("알림이 비어 있다") {
+                    update(reminderAt = null).reminderAt shouldBe null
+                }
+            }
+
+            When("부분 수정에서 제목만 보내면") {
+                val title = RandomFixture.randomSentenceWithMax(50)
+
+                Then("제목만 바뀌고 지난 알림은 유지된다") {
+                    val actual = todo.patch(title = title, now = now)
+
+                    actual.title shouldBe title
+                    actual.reminderAt shouldBe reminderAt
+                    actual.hasRepeat shouldBe false
+                }
+            }
+
+            When("부분 수정에서 다른 지난 시각을 보내면") {
+                val patch = { todo.patch(reminderAt = reminderAt - 1.hours, now = now) }
+
+                Then("지난 알림 시각은 거절된다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_REMINDER_AT_INVALID.message) {
+                        patch()
+                    }
+                }
+            }
+        }
+
+        Given("반복 없는 액션") {
+            val now = Instant.parse("2026-06-01T00:00:00Z")
+            val todo =
+                TodoFixture.createRandomTodoOf(
+                    linkId = RandomFixture.randomId(),
+                    ownerId = RandomFixture.randomId(),
+                    reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
+                )
+
+            When("부분 수정에 아무 필드도 보내지 않으면") {
+                Then("모든 값이 유지된다") {
+                    val actual = todo.patch(now = now)
+
+                    actual.id shouldBe todo.id
+                    actual.linkId shouldBe todo.linkId
+                    actual.ownerId shouldBe todo.ownerId
+                    actual.title shouldBe todo.title
+                    actual.reminderAt shouldBe todo.reminderAt
+                    actual.repeatUntil shouldBe todo.repeatUntil
+                    actual.repeatDays shouldBe todo.repeatDays
+                    actual.repeatTime shouldBe todo.repeatTime
+                    actual.repeatTimezone shouldBe todo.repeatTimezone
+                    actual.completedAt shouldBe todo.completedAt
+                    actual.createdAt shouldBe todo.createdAt
+                    actual.updatedAt shouldBe todo.updatedAt
+                }
+            }
+
+            When("부분 수정에서 공백 제목을 보내면") {
+                val patch = { todo.patch(title = " ", now = now) }
+
+                Then("공백 제목은 거절된다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) {
+                        patch()
+                    }
+                }
+            }
+
+            When("부분 수정에서 반복 요일만 보내면") {
+                val patch = { todo.patch(repeatDays = listOf(RepeatDay.MON), now = now) }
+
+                Then("불완전한 반복 설정은 거절된다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE.message) {
+                        patch()
+                    }
+                }
+            }
+
+            When("부분 수정에서 시간대 없이 반복 설정을 보내면") {
+                val repeatUntil = Instant.parse("2026-06-30T00:00:00Z")
+                val repeatDays = listOf(RepeatDay.MON)
+                val repeatTime = "10:30"
+
+                Then("UTC를 기준으로 다음 반복 알림이 설정된다") {
+                    val actual =
+                        todo.patch(
+                            repeatUntil = repeatUntil,
+                            repeatDays = repeatDays,
+                            repeatTime = repeatTime,
+                            now = now,
+                        )
+
+                    actual.repeatUntil shouldBe repeatUntil
+                    actual.repeatDays shouldBe repeatDays
+                    actual.repeatTime shouldBe LocalTime.parse(repeatTime)
+                    actual.repeatTimezone shouldBe ZoneId.of("UTC")
+                    actual.reminderAt shouldBe Instant.parse("2026-06-01T10:30:00Z")
+                }
+            }
+        }
+
+        Given("반복 액션") {
+            val now = Instant.parse("2026-06-01T02:00:00Z")
+            val todo =
+                TodoFixture.createRepeatingTodoOf(
+                    linkId = RandomFixture.randomId(),
+                    ownerId = RandomFixture.randomId(),
+                    reminderAt = Instant.parse("2026-06-01T01:30:00Z"),
+                    repeatUntil = Instant.parse("2026-06-30T00:00:00Z"),
+                    repeatDays = listOf(RepeatDay.MON),
+                    repeatTime = LocalTime.of(10, 30),
+                    repeatTimezone = ZoneId.of("Asia/Seoul"),
+                )
+
+            When("부분 수정에서 제목만 보내면") {
+                val title = RandomFixture.randomSentenceWithMax(50)
+
+                Then("반복 설정을 유지하고 다음 회차를 계산한다") {
+                    val actual = todo.patch(title = title, now = now)
+
+                    actual.title shouldBe title
+                    actual.repeatUntil shouldBe todo.repeatUntil
+                    actual.repeatDays shouldBe todo.repeatDays
+                    actual.repeatTime shouldBe todo.repeatTime
+                    actual.repeatTimezone shouldBe todo.repeatTimezone
+                    actual.reminderAt shouldBe Instant.parse("2026-06-08T01:30:00Z")
+                }
+            }
+
+            When("부분 수정에서 반복 요일만 보내면") {
+                val repeatDays = listOf(RepeatDay.TUE)
+
+                Then("요일을 바꾸고 새 요일의 다음 회차를 계산한다") {
+                    val actual = todo.patch(repeatDays = repeatDays, now = now)
+
+                    actual.title shouldBe todo.title
+                    actual.repeatUntil shouldBe todo.repeatUntil
+                    actual.repeatDays shouldBe repeatDays
+                    actual.repeatTime shouldBe todo.repeatTime
+                    actual.repeatTimezone shouldBe todo.repeatTimezone
+                    actual.reminderAt shouldBe Instant.parse("2026-06-02T01:30:00Z")
+                }
+            }
+
+            When("부분 수정에서 알림 시각만 보내면") {
+                val requestedReminderAt = Instant.parse("2026-06-02T02:00:00Z")
+
+                Then("반복에서 계산한 다음 회차를 사용한다") {
+                    val actual = todo.patch(reminderAt = requestedReminderAt, now = now)
+
+                    actual.reminderAt shouldBe Instant.parse("2026-06-08T01:30:00Z")
+                }
+            }
+        }
+
+        Given("완료된 액션의 부분 수정") {
+            val todo =
+                TodoFixture.createOverdueCompletedTodoOf(
+                    linkId = RandomFixture.randomId(),
+                    ownerId = RandomFixture.randomId(),
+                )
+
+            When("제목을 바꾸면") {
+                val title = RandomFixture.randomSentenceWithMax(50)
+
+                Then("제목이 바뀌고 완료 시각은 유지된다") {
+                    val actual = todo.patch(title = title, now = Clock.System.now())
+
+                    actual.title shouldBe title
+                    actual.completedAt shouldBe todo.completedAt
+                }
+            }
+        }
+
         Given("완료 상태 변경 테스트") {
             val linkId = RandomFixture.randomId()
             val ownerId = RandomFixture.randomId()

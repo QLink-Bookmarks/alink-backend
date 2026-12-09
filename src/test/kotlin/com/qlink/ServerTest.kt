@@ -216,6 +216,24 @@ class ServerTest :
                         client.get("/api/links/$privateLink") { bearerAuth(token(viewer)) }.status shouldBe HttpStatusCode.OK
                     }
 
+                    for (filter in listOf(
+                        "isOwner",
+                        "isOwner=",
+                        "isOwner=TRUE",
+                        "isOwner=1",
+                        "isOwner=true&isOwner=true",
+                        "isOwner=true&isOwner=false",
+                    )) {
+                        val rejected = client.get("/api/folders?$filter") { bearerAuth(token(member)) }
+                        rejected.status shouldBe HttpStatusCode.BadRequest
+                        val expectedCode = if (filter == "isOwner") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
+                        apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
+                    }
+                    for (filter in listOf(true, false)) {
+                        val filtered = client.get("/api/folders?isOwner=$filter") { bearerAuth(token(member)) }
+                        filtered.status shouldBe HttpStatusCode.OK
+                    }
+
                     val guestDetail = client.get(detailPath).readData()
                     client.get(detailPath) { bearerAuth(token(outsider)) }.readData() shouldBe guestDetail
                     guestDetail.keys shouldBe
@@ -231,6 +249,7 @@ class ServerTest :
                             "faviconUrl",
                             "isVideo",
                             "content",
+                            "access",
                         )
                     guestDetail.getValue("todos") shouldBe JsonNull
 
@@ -283,7 +302,8 @@ class ServerTest :
                         val rejected = client.get("$linksPath&$filter")
                         rejected.status shouldBe HttpStatusCode.BadRequest
                         rejected.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
-                        apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                        val expectedCode = if (filter == "isPublic") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
+                        apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
                     }
                     val previousCursor = memberLinks.getValue("nextCursor").jsonPrimitive.content
                     val wrongCursor =

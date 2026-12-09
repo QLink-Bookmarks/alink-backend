@@ -93,6 +93,7 @@ class CompleteTodoServiceTest :
                     response.completeAt shouldNotBe null
                     actual shouldNotBe null
                     actual!!.completedAt shouldBe response.completeAt
+                    response.completedAt shouldBe actual.completedAt
                     actual.isCompleted shouldBe true
                     notificationRepository
                         .findPendingByContext(
@@ -131,6 +132,7 @@ class CompleteTodoServiceTest :
                     val actual = todoRepository.findById(completedTodo.id!!)
 
                     response.completeAt shouldBe null
+                    response.completedAt shouldBe null
                     actual!!.completedAt shouldBe null
                     actual.isCompleted shouldBe false
                     notificationRepository
