@@ -28,6 +28,8 @@ import org.koin.ktor.plugin.KoinIsolated
 private const val ADMIN_ORIGIN = "https://admin.archivelink.app"
 private const val DEV_EXTENSION_ID = "obnlnmdeecgcafhkdcgkidhgjhmaleik"
 private const val DEV_EXTENSION_ORIGIN = "chrome-extension://$DEV_EXTENSION_ID"
+private const val STORE_EXTENSION_ID = "nmicmlalhjbheafhedlocfdkebgemkjh"
+private const val STORE_EXTENSION_ORIGIN = "chrome-extension://$STORE_EXTENSION_ID"
 private const val WEB_REFRESH_PATH = "/api/auth/token/refresh/web"
 
 class HttpCorsTest :
@@ -133,12 +135,63 @@ class HttpCorsTest :
         }
 
         Given("prod 프로필의 CORS 설정") {
+            val config = profileConfig("prod")
+
+            When("스토어 익스텐션 출처가 로그아웃용 DELETE preflight를 보내면") {
+                val response =
+                    preflight(
+                        config = config,
+                        origin = STORE_EXTENSION_ORIGIN,
+                        method = HttpMethod.Delete,
+                        requestHeaders = "csrf_token, Alink-Requester, Authorization",
+                    )
+
+                Then("그 출처와 자격 증명을 허용한다") {
+                    response.status shouldBe HttpStatusCode.OK
+                    response.headers[HttpHeaders.AccessControlAllowOrigin] shouldBe STORE_EXTENSION_ORIGIN
+                    response.headers[HttpHeaders.AccessControlAllowCredentials] shouldBe "true"
+                }
+            }
+
+            When("스토어 익스텐션 출처가 쿠키를 실은 POST를 보내면") {
+                val response =
+                    corsResponse(config) { client ->
+                        client.post(WEB_REFRESH_PATH) {
+                            header(HttpHeaders.Origin, STORE_EXTENSION_ORIGIN)
+                            header("csrf_token", RandomFixture.randomUuid())
+                            header("Alink-Requester", "extension")
+                            cookie("refresh_token", RandomFixture.randomUuid())
+                        }
+                    }
+
+                Then("그 출처와 자격 증명 허용을 돌려준다") {
+                    response.status shouldBe HttpStatusCode.NoContent
+                    response.headers[HttpHeaders.AccessControlAllowOrigin] shouldBe STORE_EXTENSION_ORIGIN
+                    response.headers[HttpHeaders.AccessControlAllowCredentials] shouldBe "true"
+                }
+            }
+
             When("개발용 익스텐션 출처가 preflight를 보내면") {
                 val response = preflight(config = profileConfig("prod"), origin = DEV_EXTENSION_ORIGIN)
 
                 Then("거절한다") {
                     response.status shouldBe HttpStatusCode.Forbidden
                     response.headers[HttpHeaders.AccessControlAllowOrigin].shouldBeNull()
+                }
+            }
+
+            mapOf(
+                "목록에 없는 익스텐션 id" to "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "와일드카드 익스텐션" to "chrome-extension://*",
+                "HTTPS 스킴의 스토어 익스텐션 id" to "https://$STORE_EXTENSION_ID",
+            ).forEach { (originDescription, origin) ->
+                When("$originDescription 출처가 preflight를 보내면") {
+                    val response = preflight(config = config, origin = origin)
+
+                    Then("거절한다") {
+                        response.status shouldBe HttpStatusCode.Forbidden
+                        response.headers[HttpHeaders.AccessControlAllowOrigin].shouldBeNull()
+                    }
                 }
             }
         }
