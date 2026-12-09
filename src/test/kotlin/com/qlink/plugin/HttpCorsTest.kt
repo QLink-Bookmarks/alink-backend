@@ -172,7 +172,7 @@ class HttpCorsTest :
             }
 
             When("개발용 익스텐션 출처가 preflight를 보내면") {
-                val response = preflight(config = profileConfig("prod"), origin = DEV_EXTENSION_ORIGIN)
+                val response = preflight(config = config, origin = DEV_EXTENSION_ORIGIN)
 
                 Then("거절한다") {
                     response.status shouldBe HttpStatusCode.Forbidden
