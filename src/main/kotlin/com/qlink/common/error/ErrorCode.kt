@@ -113,6 +113,8 @@ enum class ErrorCode(
     AI_SUMMARY_LINK_MISMATCH("AI_500_0002", 500, "AI 응답의 링크가 요청한 링크와 달라요"),
     AI_EMPTY_RESPONSE("AI_502_0001", 502, "AI 응답이 비어 있어요"),
     AI_SUMMARY_INPUT_EMPTY("AI_400_0011", 400, "AI 요약에 필요한 입력이 비어 있어요"),
+    AI_USAGE_PERIOD_INVERTED("AI_400_0012", 400, "종료일은 시작일과 같거나 뒤여야 해요"),
+    AI_USAGE_PERIOD_OVER_MAX("AI_400_0013", 400, "조회 기간은 최대 366일이에요"),
     AI_SUMMARY_INPUT_LIMIT_REACHED("AI_422_0006", 422, "AI가 처리할 수 있는 입력 길이를 초과했어요"),
     AI_SUMMARY_PROMPT_BLOCKED("AI_422_0007", 422, "AI 제공자가 요약 입력을 차단했어요"),
     AI_SUMMARY_OUTPUT_BLOCKED("AI_502_0010", 502, "AI 제공자가 요약 출력을 차단했어요"),

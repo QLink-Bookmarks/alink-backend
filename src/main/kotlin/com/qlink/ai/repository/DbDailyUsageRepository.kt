@@ -1,6 +1,7 @@
 package com.qlink.ai.repository
 
 import com.qlink.ai.domain.DailyUsage
+import com.qlink.ai.domain.UsagePeriod
 import com.qlink.ai.dto.AiDailyUsageQuery
 import com.qlink.ai.dto.toAiDailyUsageQuery
 import com.qlink.ai.repository.table.AiProviders
@@ -14,11 +15,14 @@ import com.qlink.auth.domain.Role
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.between
 import org.jetbrains.exposed.v1.core.castTo
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.sum
+import org.jetbrains.exposed.v1.jdbc.Query
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -64,20 +68,11 @@ class DbDailyUsageRepository : DailyUsageRepository {
 
     override suspend fun findSharedUsage(dayStart: Instant): List<AiDailyUsageQuery> {
         val usageDate = dayStart.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
-        val requests = DailyUsages.requests.castTo<Long>(LongColumnType()).sum()
-        val tokens = DailyUsages.tokens.castTo<Long>(LongColumnType()).sum()
-        return DailyUsages
-            .join(UserProviders, JoinType.INNER, DailyUsages.userProviderId, UserProviders.id)
-            .join(AiProviders, JoinType.INNER, UserProviders.providerId, AiProviders.id)
-            .join(AvailableModels, JoinType.INNER, DailyUsages.modelId, AvailableModels.id)
-            .select(AiProviders.id, AiProviders.type, AvailableModels.id, AvailableModels.model, requests, tokens)
-            .where {
-                (DailyUsages.usageDate eq usageDate) and
-                    (UserProviders.userRole eq Role.SUPER_ADMIN)
-            }.groupBy(AiProviders.id, AiProviders.type, AvailableModels.id, AvailableModels.model)
-            .orderBy(AiProviders.id to SortOrder.ASC, AvailableModels.id to SortOrder.ASC)
-            .map { it.toAiDailyUsageQuery(requests = requests, tokens = tokens) }
+        return findSharedUsages(startDate = usageDate, endDate = usageDate)
     }
+
+    override suspend fun findSharedUsages(period: UsagePeriod): List<AiDailyUsageQuery> =
+        findSharedUsages(startDate = period.startDate, endDate = period.endDate)
 
     override suspend fun update(dailyUsage: DailyUsage): DailyUsage =
         DailyUsages
@@ -86,4 +81,27 @@ class DbDailyUsageRepository : DailyUsageRepository {
                 it.refreshDailyUsageUpdatedAt()
             }.single()
             .toDailyUsageDomain()
+
+    private fun findSharedUsages(
+        startDate: LocalDate,
+        endDate: LocalDate,
+    ): List<AiDailyUsageQuery> {
+        val requests = DailyUsages.requests.castTo<Long>(LongColumnType()).sum()
+        val tokens = DailyUsages.tokens.castTo<Long>(LongColumnType()).sum()
+        val sharedKeys = sharedKeysQuery().alias("shared_keys")
+        return DailyUsages
+            .join(sharedKeys, JoinType.INNER, DailyUsages.userProviderId, sharedKeys[UserProviders.id])
+            .join(AiProviders, JoinType.INNER, sharedKeys[UserProviders.providerId], AiProviders.id)
+            .join(AvailableModels, JoinType.INNER, DailyUsages.modelId, AvailableModels.id)
+            .select(DailyUsages.usageDate, AiProviders.id, AiProviders.type, AvailableModels.id, AvailableModels.model, requests, tokens)
+            .where { DailyUsages.usageDate.between(startDate, endDate) }
+            .groupBy(DailyUsages.usageDate, AiProviders.id, AiProviders.type, AvailableModels.id, AvailableModels.model)
+            .orderBy(DailyUsages.usageDate to SortOrder.ASC, AiProviders.id to SortOrder.ASC, AvailableModels.id to SortOrder.ASC)
+            .map { it.toAiDailyUsageQuery(requests = requests, tokens = tokens) }
+    }
+
+    private fun sharedKeysQuery(): Query =
+        UserProviders
+            .select(UserProviders.id, UserProviders.providerId)
+            .where { UserProviders.userRole eq Role.SUPER_ADMIN }
 }
