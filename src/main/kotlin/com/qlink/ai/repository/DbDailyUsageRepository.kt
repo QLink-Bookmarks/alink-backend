@@ -68,11 +68,11 @@ class DbDailyUsageRepository : DailyUsageRepository {
 
     override suspend fun findSharedUsage(dayStart: Instant): List<AiDailyUsageQuery> {
         val usageDate = dayStart.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
-        return findSharedUsages(startDate = usageDate, endDate = usageDate)
+        return findSharedUsagesBetween(startDate = usageDate, endDate = usageDate)
     }
 
     override suspend fun findSharedUsages(period: UsagePeriod): List<AiDailyUsageQuery> =
-        findSharedUsages(startDate = period.startDate, endDate = period.endDate)
+        findSharedUsagesBetween(startDate = period.startDate, endDate = period.endDate)
 
     override suspend fun update(dailyUsage: DailyUsage): DailyUsage =
         DailyUsages
@@ -82,7 +82,7 @@ class DbDailyUsageRepository : DailyUsageRepository {
             }.single()
             .toDailyUsageDomain()
 
-    private fun findSharedUsages(
+    private fun findSharedUsagesBetween(
         startDate: LocalDate,
         endDate: LocalDate,
     ): List<AiDailyUsageQuery> {

@@ -11,7 +11,6 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.text.parseUtcDayStart
 import com.qlink.common.transaction.TransactionRunner
-import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.time.toJavaInstant
 
@@ -33,8 +32,8 @@ class GetAiDailyUsagesService(
             val endInstant = requestedEndDate.parseUtcDayStart().toJavaInstant()
             val period =
                 UsagePeriod.create(
-                    startDate = LocalDate.ofInstant(startInstant, ZoneOffset.UTC),
-                    endDate = LocalDate.ofInstant(endInstant, ZoneOffset.UTC),
+                    startDate = startInstant.atOffset(ZoneOffset.UTC).toLocalDate(),
+                    endDate = endInstant.atOffset(ZoneOffset.UTC).toLocalDate(),
                 )
             val usage = dailyUsageRepository.findSharedUsages(period)
             val models =
