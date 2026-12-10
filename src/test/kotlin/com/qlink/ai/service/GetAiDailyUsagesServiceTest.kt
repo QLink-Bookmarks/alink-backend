@@ -52,8 +52,7 @@ class GetAiDailyUsagesServiceTest :
                 key: UserProvider,
                 model: AvailableModel,
                 date: LocalDate,
-            ): DailyUsage =
-                usages.insert(AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!, usageDate = date))
+            ): DailyUsage = usages.insert(AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!, usageDate = date))
 
             suspend fun persistedUsage(usage: DailyUsage): DailyUsage =
                 usages.findByUserIdAndProviderIdAndUsageDate(
@@ -123,7 +122,10 @@ class GetAiDailyUsagesServiceTest :
 
                     result.days.map { it.date } shouldBe listOf(startDate.toString(), endDate.toString())
                     result.models.map { it.modelId } shouldBe orderedModelIds
-                    result.days.last().items.map { it.modelId } shouldBe orderedModelIds
+                    result.days
+                        .last()
+                        .items
+                        .map { it.modelId } shouldBe orderedModelIds
                 }
             }
 
@@ -193,7 +195,10 @@ class GetAiDailyUsagesServiceTest :
                     val result = query()
 
                     result.days.none { it.date == startDate.plusDays(1).toString() } shouldBe true
-                    result.days.first().items.map { it.modelId } shouldBe listOf(secondProviderModel.id)
+                    result.days
+                        .first()
+                        .items
+                        .map { it.modelId } shouldBe listOf(secondProviderModel.id)
                 }
             }
 
@@ -217,7 +222,10 @@ class GetAiDailyUsagesServiceTest :
 
                     model.activeAt shouldBe null
                     result.models.single { it.modelId == model.id }.model shouldBe model.model
-                    result.days.last().items.any { it.modelId == model.id } shouldBe true
+                    result.days
+                        .last()
+                        .items
+                        .any { it.modelId == model.id } shouldBe true
                 }
             }
 
@@ -246,7 +254,12 @@ class GetAiDailyUsagesServiceTest :
 
                 Then("요청 수와 토큰 수가 모델 항목 하나로 합산된다") {
                     val expected = modelUsages.map { persistedUsage(it) }
-                    val item = query().days.first().items.single { it.modelId == firstModel.id }
+                    val item =
+                        query()
+                            .days
+                            .first()
+                            .items
+                            .single { it.modelId == firstModel.id }
 
                     item.requests shouldBe expected.sumOf { it.requests.toLong() }
                     item.tokens shouldBe expected.sumOf { it.tokens.toLong() }
