@@ -1,10 +1,16 @@
 package com.qlink.di
 
+import com.qlink.ai.repository.AiCommonPromptVariablesRepository
 import com.qlink.ai.repository.AiJobRepository
+import com.qlink.ai.repository.AiPromptChangeRepository
+import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
+import com.qlink.ai.repository.DbAiCommonPromptVariablesRepository
 import com.qlink.ai.repository.DbAiJobRepository
+import com.qlink.ai.repository.DbAiPromptChangeRepository
+import com.qlink.ai.repository.DbAiPromptSpecRepository
 import com.qlink.ai.repository.DbAiProviderRepository
 import com.qlink.ai.repository.DbAvailableModelRepository
 import com.qlink.ai.repository.DbDailyUsageRepository
@@ -72,6 +78,15 @@ fun repositoryModule() =
 
         single<AiProviderRepository> {
             DbAiProviderRepository()
+        }
+        single<AiPromptSpecRepository> {
+            DbAiPromptSpecRepository()
+        }
+        single<AiCommonPromptVariablesRepository> {
+            DbAiCommonPromptVariablesRepository()
+        }
+        single<AiPromptChangeRepository> {
+            DbAiPromptChangeRepository()
         }
 
         single<AvailableModelRepository> {
