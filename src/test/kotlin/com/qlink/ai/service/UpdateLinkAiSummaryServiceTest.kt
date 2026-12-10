@@ -6,7 +6,9 @@ import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.AiSummaryTodoRequest
+import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
 import com.qlink.ai.repository.AiJobRepository
+import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.UserProviderRepository
@@ -35,8 +37,10 @@ import com.qlink.notification.repository.NotificationRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.drainLinkIds
 import com.qlink.support.fixture.AiFixture
+import com.qlink.support.fixture.AiPromptFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
+import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.LinkContentFixture
 import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.RandomFixture
@@ -63,6 +67,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import kotlin.time.Clock
@@ -79,6 +87,9 @@ class UpdateLinkAiSummaryServiceTest :
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val userProviderRepository = koinGet<UserProviderRepository>()
         val aiJobRepository = koinGet<AiJobRepository>()
+        val promptSpecRepository = koinGet<AiPromptSpecRepository>()
+        val updatePromptSpec = koinGet<UpdateAiPromptSpecService>()
+        val updateCommonVariables = koinGet<UpdateAiCommonPromptVariablesService>()
         val commandChannel = koinGet<Channel<Long>>()
         val previewFillSignal = koinGet<LinkPreviewFillSignal>()
         val linkContentRepository = koinGet<LinkContentRepository>()
@@ -119,6 +130,165 @@ class UpdateLinkAiSummaryServiceTest :
             CoroutineScope(Dispatchers.IO)
                 .async { tx.readOnly { linkRepository.findAllUrlsByOwnerId(ownerId) } }
                 .await()
+
+        AiProviderType.entries.forEach { type ->
+            Given("$type 유형의 마이그레이션 기본 프롬프트") {
+                lateinit var user: User
+                lateinit var folder: Folder
+                lateinit var userProvider: UserProvider
+                lateinit var model: AvailableModel
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    user = userRepository.insert(UserFixture.createRandomValidUser())
+                    folder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!))
+                    val context = insertAiContext(userId = user.id!!, type = type)
+                    userProvider = context.first
+                    model = context.second
+                }
+
+                When("고정·자동 제목, 액션 생성·생략, 고정 폴더·폴더 목록을 조합해 작업을 만들면") {
+                    Then("각 작업의 사용자 프롬프트가 기존 프롬프트와 줄바꿈까지 같다") {
+                        val foldersJson =
+                            buildJsonArray {
+                                add(
+                                    buildJsonObject {
+                                        put("id", JsonNull)
+                                        put("title", "미분류")
+                                    },
+                                )
+                                add(
+                                    buildJsonObject {
+                                        put("id", folder.id)
+                                        put("title", folder.name)
+                                    },
+                                )
+                            }.toString()
+                        val title = RandomFixture.randomSentenceWithMax(40)
+                        for (fixedTitle in listOf(null, title)) {
+                            for (generateTodo in listOf(false, true)) {
+                                for (folderId in listOf(null, folder.id!!)) {
+                                    val request =
+                                        AiSummaryRequest(
+                                            userProviderId = userProvider.id!!,
+                                            modelId = model.id!!,
+                                            url = RandomFixture.randomUrl(),
+                                            title = fixedTitle,
+                                            generateTodo = generateTodo,
+                                            folderId = folderId,
+                                        )
+                                    val response = service.updateLinkAiSummary(loginId = user.id!!, request = request)
+                                    val jobId = withTimeout(1_000) { commandChannel.receive() }
+                                    val job = aiJobRepository.findById(jobId)!!
+                                    job.prompt shouldBe
+                                        LegacyAiSummarySpec.userPrompt(
+                                            linkId = response.id,
+                                            url = request.url,
+                                            title = fixedTitle,
+                                            generateTodo = generateTodo,
+                                            folderId = folderId,
+                                            foldersJson = foldersJson,
+                                        )
+                                    job.fixedFolderId shouldBe folderId
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Given("관리자가 사용자 프롬프트 틀과 추가·공통 변수를 저장한 상태") {
+            lateinit var request: AiSummaryRequest
+            lateinit var owner: User
+            lateinit var admin: User
+            lateinit var folder: Folder
+            val type = AiProviderType.GEMINI
+            val extra = AiPromptFixture.variableRequest()
+            val common = AiPromptFixture.variableRequest()
+            val prefix = RandomFixture.randomSentenceWithMax(60)
+            val template =
+                "$prefix {{${extra.name}}} {{common.${common.name}}}\n" +
+                    "{{url}}\n{{linkId}}\n{{folderInstruction}}\n{{todoInstruction}}\n{{titleInstruction}}\n{{folderSection}}\n{{titleSection}}"
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                owner = userRepository.insert(UserFixture.createRandomValidUser())
+                admin = userRepository.insert(UserFixture.createRandomValidSuperAdmin())
+                folder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, name = "{{url}}"))
+                val (userProvider, model) = insertAiContext(userId = owner.id!!, type = type)
+                val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
+                request =
+                    AiSummaryRequest(
+                        id = link.id!!,
+                        userProviderId = userProvider.id!!,
+                        modelId = model.id!!,
+                        url = link.url,
+                        title = RandomFixture.randomSentenceWithMax(40),
+                        generateTodo = true,
+                    )
+                updateCommonVariables.updateCommonPromptVariables(
+                    loginId = admin.id!!,
+                    request = UpdateAiCommonPromptVariablesRequest(variables = listOf(common)),
+                )
+                updatePromptSpec.updatePromptSpec(
+                    loginId = admin.id!!,
+                    id = promptSpecRepository.findByType(type)!!.id,
+                    request = AiPromptFixture.updateRequest(userPromptTemplate = template, variables = listOf(extra)),
+                )
+            }
+
+            When("사용자가 폴더 목록으로 요약 작업을 만들면") {
+                Then("일곱 서버 변수와 추가·공통 변수를 채우고 폴더 이름의 자리표시 문자는 그대로 보존한다") {
+                    service.updateLinkAiSummary(loginId = owner.id!!, request = request)
+                    val jobId = withTimeout(1_000) { commandChannel.receive() }
+
+                    aiJobRepository.findById(jobId)!!.prompt shouldBe
+                        """
+                        |$prefix ${extra.value} ${common.value}
+                        |${request.url}
+                        |${request.id}
+                        |Choose the most suitable folder id from the folders below. If none is suitable, set `folderId` null.
+                        |If the URL contents include any task with a deadline after today, add reasonable tasks which the user should do, including the final task for the deadline.
+                        |Return the fixed title given below as `title` unchanged.
+                        |## Folders
+                        |[{"id":null,"title":"미분류"},{"id":${folder.id},"title":"{{url}}"}]
+                        |## Fixed Title
+                        |- ${request.title}
+                        """.trimMargin()
+                }
+            }
+
+            When("작업을 만든 뒤 관리자가 사용자 틀과 공통 변수 값을 다시 저장하면") {
+                Then("이미 저장된 작업에는 기존 프롬프트가 남고 다음 작업에는 새 프롬프트가 저장된다") {
+                    service.updateLinkAiSummary(loginId = owner.id!!, request = request)
+                    val originalJobId = withTimeout(1_000) { commandChannel.receive() }
+                    val originalPrompt = aiJobRepository.findById(originalJobId)!!.prompt
+                    val updatedPrefix = RandomFixture.randomSentenceWithMax(60)
+                    val updatedCommon = AiPromptFixture.variableRequest(name = common.name)
+
+                    updateCommonVariables.updateCommonPromptVariables(
+                        loginId = admin.id!!,
+                        request = UpdateAiCommonPromptVariablesRequest(variables = listOf(updatedCommon)),
+                    )
+                    updatePromptSpec.updatePromptSpec(
+                        loginId = admin.id!!,
+                        id = promptSpecRepository.findByType(type)!!.id,
+                        request =
+                            AiPromptFixture.updateRequest(
+                                userPromptTemplate = updatedPrefix + template.removePrefix(prefix),
+                                variables = listOf(extra),
+                            ),
+                    )
+                    service.updateLinkAiSummary(loginId = owner.id!!, request = request)
+                    val updatedJobId = withTimeout(1_000) { commandChannel.receive() }
+
+                    aiJobRepository.findById(originalJobId)!!.prompt shouldBe originalPrompt
+                    aiJobRepository.findById(updatedJobId)!!.prompt shouldBe
+                        "$updatedPrefix ${extra.value} ${updatedCommon.value}\n" + originalPrompt.substringAfter('\n')
+                }
+            }
+        }
 
         Given("링크 AI 요약 요청 서비스 테스트") {
             lateinit var user: User

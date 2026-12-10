@@ -1,11 +1,14 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.domain.AiJob
+import com.qlink.ai.domain.AiServerPromptVariable
 import com.qlink.ai.domain.service.AiModelAvailabilityDomainService
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.AiSummaryResponse
 import com.qlink.ai.dto.AiSummaryTodoRequest
+import com.qlink.ai.repository.AiCommonPromptVariablesRepository
 import com.qlink.ai.repository.AiJobRepository
+import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.UserProviderRepository
@@ -50,6 +53,8 @@ class UpdateLinkAiSummaryService(
     private val availableModelRepository: AvailableModelRepository,
     private val aiProviderRepository: AiProviderRepository,
     private val aiJobRepository: AiJobRepository,
+    private val aiPromptSpecRepository: AiPromptSpecRepository,
+    private val aiCommonPromptVariablesRepository: AiCommonPromptVariablesRepository,
     private val dispatcher: AiSummaryDispatcher,
     private val urlResolver: PreviewImageUrlResolver,
     private val linkContentRepository: LinkContentRepository,
@@ -135,6 +140,12 @@ class UpdateLinkAiSummaryService(
                         ?.let { FixedFolderPrompt(it.id!!) }
                         ?: AutoFolderPrompt(findPromptFoldersJson(loginId))
                 val todoPrompt = if (request.generateTodo) GenerateTodoPrompt else SkipTodoPrompt
+                val promptSpec =
+                    aiPromptSpecRepository.findByType(provider.type)
+                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
+                val commonVariables =
+                    aiCommonPromptVariablesRepository.find()
+                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
 
                 val createdJob =
                     aiJobRepository.insert(
@@ -144,13 +155,20 @@ class UpdateLinkAiSummaryService(
                             requestModelId = requestModel.id!!,
                             requestedUrl = request.url,
                             prompt =
-                                createPrompt(
-                                    linkId = link.id,
-                                    requestedUrl = request.url,
-                                    titlePrompt = titlePrompt,
-                                    folderPrompt = folderPrompt,
-                                    todoPrompt = todoPrompt,
+                                promptSpec.renderUserPrompt(
+                                    serverVariables =
+                                        mapOf(
+                                            AiServerPromptVariable.LINK_ID to link.id.toString(),
+                                            AiServerPromptVariable.URL to request.url,
+                                            AiServerPromptVariable.TITLE_INSTRUCTION to titlePrompt.toInstruction(),
+                                            AiServerPromptVariable.TODO_INSTRUCTION to todoPrompt.toInstruction(),
+                                            AiServerPromptVariable.FOLDER_INSTRUCTION to folderPrompt.toInstruction(),
+                                            AiServerPromptVariable.TITLE_SECTION to titlePrompt.toPromptSection(),
+                                            AiServerPromptVariable.FOLDER_SECTION to folderPrompt.toPromptSection(),
+                                        ),
+                                    commonVariables = commonVariables.variables,
                                 ),
+                            fixedFolderId = fixedFolder?.id,
                         ),
                     )
 
@@ -274,98 +292,73 @@ class UpdateLinkAiSummaryService(
                 )
             }
         }.toString()
-}
 
-private fun createPrompt(
-    linkId: Long,
-    requestedUrl: String,
-    titlePrompt: TitlePrompt,
-    folderPrompt: FolderPrompt,
-    todoPrompt: TodoPrompt,
-): String =
-    """
-    ## Instruction
-    - Understand the contents in the URL given below by the user as a bookmark.
-    - Paraphrase, summarize the contents in one line. Mention the deadline/state if included in the content.
-    - ${titlePrompt.toInstruction()}
-    - ${todoPrompt.toInstruction()}
-    - ${folderPrompt.toInstruction()}
+    private sealed interface TitlePrompt {
+        fun toInstruction(): String
 
-    ## Link ID
-    - $linkId
+        fun toPromptSection(): String
+    }
 
-    ## URL
-    - $requestedUrl
+    private data class FixedTitlePrompt(
+        val title: String,
+    ) : TitlePrompt {
+        override fun toInstruction(): String = "Return the fixed title given below as `title` unchanged."
 
-    ${titlePrompt.toPromptSection()}
-    ${folderPrompt.toPromptSection()}
-    """.trimIndent()
+        override fun toPromptSection(): String =
+            """
+            ## Fixed Title
+            - $title
+            """.trimIndent()
+    }
 
-private sealed interface TitlePrompt {
-    fun toInstruction(): String
+    private data object AutoTitlePrompt : TitlePrompt {
+        override fun toInstruction(): String = "Entitle the link to highlight what the user wants to know."
 
-    fun toPromptSection(): String
-}
+        override fun toPromptSection(): String = ""
+    }
 
-private data class FixedTitlePrompt(
-    val title: String,
-) : TitlePrompt {
-    override fun toInstruction(): String = "Return the fixed title given below as `title` unchanged."
+    private sealed interface FolderPrompt {
+        fun toInstruction(): String
 
-    override fun toPromptSection(): String =
-        """
-        ## Fixed Title
-        - $title
-        """.trimIndent()
-}
+        fun toPromptSection(): String
+    }
 
-private data object AutoTitlePrompt : TitlePrompt {
-    override fun toInstruction(): String = "Entitle the link to highlight what the user wants to know."
+    private data class FixedFolderPrompt(
+        val folderId: Long,
+    ) : FolderPrompt {
+        override fun toInstruction(): String = "Return the fixed folder id given below as `folderId`."
 
-    override fun toPromptSection(): String = ""
-}
+        override fun toPromptSection(): String =
+            """
+            ## Fixed Folder ID
+            - $folderId
+            """.trimIndent()
+    }
 
-private sealed interface FolderPrompt {
-    fun toInstruction(): String
+    private data class AutoFolderPrompt(
+        val foldersJson: String,
+    ) : FolderPrompt {
+        override fun toInstruction(): String =
+            "Choose the most suitable folder id from the folders below. If none is suitable, set `folderId` null."
 
-    fun toPromptSection(): String
-}
+        override fun toPromptSection(): String =
+            """
+            ## Folders
+            $foldersJson
+            """.trimIndent()
+    }
 
-private data class FixedFolderPrompt(
-    val folderId: Long,
-) : FolderPrompt {
-    override fun toInstruction(): String = "Return the fixed folder id given below as `folderId`."
+    private sealed interface TodoPrompt {
+        fun toInstruction(): String
+    }
 
-    override fun toPromptSection(): String =
-        """
-        ## Fixed Folder ID
-        - $folderId
-        """.trimIndent()
-}
+    private data object GenerateTodoPrompt : TodoPrompt {
+        override fun toInstruction(): String =
+            "If the URL contents include any task with a deadline after today, add reasonable tasks which the user " +
+                "should do, including the final task for the deadline."
+    }
 
-private data class AutoFolderPrompt(
-    val foldersJson: String,
-) : FolderPrompt {
-    override fun toInstruction(): String =
-        "Choose the most suitable folder id from the folders below. If none is suitable, set `folderId` null."
-
-    override fun toPromptSection(): String =
-        """
-        ## Folders
-        $foldersJson
-        """.trimIndent()
-}
-
-private sealed interface TodoPrompt {
-    fun toInstruction(): String
-}
-
-private data object GenerateTodoPrompt : TodoPrompt {
-    override fun toInstruction(): String =
-        "If the URL contents include any task with a deadline after today, add reasonable tasks which the user " +
-            "should do, including the final task for the deadline."
-}
-
-private data object SkipTodoPrompt : TodoPrompt {
-    override fun toInstruction(): String = "Do not generate any tasks. Return an empty `todos` array."
+    private data object SkipTodoPrompt : TodoPrompt {
+        override fun toInstruction(): String = "Do not generate any tasks. Return an empty `todos` array."
+    }
 }

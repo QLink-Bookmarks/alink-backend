@@ -21,6 +21,7 @@ object AiJobs : Table("ai_jobs") {
     val responseModelId = reference("response_model_id", AvailableModels.id, onDelete = ReferenceOption.SET_NULL).nullable()
     val requestedUrl = text("requested_url")
     val prompt = text("prompt")
+    val fixedFolderId = long("fixed_folder_id").nullable()
     val response = text("response").nullable()
     val status = enumerationByName<AiJobStatus>("status", 1).default(AiJobStatus.P)
     val requestedAt = timestamp("requested_at").defaultExpression(CurrentTimestamp)
@@ -49,6 +50,7 @@ fun ResultRow.toAiJobDomain(): AiJob =
         responseModelId = this[AiJobs.responseModelId],
         requestedUrl = this[AiJobs.requestedUrl],
         prompt = this[AiJobs.prompt],
+        fixedFolderId = this[AiJobs.fixedFolderId],
         response = this[AiJobs.response],
         status = this[AiJobs.status],
         requestedAt = this[AiJobs.requestedAt].toKotlinInstant(),
@@ -65,6 +67,7 @@ fun UpdateBuilder<*>.fromDomain(aiJob: AiJob) {
     this[AiJobs.responseModelId] = aiJob.responseModelId
     this[AiJobs.requestedUrl] = aiJob.requestedUrl
     this[AiJobs.prompt] = aiJob.prompt
+    this[AiJobs.fixedFolderId] = aiJob.fixedFolderId
     this[AiJobs.response] = aiJob.response
     this[AiJobs.status] = aiJob.status
     aiJob.requestedAt?.let { this[AiJobs.requestedAt] = it.toJavaInstant() }
