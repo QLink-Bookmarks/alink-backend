@@ -66,13 +66,11 @@ class DbDailyUsageRepository : DailyUsageRepository {
                     (DailyUsages.usageDate eq usageDate)
             }.map { it.toDailyUsageDomain() }
 
-    override suspend fun findSharedUsage(dayStart: Instant): List<AiDailyUsageQuery> {
-        val usageDate = dayStart.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
-        return findSharedUsagesBetween(startDate = usageDate, endDate = usageDate)
-    }
+    override suspend fun findSharedUsage(dayStart: Instant): List<AiDailyUsageQuery> =
+        findSharedUsagesBetween(firstDayStart = dayStart, lastDayStart = dayStart)
 
     override suspend fun findSharedUsages(period: UsagePeriod): List<AiDailyUsageQuery> =
-        findSharedUsagesBetween(startDate = period.startDate, endDate = period.endDate)
+        findSharedUsagesBetween(firstDayStart = period.firstDayStart, lastDayStart = period.lastDayStart)
 
     override suspend fun update(dailyUsage: DailyUsage): DailyUsage =
         DailyUsages
@@ -83,9 +81,11 @@ class DbDailyUsageRepository : DailyUsageRepository {
             .toDailyUsageDomain()
 
     private fun findSharedUsagesBetween(
-        startDate: LocalDate,
-        endDate: LocalDate,
+        firstDayStart: Instant,
+        lastDayStart: Instant,
     ): List<AiDailyUsageQuery> {
+        val startDate = firstDayStart.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
+        val endDate = lastDayStart.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
         val requests = DailyUsages.requests.castTo<Long>(LongColumnType()).sum()
         val tokens = DailyUsages.tokens.castTo<Long>(LongColumnType()).sum()
         val sharedKeys = sharedKeysQuery().alias("shared_keys")

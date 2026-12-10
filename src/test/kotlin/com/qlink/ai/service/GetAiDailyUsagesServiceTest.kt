@@ -25,9 +25,10 @@ import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 
 class GetAiDailyUsagesServiceTest :
     BaseServiceTest({
@@ -166,7 +167,8 @@ class GetAiDailyUsagesServiceTest :
                     }
                     boundaryUsages =
                         listOf(Instant.parse("2028-02-29T23:59:59.999999Z"), Instant.parse("2028-03-01T00:00:00Z")).map {
-                            insertUsage(key = firstSharedKey, model = firstModel, date = it.atOffset(ZoneOffset.UTC).toLocalDate())
+                            val date = it.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
+                            insertUsage(key = firstSharedKey, model = firstModel, date = date)
                         }
                 }
 

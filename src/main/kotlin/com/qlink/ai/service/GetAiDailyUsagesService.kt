@@ -9,10 +9,7 @@ import com.qlink.ai.dto.AiDailyUsagesResponse
 import com.qlink.ai.repository.DailyUsageRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
-import com.qlink.common.text.parseUtcDayStart
 import com.qlink.common.transaction.TransactionRunner
-import java.time.ZoneOffset
-import kotlin.time.toJavaInstant
 
 class GetAiDailyUsagesService(
     private val tx: TransactionRunner,
@@ -28,13 +25,7 @@ class GetAiDailyUsagesService(
             adminValidator.validate(loginId)
             val requestedStartDate = startDate ?: throw BusinessException(ErrorCode.COMMON_BAD_REQUEST)
             val requestedEndDate = endDate ?: throw BusinessException(ErrorCode.COMMON_BAD_REQUEST)
-            val startInstant = requestedStartDate.parseUtcDayStart().toJavaInstant()
-            val endInstant = requestedEndDate.parseUtcDayStart().toJavaInstant()
-            val period =
-                UsagePeriod.create(
-                    startDate = startInstant.atOffset(ZoneOffset.UTC).toLocalDate(),
-                    endDate = endInstant.atOffset(ZoneOffset.UTC).toLocalDate(),
-                )
+            val period = UsagePeriod.create(startDate = requestedStartDate, endDate = requestedEndDate)
             val usage = dailyUsageRepository.findSharedUsages(period)
             val models =
                 usage
@@ -51,7 +42,7 @@ class GetAiDailyUsagesService(
             val days =
                 usage.groupBy(AiDailyUsageQuery::date).map { (date, rows) ->
                     AiDailyUsageDayResponse(
-                        date = date.toString(),
+                        date = date,
                         items =
                             rows.map {
                                 AiDailyUsageDayItemResponse(modelId = it.modelId, requests = it.requests, tokens = it.tokens)
