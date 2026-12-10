@@ -4,7 +4,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import kotlin.time.Instant
 
-data class AiCommonPromptVariables(
+class AiCommonPromptVariables(
     val variables: List<AiPromptVariable>,
     val updatedAt: Instant,
 ) {
@@ -15,7 +15,7 @@ data class AiCommonPromptVariables(
         namesInUse: Set<String>,
         now: Instant,
     ): AiCommonPromptVariables {
-        val updated = copy(variables = AiPromptVariable.createAll(variables), updatedAt = now)
+        val updated = AiCommonPromptVariables(variables = AiPromptVariable.createAll(variables), updatedAt = now)
         val removedNames = variableNames() - updated.variableNames()
         removedNames.any { it in namesInUse }.requireFalse(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE)
         return updated

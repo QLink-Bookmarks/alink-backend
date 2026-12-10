@@ -70,8 +70,7 @@ $user$    ## Instruction
 ),
 schemas(type, output_schema) AS (
     VALUES
-    ('OPENAI', $schema$
-{
+    ('OPENAI', '{' || $schema$
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -137,8 +136,7 @@ schemas(type, output_schema) AS (
     "todos"
   ]
 }$schema$),
-    ('GEMINI', $schema$
-{
+    ('GEMINI', '{' || $schema$
   "type": "object",
   "properties": {
     "id": {
@@ -196,8 +194,7 @@ schemas(type, output_schema) AS (
     "todos"
   ]
 }$schema$),
-    ('CLAUDE', $schema$
-{
+    ('CLAUDE', '{' || $schema$
   "type": "object",
   "additionalProperties": false,
   "properties": {

@@ -2,6 +2,7 @@ package com.qlink.ai.service
 
 import com.qlink.ai.domain.AiCommonPromptVariables
 import com.qlink.ai.domain.AiPromptSpec
+import com.qlink.ai.domain.AiPromptVariableInput
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.UpdateAiPromptSpecRequest
 import com.qlink.ai.repository.AiCommonPromptVariablesRepository
@@ -18,6 +19,7 @@ import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
+import io.kotest.matchers.equality.shouldBeEqualUsingFields
 import io.kotest.matchers.shouldBe
 
 class UpdateAiPromptSpecServiceTest :
@@ -39,8 +41,18 @@ class UpdateAiPromptSpecServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                val seed = specs.findByType(type)!!
                 initial =
-                    specs.update(specs.findByType(type)!!.copy(variables = initialVariables, updatedAt = RandomFixture.randomPastInstant()))
+                    specs.update(
+                        seed.update(
+                            systemPrompt = seed.systemPrompt,
+                            userPromptTemplate = seed.userPromptTemplate,
+                            variables = initialVariables.map { AiPromptVariableInput(name = it.name, value = it.value) },
+                            outputSchema = seed.outputSchema,
+                            commonVariableNames = emptySet(),
+                            now = RandomFixture.randomPastInstant(),
+                        ),
+                    )
                 otherSpecs = specs.findAll().filterNot { it.id == initial.id }
                 common =
                     commonVariables.update(AiPromptFixture.commonVariables(variables = listOf(AiPromptFixture.variable(name = "language"))))
@@ -69,8 +81,10 @@ class UpdateAiPromptSpecServiceTest :
                 val request = AiPromptFixture.updateRequest()
                 Then("다른 두 종류와 공통 변수는 그대로다") {
                     update(request)
-                    specs.findAll().filterNot { it.id == initial.id } shouldBe otherSpecs
-                    commonVariables.find() shouldBe common
+                    val unchanged = specs.findAll().filterNot { it.id == initial.id }
+                    unchanged.size shouldBe otherSpecs.size
+                    unchanged.zip(otherSpecs).forEach { (actual, expected) -> actual.shouldBeEqualUsingFields(expected) }
+                    commonVariables.find()!!.shouldBeEqualUsingFields(common)
                 }
             }
 
@@ -87,7 +101,7 @@ class UpdateAiPromptSpecServiceTest :
                 val action = suspend { update(request) }
                 Then("요청을 거절하고 기존 설정이 남는다") {
                     shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE
-                    specs.findById(initial.id) shouldBe initial
+                    specs.findById(initial.id)!!.shouldBeEqualUsingFields(initial)
                 }
             }
 
@@ -147,7 +161,10 @@ class UpdateAiPromptSpecServiceTest :
                     val first = specs.findById(initial.id)!!
                     update(request)
                     val second = specs.findById(initial.id)!!
-                    second.copy(updatedAt = first.updatedAt) shouldBe first
+                    second.shouldBeEqualUsingFields {
+                        excludedProperties = listOf(AiPromptSpec::updatedAt)
+                        first
+                    }
                     history.findAll().map { it.changedAt } shouldBe listOf(first.updatedAt, second.updatedAt)
                 }
             }
@@ -157,7 +174,7 @@ class UpdateAiPromptSpecServiceTest :
                 val action = suspend { update(request) }
                 Then("설정과 이력을 변경하지 않는다") {
                     shouldThrow<BusinessException> { action() }
-                    specs.findById(initial.id) shouldBe initial
+                    specs.findById(initial.id)!!.shouldBeEqualUsingFields(initial)
                     history.findAll() shouldBe emptyList()
                 }
             }
@@ -186,7 +203,7 @@ class UpdateAiPromptSpecServiceTest :
                 val action: suspend (Long) -> Unit = { id -> service.updatePromptSpec(loginId = id, id = initial.id, request = request) }
                 Then("요청을 거절하고 설정과 이력은 그대로다") {
                     listOf(userId, RandomFixture.randomId()).forEach { id -> shouldThrow<BusinessException> { action(id) } }
-                    specs.findById(initial.id) shouldBe initial
+                    specs.findById(initial.id)!!.shouldBeEqualUsingFields(initial)
                     history.findAll() shouldBe emptyList()
                 }
             }

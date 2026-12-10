@@ -14,7 +14,7 @@ import com.qlink.common.error.requireNotOver
 import com.qlink.common.error.requireTrue
 import kotlin.time.Instant
 
-data class AiPromptSpec(
+class AiPromptSpec(
     val id: Long,
     val type: AiProviderType,
     val systemPrompt: String,
@@ -44,7 +44,9 @@ data class AiPromptSpec(
         validateUserPrompt(template = userPromptTemplate, allowedNames = allowedNames + serverVariableNames)
         validateOutputSchema(outputSchema)
 
-        return copy(
+        return AiPromptSpec(
+            id = id,
+            type = type,
             systemPrompt = systemPrompt,
             userPromptTemplate = userPromptTemplate,
             variables = promptVariables,

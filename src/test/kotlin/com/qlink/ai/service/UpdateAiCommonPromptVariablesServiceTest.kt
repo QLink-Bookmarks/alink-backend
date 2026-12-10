@@ -17,6 +17,7 @@ import com.qlink.support.koinGet
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.test.TestType
+import io.kotest.matchers.equality.shouldBeEqualUsingFields
 import io.kotest.matchers.shouldBe
 
 class UpdateAiCommonPromptVariablesServiceTest :
@@ -40,7 +41,16 @@ class UpdateAiCommonPromptVariablesServiceTest :
                 adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
                 initial = commonVariables.update(AiPromptFixture.commonVariables(variables = listOf(language, brandName)))
                 val openAi = specs.findByType(AiProviderType.OPENAI)!!
-                specs.update(openAi.copy(systemPrompt = "${openAi.systemPrompt} {{common.language}}"))
+                specs.update(
+                    openAi.update(
+                        systemPrompt = "${openAi.systemPrompt} {{common.language}}",
+                        userPromptTemplate = openAi.userPromptTemplate,
+                        variables = emptyList(),
+                        outputSchema = openAi.outputSchema,
+                        commonVariableNames = initial.variableNames(),
+                        now = openAi.updatedAt,
+                    ),
+                )
             }
 
             suspend fun update(variables: List<AiPromptVariableRequest>) =
@@ -69,7 +79,7 @@ class UpdateAiCommonPromptVariablesServiceTest :
                 val action = suspend { update(listOf(retainedBrand)) }
                 Then("삭제를 거절하고 공통 변수는 그대로다") {
                     shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
-                    commonVariables.find() shouldBe initial
+                    commonVariables.find()!!.shouldBeEqualUsingFields(initial)
                 }
             }
 
@@ -78,7 +88,7 @@ class UpdateAiCommonPromptVariablesServiceTest :
                 val action = suspend { update(listOf(retainedBrand, renamed)) }
                 Then("이름 변경을 거절하고 공통 변수는 그대로다") {
                     shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
-                    commonVariables.find() shouldBe initial
+                    commonVariables.find()!!.shouldBeEqualUsingFields(initial)
                 }
             }
 
@@ -86,12 +96,21 @@ class UpdateAiCommonPromptVariablesServiceTest :
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     val claude = specs.findByType(AiProviderType.CLAUDE)!!
-                    specs.update(claude.copy(userPromptTemplate = "${claude.userPromptTemplate} {{common.brandName}}"))
+                    specs.update(
+                        claude.update(
+                            systemPrompt = claude.systemPrompt,
+                            userPromptTemplate = "${claude.userPromptTemplate} {{common.brandName}}",
+                            variables = emptyList(),
+                            outputSchema = claude.outputSchema,
+                            commonVariableNames = initial.variableNames(),
+                            now = claude.updatedAt,
+                        ),
+                    )
                 }
                 val action = suspend { update(listOf(retainedLanguage)) }
                 Then("삭제를 거절하고 공통 변수와 이력은 그대로다") {
                     shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
-                    commonVariables.find() shouldBe initial
+                    commonVariables.find()!!.shouldBeEqualUsingFields(initial)
                     history.findAll() shouldBe emptyList()
                 }
             }
@@ -129,7 +148,7 @@ class UpdateAiCommonPromptVariablesServiceTest :
                 val action = suspend { update(listOf(retainedLanguage, retainedLanguage)) }
                 Then("공통 변수와 이력은 그대로다") {
                     shouldThrow<BusinessException> { action() }
-                    commonVariables.find() shouldBe initial
+                    commonVariables.find()!!.shouldBeEqualUsingFields(initial)
                     history.findAll() shouldBe emptyList()
                 }
             }
@@ -149,7 +168,7 @@ class UpdateAiCommonPromptVariablesServiceTest :
                 val action: suspend (Long) -> Unit = { id -> service.updateCommonPromptVariables(loginId = id, request = request) }
                 Then("요청을 거절하고 공통 변수와 이력은 그대로다") {
                     listOf(userId, RandomFixture.randomId()).forEach { id -> shouldThrow<BusinessException> { action(id) } }
-                    commonVariables.find() shouldBe initial
+                    commonVariables.find()!!.shouldBeEqualUsingFields(initial)
                     history.findAll() shouldBe emptyList()
                 }
             }

@@ -15,6 +15,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 object AiPromptFixture {
+    private val prettyJson = Json { prettyPrint = true }
+
     fun variableInput(
         name: String = "variable_${RandomFixture.randomId()}",
         value: String = RandomFixture.randomSentenceWithMax(100),
@@ -58,7 +60,7 @@ object AiPromptFixture {
                     }
                 }
             }
-        return if (pretty) Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), schema) else schema.toString()
+        return if (pretty) prettyJson.encodeToString(JsonObject.serializer(), schema) else schema.toString()
     }
 
     fun spec(
