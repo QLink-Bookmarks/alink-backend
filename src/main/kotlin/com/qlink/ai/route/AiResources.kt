@@ -54,6 +54,13 @@ class AiResources {
         val date: String? = null,
     )
 
+    @Resource("daily-usages")
+    class DailyUsages(
+        val parent: AiResources = AiResources(),
+        val startDate: String? = null,
+        val endDate: String? = null,
+    )
+
     @Resource("users/providers")
     class UserProviders(
         val parent: AiResources = AiResources(),

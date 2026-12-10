@@ -1,6 +1,7 @@
 package com.qlink.ai.route
 
 import com.qlink.ai.dto.AiDailyUsageResponse
+import com.qlink.ai.dto.AiDailyUsagesResponse
 import com.qlink.ai.dto.AiProviderDetailResponse
 import com.qlink.ai.dto.AiProviderModelsResponse
 import com.qlink.ai.dto.AiProviderResponse
@@ -196,6 +197,33 @@ internal fun getAiDailyUsageDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.OK) { body<ApiResponse<AiDailyUsageResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.BadRequest) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) } }
+            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
+            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+        }
+    }
+
+internal fun getAiDailyUsagesDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "AI 공용 키 기간별 사용량 조회 (현재 DB 관리자 권한 필요)"
+        description = "양 끝을 포함한 최대 366일의 UTC 구간에서 공용 키 사용량을 날짜와 모델별로 합산합니다."
+        request {
+            queryParameter<String>("startDate") {
+                description = "시작 UTC 날짜 (YYYY-MM-DD)"
+                required = true
+            }
+            queryParameter<String>("endDate") {
+                description = "종료 UTC 날짜 (YYYY-MM-DD)"
+                required = true
+            }
+        }
+        response {
+            code(HttpStatusCode.OK) { body<ApiResponse<AiDailyUsagesResponse>>() }
+            authErrorResponse()
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.COMMON_BAD_REQUEST, ErrorCode.AI_USAGE_PERIOD_INVERTED, ErrorCode.AI_USAGE_PERIOD_OVER_MAX)
+                }
+            }
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
         }
