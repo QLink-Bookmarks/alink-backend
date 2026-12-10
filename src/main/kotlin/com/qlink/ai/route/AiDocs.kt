@@ -1,6 +1,9 @@
 package com.qlink.ai.route
 
+import com.qlink.ai.dto.AiCommonPromptVariablesResponse
 import com.qlink.ai.dto.AiDailyUsageResponse
+import com.qlink.ai.dto.AiPromptSpecResponse
+import com.qlink.ai.dto.AiPromptSpecsResponse
 import com.qlink.ai.dto.AiProviderDetailResponse
 import com.qlink.ai.dto.AiProviderModelsResponse
 import com.qlink.ai.dto.AiProviderResponse
@@ -14,6 +17,8 @@ import com.qlink.ai.dto.PutAiUserProviderRequest
 import com.qlink.ai.dto.PutAiUserProviderResponse
 import com.qlink.ai.dto.UpdateAiActiveRequest
 import com.qlink.ai.dto.UpdateAiActiveResponse
+import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
+import com.qlink.ai.dto.UpdateAiPromptSpecRequest
 import com.qlink.ai.dto.UpdateAiProviderRequest
 import com.qlink.ai.dto.UpdateAiProviderResponse
 import com.qlink.ai.dto.UpdateAvailableModelRequest
@@ -39,6 +44,99 @@ internal fun getAiProvidersDocs(): RouteConfig.() -> Unit =
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+        }
+    }
+
+internal fun getAiPromptSpecsDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "AI 제공자 종류별 프롬프트 설정 조회"
+        description = "등록된 제공자 종류의 프롬프트와 출력 schema를 조회합니다. 비활성 제공자도 포함합니다."
+        response {
+            code(HttpStatusCode.OK) { body<ApiResponse<AiPromptSpecsResponse>>() }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
+            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+        }
+    }
+
+internal fun updateAiPromptSpecDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "AI 제공자 종류별 프롬프트 설정 저장"
+        description = "프롬프트, 추가 변수와 출력 schema 전체를 교체합니다. 추가 변수는 요청 순서대로 저장합니다."
+        request {
+            pathParameter<Long>("id") { description = "프롬프트 설정 ID" }
+            body<UpdateAiPromptSpecRequest>()
+        }
+        response {
+            code(HttpStatusCode.OK) { body<ApiResponse<AiPromptSpecResponse>>() }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
+                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK,
+                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_OVER_MAX,
+                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX,
+                        ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX,
+                        ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID,
+                        ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX,
+                        ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE,
+                        ErrorCode.AI_PROMPT_VARIABLE_NAME_RESERVED,
+                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_SERVER_VARIABLE,
+                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE,
+                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE,
+                        ErrorCode.AI_PROMPT_SPEC_REQUIRED_VARIABLE_MISSING,
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_OVER_MAX,
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_INVALID_JSON,
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_FIELD_MISSING,
+                    )
+                }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
+            code(HttpStatusCode.NotFound) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND) }
+            }
+            code(HttpStatusCode.InternalServerError) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) } }
+        }
+    }
+
+internal fun getAiCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "AI 공통 프롬프트 변수 조회"
+        response {
+            code(HttpStatusCode.OK) { body<ApiResponse<AiCommonPromptVariablesResponse>>() }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
+            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(HttpStatusCode.InternalServerError) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) } }
+        }
+    }
+
+internal fun updateAiCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "AI 공통 프롬프트 변수 저장"
+        description = "공통 변수 전체를 요청 순서대로 교체합니다. 프롬프트가 참조하는 이름은 삭제하거나 바꿀 수 없어요."
+        request { body<UpdateAiCommonPromptVariablesRequest>() }
+        response {
+            code(HttpStatusCode.OK) { body<ApiResponse<AiCommonPromptVariablesResponse>>() }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
+                        ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX,
+                        ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID,
+                        ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX,
+                        ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE,
+                    )
+                }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
+            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(HttpStatusCode.UnprocessableEntity) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE) }
+            }
+            code(HttpStatusCode.InternalServerError) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) } }
         }
     }
 

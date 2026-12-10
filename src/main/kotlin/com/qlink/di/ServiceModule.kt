@@ -3,13 +3,17 @@ package com.qlink.di
 import com.qlink.ai.service.AiAdminValidator
 import com.qlink.ai.service.CreateAiProviderService
 import com.qlink.ai.service.CreateAvailableModelService
+import com.qlink.ai.service.GetAiCommonPromptVariablesService
 import com.qlink.ai.service.GetAiDailyUsageService
+import com.qlink.ai.service.GetAiPromptSpecsService
 import com.qlink.ai.service.GetAiProviderModelsService
 import com.qlink.ai.service.GetAiProviderService
 import com.qlink.ai.service.GetAiProvidersService
 import com.qlink.ai.service.GetAiSharedKeyService
 import com.qlink.ai.service.PutAiSharedKeyService
 import com.qlink.ai.service.PutAiUserProviderService
+import com.qlink.ai.service.UpdateAiCommonPromptVariablesService
+import com.qlink.ai.service.UpdateAiPromptSpecService
 import com.qlink.ai.service.UpdateAiProviderActiveService
 import com.qlink.ai.service.UpdateAiProviderService
 import com.qlink.ai.service.UpdateAvailableModelActiveService
@@ -133,6 +137,30 @@ fun serviceModule() =
         }
         single {
             AiAdminValidator(userRepository = get())
+        }
+        single {
+            GetAiPromptSpecsService(tx = get(), adminValidator = get(), aiPromptSpecRepository = get())
+        }
+        single {
+            GetAiCommonPromptVariablesService(tx = get(), adminValidator = get(), aiCommonPromptVariablesRepository = get())
+        }
+        single {
+            UpdateAiPromptSpecService(
+                tx = get(),
+                adminValidator = get(),
+                aiPromptSpecRepository = get(),
+                aiCommonPromptVariablesRepository = get(),
+                aiPromptChangeRepository = get(),
+            )
+        }
+        single {
+            UpdateAiCommonPromptVariablesService(
+                tx = get(),
+                adminValidator = get(),
+                aiCommonPromptVariablesRepository = get(),
+                aiPromptSpecRepository = get(),
+                aiPromptChangeRepository = get(),
+            )
         }
         single {
             CreateAiProviderService(tx = get(), adminValidator = get(), aiProviderRepository = get())

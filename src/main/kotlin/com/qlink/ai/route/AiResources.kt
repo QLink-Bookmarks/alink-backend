@@ -54,6 +54,22 @@ class AiResources {
         val date: String? = null,
     )
 
+    @Resource("prompt-specs")
+    class PromptSpecs(
+        val parent: AiResources = AiResources(),
+    ) {
+        @Resource("{id}")
+        class ById(
+            val parent: PromptSpecs = PromptSpecs(),
+            val id: Long,
+        )
+    }
+
+    @Resource("common-prompt-variables")
+    class CommonPromptVariables(
+        val parent: AiResources = AiResources(),
+    )
+
     @Resource("users/providers")
     class UserProviders(
         val parent: AiResources = AiResources(),
