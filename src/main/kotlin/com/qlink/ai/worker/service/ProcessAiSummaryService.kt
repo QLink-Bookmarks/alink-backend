@@ -12,7 +12,9 @@ import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryCompletion
 import com.qlink.ai.dto.AiSummaryExecutionResult
 import com.qlink.ai.dto.AiSummarySnapshot
+import com.qlink.ai.repository.AiCommonPromptVariablesRepository
 import com.qlink.ai.repository.AiJobRepository
+import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
@@ -41,6 +43,8 @@ class ProcessAiSummaryService(
     private val userProviderRepository: UserProviderRepository,
     private val availableModelRepository: AvailableModelRepository,
     private val aiProviderRepository: AiProviderRepository,
+    private val aiPromptSpecRepository: AiPromptSpecRepository,
+    private val aiCommonPromptVariablesRepository: AiCommonPromptVariablesRepository,
     private val dailyUsageRepository: DailyUsageRepository,
     private val folderRepository: FolderRepository,
     private val linkRepository: LinkRepository,
@@ -144,7 +148,6 @@ class ProcessAiSummaryService(
                     apiKey = apiKey,
                     availableModels = availableModels,
                     selectableFolderIds = selectableFolderIds,
-                    fixedFolderId = job.extractFixedFolderId(),
                     snapshot =
                         AiSummarySnapshot(
                             jobId = job.id!!,
@@ -169,7 +172,7 @@ class ProcessAiSummaryService(
                                     snapshot = context.snapshot,
                                     responseModelId = result.model.id!!,
                                     candidateFolderId =
-                                        context.fixedFolderId
+                                        context.job.fixedFolderId
                                             ?: result.response.folderId?.takeIf { it in context.selectableFolderIds },
                                     response = result.response,
                                 )
@@ -220,17 +223,7 @@ class ProcessAiSummaryService(
 
                 val summary =
                     catchingFailure {
-                        revalidateAttempt(providerId = context.provider.id!!, modelId = model.id!!)
-                        aiClientRouter.summarize(
-                            AiSummaryClientRequest(
-                                providerType = context.provider.type,
-                                baseUrl = context.provider.baseUrl,
-                                apiKey = context.apiKey,
-                                model = model.model,
-                                prompt = context.job.prompt,
-                                requestedUrl = context.job.requestedUrl,
-                            ),
-                        )
+                        aiClientRouter.summarize(createAttemptRequest(context = context, model = model))
                     }
                 val result = summary.getOrNull()
                 if (result == null) {
@@ -262,26 +255,35 @@ class ProcessAiSummaryService(
         throw IllegalStateException(lastFailure.messageOrFallback(DEFAULT_FAILURE_MESSAGE), lastFailure)
     }
 
-    private suspend fun revalidateAttempt(
-        providerId: Long,
-        modelId: Long,
-    ) {
-        tx.readOnly {
-            val provider = aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
-            val model = availableModelRepository.findById(modelId) ?: throw BusinessException(ErrorCode.AI_MODEL_NOT_FOUND)
-            AiModelAvailabilityDomainService.validateUsable(provider = provider, model = model)
-        }
+    private suspend fun createAttemptRequest(
+        context: AiSummaryContext,
+        model: AvailableModel,
+    ): AiSummaryClientRequest {
+        val (promptSpec, commonVariables) =
+            tx.readOnly {
+                val provider =
+                    aiProviderRepository.findById(context.provider.id!!) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
+                val currentModel = availableModelRepository.findById(model.id!!) ?: throw BusinessException(ErrorCode.AI_MODEL_NOT_FOUND)
+                AiModelAvailabilityDomainService.validateUsable(provider = provider, model = currentModel)
+                val promptSpec =
+                    aiPromptSpecRepository.findByType(provider.type)
+                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
+                val commonVariables =
+                    aiCommonPromptVariablesRepository.find()
+                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
+                promptSpec to commonVariables.variables
+            }
+        return AiSummaryClientRequest(
+            providerType = context.provider.type,
+            baseUrl = context.provider.baseUrl,
+            apiKey = context.apiKey,
+            model = model.model,
+            prompt = context.job.prompt,
+            systemPrompt = promptSpec.renderSystemPrompt(commonVariables),
+            outputSchema = promptSpec.outputSchema,
+            requestedUrl = context.job.requestedUrl,
+        )
     }
-
-    private fun AiJob.extractFixedFolderId(): Long? =
-        prompt
-            .lineSequence()
-            .dropWhile { it.trim() != "## Fixed Folder ID" }
-            .drop(1)
-            .firstOrNull { it.trim().startsWith("- ") }
-            ?.trim()
-            ?.removePrefix("- ")
-            ?.toLongOrNull()
 
     private data class AiSummaryContext(
         val job: AiJob,
@@ -290,7 +292,6 @@ class ProcessAiSummaryService(
         val apiKey: String,
         val availableModels: Result<List<AvailableModel>>,
         val selectableFolderIds: Set<Long>,
-        val fixedFolderId: Long?,
         val snapshot: AiSummarySnapshot,
     )
 

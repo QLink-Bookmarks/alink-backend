@@ -6,7 +6,6 @@ import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
 import com.qlink.ai.client.AiClient
 import com.qlink.ai.client.AiClientRouter
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.client.ClaudeCurlClient
 import com.qlink.ai.client.ClaudeSdkClient
 import com.qlink.ai.domain.AiJob
@@ -56,9 +55,11 @@ import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
+import com.qlink.support.fixture.AiPromptFixture
 import com.qlink.support.fixture.ClaudeHttpFixture
 import com.qlink.support.fixture.ClaudeSummaryFixture
 import com.qlink.support.fixture.FolderFixture
+import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -774,6 +775,8 @@ class ClaudeAiSummaryServiceTest :
                                             apiKey = summaryKey,
                                             model = model.model,
                                             prompt = fixture.sourceUrl,
+                                            systemPrompt = RandomFixture.randomSentenceWithMax(100),
+                                            outputSchema = AiPromptFixture.schema(),
                                             requestedUrl = fixture.sourceUrl,
                                         ),
                                     )
@@ -805,6 +808,8 @@ class ClaudeAiSummaryServiceTest :
                                     apiKey = apiKey,
                                     model = model.model,
                                     prompt = RandomFixture.randomSentenceWithMax(100),
+                                    systemPrompt = RandomFixture.randomSentenceWithMax(100),
+                                    outputSchema = AiPromptFixture.schema(),
                                     requestedUrl = requestedUrl,
                                 )
                         }
@@ -1756,7 +1761,7 @@ private fun verifyMessagesRequest(
     maxOutputTokens: Int,
 ) {
     val body = Json.parseToJsonElement(request.body).jsonObject
-    body.getValue("system").jsonPrimitive.content shouldBe AiSummarySpec.systemInstruction
+    body.getValue("system").jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
     body.getValue("model").jsonPrimitive.content shouldBe model
     body.getValue("max_tokens").jsonPrimitive.int shouldBe maxOutputTokens
     val userMessage =
@@ -1809,6 +1814,7 @@ private fun verifyMessagesRequest(
             .jsonObject
     format.getValue("type").jsonPrimitive.content shouldBe "json_schema"
     val schema = format.getValue("schema").jsonObject
+    schema shouldBe LegacyAiSummarySpec.claudeJsonSchema
     schema.getValue("additionalProperties").jsonPrimitive.boolean shouldBe false
     schema
         .getValue("required")

@@ -9,11 +9,7 @@ import com.anthropic.core.http.HttpMethod
 import com.anthropic.core.http.Interceptor
 import com.anthropic.core.http.QueryParams
 import com.anthropic.models.messages.CitationsConfigParam
-import com.anthropic.models.messages.JsonOutputFormat
-import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.WebFetchTool20260318
-import com.fasterxml.jackson.databind.json.JsonMapper
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.ClaudeMessagesRequest
 import io.ktor.client.HttpClientConfig
@@ -37,25 +33,6 @@ class ClaudeConfig(
         runCatching {
             config.optionalString("ai.claude.maxOutputTokens") ?: System.getenv("AI_CLAUDE_MAX_OUTPUT_TOKENS")
         }.getOrNull()?.toLongOrNull()?.takeIf { it > 0 }
-    }
-
-    val outputConfig: OutputConfig by lazy {
-        OutputConfig
-            .builder()
-            .format(
-                JsonOutputFormat.of(
-                    JsonMapper.builder().build().readValue(
-                        AiSummarySpec.claudeJsonSchema.toString(),
-                        JsonOutputFormat.Schema::class.java,
-                    ),
-                ),
-            ).build()
-    }
-
-    internal val curlOutputConfig by lazy {
-        ClaudeMessagesRequest.OutputConfig(
-            ClaudeMessagesRequest.OutputFormat(type = "json_schema", schema = AiSummarySpec.claudeJsonSchema),
-        )
     }
 
     internal fun curlWebFetch(sourceHost: String): ClaudeMessagesRequest.WebFetch =
