@@ -1,22 +1,23 @@
 package com.qlink.support.fixture
 
+import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiCommonPromptVariables
+import com.qlink.ai.domain.AiPromptOutputField
+import com.qlink.ai.domain.AiPromptOutputFieldInput
 import com.qlink.ai.domain.AiPromptSpec
 import com.qlink.ai.domain.AiPromptVariable
 import com.qlink.ai.domain.AiPromptVariableInput
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AiServerPromptVariable
+import com.qlink.ai.domain.AiSummaryOutputField
+import com.qlink.ai.dto.AiPromptOutputFieldRequest
 import com.qlink.ai.dto.AiPromptVariableRequest
 import com.qlink.ai.dto.UpdateAiPromptSpecRequest
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 object AiPromptFixture {
-    private val prettyJson = Json { prettyPrint = true }
-
     fun variableInput(
         name: String = "variable_${RandomFixture.randomId()}",
         value: String = RandomFixture.randomSentenceWithMax(100),
@@ -38,44 +39,54 @@ object AiPromptFixture {
         RandomFixture.randomSentenceWithMax(100) + " " +
             AiServerPromptVariable.entries.joinToString(" ") { "{{${it.placeholderName}}}" }
 
-    fun schema(
-        withoutRoot: String? = null,
-        withoutTodo: String? = null,
-        pretty: Boolean = false,
-    ): String {
-        val schema =
-            buildJsonObject {
-                putJsonObject("properties") {
-                    listOf("id", "title", "summary", "folderId", "tags").filterNot { it == withoutRoot }.forEach { name ->
-                        putJsonObject(name) { put("description", RandomFixture.randomSentenceWithMax(100)) }
-                    }
-                    putJsonObject("todos") {
-                        putJsonObject("items") {
-                            putJsonObject("properties") {
-                                listOf("title", "reminderAt").filterNot { it == withoutTodo }.forEach { name ->
-                                    putJsonObject(name) { put("description", RandomFixture.randomSentenceWithMax(100)) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        return if (pretty) prettyJson.encodeToString(JsonObject.serializer(), schema) else schema.toString()
+    fun outputFieldInputs(descriptions: Map<AiSummaryOutputField, String> = emptyMap()): List<AiPromptOutputFieldInput> =
+        AiSummaryOutputField.entries.map { field ->
+            AiPromptOutputFieldInput(field = field, description = descriptions[field] ?: RandomFixture.randomSentenceWithMax(100))
+        }
+
+    fun outputFieldInputsFrom(fields: List<AiPromptOutputField>): List<AiPromptOutputFieldInput> =
+        fields.map { AiPromptOutputFieldInput(field = it.field, description = it.description) }
+
+    fun outputFieldRequests(): List<AiPromptOutputFieldRequest> =
+        outputFieldInputs().map { AiPromptOutputFieldRequest(field = it.field, description = it.description) }
+
+    fun legacyOutputSchema(type: AiProviderType): JsonObject =
+        when (type) {
+            AiProviderType.OPENAI -> AiSummarySpec.openAiJsonSchema
+            AiProviderType.GEMINI -> AiSummarySpec.geminiResponseSchema
+            AiProviderType.CLAUDE -> AiSummarySpec.claudeJsonSchema
+        }
+
+    fun legacyOutputFields(type: AiProviderType): List<AiPromptOutputField> {
+        val root = legacyOutputSchema(type).getValue("properties").jsonObject
+        val todos =
+            root
+                .getValue("todos")
+                .jsonObject
+                .getValue("items")
+                .jsonObject
+                .getValue("properties")
+                .jsonObject
+        return AiSummaryOutputField.entries.map { field ->
+            val property = (if (field.path.startsWith("todos[].")) todos else root).getValue(field.path.substringAfterLast('.')).jsonObject
+            AiPromptOutputField.create(field = field, description = property.getValue("description").jsonPrimitive.content)
+        }
     }
 
     fun spec(
         systemPrompt: String = RandomFixture.randomSentenceWithMax(100),
         userPromptTemplate: String = userTemplate(),
         variables: List<AiPromptVariable> = listOf(variable()),
-        outputSchema: String = schema(),
+        outputFields: List<AiPromptOutputField> = AiPromptOutputField.createAll(outputFieldInputs()),
+        type: AiProviderType = AiProviderType.entries.random(),
     ): AiPromptSpec =
         AiPromptSpec(
             id = RandomFixture.randomId(),
-            type = AiProviderType.entries.random(),
+            type = type,
             systemPrompt = systemPrompt,
             userPromptTemplate = userPromptTemplate,
             variables = variables,
-            outputSchema = outputSchema,
+            outputFields = outputFields,
             updatedAt = RandomFixture.randomPastInstant(),
         )
 
@@ -86,12 +97,12 @@ object AiPromptFixture {
         systemPrompt: String = RandomFixture.randomSentenceWithMax(100),
         userPromptTemplate: String = userTemplate(),
         variables: List<AiPromptVariableRequest> = listOf(variableRequest()),
-        outputSchema: String = schema(),
+        outputFields: List<AiPromptOutputFieldRequest> = outputFieldRequests(),
     ): UpdateAiPromptSpecRequest =
         UpdateAiPromptSpecRequest(
             systemPrompt = systemPrompt,
             userPromptTemplate = userPromptTemplate,
             variables = variables,
-            outputSchema = outputSchema,
+            outputFields = outputFields,
         )
 }

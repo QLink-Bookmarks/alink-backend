@@ -36,7 +36,7 @@ class UpdateAiPromptSpecService(
                         systemPrompt = request.systemPrompt,
                         userPromptTemplate = request.userPromptTemplate,
                         variables = request.variables.map { it.toDomainInput() },
-                        outputSchema = request.outputSchema,
+                        outputFields = request.outputFields.map { it.toDomainInput() },
                         commonVariableNames = common.variableNames(),
                         now = Clock.System.now(),
                     ),
@@ -49,7 +49,7 @@ class UpdateAiPromptSpecService(
                     systemPrompt = saved.systemPrompt,
                     userPromptTemplate = saved.userPromptTemplate,
                     variables = saved.variables,
-                    outputSchema = saved.outputSchema,
+                    outputFields = saved.outputFields,
                 ),
             )
             toAiPromptSpecResponse(
@@ -58,7 +58,7 @@ class UpdateAiPromptSpecService(
                 systemPrompt = saved.systemPrompt,
                 userPromptTemplate = saved.userPromptTemplate,
                 variables = saved.variables,
-                outputSchema = saved.outputSchema,
+                outputFields = saved.outputFields,
                 updatedAt = saved.updatedAt,
             )
         }

@@ -9,6 +9,6 @@ data class AiPromptSpecChange(
     val changedAt: Instant,
     val systemPrompt: String,
     val userPromptTemplate: String,
-    val outputSchema: String,
+    val outputFields: List<AiPromptOutputField>,
     val variables: List<AiPromptVariable>,
 )

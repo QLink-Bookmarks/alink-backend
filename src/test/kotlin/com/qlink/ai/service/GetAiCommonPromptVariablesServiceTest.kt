@@ -54,7 +54,7 @@ class GetAiCommonPromptVariablesServiceTest :
                             systemPrompt = spec.systemPrompt,
                             userPromptTemplate = spec.userPromptTemplate,
                             variables = emptyList(),
-                            outputSchema = spec.outputSchema,
+                            outputFields = AiPromptFixture.outputFieldInputsFrom(spec.outputFields),
                             commonVariableNames = emptySet(),
                             now = RandomFixture.randomPastInstant(),
                         ),

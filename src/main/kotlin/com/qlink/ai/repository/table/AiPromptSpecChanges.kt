@@ -1,5 +1,6 @@
 package com.qlink.ai.repository.table
 
+import com.qlink.ai.domain.AiPromptOutputField
 import com.qlink.ai.domain.AiPromptSpecChange
 import com.qlink.ai.domain.AiPromptVariable
 import com.qlink.user.repository.table.Users
@@ -18,7 +19,6 @@ object AiPromptSpecChanges : Table("ai_prompt_spec_changes") {
     val changedAt = timestamp("changed_at")
     val systemPrompt = text("system_prompt")
     val userPromptTemplate = text("user_prompt_template")
-    val outputSchema = text("output_schema")
 
     override val primaryKey = PrimaryKey(id)
 
@@ -28,7 +28,10 @@ object AiPromptSpecChanges : Table("ai_prompt_spec_changes") {
     }
 }
 
-fun ResultRow.toAiPromptSpecChangeDomain(variables: List<AiPromptVariable>): AiPromptSpecChange =
+fun ResultRow.toAiPromptSpecChangeDomain(
+    variables: List<AiPromptVariable>,
+    outputFields: List<AiPromptOutputField>,
+): AiPromptSpecChange =
     AiPromptSpecChange(
         id = this[AiPromptSpecChanges.id],
         promptSpecId = this[AiPromptSpecChanges.promptSpecId],
@@ -36,7 +39,7 @@ fun ResultRow.toAiPromptSpecChangeDomain(variables: List<AiPromptVariable>): AiP
         changedAt = this[AiPromptSpecChanges.changedAt].toKotlinInstant(),
         systemPrompt = this[AiPromptSpecChanges.systemPrompt],
         userPromptTemplate = this[AiPromptSpecChanges.userPromptTemplate],
-        outputSchema = this[AiPromptSpecChanges.outputSchema],
+        outputFields = outputFields,
         variables = variables,
     )
 
@@ -46,5 +49,4 @@ fun UpdateBuilder<*>.fromDomain(change: AiPromptSpecChange) {
     this[AiPromptSpecChanges.changedAt] = change.changedAt.toJavaInstant()
     this[AiPromptSpecChanges.systemPrompt] = change.systemPrompt
     this[AiPromptSpecChanges.userPromptTemplate] = change.userPromptTemplate
-    this[AiPromptSpecChanges.outputSchema] = change.outputSchema
 }

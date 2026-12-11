@@ -59,7 +59,7 @@ class UpdateAiPromptSpecServiceTest :
                             systemPrompt = seed.systemPrompt,
                             userPromptTemplate = seed.userPromptTemplate,
                             variables = initialVariables.map { AiPromptVariableInput(name = it.name, value = it.value) },
-                            outputSchema = seed.outputSchema,
+                            outputFields = AiPromptFixture.outputFieldInputsFrom(seed.outputFields),
                             commonVariableNames = emptySet(),
                             now = RandomFixture.randomPastInstant(),
                         ),
@@ -73,7 +73,7 @@ class UpdateAiPromptSpecServiceTest :
                 service.updatePromptSpec(loginId = adminId, id = initial.id, request = request)
 
             When("유효한 값으로 한 종류를 바꾸면") {
-                val request = AiPromptFixture.updateRequest(outputSchema = AiPromptFixture.schema(pretty = true))
+                val request = AiPromptFixture.updateRequest()
                 Then("설정에 새 값과 수정 시각이 저장된다") {
                     val response = update(request)
                     val stored = specs.findById(initial.id)!!
@@ -82,7 +82,7 @@ class UpdateAiPromptSpecServiceTest :
                     stored.systemPrompt shouldBe request.systemPrompt
                     stored.userPromptTemplate shouldBe request.userPromptTemplate
                     stored.variables.map { it.name to it.value } shouldBe request.variables.map { it.name to it.value }
-                    stored.outputSchema shouldBe request.outputSchema
+                    stored.outputFields.map { it.field to it.description } shouldBe request.outputFields.map { it.field to it.description }
                     (stored.updatedAt > initial.updatedAt) shouldBe true
                     response.updatedAt shouldBe stored.updatedAt
                 }
@@ -148,6 +148,24 @@ class UpdateAiPromptSpecServiceTest :
                 }
             }
 
+            When("한 종류의 출력 필드 설명을 다른 순서로 두 번 저장하면") {
+                val firstRequest = AiPromptFixture.updateRequest(outputFields = AiPromptFixture.outputFieldRequests().reversed())
+                val secondRequest = AiPromptFixture.updateRequest()
+
+                Then("마지막 설명만 현재 설정에 남고 각 이력과 다른 종류의 설명은 보존된다") {
+                    val firstResponse = update(firstRequest)
+                    update(secondRequest)
+                    val firstFields = firstRequest.outputFields.sortedBy { it.field }.map { it.field to it.description }
+                    val secondFields = secondRequest.outputFields.map { it.field to it.description }
+                    firstResponse.outputFields.map { it.field to it.description } shouldBe firstFields
+                    specs.findById(initial.id)!!.outputFields.map { it.field to it.description } shouldBe secondFields
+                    val unchanged = specs.findAll().filterNot { it.id == initial.id }
+                    unchanged.map { it.outputFields } shouldBe otherSpecs.map { it.outputFields }
+                    history.findAll().map { change -> change.outputFields.map { it.field to it.description } } shouldBe
+                        listOf(firstFields, secondFields)
+                }
+            }
+
             When("설정 교체에 성공하면") {
                 val request = AiPromptFixture.updateRequest()
                 Then("관리자, 저장 시각, 종류와 전체 값을 이력으로 한 건 기록한다") {
@@ -161,7 +179,7 @@ class UpdateAiPromptSpecServiceTest :
                     snapshot.systemPrompt shouldBe stored.systemPrompt
                     snapshot.userPromptTemplate shouldBe stored.userPromptTemplate
                     snapshot.variables shouldBe stored.variables
-                    snapshot.outputSchema shouldBe stored.outputSchema
+                    snapshot.outputFields shouldBe stored.outputFields
                 }
             }
 

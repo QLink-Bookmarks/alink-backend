@@ -51,7 +51,7 @@ internal fun getAiProvidersDocs(): RouteConfig.() -> Unit =
 internal fun getAiPromptSpecsDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 제공자 종류별 프롬프트 설정 조회"
-        description = "등록된 제공자 종류의 프롬프트와 출력 schema를 조회합니다. 비활성 제공자도 포함합니다."
+        description = "등록된 제공자 종류의 프롬프트와 출력 필드를 조회합니다. 비활성 제공자도 포함합니다."
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<AiPromptSpecsResponse>>() }
             authErrorResponse()
@@ -63,7 +63,7 @@ internal fun getAiPromptSpecsDocs(): RouteConfig.() -> Unit =
 internal fun updateAiPromptSpecDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 제공자 종류별 프롬프트 설정 저장"
-        description = "프롬프트, 추가 변수와 출력 schema 전체를 교체합니다. 추가 변수는 요청 순서대로 저장합니다."
+        description = "프롬프트, 추가 변수와 출력 필드 설명을 교체합니다. 출력 필드 8개를 한 번씩 보내야 하며 설명만 수정할 수 있습니다."
         request {
             pathParameter<Long>("id") { description = "프롬프트 설정 ID" }
             body<UpdateAiPromptSpecRequest>()
@@ -86,9 +86,8 @@ internal fun updateAiPromptSpecDocs(): RouteConfig.() -> Unit =
                         ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE,
                         ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE,
                         ErrorCode.AI_PROMPT_SPEC_REQUIRED_VARIABLE_MISSING,
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_OVER_MAX,
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_INVALID_JSON,
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_FIELD_MISSING,
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH,
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX,
                     )
                 }
             }
