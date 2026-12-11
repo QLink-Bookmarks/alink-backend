@@ -12,7 +12,6 @@ import com.qlink.ai.repository.AiPromptSpecChangeRepository
 import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.table.AiCommonPromptVariableChanges
 import com.qlink.ai.repository.table.AiPromptSpecChanges
-import com.qlink.ai.repository.table.AiPromptSpecs
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.transaction.TransactionRunner
@@ -21,7 +20,7 @@ import com.qlink.support.fixture.AiPromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
-import com.qlink.support.runWhileLocked
+import com.qlink.support.runWhilePromptSpecLocked
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -266,16 +265,14 @@ class UpdateAiPromptSpecServiceTest :
                 Then("프롬프트 저장은 삭제가 끝난 뒤 거절되고 공통 변수 이력만 남는다") {
                     CoroutineScope(Dispatchers.IO)
                         .async {
-                            runWhileLocked(
+                            runWhilePromptSpecLocked(
                                 tx = tx,
-                                table = AiPromptSpecs.tableName,
                                 holdLock = {
                                     updateCommon.updateCommonPromptVariables(
                                         loginId = commonAdminId,
                                         request = UpdateAiCommonPromptVariablesRequest(emptyList()),
                                     )
                                 },
-                                afterWaiting = {},
                                 action = {
                                     shouldThrowWithMessage<BusinessException>(
                                         ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE.message,

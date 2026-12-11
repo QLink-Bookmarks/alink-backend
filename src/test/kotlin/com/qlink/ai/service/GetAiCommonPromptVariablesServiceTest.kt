@@ -1,6 +1,9 @@
 package com.qlink.ai.service
 
+import com.qlink.ai.domain.AiCommonPromptVariableChange
+import com.qlink.ai.dto.AiPromptVariableRequest
 import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
+import com.qlink.ai.repository.AiCommonPromptVariableChangeRepository
 import com.qlink.ai.repository.AiCommonPromptVariablesRepository
 import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.common.error.BusinessException
@@ -19,6 +22,7 @@ class GetAiCommonPromptVariablesServiceTest :
         val service = koinGet<GetAiCommonPromptVariablesService>()
         val updateService = koinGet<UpdateAiCommonPromptVariablesService>()
         val commonVariables = koinGet<AiCommonPromptVariablesRepository>()
+        val history = koinGet<AiCommonPromptVariableChangeRepository>()
         val promptSpecs = koinGet<AiPromptSpecRepository>()
         val users = koinGet<UserRepository>()
 
@@ -27,6 +31,17 @@ class GetAiCommonPromptVariablesServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+            }
+
+            suspend fun storeCommonVariables(variables: List<AiPromptVariableRequest>): AiCommonPromptVariableChange {
+                val common =
+                    AiPromptFixture.commonVariables(
+                        variables = variables.map { AiPromptFixture.variable(name = it.name, value = it.value) },
+                    )
+                commonVariables.update(common)
+                return history.insert(
+                    AiCommonPromptVariableChange(adminId = adminId, changedAt = common.updatedAt, variables = common.variables),
+                )
             }
 
             When("저장 전 공통 변수를 조회하면") {
@@ -52,14 +67,16 @@ class GetAiCommonPromptVariablesServiceTest :
 
             When("공통 변수를 저장한 뒤 조회하면") {
                 val variables = List(2) { AiPromptFixture.variableRequest() }
+                lateinit var saved: AiCommonPromptVariableChange
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    updateService.updateCommonPromptVariables(adminId, UpdateAiCommonPromptVariablesRequest(variables))
+                    saved = storeCommonVariables(variables)
                 }
 
                 Then("저장 순서와 수정 시각을 반환한다") {
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables.map { it.name to it.value } shouldBe variables.map { it.name to it.value }
+                    response.updatedAt shouldBe saved.changedAt
                     response.updatedAt shouldBe commonVariables.find()!!.updatedAt
                 }
             }
@@ -67,10 +84,7 @@ class GetAiCommonPromptVariablesServiceTest :
             When("저장한 공통 변수를 모두 지운 뒤 조회하면") {
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    updateService.updateCommonPromptVariables(
-                        adminId,
-                        UpdateAiCommonPromptVariablesRequest(listOf(AiPromptFixture.variableRequest())),
-                    )
+                    storeCommonVariables(listOf(AiPromptFixture.variableRequest()))
                 }
 
                 Then("빈 목록과 가장 최근에 저장한 시각을 반환한다") {

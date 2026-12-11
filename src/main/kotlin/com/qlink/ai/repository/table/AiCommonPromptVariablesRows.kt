@@ -38,6 +38,5 @@ fun UpdateBuilder<*>.fromDomain(
     this[AiCommonPromptVariablesRows.position] = position
     this[AiCommonPromptVariablesRows.name] = variable.name
     this[AiCommonPromptVariablesRows.value] = variable.value
-    this[AiCommonPromptVariablesRows.createdAt] = updatedAt.toJavaInstant()
     this[AiCommonPromptVariablesRows.updatedAt] = updatedAt.toJavaInstant()
 }

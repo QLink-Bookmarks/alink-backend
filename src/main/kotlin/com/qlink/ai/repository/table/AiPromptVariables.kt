@@ -40,6 +40,5 @@ fun UpdateBuilder<*>.fromDomain(
     this[AiPromptVariables.position] = position
     this[AiPromptVariables.name] = variable.name
     this[AiPromptVariables.value] = variable.value
-    this[AiPromptVariables.createdAt] = updatedAt.toJavaInstant()
     this[AiPromptVariables.updatedAt] = updatedAt.toJavaInstant()
 }
