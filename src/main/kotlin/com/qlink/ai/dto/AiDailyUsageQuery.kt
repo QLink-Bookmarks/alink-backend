@@ -3,10 +3,12 @@ package com.qlink.ai.dto
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.repository.table.AiProviders
 import com.qlink.ai.repository.table.AvailableModels
+import com.qlink.ai.repository.table.DailyUsages
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ResultRow
 
 data class AiDailyUsageQuery(
+    val date: String,
     val providerId: Long,
     val providerType: AiProviderType,
     val modelId: Long,
@@ -20,6 +22,7 @@ fun ResultRow.toAiDailyUsageQuery(
     tokens: Expression<Long?>,
 ): AiDailyUsageQuery =
     AiDailyUsageQuery(
+        date = this[DailyUsages.usageDate].toString(),
         providerId = this[AiProviders.id],
         providerType = this[AiProviders.type],
         modelId = this[AvailableModels.id],

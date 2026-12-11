@@ -13,6 +13,7 @@ import com.qlink.ai.service.CreateAiProviderService
 import com.qlink.ai.service.CreateAvailableModelService
 import com.qlink.ai.service.GetAiCommonPromptVariablesService
 import com.qlink.ai.service.GetAiDailyUsageService
+import com.qlink.ai.service.GetAiDailyUsagesService
 import com.qlink.ai.service.GetAiPromptSpecsService
 import com.qlink.ai.service.GetAiProviderModelsService
 import com.qlink.ai.service.GetAiProviderService
@@ -49,6 +50,7 @@ fun Route.aiRoutes() {
     val getAiSharedKeyService by inject<GetAiSharedKeyService>()
     val putAiSharedKeyService by inject<PutAiSharedKeyService>()
     val getAiDailyUsageService by inject<GetAiDailyUsageService>()
+    val getAiDailyUsagesService by inject<GetAiDailyUsagesService>()
     val getAiPromptSpecsService by inject<GetAiPromptSpecsService>()
     val getAiCommonPromptVariablesService by inject<GetAiCommonPromptVariablesService>()
     val updateAiPromptSpecService by inject<UpdateAiPromptSpecService>()
@@ -128,6 +130,15 @@ fun Route.aiRoutes() {
                 getAiDailyUsageService.getAiDailyUsage(
                     loginId = call.principal<JwtPrincipal>()!!.userId,
                     date = resource.date,
+                )
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+        get<AiResources.DailyUsages>(getAiDailyUsagesDocs()) { resource ->
+            val response =
+                getAiDailyUsagesService.getAiDailyUsages(
+                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    startDate = resource.startDate,
+                    endDate = resource.endDate,
                 )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
