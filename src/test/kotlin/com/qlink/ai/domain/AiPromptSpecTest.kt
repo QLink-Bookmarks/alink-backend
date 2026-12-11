@@ -7,6 +7,11 @@ import com.qlink.support.fixture.RandomFixture
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class AiPromptSpecTest :
     BehaviorSpec({
@@ -15,18 +20,20 @@ class AiPromptSpecTest :
             val now = RandomFixture.randomPastInstant()
             val template = AiPromptFixture.userTemplate()
 
+            val initialOutputFields = AiPromptFixture.outputFieldInputsFrom(spec.outputFields)
+
             fun update(
                 systemPrompt: String = spec.systemPrompt,
                 userPromptTemplate: String = template,
                 variables: List<AiPromptVariableInput> = AiPromptFixture.variableInputs(1),
-                outputSchema: String = spec.outputSchema,
+                outputFields: List<AiPromptOutputFieldInput> = initialOutputFields,
                 commonVariableNames: Set<String> = emptySet(),
             ): AiPromptSpec =
                 spec.update(
                     systemPrompt = systemPrompt,
                     userPromptTemplate = userPromptTemplate,
                     variables = variables,
-                    outputSchema = outputSchema,
+                    outputFields = outputFields,
                     commonVariableNames = commonVariableNames,
                     now = now,
                 )
@@ -34,15 +41,15 @@ class AiPromptSpecTest :
             When("유효한 설정으로 교체하면") {
                 val system = RandomFixture.randomSentenceWithMax(100)
                 val variables = AiPromptFixture.variableInputs(2)
-                val schema = AiPromptFixture.schema()
+                val outputFields = AiPromptFixture.outputFieldInputs()
                 Then("종류와 id를 유지하고 새 값과 시각을 담는다") {
-                    val updated = update(systemPrompt = system, variables = variables, outputSchema = schema)
+                    val updated = update(systemPrompt = system, variables = variables, outputFields = outputFields)
                     updated.id shouldBe spec.id
                     updated.type shouldBe spec.type
                     updated.systemPrompt shouldBe system
                     updated.userPromptTemplate shouldBe template
                     updated.variables.map { it.name to it.value } shouldBe variables.map { it.name to it.value }
-                    updated.outputSchema shouldBe schema
+                    AiPromptFixture.outputFieldInputsFrom(updated.outputFields) shouldBe outputFields
                     updated.updatedAt shouldBe now
                 }
             }
@@ -125,30 +132,43 @@ class AiPromptSpecTest :
                 }
             }
 
-            When("필수 필드가 다른 타입이고 required 배열이 없으면") {
-                val schema = AiPromptFixture.schema().replaceFirst("\"description\"", "\"type\"")
-                Then("키의 존재만 검사하고 입력을 보존한다") {
-                    update(outputSchema = schema).outputSchema shouldBe schema
+            When("출력 필드를 응답 순서와 다르게 보내면") {
+                Then("각 필드의 설명을 고정 순서로 담는다") {
+                    val updated = update(outputFields = initialOutputFields.reversed())
+                    AiPromptFixture.outputFieldInputsFrom(updated.outputFields) shouldBe initialOutputFields
                 }
             }
 
-            When("schema가 20,000자면") {
-                val schema = spec.outputSchema.padEnd(20_000)
-                Then("schema를 담는다") {
-                    update(outputSchema = schema).outputSchema shouldBe schema
+            When("출력 필드 설명이 빈 글이면") {
+                val fields = AiPromptFixture.outputFieldInputs(mapOf(AiSummaryOutputField.TITLE to ""))
+                Then("빈 글을 그대로 담는다") {
+                    AiPromptFixture.outputFieldInputsFrom(update(outputFields = fields).outputFields) shouldBe fields
                 }
             }
 
-            When("schema에 줄바꿈과 들여쓰기가 있으면") {
-                val schema = "\n" + AiPromptFixture.schema(pretty = true) + "\n "
-                Then("줄바꿈, 들여쓰기와 키 순서를 그대로 보존한다") {
-                    update(outputSchema = schema).outputSchema shouldBe schema
+            When("출력 필드 설명이 2,000자면") {
+                val fields =
+                    AiPromptFixture.outputFieldInputs(
+                        mapOf(AiSummaryOutputField.TITLE to RandomFixture.randomFixedSentence(2_000)),
+                    )
+                Then("설명을 그대로 담는다") {
+                    AiPromptFixture.outputFieldInputsFrom(update(outputFields = fields).outputFields) shouldBe fields
+                }
+            }
+
+            When("출력 필드 설명에 저장되지 않은 공통 변수와 서버 변수 자리표시가 있으면") {
+                val fields = AiPromptFixture.outputFieldInputs(mapOf(AiSummaryOutputField.TITLE to "{{common.brand}} {{url}}"))
+                Then("설명을 글자 그대로 담는다") {
+                    AiPromptFixture.outputFieldInputsFrom(update(outputFields = fields).outputFields) shouldBe fields
                 }
             }
 
             val duplicate = AiPromptFixture.variableInput()
             val reserved = AiPromptFixture.variableInput(name = "url")
             val missingUrl = template.replace("{{url}}", "")
+            val missingField = initialOutputFields.filterNot { it.field == AiSummaryOutputField.TODO_REMINDER_AT }
+            val longDescriptionFields =
+                AiPromptFixture.outputFieldInputs(mapOf(AiSummaryOutputField.TITLE to RandomFixture.randomFixedSentence(2_001)))
             val invalidCases =
                 listOf<Pair<String, Pair<ErrorCode, () -> AiPromptSpec>>>(
                     "시스템 프롬프트가 비었으면" to (
@@ -221,49 +241,34 @@ class AiPromptSpecTest :
                             update(variables = listOf(reserved))
                         }
                     ),
-                    "schema가 비었으면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_INVALID_JSON to {
-                            update(outputSchema = "")
+                    "출력 필드에서 TODO_REMINDER_AT이 빠졌으면" to (
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH to {
+                            update(outputFields = missingField)
                         }
                     ),
-                    "schema의 JSON 문법이 틀리면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_INVALID_JSON to {
-                            update(outputSchema = """{"id": invalid}""")
+                    "출력 필드 하나가 두 번 나오면" to (
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH to {
+                            update(outputFields = initialOutputFields + initialOutputFields.first())
                         }
                     ),
-                    "schema 뒤에 다른 JSON 값이 있으면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_INVALID_JSON to {
-                            update(outputSchema = spec.outputSchema + " true")
+                    "출력 필드 설명이 2,001자면" to (
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX to {
+                            update(outputFields = longDescriptionFields)
                         }
                     ),
-                    "schema의 최상위가 배열이면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_INVALID_JSON to {
-                            update(outputSchema = "[]")
-                        }
-                    ),
-                    "schema의 최상위가 문자열이면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_INVALID_JSON to {
-                            update(outputSchema = "\"schema\"")
-                        }
-                    ),
-                    "schema에 최상위 필드가 빠졌으면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_FIELD_MISSING to {
-                            update(outputSchema = AiPromptFixture.schema(withoutRoot = "id"))
-                        }
-                    ),
-                    "schema에 액션의 reminderAt이 빠졌으면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_FIELD_MISSING to {
-                            update(outputSchema = AiPromptFixture.schema(withoutTodo = "reminderAt"))
-                        }
-                    ),
-                    "schema가 20,001자면" to (
-                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_SCHEMA_OVER_MAX to {
-                            update(outputSchema = spec.outputSchema.padEnd(20_001))
-                        }
-                    ),
-                    "시스템 프롬프트가 비고 schema의 문법도 틀리면" to (
+                    "시스템 프롬프트가 비고 출력 필드도 빠지면" to (
                         ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK to {
-                            update(systemPrompt = "", outputSchema = "{")
+                            update(systemPrompt = "", outputFields = missingField)
+                        }
+                    ),
+                    "틀에 필수 서버 변수가 빠졌고 출력 필드 설명도 2,001자면" to (
+                        ErrorCode.AI_PROMPT_SPEC_REQUIRED_VARIABLE_MISSING to {
+                            update(userPromptTemplate = missingUrl, outputFields = longDescriptionFields)
+                        }
+                    ),
+                    "출력 필드가 빠졌고 다른 필드 설명도 2,001자면" to (
+                        ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH to {
+                            update(outputFields = longDescriptionFields.filterNot { it.field == AiSummaryOutputField.TODO_REMINDER_AT })
                         }
                     ),
                     "추가 변수가 21개이고 한 이름의 형식도 틀리면" to (
@@ -298,6 +303,78 @@ class AiPromptSpecTest :
                     Then("계약에서 정한 첫 오류로 거절한다") {
                         shouldThrowWithMessage<BusinessException>(code.message) { action() }
                     }
+                }
+            }
+        }
+
+        Given("저장된 출력 필드 설명으로 제공자별 schema를 만들 때") {
+            AiProviderType.entries.forEach { type ->
+                When("${type.name}에 기본 설명을 사용하면") {
+                    val spec = AiPromptFixture.spec(type = type, outputFields = AiPromptFixture.legacyOutputFields(type))
+                    Then("기존 schema와 JSON 문자열이 같다") {
+                        spec.renderOutputSchema() shouldBe AiPromptFixture.legacyOutputSchema(type).toString()
+                    }
+                }
+            }
+
+            val field = AiSummaryOutputField.TODO_TITLE
+            val type = AiProviderType.entries.random()
+            val defaults = AiPromptFixture.legacyOutputFields(type)
+            val defaultDescription = defaults.single { it.field == field }.description
+
+            fun specWithTodoTitle(description: String): AiPromptSpec =
+                AiPromptFixture.spec(
+                    type = type,
+                    outputFields =
+                        defaults.map {
+                            if (it.field ==
+                                field
+                            ) {
+                                AiPromptOutputField.create(field = field, description = description)
+                            } else {
+                                it
+                            }
+                        },
+                )
+
+            fun todoTitle(schema: String): JsonObject =
+                Json
+                    .parseToJsonElement(schema)
+                    .jsonObject
+                    .getValue("properties")
+                    .jsonObject
+                    .getValue("todos")
+                    .jsonObject
+                    .getValue("items")
+                    .jsonObject
+                    .getValue("properties")
+                    .jsonObject
+                    .getValue("title")
+                    .jsonObject
+
+            When("액션 제목 설명 하나만 바꾸면") {
+                val description = RandomFixture.randomSentenceWithMax(100)
+                Then("해당 필드의 설명만 바뀐다") {
+                    specWithTodoTitle(description).renderOutputSchema() shouldBe
+                        AiPromptFixture
+                            .legacyOutputSchema(type)
+                            .toString()
+                            .replaceFirst(JsonPrimitive(defaultDescription).toString(), JsonPrimitive(description).toString())
+                }
+            }
+
+            When("액션 제목 설명이 빈 글이면") {
+                Then("해당 필드의 schema에는 description이 없다") {
+                    todoTitle(specWithTodoTitle("").renderOutputSchema()).keys shouldBe setOf("type")
+                }
+            }
+
+            When("설명에 자리표시, 따옴표와 줄바꿈이 들어 있으면") {
+                val description = "\"{{common.language}}\"\n${RandomFixture.randomSentenceWithMax(100)}"
+                Then("JSON description 값에 글이 그대로 담긴다") {
+                    todoTitle(specWithTodoTitle(description).renderOutputSchema())
+                        .getValue("description")
+                        .jsonPrimitive.content shouldBe description
                 }
             }
         }

@@ -154,7 +154,7 @@ fun serviceModule() =
                 adminValidator = get(),
                 aiPromptSpecRepository = get(),
                 aiCommonPromptVariablesRepository = get(),
-                aiPromptChangeRepository = get(),
+                aiPromptSpecChangeRepository = get(),
             )
         }
         single {
@@ -163,7 +163,7 @@ fun serviceModule() =
                 adminValidator = get(),
                 aiCommonPromptVariablesRepository = get(),
                 aiPromptSpecRepository = get(),
-                aiPromptChangeRepository = get(),
+                aiCommonPromptVariableChangeRepository = get(),
             )
         }
         single {

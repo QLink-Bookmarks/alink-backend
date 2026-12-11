@@ -1,6 +1,11 @@
 package com.qlink.ai.service
 
+import com.qlink.ai.domain.AiCommonPromptVariableChange
+import com.qlink.ai.dto.AiPromptVariableRequest
+import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
+import com.qlink.ai.repository.AiCommonPromptVariableChangeRepository
 import com.qlink.ai.repository.AiCommonPromptVariablesRepository
+import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.AiPromptFixture
@@ -15,7 +20,10 @@ import io.kotest.matchers.shouldBe
 class GetAiCommonPromptVariablesServiceTest :
     BaseServiceTest({
         val service = koinGet<GetAiCommonPromptVariablesService>()
+        val updateService = koinGet<UpdateAiCommonPromptVariablesService>()
         val commonVariables = koinGet<AiCommonPromptVariablesRepository>()
+        val history = koinGet<AiCommonPromptVariableChangeRepository>()
+        val promptSpecs = koinGet<AiPromptSpecRepository>()
         val users = koinGet<UserRepository>()
 
         Given("관리자") {
@@ -25,25 +33,66 @@ class GetAiCommonPromptVariablesServiceTest :
                 adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
             }
 
+            suspend fun storeCommonVariables(variables: List<AiPromptVariableRequest>): AiCommonPromptVariableChange {
+                val common =
+                    AiPromptFixture.commonVariables(
+                        variables = variables.map { AiPromptFixture.variable(name = it.name, value = it.value) },
+                    )
+                commonVariables.update(common)
+                return history.insert(
+                    AiCommonPromptVariableChange(adminId = adminId, changedAt = common.updatedAt, variables = common.variables),
+                )
+            }
+
             When("저장 전 공통 변수를 조회하면") {
                 Then("빈 목록과 마이그레이션 시각을 반환한다") {
+                    val seeds = promptSpecs.findAll()
+                    val migrationTime = seeds.map { it.updatedAt }.distinct().single()
+                    val spec = seeds.first()
+                    promptSpecs.update(
+                        spec.update(
+                            systemPrompt = spec.systemPrompt,
+                            userPromptTemplate = spec.userPromptTemplate,
+                            variables = emptyList(),
+                            outputFields = AiPromptFixture.outputFieldInputsFrom(spec.outputFields),
+                            commonVariableNames = emptySet(),
+                            now = RandomFixture.randomPastInstant(),
+                        ),
+                    )
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables shouldBe emptyList()
-                    response.updatedAt shouldBe commonVariables.find()!!.updatedAt
+                    response.updatedAt shouldBe migrationTime
                 }
             }
 
             When("공통 변수를 저장한 뒤 조회하면") {
-                val variables = List(2) { AiPromptFixture.variable() }
+                val variables = List(2) { AiPromptFixture.variableRequest() }
+                lateinit var saved: AiCommonPromptVariableChange
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    commonVariables.update(AiPromptFixture.commonVariables(variables = variables))
+                    saved = storeCommonVariables(variables)
                 }
 
                 Then("저장 순서와 수정 시각을 반환한다") {
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables.map { it.name to it.value } shouldBe variables.map { it.name to it.value }
+                    response.updatedAt shouldBe saved.changedAt
                     response.updatedAt shouldBe commonVariables.find()!!.updatedAt
+                }
+            }
+
+            When("저장한 공통 변수를 모두 지운 뒤 조회하면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    storeCommonVariables(listOf(AiPromptFixture.variableRequest()))
+                }
+
+                Then("빈 목록과 가장 최근에 저장한 시각을 반환한다") {
+                    val saved = updateService.updateCommonPromptVariables(adminId, UpdateAiCommonPromptVariablesRequest(emptyList()))
+                    val response = service.getCommonPromptVariables(adminId)
+                    response.variables shouldBe emptyList()
+                    response.updatedAt shouldBe saved.updatedAt
+                    commonVariables.find()!!.updatedAt shouldBe saved.updatedAt
                 }
             }
         }

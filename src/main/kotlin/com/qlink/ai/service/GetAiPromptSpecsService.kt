@@ -22,7 +22,7 @@ class GetAiPromptSpecsService(
                             systemPrompt = it.systemPrompt,
                             userPromptTemplate = it.userPromptTemplate,
                             variables = it.variables,
-                            outputSchema = it.outputSchema,
+                            outputFields = it.outputFields,
                             updatedAt = it.updatedAt,
                         )
                     },

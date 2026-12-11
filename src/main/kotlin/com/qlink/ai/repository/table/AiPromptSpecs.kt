@@ -1,5 +1,6 @@
 package com.qlink.ai.repository.table
 
+import com.qlink.ai.domain.AiPromptOutputField
 import com.qlink.ai.domain.AiPromptSpec
 import com.qlink.ai.domain.AiPromptVariable
 import com.qlink.ai.domain.AiProviderType
@@ -16,7 +17,7 @@ object AiPromptSpecs : Table("ai_prompt_specs") {
     val type = enumerationByName<AiProviderType>("type", 10)
     val systemPrompt = text("system_prompt")
     val userPromptTemplate = text("user_prompt_template")
-    val outputSchema = text("output_schema")
+    val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)
 
     override val primaryKey = PrimaryKey(id)
@@ -26,20 +27,22 @@ object AiPromptSpecs : Table("ai_prompt_specs") {
     }
 }
 
-fun ResultRow.toAiPromptSpecDomain(variables: List<AiPromptVariable>): AiPromptSpec =
+fun ResultRow.toAiPromptSpecDomain(
+    variables: List<AiPromptVariable>,
+    outputFields: List<AiPromptOutputField>,
+): AiPromptSpec =
     AiPromptSpec(
         id = this[AiPromptSpecs.id],
         type = this[AiPromptSpecs.type],
         systemPrompt = this[AiPromptSpecs.systemPrompt],
         userPromptTemplate = this[AiPromptSpecs.userPromptTemplate],
         variables = variables,
-        outputSchema = this[AiPromptSpecs.outputSchema],
+        outputFields = outputFields,
         updatedAt = this[AiPromptSpecs.updatedAt].toKotlinInstant(),
     )
 
 fun UpdateBuilder<*>.fromDomain(spec: AiPromptSpec) {
     this[AiPromptSpecs.systemPrompt] = spec.systemPrompt
     this[AiPromptSpecs.userPromptTemplate] = spec.userPromptTemplate
-    this[AiPromptSpecs.outputSchema] = spec.outputSchema
     this[AiPromptSpecs.updatedAt] = spec.updatedAt.toJavaInstant()
 }

@@ -8,5 +8,5 @@ interface AiCommonPromptVariablesRepository {
 
     suspend fun find(): AiCommonPromptVariables?
 
-    suspend fun update(commonVariables: AiCommonPromptVariables): AiCommonPromptVariables
+    suspend fun update(commonVariables: AiCommonPromptVariables)
 }

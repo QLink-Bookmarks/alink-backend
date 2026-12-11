@@ -1,6 +1,8 @@
 package com.qlink.ai.service
 
+import com.qlink.ai.domain.AiOutputFieldType
 import com.qlink.ai.domain.AiProviderType
+import com.qlink.ai.domain.AiSummaryOutputField
 import com.qlink.ai.dto.toDomainInput
 import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
@@ -37,14 +39,13 @@ class GetAiPromptSpecsServiceTest :
                     AiProviderType.entries.forEach { providers.insert(AiFixture.createRandomValidAiProvider(type = it)) }
                 }
 
-                Then("세 설정에 서버 변수와 필수 schema 경로가 표시된다") {
+                Then("세 설정에 서버 변수와 출력 필드가 고정 순서로 표시된다") {
                     val responses = service.getPromptSpecs(adminId).promptSpecs
                     responses.map { it.type }.toSet() shouldBe AiProviderType.entries.toSet()
                     val stored = specs.findAll().associateBy { it.id }
                     responses.forEach { response ->
                         response.systemPrompt shouldBe stored.getValue(response.id).systemPrompt
                         response.userPromptTemplate shouldBe stored.getValue(response.id).userPromptTemplate
-                        response.outputSchema shouldBe stored.getValue(response.id).outputSchema
                         response.updatedAt shouldBe stored.getValue(response.id).updatedAt
                         response.variables shouldBe emptyList()
                         response.serverVariables.associate { it.name to it.description } shouldBe
@@ -58,8 +59,55 @@ class GetAiPromptSpecsServiceTest :
                                 "folderSection" to "고정 폴더 또는 폴더 목록 섹션",
                             )
                         response.serverVariables.all { it.isRequired } shouldBe true
-                        response.requiredSchemaFields shouldBe
+                        response.outputFields.map { it.path } shouldBe
                             listOf("id", "title", "summary", "folderId", "tags", "todos", "todos[].title", "todos[].reminderAt")
+                        response.outputFields.map { it.field } shouldBe AiSummaryOutputField.entries
+                        response.outputFields.map { it.field to it.description } shouldBe
+                            stored.getValue(response.id).outputFields.map { it.field to it.description }
+                    }
+                }
+            }
+
+            When("세 종류의 초기 출력 필드를 조회하면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    AiProviderType.entries.forEach { providers.insert(AiFixture.createRandomValidAiProvider(type = it)) }
+                }
+
+                Then("응답의 타입과 null 표시, 저장된 설명으로 만든 schema가 제공자별 기존 형식과 같다") {
+                    val responses = service.getPromptSpecs(adminId).promptSpecs
+                    responses.size shouldBe 3
+                    responses.forEach { response ->
+                        val integerType =
+                            if (response.type ==
+                                AiProviderType.CLAUDE
+                            ) {
+                                AiOutputFieldType.INTEGER
+                            } else {
+                                AiOutputFieldType.NUMBER
+                            }
+                        response.outputFields.map { it.type } shouldBe
+                            listOf(
+                                integerType,
+                                AiOutputFieldType.STRING,
+                                AiOutputFieldType.STRING,
+                                integerType,
+                                AiOutputFieldType.STRING_ARRAY,
+                                AiOutputFieldType.OBJECT_ARRAY,
+                                AiOutputFieldType.STRING,
+                                AiOutputFieldType.STRING,
+                            )
+                        val nullableFields =
+                            if (response.type ==
+                                AiProviderType.GEMINI
+                            ) {
+                                emptyList()
+                            } else {
+                                listOf(AiSummaryOutputField.FOLDER_ID, AiSummaryOutputField.TODO_REMINDER_AT)
+                            }
+                        response.outputFields.filter { it.isNullable }.map { it.field } shouldBe nullableFields
+                        specs.findById(response.id)!!.renderOutputSchema() shouldBe
+                            AiPromptFixture.legacyOutputSchema(response.type).toString()
                     }
                 }
             }
@@ -107,7 +155,7 @@ class GetAiPromptSpecsServiceTest :
                 val request =
                     AiPromptFixture.updateRequest(
                         variables = List(2) { AiPromptFixture.variableRequest() },
-                        outputSchema = AiPromptFixture.schema(pretty = true),
+                        outputFields = AiPromptFixture.outputFieldRequests().reversed(),
                     )
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
@@ -118,7 +166,7 @@ class GetAiPromptSpecsServiceTest :
                             systemPrompt = request.systemPrompt,
                             userPromptTemplate = request.userPromptTemplate,
                             variables = request.variables.map { it.toDomainInput() },
-                            outputSchema = request.outputSchema,
+                            outputFields = request.outputFields.map { it.toDomainInput() },
                             commonVariableNames = emptySet(),
                             now = RandomFixture.randomPastInstant(),
                         ),
@@ -131,7 +179,8 @@ class GetAiPromptSpecsServiceTest :
                     response.id shouldBe stored.id
                     response.systemPrompt shouldBe request.systemPrompt
                     response.userPromptTemplate shouldBe request.userPromptTemplate
-                    response.outputSchema shouldBe request.outputSchema
+                    response.outputFields.map { it.field to it.description } shouldBe
+                        request.outputFields.sortedBy { it.field }.map { it.field to it.description }
                     response.variables.map { it.name to it.value } shouldBe request.variables.map { it.name to it.value }
                     response.updatedAt shouldBe stored.updatedAt
                 }

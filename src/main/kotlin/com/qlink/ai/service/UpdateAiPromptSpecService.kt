@@ -1,12 +1,12 @@
 package com.qlink.ai.service
 
-import com.qlink.ai.domain.AiPromptChange
+import com.qlink.ai.domain.AiPromptSpecChange
 import com.qlink.ai.dto.AiPromptSpecResponse
 import com.qlink.ai.dto.UpdateAiPromptSpecRequest
 import com.qlink.ai.dto.toAiPromptSpecResponse
 import com.qlink.ai.dto.toDomainInput
 import com.qlink.ai.repository.AiCommonPromptVariablesRepository
-import com.qlink.ai.repository.AiPromptChangeRepository
+import com.qlink.ai.repository.AiPromptSpecChangeRepository
 import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
@@ -18,7 +18,7 @@ class UpdateAiPromptSpecService(
     private val adminValidator: AiAdminValidator,
     private val aiPromptSpecRepository: AiPromptSpecRepository,
     private val aiCommonPromptVariablesRepository: AiCommonPromptVariablesRepository,
-    private val aiPromptChangeRepository: AiPromptChangeRepository,
+    private val aiPromptSpecChangeRepository: AiPromptSpecChangeRepository,
 ) {
     suspend fun updatePromptSpec(
         loginId: Long,
@@ -27,6 +27,7 @@ class UpdateAiPromptSpecService(
     ): AiPromptSpecResponse =
         tx.required {
             adminValidator.validate(loginId)
+            aiPromptSpecRepository.lockAllForUpdate()
             val spec = aiPromptSpecRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
             val common = aiCommonPromptVariablesRepository.find() ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
             val saved =
@@ -35,21 +36,20 @@ class UpdateAiPromptSpecService(
                         systemPrompt = request.systemPrompt,
                         userPromptTemplate = request.userPromptTemplate,
                         variables = request.variables.map { it.toDomainInput() },
-                        outputSchema = request.outputSchema,
+                        outputFields = request.outputFields.map { it.toDomainInput() },
                         commonVariableNames = common.variableNames(),
                         now = Clock.System.now(),
                     ),
                 )
-            aiPromptChangeRepository.insert(
-                AiPromptChange(
+            aiPromptSpecChangeRepository.insert(
+                AiPromptSpecChange(
                     adminId = loginId,
                     changedAt = saved.updatedAt,
                     promptSpecId = saved.id,
-                    type = saved.type,
                     systemPrompt = saved.systemPrompt,
                     userPromptTemplate = saved.userPromptTemplate,
                     variables = saved.variables,
-                    outputSchema = saved.outputSchema,
+                    outputFields = saved.outputFields,
                 ),
             )
             toAiPromptSpecResponse(
@@ -58,7 +58,7 @@ class UpdateAiPromptSpecService(
                 systemPrompt = saved.systemPrompt,
                 userPromptTemplate = saved.userPromptTemplate,
                 variables = saved.variables,
-                outputSchema = saved.outputSchema,
+                outputFields = saved.outputFields,
                 updatedAt = saved.updatedAt,
             )
         }
