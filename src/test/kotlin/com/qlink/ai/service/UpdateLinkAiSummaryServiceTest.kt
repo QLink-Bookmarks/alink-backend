@@ -2,6 +2,7 @@ package com.qlink.ai.service
 
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProviderType
+import com.qlink.ai.domain.AiSummaryOutputField
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiSummaryRequest
@@ -67,9 +68,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -207,6 +211,9 @@ class UpdateLinkAiSummaryServiceTest :
             val extra = AiPromptFixture.variableRequest()
             val common = AiPromptFixture.variableRequest()
             val prefix = RandomFixture.randomSentenceWithMax(60)
+            val systemPrefix = RandomFixture.randomSentenceWithMax(60)
+            val systemPrompt = "$systemPrefix {{${extra.name}}} {{common.${common.name}}}"
+            val outputFields = AiPromptFixture.outputFieldRequests()
             val template =
                 "$prefix {{${extra.name}}} {{common.${common.name}}}\n" +
                     "{{url}}\n{{linkId}}\n{{folderInstruction}}\n{{todoInstruction}}\n{{titleInstruction}}\n{{folderSection}}\n{{titleSection}}"
@@ -234,7 +241,13 @@ class UpdateLinkAiSummaryServiceTest :
                 updatePromptSpec.updatePromptSpec(
                     loginId = admin.id!!,
                     id = promptSpecRepository.findByType(type)!!.id,
-                    request = AiPromptFixture.updateRequest(userPromptTemplate = template, variables = listOf(extra)),
+                    request =
+                        AiPromptFixture.updateRequest(
+                            systemPrompt = systemPrompt,
+                            userPromptTemplate = template,
+                            variables = listOf(extra),
+                            outputFields = outputFields,
+                        ),
                 )
             }
 
@@ -286,6 +299,54 @@ class UpdateLinkAiSummaryServiceTest :
                     aiJobRepository.findById(originalJobId)!!.prompt shouldBe originalPrompt
                     aiJobRepository.findById(updatedJobId)!!.prompt shouldBe
                         "$updatedPrefix ${extra.value} ${updatedCommon.value}\n" + originalPrompt.substringAfter('\n')
+                }
+            }
+
+            When("시스템 프롬프트와 출력 필드를 저장한 설정으로 요약 작업을 만들면") {
+                Then("시스템 프롬프트에 추가·공통 변수를 채우고 제공자 형식의 출력 스키마와 함께 저장한다") {
+                    service.updateLinkAiSummary(loginId = owner.id!!, request = request)
+                    val jobId = withTimeout(1_000) { commandChannel.receive() }
+
+                    val job = aiJobRepository.findById(jobId)!!
+                    job.systemPrompt shouldBe "$systemPrefix ${extra.value} ${common.value}"
+                    job.outputSchema shouldBe promptSpecRepository.findByType(type)!!.renderOutputSchema()
+                }
+            }
+
+            When("관리자가 제목 필드 설명을 바꾼 뒤 요약 작업을 만들면") {
+                val description = RandomFixture.randomSentenceWithMax(60)
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    updatePromptSpec.updatePromptSpec(
+                        loginId = admin.id!!,
+                        id = promptSpecRepository.findByType(type)!!.id,
+                        request =
+                            AiPromptFixture.updateRequest(
+                                systemPrompt = systemPrompt,
+                                userPromptTemplate = template,
+                                variables = listOf(extra),
+                                outputFields =
+                                    outputFields.map {
+                                        if (it.field == AiSummaryOutputField.TITLE) it.copy(description = description) else it
+                                    },
+                            ),
+                    )
+                }
+
+                Then("작업의 출력 스키마에 새 제목 설명이 들어간다") {
+                    service.updateLinkAiSummary(loginId = owner.id!!, request = request)
+                    val jobId = withTimeout(1_000) { commandChannel.receive() }
+
+                    val job = aiJobRepository.findById(jobId)!!
+                    val schema = Json.parseToJsonElement(job.outputSchema!!).jsonObject
+                    val title =
+                        schema
+                            .getValue("properties")
+                            .jsonObject
+                            .getValue("title")
+                            .jsonObject
+                    title.getValue("description").jsonPrimitive.content shouldBe description
                 }
             }
         }

@@ -258,32 +258,46 @@ class ProcessAiSummaryService(
     private suspend fun createAttemptRequest(
         context: AiSummaryContext,
         model: AvailableModel,
-    ): AiSummaryClientRequest {
-        val (promptSpec, commonVariables) =
-            tx.readOnly {
-                val provider =
-                    aiProviderRepository.findById(context.provider.id!!) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
-                val currentModel = availableModelRepository.findById(model.id!!) ?: throw BusinessException(ErrorCode.AI_MODEL_NOT_FOUND)
-                AiModelAvailabilityDomainService.validateUsable(provider = provider, model = currentModel)
-                val promptSpec =
-                    aiPromptSpecRepository.findByType(provider.type)
-                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
-                val commonVariables =
-                    aiCommonPromptVariablesRepository.find()
-                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
-                promptSpec to commonVariables.variables
-            }
-        return AiSummaryClientRequest(
-            providerType = context.provider.type,
-            baseUrl = context.provider.baseUrl,
-            apiKey = context.apiKey,
-            model = model.model,
-            prompt = context.job.prompt,
-            systemPrompt = promptSpec.renderSystemPrompt(commonVariables),
-            outputSchema = promptSpec.renderOutputSchema(),
-            requestedUrl = context.job.requestedUrl,
-        )
-    }
+    ): AiSummaryClientRequest =
+        tx.readOnly {
+            val provider =
+                aiProviderRepository.findById(context.provider.id!!) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
+            val currentModel = availableModelRepository.findById(model.id!!) ?: throw BusinessException(ErrorCode.AI_MODEL_NOT_FOUND)
+            AiModelAvailabilityDomainService.validateUsable(provider = provider, model = currentModel)
+
+            val job = context.job
+            val (systemPrompt, outputSchema) =
+                when {
+                    job.systemPrompt != null && job.outputSchema != null -> {
+                        job.systemPrompt to job.outputSchema
+                    }
+
+                    job.systemPrompt == null && job.outputSchema == null -> {
+                        val promptSpec =
+                            aiPromptSpecRepository.findByType(provider.type)
+                                ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
+                        val commonVariables =
+                            aiCommonPromptVariablesRepository.find()
+                                ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
+                        promptSpec.renderSystemPrompt(commonVariables.variables) to promptSpec.renderOutputSchema()
+                    }
+
+                    else -> {
+                        throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
+                    }
+                }
+
+            AiSummaryClientRequest(
+                providerType = context.provider.type,
+                baseUrl = context.provider.baseUrl,
+                apiKey = context.apiKey,
+                model = model.model,
+                prompt = job.prompt,
+                systemPrompt = systemPrompt,
+                outputSchema = outputSchema,
+                requestedUrl = job.requestedUrl,
+            )
+        }
 
     private data class AiSummaryContext(
         val job: AiJob,

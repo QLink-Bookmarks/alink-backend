@@ -169,6 +169,8 @@ class UpdateLinkAiSummaryService(
                                     commonVariables = commonVariables.variables,
                                 ),
                             fixedFolderId = fixedFolder?.id,
+                            systemPrompt = promptSpec.renderSystemPrompt(commonVariables.variables),
+                            outputSchema = promptSpec.renderOutputSchema(),
                         ),
                     )
 

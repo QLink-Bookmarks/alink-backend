@@ -139,12 +139,14 @@ class ProcessAiSummaryServiceTest :
                     sent.outputSchema shouldBe outputSchema
                     val job = aiJobRepository.findById(jobId)!!
                     sent.prompt shouldBe job.prompt
+                    sent.systemPrompt shouldBe job.systemPrompt
+                    sent.outputSchema shouldBe job.outputSchema
                     job.startedAt shouldNotBe null
                 }
             }
 
             When("두 번째 작업이 대기 중일 때 시스템 프롬프트·schema·공통 변수 값을 다시 저장하면") {
-                Then("두 번째 호출에는 새 설정이 전달되고 작업이 가진 사용자 프롬프트는 그대로다") {
+                Then("대기 중이던 작업과 저장 뒤 생성한 작업은 각각 생성 당시의 설정을 보낸다") {
                     val firstJob = requestJob()
                     service.proceed(firstJob).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     val nextJob = requestJob()
@@ -158,12 +160,50 @@ class ProcessAiSummaryServiceTest :
                     )
                     val updatedSchema = saveSpec(prefix = updatedPrefix, folderId = fixedFolder.id!!)
                     service.proceed(nextJob).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    val updatedJob = requestJob()
+                    service.proceed(updatedJob).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
                     requests.map { it.systemPrompt } shouldBe
-                        listOf("$systemPrefix ${extra.value} ${common.value}", "$updatedPrefix ${extra.value} ${updatedCommon.value}")
-                    requests.map { it.outputSchema } shouldBe listOf(outputSchema, updatedSchema)
-                    requests.last().prompt shouldBe queuedPrompt
+                        listOf(
+                            "$systemPrefix ${extra.value} ${common.value}",
+                            "$systemPrefix ${extra.value} ${common.value}",
+                            "$updatedPrefix ${extra.value} ${updatedCommon.value}",
+                        )
+                    requests.map { it.outputSchema } shouldBe listOf(outputSchema, outputSchema, updatedSchema)
+                    requests[1].prompt shouldBe queuedPrompt
                     aiJobRepository.findById(nextJob)!!.prompt shouldBe queuedPrompt
+                }
+            }
+
+            When("시스템 프롬프트와 출력 스키마가 없는 이전 작업을 처리하면") {
+                lateinit var legacyJob: AiJob
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    legacyJob =
+                        aiJobRepository.insert(
+                            AiJob(
+                                linkId = request.id!!,
+                                userProviderId = request.userProviderId,
+                                requestModelId = request.modelId,
+                                requestedUrl = request.url,
+                                prompt = RandomFixture.randomSentenceWithMax(100),
+                            ),
+                        )
+                }
+
+                Then("사용자 프롬프트는 보존하고 현재 제공자 설정으로 만든 두 값을 보낸다") {
+                    val jobId = legacyJob.id!!
+
+                    service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+
+                    val job = aiJobRepository.findById(jobId)!!
+                    job.systemPrompt shouldBe null
+                    job.outputSchema shouldBe null
+                    val sent = requests.single()
+                    sent.prompt shouldBe job.prompt
+                    sent.systemPrompt shouldBe "$systemPrefix ${extra.value} ${common.value}"
+                    sent.outputSchema shouldBe outputSchema
                 }
             }
 
@@ -176,8 +216,25 @@ class ProcessAiSummaryServiceTest :
                     completion.candidateFolderId shouldBe fixedFolder.id
                     completeService.complete(completion)
 
-                    aiJobRepository.findById(jobId)!!.fixedFolderId shouldBe fixedFolder.id
+                    val job = aiJobRepository.findById(jobId)!!
+                    job.fixedFolderId shouldBe fixedFolder.id
+                    job.systemPrompt shouldBe requests.single().systemPrompt
+                    job.outputSchema shouldBe requests.single().outputSchema
                     linkRepository.findById(result.linkId)!!.folderId shouldBe fixedFolder.id
+                }
+            }
+
+            When("대기 작업이 참조하는 고정 폴더를 삭제하면") {
+                Then("작업의 고정 폴더 ID를 비우고 요약 작업은 처리한다") {
+                    val jobId = requestJob()
+                    folderRepository.deleteById(fixedFolder.id!!)
+
+                    val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    completeService.complete(result.completion.getOrThrow())
+
+                    val job = aiJobRepository.findById(jobId)!!
+                    job.fixedFolderId shouldBe null
+                    job.status shouldBe AiJobStatus.C
                 }
             }
         }
@@ -185,6 +242,7 @@ class ProcessAiSummaryServiceTest :
         Given("이전 프롬프트가 저장된 대기 작업") {
             lateinit var fixedJob: AiJob
             lateinit var autoJob: AiJob
+            lateinit var deletedFolderJob: AiJob
             var fixedFolderId = 0L
 
             beforeTest {
@@ -222,17 +280,26 @@ class ProcessAiSummaryServiceTest :
                 }
                 fixedJob = createLegacyJob(folderId = fixedFolderId)
                 autoJob = createLegacyJob(folderId = null)
+                val deletedFolderId = folderRepository.insert(FolderFixture.createFolderWith(ownerId = ownerId)).id!!
+                deletedFolderJob = createLegacyJob(folderId = deletedFolderId)
+                folderRepository.deleteById(deletedFolderId)
             }
 
             When("고정 폴더 열을 추가하는 마이그레이션을 적용한 후 처리하면") {
                 Then("대기 중이던 작업의 고정 폴더만 옮기고 요약 결과에 유지한다") {
                     val fixedJobId = fixedJob.id!!
                     val autoJobId = autoJob.id!!
+                    val deletedFolderJobId = deletedFolderJob.id!!
                     val transaction = TransactionManager.current()
+                    transaction.exec("CREATE TEMP TABLE folders ON COMMIT DROP AS SELECT * FROM folders WHERE id = $fixedFolderId")
+                    transaction.exec("ALTER TABLE pg_temp.folders ADD PRIMARY KEY (id)")
                     transaction.exec(
-                        "CREATE TEMP TABLE ai_jobs ON COMMIT DROP AS SELECT * FROM ai_jobs WHERE id IN ($fixedJobId, $autoJobId)",
+                        "CREATE TEMP TABLE ai_jobs ON COMMIT DROP AS SELECT * FROM ai_jobs " +
+                            "WHERE id IN ($fixedJobId, $autoJobId, $deletedFolderJobId)",
                     )
-                    transaction.exec("ALTER TABLE pg_temp.ai_jobs DROP COLUMN fixed_folder_id")
+                    transaction.exec(
+                        "ALTER TABLE pg_temp.ai_jobs DROP COLUMN fixed_folder_id, DROP COLUMN system_prompt, DROP COLUMN output_schema",
+                    )
                     val migration = javaClass.getResource("/db/migration/V21__ai_job_fixed_folder.sql")!!.readText()
                     migration
                         .split(';')
@@ -248,7 +315,10 @@ class ProcessAiSummaryServiceTest :
                     val migratedJob = aiJobRepository.findById(fixedJobId)!!
                     migratedJob.fixedFolderId shouldBe fixedFolderId
                     migratedJob.prompt shouldBe fixedJob.prompt
+                    migratedJob.systemPrompt shouldBe null
+                    migratedJob.outputSchema shouldBe null
                     aiJobRepository.findById(autoJobId)!!.fixedFolderId shouldBe null
+                    aiJobRepository.findById(deletedFolderJobId)!!.fixedFolderId shouldBe null
                     linkRepository.findById(result.linkId)!!.folderId shouldBe fixedFolderId
                 }
             }
