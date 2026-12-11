@@ -5,6 +5,7 @@ import com.qlink.ai.service.CreateAiProviderService
 import com.qlink.ai.service.CreateAvailableModelService
 import com.qlink.ai.service.GetAiCommonPromptVariablesService
 import com.qlink.ai.service.GetAiDailyUsageService
+import com.qlink.ai.service.GetAiDailyUsagesService
 import com.qlink.ai.service.GetAiPromptSpecsService
 import com.qlink.ai.service.GetAiProviderModelsService
 import com.qlink.ai.service.GetAiProviderService
@@ -134,6 +135,9 @@ fun serviceModule() =
         }
         single {
             GetAiDailyUsageService(tx = get(), adminValidator = get(), dailyUsageRepository = get())
+        }
+        single {
+            GetAiDailyUsagesService(tx = get(), adminValidator = get(), dailyUsageRepository = get())
         }
         single {
             AiAdminValidator(userRepository = get())
