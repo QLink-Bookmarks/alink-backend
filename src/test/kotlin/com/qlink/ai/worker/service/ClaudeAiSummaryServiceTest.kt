@@ -55,7 +55,6 @@ import com.qlink.notification.service.ScheduleTodoNotificationService
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
-import com.qlink.support.fixture.AiPromptFixture
 import com.qlink.support.fixture.ClaudeHttpFixture
 import com.qlink.support.fixture.ClaudeSummaryFixture
 import com.qlink.support.fixture.FolderFixture
@@ -776,7 +775,7 @@ class ClaudeAiSummaryServiceTest :
                                             model = model.model,
                                             prompt = fixture.sourceUrl,
                                             systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                                            outputSchema = AiPromptFixture.schema(),
+                                            outputSchema = LegacyAiSummarySpec.claudeJsonSchema.toString(),
                                             requestedUrl = fixture.sourceUrl,
                                         ),
                                     )
@@ -809,7 +808,7 @@ class ClaudeAiSummaryServiceTest :
                                     model = model.model,
                                     prompt = RandomFixture.randomSentenceWithMax(100),
                                     systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                                    outputSchema = AiPromptFixture.schema(),
+                                    outputSchema = LegacyAiSummarySpec.claudeJsonSchema.toString(),
                                     requestedUrl = requestedUrl,
                                 )
                         }

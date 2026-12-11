@@ -1,6 +1,5 @@
 package com.qlink.support.fixture
 
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiCommonPromptVariables
 import com.qlink.ai.domain.AiPromptOutputField
 import com.qlink.ai.domain.AiPromptOutputFieldInput
@@ -52,9 +51,9 @@ object AiPromptFixture {
 
     fun legacyOutputSchema(type: AiProviderType): JsonObject =
         when (type) {
-            AiProviderType.OPENAI -> AiSummarySpec.openAiJsonSchema
-            AiProviderType.GEMINI -> AiSummarySpec.geminiResponseSchema
-            AiProviderType.CLAUDE -> AiSummarySpec.claudeJsonSchema
+            AiProviderType.OPENAI -> LegacyAiSummarySpec.openAiJsonSchema
+            AiProviderType.GEMINI -> LegacyAiSummarySpec.geminiResponseSchema
+            AiProviderType.CLAUDE -> LegacyAiSummarySpec.claudeJsonSchema
         }
 
     fun legacyOutputFields(type: AiProviderType): List<AiPromptOutputField> {

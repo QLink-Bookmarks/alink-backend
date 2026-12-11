@@ -250,7 +250,7 @@ class AiSdkServiceTest :
                         model = "model-${RandomFixture.randomId()}",
                         prompt = RandomFixture.randomSentenceWithMax(100),
                         systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                        outputSchema = AiPromptFixture.schema(),
+                        outputSchema = AiPromptFixture.legacyOutputSchema(providerType).toString(),
                     )
 
                 When("모델 목록 GET이 빈 본문 또는 다음 페이지 토큰을 포함하거나 해석할 수 없는 2xx를 반환하면") {

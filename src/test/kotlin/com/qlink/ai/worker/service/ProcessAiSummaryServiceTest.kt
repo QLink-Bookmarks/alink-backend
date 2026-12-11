@@ -69,13 +69,12 @@ class ProcessAiSummaryServiceTest :
             val common = AiPromptFixture.variableRequest()
             val extra = AiPromptFixture.variableRequest()
             val systemPrefix = RandomFixture.randomSentenceWithMax(50)
-            val outputSchema = AiPromptFixture.schema(pretty = true)
+            lateinit var outputSchema: String
 
             suspend fun saveSpec(
                 prefix: String,
-                schema: String,
                 folderId: Long,
-            ) {
+            ): String {
                 val template = "## Fixed Folder ID\n- $folderId\n" + AiPromptFixture.userTemplate()
                 updatePromptSpec.updatePromptSpec(
                     loginId = adminId,
@@ -85,9 +84,9 @@ class ProcessAiSummaryServiceTest :
                             systemPrompt = "$prefix {{${extra.name}}} {{common.${common.name}}}",
                             userPromptTemplate = template,
                             variables = listOf(extra),
-                            outputSchema = schema,
                         ),
                 )
+                return promptSpecRepository.findByType(AiProviderType.OPENAI)!!.renderOutputSchema()
             }
 
             suspend fun requestJob(): Long {
@@ -125,7 +124,7 @@ class ProcessAiSummaryServiceTest :
                     loginId = adminId,
                     request = UpdateAiCommonPromptVariablesRequest(variables = listOf(common)),
                 )
-                saveSpec(prefix = systemPrefix, schema = outputSchema, folderId = suggestedFolder.id!!)
+                outputSchema = saveSpec(prefix = systemPrefix, folderId = suggestedFolder.id!!)
             }
 
             When("선택한 모델로 요약 작업을 처리하면") {
@@ -151,14 +150,13 @@ class ProcessAiSummaryServiceTest :
                     val nextJob = requestJob()
                     val queuedPrompt = aiJobRepository.findById(nextJob)!!.prompt
                     val updatedPrefix = RandomFixture.randomSentenceWithMax(50)
-                    val updatedSchema = AiPromptFixture.schema(pretty = true)
                     val updatedCommon = AiPromptFixture.variableRequest(name = common.name)
 
                     updateCommonVariables.updateCommonPromptVariables(
                         loginId = adminId,
                         request = UpdateAiCommonPromptVariablesRequest(variables = listOf(updatedCommon)),
                     )
-                    saveSpec(prefix = updatedPrefix, schema = updatedSchema, folderId = fixedFolder.id!!)
+                    val updatedSchema = saveSpec(prefix = updatedPrefix, folderId = fixedFolder.id!!)
                     service.proceed(nextJob).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
                     requests.map { it.systemPrompt } shouldBe

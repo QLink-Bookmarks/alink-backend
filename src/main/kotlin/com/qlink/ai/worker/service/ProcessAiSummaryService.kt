@@ -280,7 +280,7 @@ class ProcessAiSummaryService(
             model = model.model,
             prompt = context.job.prompt,
             systemPrompt = promptSpec.renderSystemPrompt(commonVariables),
-            outputSchema = promptSpec.outputSchema,
+            outputSchema = promptSpec.renderOutputSchema(),
             requestedUrl = context.job.requestedUrl,
         )
     }
