@@ -31,11 +31,19 @@ class DbAiPromptSpecRepository : AiPromptSpecRepository {
 
     override suspend fun findByType(type: AiProviderType): AiPromptSpec? = findSpecs { AiPromptSpecs.type eq type }.singleOrNull()
 
+    override suspend fun lockAllForUpdate() {
+        AiPromptSpecs
+            .select(AiPromptSpecs.id)
+            .orderBy(AiPromptSpecs.id to SortOrder.ASC)
+            .forUpdate()
+            .toList()
+    }
+
     override suspend fun update(spec: AiPromptSpec): AiPromptSpec {
         val updated = AiPromptSpecs.updateReturning(where = { AiPromptSpecs.id eq spec.id }) { it.fromDomain(spec) }.single()
         AiPromptVariables.deleteWhere { promptSpecId eq spec.id }
         AiPromptVariables.batchInsert(spec.variables.withIndex(), shouldReturnGeneratedValues = false) { (position, variable) ->
-            fromDomain(promptSpecId = spec.id, position = position, variable = variable)
+            fromDomain(promptSpecId = spec.id, position = position, variable = variable, updatedAt = spec.updatedAt)
         }
         return updated.toAiPromptSpecDomain(spec.variables)
     }

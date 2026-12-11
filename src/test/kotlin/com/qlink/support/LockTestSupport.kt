@@ -38,7 +38,7 @@ suspend fun <T> runWhileFolderLocked(
         action = action,
     )
 
-private suspend fun <T> runWhileLocked(
+internal suspend fun <T> runWhileLocked(
     tx: TransactionRunner,
     table: String,
     holdLock: suspend () -> Unit,

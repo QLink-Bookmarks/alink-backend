@@ -4,8 +4,9 @@ import com.qlink.ai.domain.AiCommonPromptVariables
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiPromptVariableRequest
 import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
+import com.qlink.ai.repository.AiCommonPromptVariableChangeRepository
 import com.qlink.ai.repository.AiCommonPromptVariablesRepository
-import com.qlink.ai.repository.AiPromptChangeRepository
+import com.qlink.ai.repository.AiPromptSpecChangeRepository
 import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
@@ -25,7 +26,8 @@ class UpdateAiCommonPromptVariablesServiceTest :
         val service = koinGet<UpdateAiCommonPromptVariablesService>()
         val specs = koinGet<AiPromptSpecRepository>()
         val commonVariables = koinGet<AiCommonPromptVariablesRepository>()
-        val history = koinGet<AiPromptChangeRepository>()
+        val history = koinGet<AiCommonPromptVariableChangeRepository>()
+        val specHistory = koinGet<AiPromptSpecChangeRepository>()
         val users = koinGet<UserRepository>()
 
         Given("관리자와 공통 변수 language, brandName을 저장한 상태에서 OpenAI 시스템 프롬프트가 language를 참조할 때") {
@@ -39,7 +41,8 @@ class UpdateAiCommonPromptVariablesServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
-                initial = commonVariables.update(AiPromptFixture.commonVariables(variables = listOf(language, brandName)))
+                commonVariables.update(AiPromptFixture.commonVariables(variables = listOf(language, brandName)))
+                initial = commonVariables.find()!!
                 val openAi = specs.findByType(AiProviderType.OPENAI)!!
                 specs.update(
                     openAi.update(
@@ -136,11 +139,7 @@ class UpdateAiCommonPromptVariablesServiceTest :
                     snapshot.adminId shouldBe adminId
                     snapshot.changedAt shouldBe stored.updatedAt
                     snapshot.variables shouldBe stored.variables
-                    snapshot.promptSpecId shouldBe null
-                    snapshot.type shouldBe null
-                    snapshot.systemPrompt shouldBe null
-                    snapshot.userPromptTemplate shouldBe null
-                    snapshot.outputSchema shouldBe null
+                    specHistory.findAll() shouldBe emptyList()
                 }
             }
 

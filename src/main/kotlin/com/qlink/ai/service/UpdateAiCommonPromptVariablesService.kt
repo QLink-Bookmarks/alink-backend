@@ -1,13 +1,13 @@
 package com.qlink.ai.service
 
-import com.qlink.ai.domain.AiPromptChange
+import com.qlink.ai.domain.AiCommonPromptVariableChange
 import com.qlink.ai.domain.service.AiCommonPromptVariablesDomainService
 import com.qlink.ai.dto.AiCommonPromptVariablesResponse
 import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
 import com.qlink.ai.dto.toDomainInput
 import com.qlink.ai.dto.toResponse
+import com.qlink.ai.repository.AiCommonPromptVariableChangeRepository
 import com.qlink.ai.repository.AiCommonPromptVariablesRepository
-import com.qlink.ai.repository.AiPromptChangeRepository
 import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
@@ -19,7 +19,7 @@ class UpdateAiCommonPromptVariablesService(
     private val adminValidator: AiAdminValidator,
     private val aiCommonPromptVariablesRepository: AiCommonPromptVariablesRepository,
     private val aiPromptSpecRepository: AiPromptSpecRepository,
-    private val aiPromptChangeRepository: AiPromptChangeRepository,
+    private val aiCommonPromptVariableChangeRepository: AiCommonPromptVariableChangeRepository,
 ) {
     suspend fun updateCommonPromptVariables(
         loginId: Long,
@@ -27,19 +27,20 @@ class UpdateAiCommonPromptVariablesService(
     ): AiCommonPromptVariablesResponse =
         tx.required {
             adminValidator.validate(loginId)
+            aiPromptSpecRepository.lockAllForUpdate()
             val common = aiCommonPromptVariablesRepository.find() ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
-            val saved =
-                aiCommonPromptVariablesRepository.update(
-                    AiCommonPromptVariablesDomainService.update(
-                        commonVariables = common,
-                        promptSpecs = aiPromptSpecRepository.findAll(),
-                        variables = request.variables.map { it.toDomainInput() },
-                        now = Clock.System.now(),
-                    ),
+            val updated =
+                AiCommonPromptVariablesDomainService.update(
+                    commonVariables = common,
+                    promptSpecs = aiPromptSpecRepository.findAll(),
+                    variables = request.variables.map { it.toDomainInput() },
+                    now = Clock.System.now(),
                 )
-            aiPromptChangeRepository.insert(
-                AiPromptChange(adminId = loginId, changedAt = saved.updatedAt, variables = saved.variables),
-            )
-            AiCommonPromptVariablesResponse(variables = saved.variables.map { it.toResponse() }, updatedAt = saved.updatedAt)
+            aiCommonPromptVariablesRepository.update(updated)
+            val change =
+                aiCommonPromptVariableChangeRepository.insert(
+                    AiCommonPromptVariableChange(adminId = loginId, changedAt = updated.updatedAt, variables = updated.variables),
+                )
+            AiCommonPromptVariablesResponse(variables = updated.variables.map { it.toResponse() }, updatedAt = change.changedAt)
         }
 }

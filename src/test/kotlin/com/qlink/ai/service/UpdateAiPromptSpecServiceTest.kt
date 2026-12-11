@@ -4,30 +4,42 @@ import com.qlink.ai.domain.AiCommonPromptVariables
 import com.qlink.ai.domain.AiPromptSpec
 import com.qlink.ai.domain.AiPromptVariableInput
 import com.qlink.ai.domain.AiProviderType
+import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
 import com.qlink.ai.dto.UpdateAiPromptSpecRequest
+import com.qlink.ai.repository.AiCommonPromptVariableChangeRepository
 import com.qlink.ai.repository.AiCommonPromptVariablesRepository
-import com.qlink.ai.repository.AiPromptChangeRepository
+import com.qlink.ai.repository.AiPromptSpecChangeRepository
 import com.qlink.ai.repository.AiPromptSpecRepository
+import com.qlink.ai.repository.table.AiCommonPromptVariableChanges
+import com.qlink.ai.repository.table.AiPromptSpecChanges
+import com.qlink.ai.repository.table.AiPromptSpecs
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
+import com.qlink.common.transaction.TransactionRunner
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.AiPromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
+import com.qlink.support.runWhileLocked
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.equality.shouldBeEqualUsingFields
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 
 class UpdateAiPromptSpecServiceTest :
     BaseServiceTest({
         val service = koinGet<UpdateAiPromptSpecService>()
         val specs = koinGet<AiPromptSpecRepository>()
         val commonVariables = koinGet<AiCommonPromptVariablesRepository>()
-        val history = koinGet<AiPromptChangeRepository>()
+        val history = koinGet<AiPromptSpecChangeRepository>()
         val users = koinGet<UserRepository>()
 
         Given("관리자, 세 제공자 종류의 설정과 공통 변수 language") {
@@ -54,8 +66,8 @@ class UpdateAiPromptSpecServiceTest :
                         ),
                     )
                 otherSpecs = specs.findAll().filterNot { it.id == initial.id }
-                common =
-                    commonVariables.update(AiPromptFixture.commonVariables(variables = listOf(AiPromptFixture.variable(name = "language"))))
+                commonVariables.update(AiPromptFixture.commonVariables(variables = listOf(AiPromptFixture.variable(name = "language"))))
+                common = commonVariables.find()!!
             }
 
             suspend fun update(request: UpdateAiPromptSpecRequest) =
@@ -146,7 +158,7 @@ class UpdateAiPromptSpecServiceTest :
                     snapshot.adminId shouldBe adminId
                     snapshot.changedAt shouldBe stored.updatedAt
                     snapshot.promptSpecId shouldBe stored.id
-                    snapshot.type shouldBe stored.type
+                    specs.findById(snapshot.promptSpecId)!!.type shouldBe stored.type
                     snapshot.systemPrompt shouldBe stored.systemPrompt
                     snapshot.userPromptTemplate shouldBe stored.userPromptTemplate
                     snapshot.variables shouldBe stored.variables
@@ -205,6 +217,85 @@ class UpdateAiPromptSpecServiceTest :
                     listOf(userId, RandomFixture.randomId()).forEach { id -> shouldThrow<BusinessException> { action(id) } }
                     specs.findById(initial.id)!!.shouldBeEqualUsingFields(initial)
                     history.findAll() shouldBe emptyList()
+                }
+            }
+        }
+
+        Given("두 관리자와 프롬프트에서 아직 쓰지 않는 공통 변수") {
+            val tx = koinGet<TransactionRunner>()
+            val updateCommon = koinGet<UpdateAiCommonPromptVariablesService>()
+            val commonHistory = koinGet<AiCommonPromptVariableChangeRepository>()
+            val variable = AiPromptFixture.variable()
+            var commonAdminId = 0L
+            var specAdminId = 0L
+            lateinit var originalCommon: AiCommonPromptVariables
+            lateinit var originalSpec: AiPromptSpec
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                CoroutineScope(Dispatchers.IO)
+                    .async {
+                        tx.required {
+                            commonAdminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                            specAdminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                            originalCommon = commonVariables.find()!!
+                            originalSpec = specs.findByType(AiProviderType.entries.random())!!
+                            commonVariables.update(AiPromptFixture.commonVariables(variables = listOf(variable)))
+                        }
+                    }.await()
+            }
+
+            afterTest { (testCase, _) ->
+                if (testCase.type != TestType.Test) return@afterTest
+                CoroutineScope(Dispatchers.IO)
+                    .async {
+                        tx.required {
+                            AiCommonPromptVariableChanges.deleteWhere { adminId eq commonAdminId }
+                            AiPromptSpecChanges.deleteWhere { adminId eq specAdminId }
+                            commonVariables.update(originalCommon)
+                            specs.update(originalSpec)
+                            users.deleteById(commonAdminId)
+                            users.deleteById(specAdminId)
+                        }
+                    }.await()
+            }
+
+            When("공통 변수를 지우는 중 다른 관리자가 같은 변수를 참조하는 프롬프트를 저장하면") {
+                val request = AiPromptFixture.updateRequest(systemPrompt = "{{common.${variable.name}}}")
+
+                Then("프롬프트 저장은 삭제가 끝난 뒤 거절되고 공통 변수 이력만 남는다") {
+                    CoroutineScope(Dispatchers.IO)
+                        .async {
+                            runWhileLocked(
+                                tx = tx,
+                                table = AiPromptSpecs.tableName,
+                                holdLock = {
+                                    updateCommon.updateCommonPromptVariables(
+                                        loginId = commonAdminId,
+                                        request = UpdateAiCommonPromptVariablesRequest(emptyList()),
+                                    )
+                                },
+                                afterWaiting = {},
+                                action = {
+                                    shouldThrowWithMessage<BusinessException>(
+                                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE.message,
+                                    ) {
+                                        service.updatePromptSpec(loginId = specAdminId, id = originalSpec.id, request = request)
+                                    }
+                                },
+                            )
+
+                            tx.readOnly {
+                                val common = commonVariables.find()!!
+                                common.variables shouldBe emptyList()
+                                val removal = commonHistory.findAll().single()
+                                removal.adminId shouldBe commonAdminId
+                                removal.variables shouldBe emptyList()
+                                removal.changedAt shouldBe common.updatedAt
+                                specs.findById(originalSpec.id)!!.shouldBeEqualUsingFields(originalSpec)
+                                history.findAll() shouldBe emptyList()
+                            }
+                        }.await()
                 }
             }
         }

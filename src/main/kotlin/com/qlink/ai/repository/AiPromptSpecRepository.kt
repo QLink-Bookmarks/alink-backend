@@ -13,5 +13,7 @@ interface AiPromptSpecRepository {
 
     suspend fun findByType(type: AiProviderType): AiPromptSpec?
 
+    suspend fun lockAllForUpdate()
+
     suspend fun update(spec: AiPromptSpec): AiPromptSpec
 }

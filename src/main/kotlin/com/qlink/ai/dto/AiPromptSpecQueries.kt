@@ -4,9 +4,7 @@ package com.qlink.ai.dto
 
 import com.qlink.ai.domain.AiPromptVariable
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.repository.table.AiCommonPromptVariablesRows
 import com.qlink.ai.repository.table.AiPromptSpecs
-import com.qlink.ai.repository.table.decodeAiPromptVariables
 import org.jetbrains.exposed.v1.core.ResultRow
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
@@ -35,10 +33,4 @@ fun ResultRow.toAiPromptSpecQuery(variables: List<AiPromptVariable>): AiPromptSp
         variables = variables,
         outputSchema = this[AiPromptSpecs.outputSchema],
         updatedAt = this[AiPromptSpecs.updatedAt].toKotlinInstant(),
-    )
-
-fun ResultRow.toAiCommonPromptVariablesQuery(): AiCommonPromptVariablesQuery =
-    AiCommonPromptVariablesQuery(
-        variables = decodeAiPromptVariables(this[AiCommonPromptVariablesRows.variables]),
-        updatedAt = this[AiCommonPromptVariablesRows.updatedAt].toKotlinInstant(),
     )

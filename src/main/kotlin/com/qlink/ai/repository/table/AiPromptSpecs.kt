@@ -17,6 +17,7 @@ object AiPromptSpecs : Table("ai_prompt_specs") {
     val systemPrompt = text("system_prompt")
     val userPromptTemplate = text("user_prompt_template")
     val outputSchema = text("output_schema")
+    val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)
 
     override val primaryKey = PrimaryKey(id)
