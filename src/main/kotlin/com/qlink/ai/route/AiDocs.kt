@@ -60,7 +60,7 @@ internal fun getPromptSpecsDocs(): RouteConfig.() -> Unit =
 internal fun getCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 공통 프롬프트 변수 조회"
-        description = "공통 변수를 이름순으로 반환합니다. 저장하거나 삭제한 기록이 없으면 수정 시각은 null입니다."
+        description = "공통 변수를 이름순으로 반환합니다. 수정 시각은 남은 변수의 가장 최근 수정 시각이며, 공통 변수가 없으면 null입니다."
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
             authErrorResponse()
