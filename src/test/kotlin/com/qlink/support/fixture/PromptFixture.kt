@@ -112,13 +112,11 @@ object PromptFixture {
             spec = spec(providerId = providerId, type = PromptSpecType.USER, content = userPromptTemplate, updatedAt = updatedAt),
             adminId = adminId,
         )
-        koinGet<PromptVariableRepository>().replaceProviderVariables(
-            providerId = providerId,
+        koinGet<PromptVariableRepository>().save(
             variables = variables.map { variable(providerId = providerId, name = it.name, value = it.value, updatedAt = updatedAt) },
             adminId = adminId,
         )
-        koinGet<PromptSpecOutputFieldRepository>().replace(
-            providerId = providerId,
+        koinGet<PromptSpecOutputFieldRepository>().save(
             fields = SummaryOutputField.entries.map { outputField(providerId = providerId, field = it, updatedAt = updatedAt) },
             adminId = adminId,
         )
@@ -126,7 +124,7 @@ object PromptFixture {
     }
 
     fun insertPromptRow(
-        providerId: Long,
+        providerId: Long?,
         type: PromptSpecType,
         content: String,
         updatedAt: Instant,

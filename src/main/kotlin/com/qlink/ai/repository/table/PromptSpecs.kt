@@ -2,6 +2,7 @@ package com.qlink.ai.repository.table
 
 import com.qlink.ai.domain.PromptSpec
 import com.qlink.ai.domain.PromptSpecType
+import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
@@ -12,7 +13,7 @@ import kotlin.time.toKotlinInstant
 
 object PromptSpecs : Table("prompt_specs") {
     val id = long("id").autoIncrement()
-    val providerId = long("provider_id").nullable()
+    val providerId = reference("provider_id", AiProviders.id, onDelete = ReferenceOption.CASCADE).nullable()
     val type = enumerationByName<PromptSpecType>("type", 10)
     val content = text("content")
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
