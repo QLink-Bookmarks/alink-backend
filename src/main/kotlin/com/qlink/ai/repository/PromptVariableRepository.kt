@@ -11,12 +11,17 @@ interface PromptVariableRepository {
 
     suspend fun findCommonQuery(): CommonPromptVariablesQuery
 
-    suspend fun save(
-        variables: List<PromptVariable>,
+    suspend fun insert(
+        variable: PromptVariable,
         adminId: Long,
     )
 
-    suspend fun deleteByNames(
+    suspend fun update(
+        variable: PromptVariable,
+        adminId: Long,
+    )
+
+    suspend fun delete(
         providerId: Long?,
         names: Set<String>,
         updatedAt: Instant,
