@@ -1,22 +1,20 @@
 package com.qlink.di
 
-import com.qlink.ai.repository.AiCommonPromptVariableChangeRepository
-import com.qlink.ai.repository.AiCommonPromptVariablesRepository
 import com.qlink.ai.repository.AiJobRepository
-import com.qlink.ai.repository.AiPromptSpecChangeRepository
-import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
-import com.qlink.ai.repository.DbAiCommonPromptVariableChangeRepository
-import com.qlink.ai.repository.DbAiCommonPromptVariablesRepository
 import com.qlink.ai.repository.DbAiJobRepository
-import com.qlink.ai.repository.DbAiPromptSpecChangeRepository
-import com.qlink.ai.repository.DbAiPromptSpecRepository
 import com.qlink.ai.repository.DbAiProviderRepository
 import com.qlink.ai.repository.DbAvailableModelRepository
 import com.qlink.ai.repository.DbDailyUsageRepository
+import com.qlink.ai.repository.DbPromptSpecOutputFieldRepository
+import com.qlink.ai.repository.DbPromptSpecRepository
+import com.qlink.ai.repository.DbPromptVariableRepository
 import com.qlink.ai.repository.DbUserProviderRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
+import com.qlink.ai.repository.PromptSpecRepository
+import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.auth.repository.AuthProviderRepository
 import com.qlink.auth.repository.DbAuthProviderRepository
@@ -81,17 +79,14 @@ fun repositoryModule() =
         single<AiProviderRepository> {
             DbAiProviderRepository()
         }
-        single<AiPromptSpecRepository> {
-            DbAiPromptSpecRepository()
+        single<PromptSpecRepository> {
+            DbPromptSpecRepository()
         }
-        single<AiCommonPromptVariablesRepository> {
-            DbAiCommonPromptVariablesRepository()
+        single<PromptVariableRepository> {
+            DbPromptVariableRepository()
         }
-        single<AiPromptSpecChangeRepository> {
-            DbAiPromptSpecChangeRepository()
-        }
-        single<AiCommonPromptVariableChangeRepository> {
-            DbAiCommonPromptVariableChangeRepository()
+        single<PromptSpecOutputFieldRepository> {
+            DbPromptSpecOutputFieldRepository()
         }
 
         single<AvailableModelRepository> {

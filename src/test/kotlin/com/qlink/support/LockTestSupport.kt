@@ -45,7 +45,7 @@ suspend fun <T> runWhilePromptSpecLocked(
 ): T =
     runWhileLocked(
         tx = tx,
-        table = "ai_prompt_specs",
+        table = "prompt_specs",
         holdLock = holdLock,
         afterWaiting = {},
         action = action,

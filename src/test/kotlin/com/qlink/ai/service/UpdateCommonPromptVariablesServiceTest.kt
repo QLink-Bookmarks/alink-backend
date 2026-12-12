@@ -1,0 +1,199 @@
+package com.qlink.ai.service
+
+import com.qlink.ai.domain.AiProviderType
+import com.qlink.ai.domain.PromptSpecType
+import com.qlink.ai.dto.CommonPromptVariablesQuery
+import com.qlink.ai.dto.PromptVariableRequest
+import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
+import com.qlink.ai.repository.PromptSpecRepository
+import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
+import com.qlink.support.BaseServiceTest
+import com.qlink.support.fixture.PromptFixture
+import com.qlink.support.fixture.RandomFixture
+import com.qlink.support.fixture.UserFixture
+import com.qlink.support.koinGet
+import com.qlink.user.repository.UserRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.test.TestType
+import io.kotest.matchers.equality.shouldBeEqualUsingFields
+import io.kotest.matchers.shouldBe
+
+class UpdateCommonPromptVariablesServiceTest :
+    BaseServiceTest({
+        val service = koinGet<UpdateCommonPromptVariablesService>()
+        val specs = koinGet<PromptSpecRepository>()
+        val fields = koinGet<PromptSpecOutputFieldRepository>()
+        val commonVariables = koinGet<PromptVariableRepository>()
+        val users = koinGet<UserRepository>()
+
+        Given("관리자와 공통 변수 language, brandName을 저장한 상태에서 OpenAI 시스템 프롬프트가 language를 참조할 때") {
+            var adminId = 0L
+            lateinit var initial: CommonPromptVariablesQuery
+            val language = PromptFixture.variable(name = "language")
+            val brandName = PromptFixture.variable(name = "brandName")
+            val retainedLanguage = PromptFixture.variableRequest(name = language.name, value = language.value)
+            val retainedBrand = PromptFixture.variableRequest(name = brandName.name, value = brandName.value)
+            var openAiProviderId = 0L
+            var initialSpecHistory = 0
+            var initialCommonHistory = 0
+            var initialFieldHistory = 0
+            val providerLanguage = PromptFixture.variable(name = "language")
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                commonVariables.replace(
+                    providerId = null,
+                    variables = listOf(language, brandName),
+                    updatedAt = RandomFixture.randomPastInstant(),
+                    adminId = adminId,
+                )
+                initial = commonVariables.findCommonQuery()
+                openAiProviderId =
+                    PromptFixture
+                        .storeSpec(
+                            adminId = adminId,
+                            type = AiProviderType.OPENAI,
+                            systemPrompt = "{{common.language}}",
+                            variables = listOf(providerLanguage),
+                        ).providerId
+                initialSpecHistory = specs.findHistory(openAiProviderId).size
+                initialCommonHistory = commonVariables.findHistory(null).size
+                initialFieldHistory = fields.findHistory(openAiProviderId).size
+            }
+
+            suspend fun update(variables: List<PromptVariableRequest>) =
+                service.updateCommonPromptVariables(loginId = adminId, request = UpdateCommonPromptVariablesRequest(variables))
+
+            When("공통 변수를 추가하고 기존 변수 값을 고치면") {
+                val variables =
+                    listOf(retainedBrand, PromptFixture.variableRequest(name = language.name), PromptFixture.variableRequest())
+                Then("이름순으로 정렬된 공통 변수와 수정 시각이 저장된다") {
+                    val response = update(variables)
+                    val stored = commonVariables.findCommonQuery()
+                    stored.variables.map { it.name to it.value } shouldBe variables.sortedBy { it.name }.map { it.name to it.value }
+                    (stored.updatedAt!! > initial.updatedAt!!) shouldBe true
+                    response.updatedAt shouldBe stored.updatedAt
+                }
+            }
+
+            When("사용하지 않는 brandName을 빼면") {
+                Then("공통 변수에서 brandName이 빠진다") {
+                    update(listOf(retainedLanguage))
+                    commonVariables.findCommonQuery().variables shouldBe listOf(language)
+                }
+            }
+
+            When("사용 중인 language를 빼면") {
+                val action = suspend { update(listOf(retainedBrand)) }
+                Then("삭제를 거절하고 공통 변수는 그대로다") {
+                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
+                }
+            }
+
+            When("사용 중인 language의 이름을 바꾸면") {
+                val renamed = PromptFixture.variableRequest(value = language.value)
+                val action = suspend { update(listOf(retainedBrand, renamed)) }
+                Then("이름 변경을 거절하고 공통 변수는 그대로다") {
+                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
+                }
+            }
+
+            When("등록된 제공자가 없는 사용자 틀에서만 쓰는 brandName을 빼면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    PromptFixture.insertPromptRow(
+                        providerId = RandomFixture.randomId(),
+                        type = PromptSpecType.USER,
+                        content = "${PromptFixture.userTemplate()} {{common.brandName}}",
+                        updatedAt = RandomFixture.randomPastInstant(),
+                    )
+                }
+                val action = suspend { update(listOf(retainedLanguage)) }
+                Then("삭제를 거절하고 공통 변수와 이력은 그대로다") {
+                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
+                    commonVariables.findHistory(null).size shouldBe initialCommonHistory
+                }
+            }
+
+            When("비활성 제공자의 사용자 틀에서만 쓰는 brandName을 빼면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    PromptFixture.storeSpec(
+                        adminId = adminId,
+                        type = AiProviderType.CLAUDE,
+                        userPromptTemplate = "${PromptFixture.userTemplate()} {{common.brandName}}",
+                        isActive = false,
+                    )
+                }
+
+                val action = suspend { update(listOf(retainedLanguage)) }
+                Then("삭제를 거절한다") {
+                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    commonVariables.findCommonQuery() shouldBe initial
+                }
+            }
+
+            When("사용 중인 language의 값만 바꾸면") {
+                val changed = PromptFixture.variableRequest(name = language.name)
+                Then("새 값이 저장된다") {
+                    update(listOf(changed, retainedBrand))
+                    commonVariables
+                        .findCommonQuery()
+                        .variables
+                        .single { it.name == language.name }
+                        .value shouldBe changed.value
+                    specs.findByProviderId(openAiProviderId)!!.variables shouldBe listOf(providerLanguage)
+                }
+            }
+
+            When("공통 변수 저장에 성공하면") {
+                val variables = listOf(retainedLanguage, PromptFixture.variableRequest())
+                Then("저장한 관리자, 시각과 내용을 변수마다 이력으로 기록한다") {
+                    update(variables)
+                    val stored = commonVariables.findCommonQuery()
+                    val snapshot = commonVariables.findHistory(null).drop(initialCommonHistory).sortedBy { it.name }
+                    snapshot.map { it.adminId }.toSet() shouldBe setOf(adminId)
+                    snapshot.map { it.updatedAt }.toSet() shouldBe setOf(stored.updatedAt)
+                    snapshot.map { it.name to it.value } shouldBe stored.variables.map { it.name to it.value }
+                    specs.findHistory(openAiProviderId).size shouldBe initialSpecHistory
+                    fields.findHistory(openAiProviderId).size shouldBe initialFieldHistory
+                }
+            }
+
+            When("검증 오류로 저장이 거절되면") {
+                val action = suspend { update(listOf(retainedLanguage, retainedLanguage)) }
+                Then("공통 변수와 이력은 그대로다") {
+                    shouldThrow<BusinessException> { action() }
+                    commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
+                    commonVariables.findHistory(null).size shouldBe initialCommonHistory
+                }
+            }
+        }
+
+        Given("관리자가 아닌 사용자와 존재하지 않는 사용자") {
+            var userId = 0L
+            lateinit var initial: CommonPromptVariablesQuery
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                userId = users.insert(UserFixture.createRandomValidUser()).id!!
+                initial = commonVariables.findCommonQuery()
+            }
+
+            When("공통 변수 변경을 요청하면") {
+                val request = UpdateCommonPromptVariablesRequest(listOf(PromptFixture.variableRequest()))
+                val action: suspend (Long) -> Unit = { id -> service.updateCommonPromptVariables(loginId = id, request = request) }
+                Then("요청을 거절하고 공통 변수와 이력은 그대로다") {
+                    listOf(userId, RandomFixture.randomId()).forEach { id -> shouldThrow<BusinessException> { action(id) } }
+                    commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
+                    commonVariables.findHistory(null) shouldBe emptyList()
+                }
+            }
+        }
+    })
