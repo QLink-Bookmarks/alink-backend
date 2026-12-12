@@ -1,12 +1,13 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.domain.PromptSpec
+import com.qlink.ai.domain.PromptSpecOutputField
 import com.qlink.ai.domain.PromptSpecType
+import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.domain.service.PromptSpecDomainService
 import com.qlink.ai.dto.PromptSpecResponse
 import com.qlink.ai.dto.PromptVariableResponse
 import com.qlink.ai.dto.UpdatePromptSpecRequest
-import com.qlink.ai.dto.toDomainInput
 import com.qlink.ai.dto.toPromptSpecResponse
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
@@ -44,11 +45,10 @@ class UpdatePromptSpecService(
                     now = now,
                 )
             val variables =
-                PromptSpecDomainService.createVariables(
-                    providerId = providerId,
-                    inputs = request.variables.map { it.toDomainInput() },
-                    now = now,
-                )
+                request.variables.map {
+                    PromptVariable.create(providerId = providerId, name = it.name, value = it.value, now = now)
+                }
+            PromptSpecDomainService.validateVariables(variables)
             PromptSpecDomainService.validateProviderPrompts(
                 systemPrompt = system,
                 userPrompt = user,
@@ -56,12 +56,12 @@ class UpdatePromptSpecService(
                 commonVariables = commonVariables,
             )
             val outputFields =
-                PromptSpecDomainService.createOutputFields(
-                    providerId = providerId,
-                    inputs = request.outputFields.map { it.toDomainInput() },
-                    now = now,
-                )
+                request.outputFields.map {
+                    PromptSpecOutputField.create(providerId = providerId, field = it.field, description = it.description, now = now)
+                }
+            PromptSpecDomainService.validateOutputFields(outputFields)
             val sortedVariables = variables.sortedBy { it.name }
+            val sortedOutputFields = outputFields.sortedBy { it.field }
             promptSpecRepository.save(spec = system, adminId = loginId)
             val savedUserPrompt = promptSpecRepository.save(spec = user, adminId = loginId)
             promptVariableRepository.replaceProviderVariables(
@@ -71,7 +71,7 @@ class UpdatePromptSpecService(
             )
             promptSpecOutputFieldRepository.replace(
                 providerId = providerId,
-                fields = outputFields,
+                fields = sortedOutputFields,
                 adminId = loginId,
             )
             toPromptSpecResponse(
@@ -80,7 +80,7 @@ class UpdatePromptSpecService(
                 systemPrompt = system.content,
                 userPromptTemplate = savedUserPrompt.content,
                 variables = sortedVariables.map { PromptVariableResponse(name = it.name, value = it.value) },
-                outputDescriptions = outputFields.associate { it.field to it.description },
+                outputDescriptions = sortedOutputFields.associate { it.field to it.description },
                 updatedAt = savedUserPrompt.updatedAt,
             )
         }
