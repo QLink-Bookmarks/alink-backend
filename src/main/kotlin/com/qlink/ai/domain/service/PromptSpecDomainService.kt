@@ -2,27 +2,38 @@ package com.qlink.ai.domain.service
 
 import com.qlink.ai.domain.PromptSpec
 import com.qlink.ai.domain.PromptSpecOutputField
+import com.qlink.ai.domain.PromptSpecOutputFieldInput
 import com.qlink.ai.domain.PromptVariable
+import com.qlink.ai.domain.PromptVariableInput
 import com.qlink.ai.domain.ServerPromptVariable
 import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.error.requireTrue
+import kotlin.time.Instant
 
 object PromptSpecDomainService {
     private const val MAX_VARIABLE_COUNT = 20
     private val serverVariableNames = ServerPromptVariable.entries.map { it.placeholderName }.toSet()
 
-    fun validateProviderSettings(
+    fun createVariables(
+        providerId: Long?,
+        inputs: List<PromptVariableInput>,
+        now: Instant,
+    ): List<PromptVariable> {
+        (inputs.size <= MAX_VARIABLE_COUNT).requireTrue(ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX)
+        val variables = inputs.map { PromptVariable.create(providerId = providerId, name = it.name, value = it.value, now = now) }
+        (variables.map { it.name }.toSet().size == variables.size).requireTrue(ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE)
+        return variables
+    }
+
+    fun validateProviderPrompts(
         systemPrompt: PromptSpec,
         userPrompt: PromptSpec,
         variables: List<PromptVariable>,
         commonVariables: List<PromptVariable>,
-        outputFields: List<PromptSpecOutputField>,
     ) {
-        systemPrompt.validateContent()
-        userPrompt.validateContent()
-        val variableNames = validateVariables(variables)
+        val variableNames = variables.map { it.name }.toSet()
         serverVariableNames.any { it in variableNames }.requireFalse(ErrorCode.AI_PROMPT_VARIABLE_NAME_RESERVED)
 
         val allowedNames = variableNames + commonVariables.map { PromptSpec.COMMON_PREFIX + it.name }
@@ -33,11 +44,19 @@ object PromptSpecDomainService {
         val userNames = userPrompt.placeholderNames()
         (allowedNames + serverVariableNames).containsAll(userNames).requireTrue(ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE)
         userNames.containsAll(serverVariableNames).requireTrue(ErrorCode.AI_PROMPT_SPEC_REQUIRED_VARIABLE_MISSING)
+    }
 
+    fun createOutputFields(
+        providerId: Long,
+        inputs: List<PromptSpecOutputFieldInput>,
+        now: Instant,
+    ): List<PromptSpecOutputField> {
         val fieldCount = SummaryOutputField.entries.size
-        (outputFields.size == fieldCount && outputFields.map { it.field }.toSet().size == fieldCount)
+        (inputs.size == fieldCount && inputs.map { it.field }.toSet().size == fieldCount)
             .requireTrue(ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH)
-        outputFields.forEach { it.validateDescription() }
+        return inputs
+            .map { PromptSpecOutputField.create(providerId = providerId, field = it.field, description = it.description, now = now) }
+            .sortedBy { it.field }
     }
 
     fun validateCommonVariables(
@@ -45,18 +64,9 @@ object PromptSpecDomainService {
         variables: List<PromptVariable>,
         prompts: List<PromptSpec>,
     ) {
-        val names = validateVariables(variables)
-        val removedNames = currentVariables.map { it.name }.toSet() - names
+        val removedNames = currentVariables.map { it.name }.toSet() - variables.map { it.name }.toSet()
         prompts
             .any { spec -> spec.commonVariableNames().any { it in removedNames } }
             .requireFalse(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE)
-    }
-
-    private fun validateVariables(variables: List<PromptVariable>): Set<String> {
-        (variables.size <= MAX_VARIABLE_COUNT).requireTrue(ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX)
-        variables.forEach { it.validateNameAndValue() }
-        val names = variables.map { it.name }.toSet()
-        (names.size == variables.size).requireTrue(ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE)
-        return names
     }
 }

@@ -4,7 +4,6 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
-import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -12,36 +11,44 @@ import io.kotest.matchers.shouldBe
 class PromptSpecTest :
     BehaviorSpec({
         Given("종류별 프롬프트의 내용") {
+            val providerId = RandomFixture.randomId()
+            val now = RandomFixture.randomPastInstant()
             PromptSpecType.entries.forEach { type ->
                 When("$type 프롬프트가 10,000자면") {
                     val content = PromptFixture.spec(type = type).content.padEnd(10_000)
-                    val spec = PromptFixture.spec(type = type, content = content)
-                    val validate = { spec.validateContent() }
-                    Then("내용을 허용한다") {
-                        shouldNotThrow<BusinessException> { validate() }
+                    Then("제공자와 유형, 내용과 수정 시각을 담는다") {
+                        val spec = PromptSpec.create(providerId = providerId, type = type, content = content, now = now)
+                        spec.providerId shouldBe providerId
+                        spec.type shouldBe type
                         spec.content shouldBe content
+                        spec.updatedAt shouldBe now
                     }
                 }
             }
 
             val invalidCases =
                 listOf(
-                    Triple(PromptSpecType.SYSTEM, "", ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK),
-                    Triple(PromptSpecType.SYSTEM, " \n ", ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK),
-                    Triple(
-                        PromptSpecType.SYSTEM,
-                        RandomFixture.randomFixedSentence(10_001),
-                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_OVER_MAX,
+                    "시스템 프롬프트가 비었으면" to ("" to ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK),
+                    "시스템 프롬프트가 공백뿐이면" to (" \n " to ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK),
+                    "시스템 프롬프트가 10,001자면" to (
+                        RandomFixture.randomFixedSentence(10_001) to ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_OVER_MAX
                     ),
-                    Triple(PromptSpecType.USER, PromptFixture.userTemplate().padEnd(10_001), ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX),
                 )
-            invalidCases.forEachIndexed { index, (type, content, code) ->
-                When("$type 프롬프트가 유효하지 않으면 ($index)") {
-                    val spec = PromptFixture.spec(type = type, content = content)
-                    val validate = { spec.validateContent() }
+            invalidCases.forEach { (scenario, failure) ->
+                val (content, code) = failure
+                When(scenario) {
+                    val create = { PromptSpec.create(providerId = providerId, type = PromptSpecType.SYSTEM, content = content, now = now) }
                     Then("내용 검증 오류가 난다") {
-                        shouldThrowWithMessage<BusinessException>(code.message) { validate() }
+                        shouldThrowWithMessage<BusinessException>(code.message) { create() }
                     }
+                }
+            }
+
+            When("사용자 프롬프트 틀이 10,001자면") {
+                val content = PromptFixture.userTemplate().padEnd(10_001)
+                val create = { PromptSpec.create(providerId = providerId, type = PromptSpecType.USER, content = content, now = now) }
+                Then("사용자 프롬프트 길이 오류가 난다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX.message) { create() }
                 }
             }
         }
