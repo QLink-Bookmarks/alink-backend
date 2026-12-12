@@ -1,7 +1,6 @@
 package com.qlink.ai.repository
 
 import com.qlink.ai.domain.PromptSpec
-import com.qlink.ai.domain.PromptSpecHistory
 import com.qlink.ai.dto.PromptSpecQuery
 import kotlin.time.Instant
 
@@ -16,6 +15,4 @@ interface PromptSpecRepository {
         spec: PromptSpec,
         adminId: Long,
     ): Instant
-
-    suspend fun findHistory(providerId: Long): List<PromptSpecHistory>
 }

@@ -290,7 +290,9 @@ class UpdateLinkAiSummaryServiceTest :
                     job.id shouldBe jobId
                     job.prompt.startsWith("${extra.value} ") shouldBe true
                     job.systemPrompt shouldBe spec.systemPrompt
-                    job.outputSchema shouldBe promptSpecRepository.findByProviderId(providerId)!!.renderOutputSchema()
+                    val provider = aiProviderRepository.findById(providerId)!!
+                    val outputFields = promptSpecRepository.findByProviderId(providerId)!!.outputFields
+                    job.outputSchema shouldBe provider.renderOutputSchema(outputFields)
                 }
             }
         }
@@ -404,7 +406,9 @@ class UpdateLinkAiSummaryServiceTest :
 
                     val job = aiJobRepository.findById(jobId)!!
                     job.systemPrompt shouldBe "$systemPrefix ${extra.value} ${common.value}"
-                    job.outputSchema shouldBe promptSpecRepository.findByProviderId(providerId)!!.renderOutputSchema()
+                    val provider = aiProviderRepository.findById(providerId)!!
+                    val outputFields = promptSpecRepository.findByProviderId(providerId)!!.outputFields
+                    job.outputSchema shouldBe provider.renderOutputSchema(outputFields)
                 }
             }
 

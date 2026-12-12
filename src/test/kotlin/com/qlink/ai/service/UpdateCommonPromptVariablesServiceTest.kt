@@ -5,13 +5,16 @@ import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.CommonPromptVariablesQuery
 import com.qlink.ai.dto.PromptVariableRequest
 import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
-import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.PromptFixture
+import com.qlink.support.fixture.PromptFixture.promptOutputFieldHistory
+import com.qlink.support.fixture.PromptFixture.promptSpecHistory
+import com.qlink.support.fixture.PromptFixture.promptVariableHistory
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -20,12 +23,12 @@ import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.equality.shouldBeEqualUsingFields
 import io.kotest.matchers.shouldBe
+import kotlin.time.toKotlinInstant
 
 class UpdateCommonPromptVariablesServiceTest :
     BaseServiceTest({
         val service = koinGet<UpdateCommonPromptVariablesService>()
         val specs = koinGet<PromptSpecRepository>()
-        val fields = koinGet<PromptSpecOutputFieldRepository>()
         val commonVariables = koinGet<PromptVariableRepository>()
         val users = koinGet<UserRepository>()
 
@@ -60,9 +63,9 @@ class UpdateCommonPromptVariablesServiceTest :
                             systemPrompt = "{{common.language}}",
                             variables = listOf(providerLanguage),
                         ).providerId
-                initialSpecHistory = specs.findHistory(openAiProviderId).size
-                initialCommonHistory = commonVariables.findHistory(null).size
-                initialFieldHistory = fields.findHistory(openAiProviderId).size
+                initialSpecHistory = promptSpecHistory(openAiProviderId).size
+                initialCommonHistory = promptVariableHistory(null).size
+                initialFieldHistory = promptOutputFieldHistory(openAiProviderId).size
             }
 
             suspend fun update(variables: List<PromptVariableRequest>) =
@@ -84,14 +87,14 @@ class UpdateCommonPromptVariablesServiceTest :
                 Then("공통 변수에서 brandName이 빠진다") {
                     val response = update(listOf(retainedLanguage))
                     commonVariables.findCommonQuery().variables shouldBe listOf(language)
-                    val snapshot = commonVariables.findHistory(null)
-                    val deleted = snapshot.drop(initialCommonHistory).single { it.name == brandName.name }
-                    val original = snapshot.take(initialCommonHistory).single { it.name == brandName.name }
-                    deleted.id shouldBe original.id
-                    deleted.value shouldBe brandName.value
-                    deleted.createdAt shouldBe original.createdAt
-                    deleted.updatedAt shouldBe response.updatedAt
-                    deleted.adminId shouldBe adminId
+                    val snapshot = promptVariableHistory(null)
+                    val deleted = snapshot.drop(initialCommonHistory).single { it[PromptVariablesHistory.name] == brandName.name }
+                    val original = snapshot.take(initialCommonHistory).single { it[PromptVariablesHistory.name] == brandName.name }
+                    deleted[PromptVariablesHistory.id] shouldBe original[PromptVariablesHistory.id]
+                    deleted[PromptVariablesHistory.value] shouldBe brandName.value
+                    deleted[PromptVariablesHistory.createdAt] shouldBe original[PromptVariablesHistory.createdAt]
+                    deleted[PromptVariablesHistory.updatedAt].toKotlinInstant() shouldBe response.updatedAt
+                    deleted[PromptVariablesHistory.adminId] shouldBe adminId
                 }
             }
 
@@ -126,7 +129,7 @@ class UpdateCommonPromptVariablesServiceTest :
                 Then("삭제를 거절하고 공통 변수와 이력은 그대로다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE.message) { action() }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
-                    commonVariables.findHistory(null).size shouldBe initialCommonHistory
+                    promptVariableHistory(null).size shouldBe initialCommonHistory
                 }
             }
 
@@ -166,12 +169,13 @@ class UpdateCommonPromptVariablesServiceTest :
                 Then("저장한 관리자, 시각과 내용을 변수마다 이력으로 기록한다") {
                     update(variables)
                     val stored = commonVariables.findCommonQuery()
-                    val snapshot = commonVariables.findHistory(null).drop(initialCommonHistory).sortedBy { it.name }
-                    snapshot.map { it.adminId }.toSet() shouldBe setOf(adminId)
-                    snapshot.map { it.updatedAt }.toSet() shouldBe setOf(stored.updatedAt)
-                    snapshot.map { it.name to it.value } shouldBe stored.variables.map { it.name to it.value }
-                    specs.findHistory(openAiProviderId).size shouldBe initialSpecHistory
-                    fields.findHistory(openAiProviderId).size shouldBe initialFieldHistory
+                    val snapshot = promptVariableHistory(null).drop(initialCommonHistory).sortedBy { it[PromptVariablesHistory.name] }
+                    snapshot.map { it[PromptVariablesHistory.adminId] }.toSet() shouldBe setOf(adminId)
+                    snapshot.map { it[PromptVariablesHistory.updatedAt].toKotlinInstant() }.toSet() shouldBe setOf(stored.updatedAt)
+                    snapshot.map { it[PromptVariablesHistory.name] to it[PromptVariablesHistory.value] } shouldBe
+                        stored.variables.map { it.name to it.value }
+                    promptSpecHistory(openAiProviderId).size shouldBe initialSpecHistory
+                    promptOutputFieldHistory(openAiProviderId).size shouldBe initialFieldHistory
                 }
             }
 
@@ -185,10 +189,11 @@ class UpdateCommonPromptVariablesServiceTest :
                 Then("삭제한 행의 이력과 삭제 시각을 저장한다") {
                     val response = update(emptyList())
                     response.variables shouldBe emptyList()
-                    val deleted = commonVariables.findHistory(null).drop(initialCommonHistory).sortedBy { it.name }
-                    deleted.map { it.name to it.value } shouldBe initial.variables.map { it.name to it.value }
-                    deleted.map { it.adminId }.toSet() shouldBe setOf(adminId)
-                    deleted.map { it.updatedAt }.toSet() shouldBe setOf(response.updatedAt)
+                    val deleted = promptVariableHistory(null).drop(initialCommonHistory).sortedBy { it[PromptVariablesHistory.name] }
+                    deleted.map { it[PromptVariablesHistory.name] to it[PromptVariablesHistory.value] } shouldBe
+                        initial.variables.map { it.name to it.value }
+                    deleted.map { it[PromptVariablesHistory.adminId] }.toSet() shouldBe setOf(adminId)
+                    deleted.map { it[PromptVariablesHistory.updatedAt].toKotlinInstant() }.toSet() shouldBe setOf(response.updatedAt)
                     commonVariables.findCommonQuery().updatedAt shouldBe response.updatedAt
                 }
             }
@@ -207,7 +212,7 @@ class UpdateCommonPromptVariablesServiceTest :
                 Then("공통 변수와 이력은 그대로다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE.message) { action() }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
-                    commonVariables.findHistory(null).size shouldBe initialCommonHistory
+                    promptVariableHistory(null).size shouldBe initialCommonHistory
                 }
             }
         }
@@ -230,7 +235,7 @@ class UpdateCommonPromptVariablesServiceTest :
                         ErrorCode.AI_ADMIN_USER_NOT_FOUND.message,
                     ) { action(RandomFixture.randomId()) }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
-                    commonVariables.findHistory(null) shouldBe emptyList()
+                    promptVariableHistory(null) shouldBe emptyList()
                 }
             }
         }
