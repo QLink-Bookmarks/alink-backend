@@ -7,6 +7,8 @@ import com.qlink.ai.dto.PromptSpecQuery
 interface PromptSpecRepository {
     suspend fun findRegisteredQueries(): List<PromptSpecQuery>
 
+    suspend fun findRegisteredQueryByProviderId(providerId: Long): PromptSpecQuery?
+
     suspend fun findByProviderIdAndType(
         providerId: Long,
         type: PromptSpecType,

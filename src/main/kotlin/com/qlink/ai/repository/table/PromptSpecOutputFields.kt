@@ -2,28 +2,32 @@ package com.qlink.ai.repository.table
 
 import com.qlink.ai.domain.PromptSpecOutputField
 import com.qlink.ai.domain.SummaryOutputField
+import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.timestamp
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 
 object PromptSpecOutputFields : Table("prompt_spec_output_fields") {
     val id = long("id").autoIncrement()
-    val providerId = long("provider_id")
+    val providerId = reference("provider_id", AiProviders.id, onDelete = ReferenceOption.CASCADE)
     val field = enumerationByName<SummaryOutputField>("field", 20)
     val description = text("description")
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)
 
     override val primaryKey = PrimaryKey(id)
-
-    init {
-        uniqueIndex("prompt_spec_output_fields_provider_field_unique", providerId, field)
-    }
 }
+
+fun PromptSpecOutputFields.selectLatestOutputFields() =
+    selectAll()
+        .withDistinctOn(providerId to SortOrder.ASC, field to SortOrder.ASC)
+        .orderBy(id to SortOrder.DESC)
 
 fun ResultRow.toPromptSpecOutputFieldDomain(): PromptSpecOutputField =
     PromptSpecOutputField(

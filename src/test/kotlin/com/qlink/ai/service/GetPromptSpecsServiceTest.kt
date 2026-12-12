@@ -9,6 +9,7 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.AiProviders
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.BaseServiceTest
@@ -24,12 +25,13 @@ import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 
 class GetPromptSpecsServiceTest :
     BaseServiceTest({
         val service = koinGet<GetPromptSpecsService>()
-        val update = koinGet<UpdatePromptSpecService>()
         val providers = koinGet<AiProviderRepository>()
         val specs = koinGet<PromptSpecRepository>()
         val outputFields = koinGet<PromptSpecOutputFieldRepository>()
@@ -220,30 +222,67 @@ class GetPromptSpecsServiceTest :
                 }
             }
 
-            When("등록된 종류의 설정을 변경한 뒤 조회하면") {
-                val type = AiProviderType.entries.random()
-                val request =
-                    PromptFixture.updateRequest(
-                        variables = listOf("tone", "brand", "language").map { PromptFixture.variableRequest(name = it) },
-                        outputFields = PromptFixture.outputFieldRequests().reversed(),
-                    )
+            When("같은 이름의 추가 변수와 같은 출력 필드가 중복되면") {
+                val original = PromptFixture.variable()
+                val replacement = PromptFixture.variable(name = original.name)
+                val field = PromptFixture.outputField()
+                var providerId = 0L
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    val provider = providers.insert(AiFixture.createRandomValidAiProvider(type = type))
-                    update.updatePromptSpec(loginId = adminId, providerId = provider.id!!, request = request)
+                    providerId =
+                        PromptFixture
+                            .storeSpec(
+                                adminId = adminId,
+                                type = AiProviderType.entries.random(),
+                                variables = listOf(original),
+                            ).id!!
+                    koinGet<PromptVariableRepository>().save(
+                        variables =
+                            listOf(
+                                PromptFixture.variable(providerId = providerId, name = replacement.name, value = replacement.value),
+                            ),
+                        adminId = adminId,
+                    )
+                    outputFields.save(
+                        fields =
+                            listOf(
+                                PromptFixture.outputField(providerId = providerId, field = field.field, description = field.description),
+                            ),
+                        adminId = adminId,
+                    )
                 }
 
-                Then("저장한 값과 시각을 반환한다") {
+                Then("각 키에서 ID가 가장 큰 행만 반환한다") {
                     val response = service.getPromptSpecs(adminId).promptSpecs.single()
-                    val user = specs.findByProviderIdAndType(providerId = response.providerId, type = PromptSpecType.USER)!!
-                    response.providerId shouldBe user.providerId
-                    response.systemPrompt shouldBe request.systemPrompt
-                    response.userPromptTemplate shouldBe request.userPromptTemplate
-                    response.outputFields.map { it.field to it.description } shouldBe
-                        request.outputFields.sortedBy { it.field }.map { it.field to it.description }
-                    response.variables.map { it.name to it.value } shouldBe
-                        request.variables.sortedBy { it.name }.map { it.name to it.value }
-                    response.updatedAt shouldBe user.updatedAt
+                    response.variables.single().value shouldBe replacement.value
+                    response.outputFields.single { it.field == field.field }.description shouldBe field.description
+                    koinGet<PromptVariableRepository>().findByProviderId(providerId).single().value shouldBe replacement.value
+                    outputFields.findByProviderId(providerId).single { it.field == field.field }.description shouldBe field.description
+                }
+            }
+
+            When("설정을 저장한 제공자가 삭제되면") {
+                var providerId = 0L
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    providerId =
+                        PromptFixture
+                            .storeSpec(
+                                adminId = adminId,
+                                type = AiProviderType.entries.random(),
+                                variables = listOf(PromptFixture.variable()),
+                            ).id!!
+                }
+
+                Then("설정 행은 함께 삭제되고 이력은 남는다") {
+                    AiProviders.deleteWhere { id eq providerId }
+                    service.getPromptSpecs(adminId).promptSpecs shouldBe emptyList()
+                    specs.findCurrent() shouldBe emptyList()
+                    koinGet<PromptVariableRepository>().findByProviderId(providerId) shouldBe emptyList()
+                    outputFields.findByProviderId(providerId) shouldBe emptyList()
+                    promptSpecHistory(providerId).size shouldBe PromptSpecType.entries.size
+                    promptVariableHistory(providerId).size shouldBe 1
+                    promptOutputFieldHistory(providerId).size shouldBe SummaryOutputField.entries.size
                 }
             }
         }
@@ -262,9 +301,8 @@ class GetPromptSpecsServiceTest :
                             variables = listOf(PromptFixture.variable()),
                         ).id!!
                 val updatedAt = RandomFixture.randomPastInstant()
-                koinGet<PromptVariableRepository>().replaceCommonVariables(
+                koinGet<PromptVariableRepository>().save(
                     variables = listOf(PromptFixture.variable(updatedAt = updatedAt)),
-                    updatedAt = updatedAt,
                     adminId = adminId,
                 )
             }

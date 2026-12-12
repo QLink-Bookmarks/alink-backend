@@ -12,6 +12,18 @@ class PromptSpecOutputField(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
 ) {
+    fun update(requested: PromptSpecOutputField): PromptSpecOutputField? {
+        if (description == requested.description) return null
+        return PromptSpecOutputField(
+            id = id,
+            providerId = providerId,
+            field = field,
+            description = requested.description,
+            createdAt = createdAt,
+            updatedAt = requested.updatedAt,
+        )
+    }
+
     companion object {
         private const val MAX_DESCRIPTION_LENGTH = 2_000
 

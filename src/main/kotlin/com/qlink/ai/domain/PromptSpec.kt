@@ -13,6 +13,18 @@ class PromptSpec(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
 ) {
+    fun update(requested: PromptSpec): PromptSpec? {
+        if (content == requested.content) return null
+        return PromptSpec(
+            id = id,
+            providerId = providerId,
+            type = type,
+            content = requested.content,
+            createdAt = createdAt,
+            updatedAt = requested.updatedAt,
+        )
+    }
+
     fun render(
         variables: List<PromptVariable>,
         commonVariables: List<PromptVariable>,
