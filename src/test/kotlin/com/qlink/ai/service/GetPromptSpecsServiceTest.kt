@@ -218,7 +218,8 @@ class GetPromptSpecsServiceTest :
                     val user = specs.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)!!
                     system.content shouldBe saved.systemPrompt
                     user.content shouldBe saved.userPromptTemplate
-                    response.updatedAt shouldBe maxOf(system.updatedAt!!, user.updatedAt!!)
+                    val fieldTimes = outputFields.findByProviderId(providerId).mapNotNull { it.updatedAt }
+                    response.updatedAt shouldBe (listOfNotNull(system.updatedAt, user.updatedAt) + fieldTimes).maxOrNull()
                 }
             }
 
