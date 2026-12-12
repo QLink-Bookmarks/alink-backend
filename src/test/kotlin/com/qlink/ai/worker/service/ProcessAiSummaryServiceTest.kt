@@ -314,7 +314,7 @@ class ProcessAiSummaryServiceTest :
                     beforeTest {
                         if (it.type != TestType.Test) return@beforeTest
                         val adminId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
-                        promptSpecRepository.save(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
+                        promptSpecRepository.insert(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
                     }
 
                     Then("클라이언트를 호출하기 전에 프롬프트 설정 오류를 반환한다") {
