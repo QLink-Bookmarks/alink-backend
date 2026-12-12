@@ -55,7 +55,7 @@ class UpdatePromptSpecServiceTest :
             lateinit var otherSpecs: List<PromptSpec>
             lateinit var common: CommonPromptVariablesQuery
             val type = AiProviderType.entries.random()
-            val initialVariables = List(2) { PromptFixture.variable() }.sortedBy { it.name }
+            val initialVariables = listOf("brand", "tone").map { PromptFixture.variable(name = it) }
             var initialSpecHistory = 0
             var initialVariableHistory = 0
             var initialFieldHistory = 0
@@ -156,6 +156,37 @@ class UpdatePromptSpecServiceTest :
                     val response = update(request)
                     response.variables.map { it.name } shouldBe initialVariables.map { it.name }
                     specs.findByProviderId(initial.providerId)!!.variables shouldBe initialVariables
+                }
+            }
+
+            When("추가 변수 두 개의 이름을 서로 바꾸어 저장하면") {
+                val (brand, tone) = initialVariables
+                val request =
+                    PromptFixture.updateRequest(
+                        variables =
+                            listOf(
+                                PromptFixture.variableRequest(name = tone.name, value = brand.value),
+                                PromptFixture.variableRequest(name = brand.name, value = tone.value),
+                            ),
+                    )
+                Then("각 값이 바뀐 이름을 따라간다") {
+                    update(request)
+                    specs.findByProviderId(initial.providerId)!!.variables.map { it.name to it.value } shouldBe
+                        listOf(brand.name to tone.value, tone.name to brand.value)
+                }
+            }
+
+            When("추가 변수를 빼고 다른 변수를 빠진 이름으로 바꾸어 저장하면") {
+                val (brand, tone) = initialVariables
+                val request =
+                    PromptFixture.updateRequest(
+                        variables = listOf(PromptFixture.variableRequest(name = tone.name, value = brand.value)),
+                    )
+                Then("기존 이름으로 새 값을 저장한다") {
+                    update(request)
+                    val variable = specs.findByProviderId(initial.providerId)!!.variables.single()
+                    variable.name shouldBe tone.name
+                    variable.value shouldBe brand.value
                 }
             }
 
@@ -333,7 +364,7 @@ class UpdatePromptSpecServiceTest :
             }
         }
 
-        Given("두 관리자와 프롬프트에서 아직 쓰지 않는 공통 변수") {
+        Given("두 관리자와 미설정 제공자, 프롬프트에서 아직 쓰지 않는 공통 변수") {
             val tx = koinGet<TransactionRunner>()
             val updateCommon = koinGet<UpdateCommonPromptVariablesService>()
             val variable = PromptFixture.variable()
@@ -366,8 +397,8 @@ class UpdatePromptSpecServiceTest :
                         tx.required {
                             PromptVariablesHistory.deleteWhere { adminId eq commonAdminId }
                             PromptVariablesHistory.deleteWhere { adminId eq specAdminId }
-                            PromptSpecsHistory.deleteWhere { adminId eq specAdminId }
-                            PromptSpecOutputFieldsHistory.deleteWhere { adminId eq specAdminId }
+                            PromptSpecsHistory.deleteWhere { PromptSpecsHistory.providerId eq providerId }
+                            PromptSpecOutputFieldsHistory.deleteWhere { PromptSpecOutputFieldsHistory.providerId eq providerId }
                             PromptVariables.deleteWhere { PromptVariables.providerId.isNull() }
                             PromptVariables.deleteWhere { PromptVariables.providerId eq providerId }
                             PromptSpecOutputFields.deleteWhere { PromptSpecOutputFields.providerId eq providerId }
@@ -405,12 +436,80 @@ class UpdatePromptSpecServiceTest :
                             tx.readOnly {
                                 val common = variables.findCommonQuery()
                                 common.variables shouldBe emptyList()
-                                common.updatedAt shouldBe null
-                                variables.findHistory(null).map { it.value } shouldBe listOf(variable.value)
+                                val history = variables.findHistory(null)
+                                history.map { it.value } shouldBe listOf(variable.value, variable.value)
+                                common.updatedAt shouldBe history.last().updatedAt
+                                history.last().adminId shouldBe commonAdminId
                                 specs.findByProviderId(providerId) shouldBe null
                                 specs.findHistory(providerId) shouldBe emptyList()
                                 variables.findHistory(providerId) shouldBe emptyList()
                                 outputFields.findHistory(providerId) shouldBe emptyList()
+                            }
+                        }.await()
+                }
+            }
+
+            When("한 관리자가 제공자의 첫 저장을 커밋하기 전에 다른 관리자가 같은 제공자를 저장하면") {
+                val first = PromptFixture.updateRequest()
+                val second = PromptFixture.updateRequest()
+
+                Then("두 요청이 순서대로 성공하고 각 프롬프트 타입은 같은 행을 갱신한다") {
+                    CoroutineScope(Dispatchers.IO)
+                        .async {
+                            runWhilePromptSpecLocked(
+                                tx = tx,
+                                holdLock = {
+                                    service.updatePromptSpec(loginId = commonAdminId, providerId = providerId, request = first)
+                                },
+                                action = {
+                                    service.updatePromptSpec(loginId = specAdminId, providerId = providerId, request = second)
+                                },
+                            )
+
+                            tx.readOnly {
+                                val stored = specs.findByProviderId(providerId)!!
+                                stored.systemPrompt shouldBe second.systemPrompt
+                                stored.userPromptTemplate shouldBe second.userPromptTemplate
+                                stored.outputFields.size shouldBe second.outputFields.size
+                                val snapshots = specs.findHistory(providerId).groupBy { it.type }
+                                snapshots.keys shouldBe PromptSpecType.entries.toSet()
+                                snapshots.values.forEach { rows ->
+                                    rows.map { it.adminId } shouldBe listOf(commonAdminId, specAdminId)
+                                    rows.map { it.id }.distinct().size shouldBe 1
+                                }
+                            }
+                        }.await()
+                }
+            }
+
+            When("한 관리자가 공통 변수를 사용하는 첫 프롬프트를 저장하는 중 다른 관리자가 변수를 삭제하면") {
+                val request =
+                    PromptFixture.updateRequest(
+                        userPromptTemplate = "${PromptFixture.userTemplate()} {{common.${variable.name}}}",
+                    )
+
+                Then("프롬프트가 저장된 뒤 공통 변수 삭제를 거절한다") {
+                    CoroutineScope(Dispatchers.IO)
+                        .async {
+                            runWhilePromptSpecLocked(
+                                tx = tx,
+                                holdLock = {
+                                    service.updatePromptSpec(loginId = specAdminId, providerId = providerId, request = request)
+                                },
+                                action = {
+                                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE.message) {
+                                        updateCommon.updateCommonPromptVariables(
+                                            loginId = commonAdminId,
+                                            request = UpdateCommonPromptVariablesRequest(emptyList()),
+                                        )
+                                    }
+                                },
+                            )
+
+                            tx.readOnly {
+                                variables.findCommonVariables() shouldBe listOf(variable)
+                                variables.findHistory(null).single().value shouldBe variable.value
+                                specs.findByProviderId(providerId)!!.userPromptTemplate shouldBe request.userPromptTemplate
                             }
                         }.await()
                 }

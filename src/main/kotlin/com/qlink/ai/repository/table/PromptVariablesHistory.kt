@@ -6,6 +6,8 @@ import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.timestamp
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 
 object PromptVariablesHistory : Table("prompt_variables_history") {
@@ -36,6 +38,7 @@ fun ResultRow.toPromptVariableHistory(): PromptVariableHistory =
 fun UpdateBuilder<*>.fromSavedPromptVariable(
     row: ResultRow,
     adminId: Long,
+    updatedAt: Instant? = null,
 ) {
     this[PromptVariablesHistory.adminId] = adminId
     this[PromptVariablesHistory.id] = row[PromptVariables.id]
@@ -43,5 +46,5 @@ fun UpdateBuilder<*>.fromSavedPromptVariable(
     this[PromptVariablesHistory.name] = row[PromptVariables.name]
     this[PromptVariablesHistory.value] = row[PromptVariables.value]
     this[PromptVariablesHistory.createdAt] = row[PromptVariables.createdAt]
-    this[PromptVariablesHistory.updatedAt] = row[PromptVariables.updatedAt]
+    this[PromptVariablesHistory.updatedAt] = updatedAt?.toJavaInstant() ?: row[PromptVariables.updatedAt]
 }

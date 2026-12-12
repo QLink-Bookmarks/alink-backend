@@ -82,8 +82,16 @@ class UpdateCommonPromptVariablesServiceTest :
 
             When("사용하지 않는 brandName을 빼면") {
                 Then("공통 변수에서 brandName이 빠진다") {
-                    update(listOf(retainedLanguage))
+                    val response = update(listOf(retainedLanguage))
                     commonVariables.findCommonQuery().variables shouldBe listOf(language)
+                    val snapshot = commonVariables.findHistory(null)
+                    val deleted = snapshot.drop(initialCommonHistory).single { it.name == brandName.name }
+                    val original = snapshot.take(initialCommonHistory).single { it.name == brandName.name }
+                    deleted.id shouldBe original.id
+                    deleted.value shouldBe brandName.value
+                    deleted.createdAt shouldBe original.createdAt
+                    deleted.updatedAt shouldBe response.updatedAt
+                    deleted.adminId shouldBe adminId
                 }
             }
 
@@ -154,7 +162,7 @@ class UpdateCommonPromptVariablesServiceTest :
             }
 
             When("공통 변수 저장에 성공하면") {
-                val variables = listOf(retainedLanguage, PromptFixture.variableRequest())
+                val variables = listOf(retainedLanguage, retainedBrand, PromptFixture.variableRequest())
                 Then("저장한 관리자, 시각과 내용을 변수마다 이력으로 기록한다") {
                     update(variables)
                     val stored = commonVariables.findCommonQuery()
@@ -164,6 +172,33 @@ class UpdateCommonPromptVariablesServiceTest :
                     snapshot.map { it.name to it.value } shouldBe stored.variables.map { it.name to it.value }
                     specs.findHistory(openAiProviderId).size shouldBe initialSpecHistory
                     fields.findHistory(openAiProviderId).size shouldBe initialFieldHistory
+                }
+            }
+
+            When("아무 프롬프트에서도 사용하지 않는 공통 변수를 모두 빼면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    val change = PromptFixture.updateRequest()
+                    koinGet<UpdatePromptSpecService>().updatePromptSpec(loginId = adminId, providerId = openAiProviderId, request = change)
+                }
+
+                Then("삭제한 행의 이력과 삭제 시각을 저장한다") {
+                    val response = update(emptyList())
+                    response.variables shouldBe emptyList()
+                    val deleted = commonVariables.findHistory(null).drop(initialCommonHistory).sortedBy { it.name }
+                    deleted.map { it.name to it.value } shouldBe initial.variables.map { it.name to it.value }
+                    deleted.map { it.adminId }.toSet() shouldBe setOf(adminId)
+                    deleted.map { it.updatedAt }.toSet() shouldBe setOf(response.updatedAt)
+                    commonVariables.findCommonQuery().updatedAt shouldBe response.updatedAt
+                }
+            }
+
+            When("공통 변수 두 개의 이름을 서로 바꾸어 저장하면") {
+                val request = listOf(retainedBrand.copy(name = language.name), retainedLanguage.copy(name = brandName.name))
+                Then("각 값이 바뀐 이름을 따라간다") {
+                    update(request)
+                    commonVariables.findCommonQuery().variables.map { it.name to it.value } shouldBe
+                        listOf(brandName.name to language.value, language.name to brandName.value)
                 }
             }
 

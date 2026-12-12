@@ -55,7 +55,7 @@ class GetCommonPromptVariablesServiceTest :
             }
 
             When("공통 변수를 저장한 뒤 조회하면") {
-                val variables = List(2) { PromptFixture.variableRequest() }
+                val variables = listOf("tone", "brand").map { PromptFixture.variableRequest(name = it) }
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     storeCommonVariables(variables)
@@ -74,15 +74,23 @@ class GetCommonPromptVariablesServiceTest :
                     storeCommonVariables(listOf(PromptFixture.variableRequest()))
                 }
 
-                Then("빈 목록과 null 수정 시각을 반환하고 이전 이력이 유지된다") {
+                Then("삭제 시각을 반환하고 빈 목록을 다시 저장해도 시각과 이력은 유지된다") {
                     val historyBefore = commonVariables.findHistory(null)
                     val saved = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables shouldBe emptyList()
-                    saved.updatedAt shouldBe null
-                    response.updatedAt shouldBe null
-                    commonVariables.findCommonQuery().updatedAt shouldBe null
-                    commonVariables.findHistory(null) shouldBe historyBefore
+                    response.updatedAt shouldBe saved.updatedAt
+                    val history = commonVariables.findHistory(null)
+                    val removed = history.drop(historyBefore.size).single()
+                    removed.id shouldBe historyBefore.single().id
+                    removed.name shouldBe historyBefore.single().name
+                    removed.value shouldBe historyBefore.single().value
+                    removed.adminId shouldBe adminId
+                    response.updatedAt shouldBe removed.updatedAt
+                    (removed.updatedAt > historyBefore.single().updatedAt) shouldBe true
+                    val repeated = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
+                    repeated.updatedAt shouldBe response.updatedAt
+                    commonVariables.findHistory(null) shouldBe history
                 }
             }
         }

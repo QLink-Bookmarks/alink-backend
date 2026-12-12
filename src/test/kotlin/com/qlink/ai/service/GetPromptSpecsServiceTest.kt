@@ -1,11 +1,14 @@
 package com.qlink.ai.service
 
+import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.OutputFieldType
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.ai.repository.AiProviderRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
+import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.AiFixture
@@ -46,6 +49,7 @@ class GetPromptSpecsServiceTest :
                     responses.map { it.type }.toSet() shouldBe AiProviderType.entries.toSet()
                     val stored = responses.associate { it.providerId to specs.findByProviderId(it.providerId)!! }
                     responses.forEach { response ->
+                        response.systemPrompt shouldBe AiSummarySpec.systemInstruction
                         response.systemPrompt shouldBe stored.getValue(response.providerId).systemPrompt
                         response.userPromptTemplate shouldBe stored.getValue(response.providerId).userPromptTemplate
                         response.updatedAt shouldBe stored.getValue(response.providerId).updatedAt
@@ -234,6 +238,52 @@ class GetPromptSpecsServiceTest :
             }
         }
 
+        Given("제공자 설정과 공통 변수가 저장된 로컬 데이터베이스") {
+            var providerId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                val adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                providerId =
+                    PromptFixture
+                        .storeSpec(
+                            adminId = adminId,
+                            type = AiProviderType.CLAUDE,
+                            variables = listOf(PromptFixture.variable()),
+                        ).providerId
+                koinGet<PromptVariableRepository>().replace(
+                    providerId = null,
+                    variables = listOf(PromptFixture.variable()),
+                    updatedAt = RandomFixture.randomPastInstant(),
+                    adminId = adminId,
+                )
+            }
+
+            When("로컬 마이그레이션 후 데이터 스크립트를 실행하면") {
+                Then("기존 프롬프트와 이력을 비우고 스크립트가 등록한 제공자에 초기값을 넣는다") {
+                    executeSqlResource("/db/data/afterMigrate.sql")
+                    val responses = service.getPromptSpecs(1L).promptSpecs
+                    responses.map { it.type }.toSet() shouldBe setOf(AiProviderType.GEMINI, AiProviderType.OPENAI)
+                    val variables = koinGet<PromptVariableRepository>()
+                    val fields = koinGet<PromptSpecOutputFieldRepository>()
+                    (responses.map { it.providerId } + providerId).distinct().forEach { id ->
+                        specs.findHistory(id) shouldBe emptyList()
+                        variables.findHistory(id) shouldBe emptyList()
+                        fields.findHistory(id) shouldBe emptyList()
+                    }
+                    variables.findCommonVariables() shouldBe emptyList()
+                    variables.findHistory(null) shouldBe emptyList()
+                    responses.forEach { response ->
+                        response.systemPrompt shouldBe AiSummarySpec.systemInstruction
+                        response.userPromptTemplate.contains("{{url}}") shouldBe true
+                        response.variables shouldBe emptyList()
+                        specs.findByProviderId(response.providerId)!!.renderOutputSchema() shouldBe
+                            PromptFixture.legacyOutputSchema(response.type).toString()
+                    }
+                }
+            }
+        }
+
         Given("관리자가 아닌 사용자와 존재하지 않는 사용자") {
             var userId = 0L
             beforeTest {
@@ -263,9 +313,16 @@ private suspend fun restoreSeedForRegisteredProviders(types: Collection<AiProvid
         "DROP TABLE prompt_specs, prompt_variables, prompt_spec_output_fields, " +
             "prompt_specs_history, prompt_variables_history, prompt_spec_output_fields_history",
     )
-    val migration =
-        GetPromptSpecsServiceTest::class.java.getResource("/db/migration/V20__ai_prompt_specs.sql")!!.readText()
-    migration
+    executeSqlResource("/db/migration/V20__ai_prompt_specs.sql")
+}
+
+private fun executeSqlResource(path: String) {
+    val sql = GetPromptSpecsServiceTest::class.java.getResource(path)!!.readText()
+    val transaction = TransactionManager.current()
+    sql
+        .lineSequence()
+        .filterNot { it.startsWith("--") }
+        .joinToString("\n")
         .split(';')
         .map { it.trim() }
         .filter { it.isNotEmpty() }
