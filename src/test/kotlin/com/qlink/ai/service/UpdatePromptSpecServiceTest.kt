@@ -374,13 +374,11 @@ class UpdatePromptSpecServiceTest :
                 val removed = initialVariables.first()
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    variables.save(
-                        variables = listOf(PromptFixture.variable(providerId = initial.providerId, name = removed.name)),
-                        adminId = adminId,
-                    )
+                    val duplicate = PromptFixture.variable(providerId = initial.providerId, name = removed.name, updatedAt = initial.updatedAt)
+                    variables.save(variables = listOf(duplicate), adminId = adminId)
                 }
 
-                Then("이전 행이 다시 나타나지 않고 PUT과 GET의 시각이 삭제 이력을 따른다") {
+                Then("이전 행이 다시 나타나지 않고 PUT과 GET의 수정 시각이 유지된다") {
                     val providerId = initial.providerId
                     val request = currentRequest()
                     val before = findSpecQuery(providerId)
@@ -391,8 +389,9 @@ class UpdatePromptSpecServiceTest :
                     variables.findByProviderId(providerId).map { it.name } shouldBe listOf(initialVariables.last().name)
                     val deleted = promptVariableHistory(providerId).drop(historySize)
                     deleted.map { it[PromptVariablesHistory.name] } shouldBe listOf(removed.name, removed.name)
-                    deleted.map { it[PromptVariablesHistory.updatedAt].toKotlinInstant() }.toSet() shouldBe setOf(response.updatedAt)
-                    (response.updatedAt!! > before.updatedAt!!) shouldBe true
+                    val deletedAt = deleted.map { it[PromptVariablesHistory.updatedAt].toKotlinInstant() }.distinct().single()
+                    response.updatedAt shouldBe before.updatedAt
+                    (deletedAt > before.updatedAt!!) shouldBe true
                     promptSpecHistory(providerId).size shouldBe initialSpecHistory
                     promptOutputFieldHistory(providerId).size shouldBe initialFieldHistory
                 }

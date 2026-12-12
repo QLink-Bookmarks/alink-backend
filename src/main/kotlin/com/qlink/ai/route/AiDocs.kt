@@ -114,7 +114,7 @@ internal fun getCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
 internal fun updateCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 공통 프롬프트 변수 저장"
-        description = "공통 변수 전체를 교체합니다. 프롬프트가 참조하는 이름은 삭제하거나 바꿀 수 없습니다. 변수는 이름순으로 반환합니다. 모두 삭제해도 삭제 시각을 반환하며, 빈 목록을 다시 저장하면 시각이 유지됩니다."
+        description = "공통 변수 전체를 교체합니다. 프롬프트가 참조하는 이름은 삭제하거나 바꿀 수 없습니다. 변수는 이름순으로 반환합니다. 모두 삭제하면 빈 목록과 null 수정 시각을 반환합니다."
         request { body<UpdateCommonPromptVariablesRequest>() }
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
