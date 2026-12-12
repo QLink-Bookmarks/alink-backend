@@ -48,7 +48,7 @@ object PromptSpecDomainService {
         variables: List<PromptVariable>,
         prompts: List<PromptSpec>,
     ) {
-        val removedNames = currentVariables.map { it.name }.toSet() - variables.map { it.name }.toSet()
+        val removedNames = PromptVariable.removedNames(current = currentVariables, requested = variables)
         prompts
             .any { spec -> spec.commonVariableNames().any { it in removedNames } }
             .requireFalse(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE)
