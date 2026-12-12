@@ -8,7 +8,7 @@ import com.qlink.ai.repository.table.fromSavedPromptSpecOutputField
 import com.qlink.ai.repository.table.selectLatestOutputFields
 import com.qlink.ai.repository.table.toPromptSpecOutputFieldDomain
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.batchInsert
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 
@@ -20,21 +20,20 @@ class DbPromptSpecOutputFieldRepository : PromptSpecOutputFieldRepository {
             .map { it.toPromptSpecOutputFieldDomain() }
             .sortedBy { it.field }
 
-    override suspend fun save(
-        fields: List<PromptSpecOutputField>,
+    override suspend fun insert(
+        field: PromptSpecOutputField,
+        adminId: Long,
+    ) {
+        val saved = PromptSpecOutputFields.insertReturning { it.fromDomain(field) }.single()
+        PromptSpecOutputFieldsHistory.insert { it.fromSavedPromptSpecOutputField(row = saved, adminId = adminId) }
+    }
+
+    override suspend fun update(
+        field: PromptSpecOutputField,
         adminId: Long,
     ) {
         val saved =
-            fields.map { field ->
-                val id = field.id
-                if (id == null) {
-                    PromptSpecOutputFields.insertReturning { it.fromDomain(field) }.single()
-                } else {
-                    PromptSpecOutputFields.updateReturning(where = { PromptSpecOutputFields.id eq id }) { it.fromDomain(field) }.single()
-                }
-            }
-        PromptSpecOutputFieldsHistory.batchInsert(saved, shouldReturnGeneratedValues = false) {
-            fromSavedPromptSpecOutputField(row = it, adminId = adminId)
-        }
+            PromptSpecOutputFields.updateReturning(where = { PromptSpecOutputFields.id eq field.id!! }) { it.fromDomain(field) }.single()
+        PromptSpecOutputFieldsHistory.insert { it.fromSavedPromptSpecOutputField(row = saved, adminId = adminId) }
     }
 }
