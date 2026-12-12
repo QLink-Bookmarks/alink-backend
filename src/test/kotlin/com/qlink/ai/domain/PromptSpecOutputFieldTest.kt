@@ -21,7 +21,7 @@ class PromptSpecOutputFieldTest :
                     val field = PromptFixture.outputField(description = description)
                     val validate = { field.validateDescription() }
                     Then("설명을 그대로 허용한다") {
-                        shouldNotThrow { validate() }
+                        shouldNotThrow<BusinessException> { validate() }
                         field.description shouldBe description
                     }
                 }

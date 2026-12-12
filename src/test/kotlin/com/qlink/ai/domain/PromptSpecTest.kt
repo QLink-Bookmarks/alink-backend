@@ -18,7 +18,7 @@ class PromptSpecTest :
                     val spec = PromptFixture.spec(type = type, content = content)
                     val validate = { spec.validateContent() }
                     Then("내용을 허용한다") {
-                        shouldNotThrow { validate() }
+                        shouldNotThrow<BusinessException> { validate() }
                         spec.content shouldBe content
                     }
                 }
