@@ -59,6 +59,7 @@ import com.qlink.support.fixture.ClaudeHttpFixture
 import com.qlink.support.fixture.ClaudeSummaryFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.LegacyAiSummarySpec
+import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -338,6 +339,7 @@ class ClaudeAiSummaryServiceTest :
                             )
                         }
                     provider = providers.insert(configured)
+                    PromptFixture.insertSeededSummarySpec(providerId = provider.id!!, type = provider.type)
                     model = models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, isActive = false))
                     folder = folders.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, name = otherUrl))
                 }
@@ -963,6 +965,7 @@ class ClaudeAiSummaryServiceTest :
                             if (it.type != TestType.Test) {
                                 return@beforeTest
                             }
+                            PromptFixture.migrateRegisteredProviders()
                             job = enqueue()
                             summaryJson = fixture.summaryJson(linkId = job.linkId, folderId = folder.id.takeIf { includeCache })
                             http.messagesBody = fixture.messagesResponse(finalText = summaryJson, includeCache = includeCache)

@@ -129,7 +129,7 @@ enum class ErrorCode(
     AI_ADMIN_PROVIDER_NOT_FOUND("AI_404_0005", 404, "관리할 AI 제공자를 찾을 수 없어요"),
     AI_ADMIN_MODEL_PROVIDER_NOT_FOUND("AI_404_0006", 404, "모델을 추가할 제공자를 찾을 수 없어요"),
     AI_ADMIN_MODEL_NOT_FOUND("AI_404_0007", 404, "관리할 AI 모델을 찾을 수 없어요"),
-    AI_ADMIN_PROMPT_SPEC_NOT_FOUND("AI_404_0008", 404, "관리할 AI 프롬프트 설정을 찾을 수 없어요"),
+    AI_ADMIN_PROMPT_SPEC_NOT_FOUND("AI_404_0008", 404, "프롬프트를 설정할 AI 제공자를 찾을 수 없어요"),
     AI_PROVIDER_DUPLICATE_TYPE("AI_409_0001", 409, "이미 등록된 AI 업체예요"),
     AI_MODEL_DUPLICATE("AI_409_0002", 409, "이 제공자에 이미 등록된 모델이에요"),
     AI_SHARED_KEY_PERSONAL_CONFLICT("AI_409_0003", 409, "이 제공자의 개인 키가 이미 등록되어 있어요"),
@@ -165,6 +165,7 @@ enum class ErrorCode(
     AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE("AI_400_0027", 400, "시스템 프롬프트에 등록되지 않은 변수가 있어요"),
     AI_PROMPT_SPEC_SYSTEM_PROMPT_SERVER_VARIABLE("AI_400_0028", 400, "시스템 프롬프트에 서버 변수를 쓸 수 없어요"),
     AI_COMMON_PROMPT_VARIABLE_IN_USE("AI_422_0008", 422, "프롬프트에서 쓰고 있는 공통 변수는 지우거나 이름을 바꿀 수 없어요"),
+    AI_PROMPT_SPEC_NOT_CONFIGURED("AI_422_0009", 422, "프롬프트 설정이 없는 AI 제공자는 사용할 수 없어요"),
 
     // Todo
     TODO_TITLE_BLANK("TODO_400_0001", 400, "액션 제목이 입력되지 않았어요"),

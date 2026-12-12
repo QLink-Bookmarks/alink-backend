@@ -2,18 +2,20 @@ package com.qlink.ai.service
 
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.domain.AiSummaryOutputField
 import com.qlink.ai.domain.AvailableModel
+import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.AiSummaryTodoRequest
-import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
+import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
 import com.qlink.ai.repository.AiJobRepository
-import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.ai.repository.table.AiProviders
+import com.qlink.ai.repository.table.PromptSpecOutputFields
+import com.qlink.ai.repository.table.PromptSpecs
 import com.qlink.auth.domain.Role
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
@@ -38,12 +40,12 @@ import com.qlink.notification.repository.NotificationRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.drainLinkIds
 import com.qlink.support.fixture.AiFixture
-import com.qlink.support.fixture.AiPromptFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.LinkContentFixture
 import com.qlink.support.fixture.LinkFixture
+import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
@@ -91,9 +93,9 @@ class UpdateLinkAiSummaryServiceTest :
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val userProviderRepository = koinGet<UserProviderRepository>()
         val aiJobRepository = koinGet<AiJobRepository>()
-        val promptSpecRepository = koinGet<AiPromptSpecRepository>()
-        val updatePromptSpec = koinGet<UpdateAiPromptSpecService>()
-        val updateCommonVariables = koinGet<UpdateAiCommonPromptVariablesService>()
+        val promptSpecRepository = koinGet<PromptSpecRepository>()
+        val updatePromptSpec = koinGet<UpdatePromptSpecService>()
+        val updateCommonVariables = koinGet<UpdateCommonPromptVariablesService>()
         val commandChannel = koinGet<Channel<Long>>()
         val previewFillSignal = koinGet<LinkPreviewFillSignal>()
         val linkContentRepository = koinGet<LinkContentRepository>()
@@ -106,6 +108,7 @@ class UpdateLinkAiSummaryServiceTest :
             userId: Long,
             role: Role = Role.NORMAL,
             type: AiProviderType = AiProviderType.OPENAI,
+            withPromptSpec: Boolean = true,
         ) = insertAiContext(
             userId = userId,
             aiProviderRepository = aiProviderRepository,
@@ -113,6 +116,7 @@ class UpdateLinkAiSummaryServiceTest :
             userProviderRepository = userProviderRepository,
             role = role,
             type = type,
+            withPromptSpec = withPromptSpec,
         )
 
         suspend fun <T> withCommittedAiUser(block: suspend (User, UserProvider, AvailableModel) -> T): T =
@@ -125,6 +129,8 @@ class UpdateLinkAiSummaryServiceTest :
                     } finally {
                         tx.required {
                             userRepository.deleteById(owner.id!!)
+                            PromptSpecOutputFields.deleteWhere { providerId eq userProvider.providerId }
+                            PromptSpecs.deleteWhere { providerId eq userProvider.providerId }
                             AiProviders.deleteWhere { AiProviders.id eq userProvider.providerId }
                         }
                     }
@@ -146,13 +152,14 @@ class UpdateLinkAiSummaryServiceTest :
                     if (it.type != TestType.Test) return@beforeTest
                     user = userRepository.insert(UserFixture.createRandomValidUser())
                     folder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!))
-                    val context = insertAiContext(userId = user.id!!, type = type)
+                    val context = insertAiContext(userId = user.id!!, type = type, withPromptSpec = false)
                     userProvider = context.first
                     model = context.second
+                    PromptFixture.migrateRegisteredProviders()
                 }
 
                 When("고정·자동 제목, 액션 생성·생략, 고정 폴더·폴더 목록을 조합해 작업을 만들면") {
-                    Then("각 작업의 사용자 프롬프트가 기존 프롬프트와 줄바꿈까지 같다") {
+                    Then("각 작업의 세 입력이 기존 값과 줄바꿈까지 같다") {
                         val foldersJson =
                             buildJsonArray {
                                 add(
@@ -194,10 +201,96 @@ class UpdateLinkAiSummaryServiceTest :
                                             foldersJson = foldersJson,
                                         )
                                     job.fixedFolderId shouldBe folderId
+                                    job.systemPrompt shouldBe LegacyAiSummarySpec.systemInstruction
+                                    job.outputSchema shouldBe PromptFixture.legacyOutputSchema(type).toString()
                                 }
                             }
                         }
                     }
+                }
+            }
+        }
+
+        Given("마이그레이션 이후 등록되어 프롬프트 설정이 없는 제공자") {
+            lateinit var owner: User
+            lateinit var link: Link
+            lateinit var request: AiSummaryRequest
+            var providerId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                owner = userRepository.insert(UserFixture.createRandomValidUser())
+                val (userProvider, model) = insertAiContext(userId = owner.id!!, withPromptSpec = false)
+                providerId = userProvider.providerId
+                link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
+                request = AiSummaryRequest(userProviderId = userProvider.id!!, modelId = model.id!!, url = RandomFixture.randomUrl())
+            }
+
+            When("새 링크와 액션을 보내 요약을 요청하면") {
+                val update =
+                    suspend {
+                        service.updateLinkAiSummary(
+                            loginId = owner.id!!,
+                            request = request.copy(todos = listOf(AiFixture.createAiSummaryTodoRequest())),
+                        )
+                    }
+
+                Then("프롬프트 설정 오류가 반환되고 링크와 액션 및 작업이 생성되지 않는다") {
+                    val urls = linkRepository.findAllUrlsByOwnerId(owner.id!!)
+                    val pendingCount = aiJobRepository.findAllByStatus(AiJobStatus.P).size
+
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message) { update() }
+
+                    linkRepository.findAllUrlsByOwnerId(owner.id!!) shouldBe urls
+                    todoRepository.findAllByOwnerId(owner.id!!).shouldBeEmpty()
+                    aiJobRepository.findAllByStatus(AiJobStatus.P).size shouldBe pendingCount
+                }
+            }
+
+            When("기존 링크에 새 주소와 제목을 보내 요약을 요청하면") {
+                val update =
+                    suspend {
+                        service.updateLinkAiSummary(
+                            loginId = owner.id!!,
+                            request = request.copy(id = link.id!!, title = RandomFixture.randomSentenceWithMax(40)),
+                        )
+                    }
+
+                Then("프롬프트 설정 오류가 반환되고 기존 링크가 그대로 남는다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message) { update() }
+
+                    val linkId = link.id!!
+                    val stored = linkRepository.findById(linkId)!!
+                    stored.url shouldBe link.url
+                    stored.title shouldBe link.title
+                    stored.status shouldBe link.status
+                    aiJobRepository.findAllByLinkId(linkId).shouldBeEmpty()
+                }
+            }
+
+            When("관리자가 제공자 설정을 처음 저장한 뒤 요약을 요청하면") {
+                val extra = PromptFixture.variableRequest()
+                val spec =
+                    PromptFixture.updateRequest(
+                        userPromptTemplate = "{{${extra.name}}} ${PromptFixture.userTemplate()}",
+                        variables = listOf(extra),
+                    )
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    val admin = userRepository.insert(UserFixture.createRandomValidSuperAdmin())
+                    updatePromptSpec.updatePromptSpec(loginId = admin.id!!, providerId = providerId, request = spec)
+                }
+
+                Then("작업에 첫 설정의 프롬프트를 채워 저장한다") {
+                    val response = service.updateLinkAiSummary(loginId = owner.id!!, request = request)
+                    val jobId = withTimeout(1_000) { commandChannel.receive() }
+
+                    val job = aiJobRepository.findAllByLinkId(response.id).single()
+                    job.id shouldBe jobId
+                    job.prompt.startsWith("${extra.value} ") shouldBe true
+                    job.systemPrompt shouldBe spec.systemPrompt
+                    job.outputSchema shouldBe promptSpecRepository.findByProviderId(providerId)!!.renderOutputSchema()
                 }
             }
         }
@@ -207,13 +300,14 @@ class UpdateLinkAiSummaryServiceTest :
             lateinit var owner: User
             lateinit var admin: User
             lateinit var folder: Folder
+            var providerId = 0L
             val type = AiProviderType.GEMINI
-            val extra = AiPromptFixture.variableRequest()
-            val common = AiPromptFixture.variableRequest()
+            val extra = PromptFixture.variableRequest()
+            val common = PromptFixture.variableRequest()
             val prefix = RandomFixture.randomSentenceWithMax(60)
             val systemPrefix = RandomFixture.randomSentenceWithMax(60)
             val systemPrompt = "$systemPrefix {{${extra.name}}} {{common.${common.name}}}"
-            val outputFields = AiPromptFixture.outputFieldRequests()
+            val outputFields = PromptFixture.outputFieldRequests()
             val template =
                 "$prefix {{${extra.name}}} {{common.${common.name}}}\n" +
                     "{{url}}\n{{linkId}}\n{{folderInstruction}}\n{{todoInstruction}}\n{{titleInstruction}}\n{{folderSection}}\n{{titleSection}}"
@@ -224,6 +318,7 @@ class UpdateLinkAiSummaryServiceTest :
                 admin = userRepository.insert(UserFixture.createRandomValidSuperAdmin())
                 folder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, name = "{{url}}"))
                 val (userProvider, model) = insertAiContext(userId = owner.id!!, type = type)
+                providerId = userProvider.providerId
                 val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
                 request =
                     AiSummaryRequest(
@@ -236,13 +331,13 @@ class UpdateLinkAiSummaryServiceTest :
                     )
                 updateCommonVariables.updateCommonPromptVariables(
                     loginId = admin.id!!,
-                    request = UpdateAiCommonPromptVariablesRequest(variables = listOf(common)),
+                    request = UpdateCommonPromptVariablesRequest(variables = listOf(common)),
                 )
                 updatePromptSpec.updatePromptSpec(
                     loginId = admin.id!!,
-                    id = promptSpecRepository.findByType(type)!!.id,
+                    providerId = providerId,
                     request =
-                        AiPromptFixture.updateRequest(
+                        PromptFixture.updateRequest(
                             systemPrompt = systemPrompt,
                             userPromptTemplate = template,
                             variables = listOf(extra),
@@ -278,17 +373,17 @@ class UpdateLinkAiSummaryServiceTest :
                     val originalJobId = withTimeout(1_000) { commandChannel.receive() }
                     val originalPrompt = aiJobRepository.findById(originalJobId)!!.prompt
                     val updatedPrefix = RandomFixture.randomSentenceWithMax(60)
-                    val updatedCommon = AiPromptFixture.variableRequest(name = common.name)
+                    val updatedCommon = PromptFixture.variableRequest(name = common.name)
 
                     updateCommonVariables.updateCommonPromptVariables(
                         loginId = admin.id!!,
-                        request = UpdateAiCommonPromptVariablesRequest(variables = listOf(updatedCommon)),
+                        request = UpdateCommonPromptVariablesRequest(variables = listOf(updatedCommon)),
                     )
                     updatePromptSpec.updatePromptSpec(
                         loginId = admin.id!!,
-                        id = promptSpecRepository.findByType(type)!!.id,
+                        providerId = providerId,
                         request =
-                            AiPromptFixture.updateRequest(
+                            PromptFixture.updateRequest(
                                 userPromptTemplate = updatedPrefix + template.removePrefix(prefix),
                                 variables = listOf(extra),
                             ),
@@ -309,7 +404,7 @@ class UpdateLinkAiSummaryServiceTest :
 
                     val job = aiJobRepository.findById(jobId)!!
                     job.systemPrompt shouldBe "$systemPrefix ${extra.value} ${common.value}"
-                    job.outputSchema shouldBe promptSpecRepository.findByType(type)!!.renderOutputSchema()
+                    job.outputSchema shouldBe promptSpecRepository.findByProviderId(providerId)!!.renderOutputSchema()
                 }
             }
 
@@ -320,15 +415,15 @@ class UpdateLinkAiSummaryServiceTest :
                     if (it.type != TestType.Test) return@beforeTest
                     updatePromptSpec.updatePromptSpec(
                         loginId = admin.id!!,
-                        id = promptSpecRepository.findByType(type)!!.id,
+                        providerId = providerId,
                         request =
-                            AiPromptFixture.updateRequest(
+                            PromptFixture.updateRequest(
                                 systemPrompt = systemPrompt,
                                 userPromptTemplate = template,
                                 variables = listOf(extra),
                                 outputFields =
                                     outputFields.map {
-                                        if (it.field == AiSummaryOutputField.TITLE) it.copy(description = description) else it
+                                        if (it.field == SummaryOutputField.TITLE) it.copy(description = description) else it
                                     },
                             ),
                     )

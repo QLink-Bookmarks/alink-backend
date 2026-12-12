@@ -12,12 +12,12 @@ import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryCompletion
 import com.qlink.ai.dto.AiSummaryExecutionResult
 import com.qlink.ai.dto.AiSummarySnapshot
-import com.qlink.ai.repository.AiCommonPromptVariablesRepository
 import com.qlink.ai.repository.AiJobRepository
-import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
+import com.qlink.ai.repository.PromptSpecRepository
+import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.auth.domain.Role
 import com.qlink.common.coroutines.catchingFailure
@@ -43,8 +43,8 @@ class ProcessAiSummaryService(
     private val userProviderRepository: UserProviderRepository,
     private val availableModelRepository: AvailableModelRepository,
     private val aiProviderRepository: AiProviderRepository,
-    private val aiPromptSpecRepository: AiPromptSpecRepository,
-    private val aiCommonPromptVariablesRepository: AiCommonPromptVariablesRepository,
+    private val promptSpecRepository: PromptSpecRepository,
+    private val promptVariableRepository: PromptVariableRepository,
     private val dailyUsageRepository: DailyUsageRepository,
     private val folderRepository: FolderRepository,
     private val linkRepository: LinkRepository,
@@ -274,12 +274,10 @@ class ProcessAiSummaryService(
 
                     job.systemPrompt == null && job.outputSchema == null -> {
                         val promptSpec =
-                            aiPromptSpecRepository.findByType(provider.type)
-                                ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
-                        val commonVariables =
-                            aiCommonPromptVariablesRepository.find()
-                                ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
-                        promptSpec.renderSystemPrompt(commonVariables.variables) to promptSpec.renderOutputSchema()
+                            promptSpecRepository.findByProviderId(currentModel.providerId)
+                                ?: throw BusinessException(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
+                        val commonVariables = promptVariableRepository.findCommonVariables()
+                        promptSpec.renderSystemPrompt(commonVariables) to promptSpec.renderOutputSchema()
                     }
 
                     else -> {

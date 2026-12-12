@@ -2,7 +2,6 @@ package com.qlink.ai.repository.table
 
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
-import com.qlink.folder.repository.table.Folders
 import com.qlink.link.repository.table.Links
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -22,7 +21,7 @@ object AiJobs : Table("ai_jobs") {
     val responseModelId = reference("response_model_id", AvailableModels.id, onDelete = ReferenceOption.SET_NULL).nullable()
     val requestedUrl = text("requested_url")
     val prompt = text("prompt")
-    val fixedFolderId = reference("fixed_folder_id", Folders.id, onDelete = ReferenceOption.SET_NULL).nullable()
+    val fixedFolderId = long("fixed_folder_id").nullable()
     val systemPrompt = text("system_prompt").nullable()
     val outputSchema = text("output_schema").nullable()
     val response = text("response").nullable()
@@ -40,7 +39,6 @@ object AiJobs : Table("ai_jobs") {
         index("ai_jobs_user_provider_id_idx", false, userProviderId)
         index("ai_jobs_request_model_id_idx", false, requestModelId)
         index("ai_jobs_response_model_id_idx", false, responseModelId)
-        index("ai_jobs_fixed_folder_id_idx", false, fixedFolderId)
         index("ai_jobs_status_idx", false, status)
     }
 }

@@ -76,7 +76,38 @@ object LegacyAiSummarySpec {
             }
         val titleSection = title?.let { "## Fixed Title\n- $it" }.orEmpty()
         val folderSection = folderId?.let { "## Fixed Folder ID\n- $it" } ?: "## Folders\n$foldersJson"
-        return """
+        return formatUserPrompt(
+            linkId = linkId.toString(),
+            url = url,
+            titleInstruction = titleInstruction,
+            todoInstruction = todoInstruction,
+            folderInstruction = folderInstruction,
+            titleSection = titleSection,
+            folderSection = folderSection,
+        )
+    }
+
+    val userPromptTemplate =
+        formatUserPrompt(
+            linkId = "{{linkId}}",
+            url = "{{url}}",
+            titleInstruction = "{{titleInstruction}}",
+            todoInstruction = "{{todoInstruction}}",
+            folderInstruction = "{{folderInstruction}}",
+            titleSection = "{{titleSection}}",
+            folderSection = "{{folderSection}}",
+        )
+
+    private fun formatUserPrompt(
+        linkId: String,
+        url: String,
+        titleInstruction: String,
+        todoInstruction: String,
+        folderInstruction: String,
+        titleSection: String,
+        folderSection: String,
+    ): String =
+        """
             |    ## Instruction
             |    - Understand the contents in the URL given below by the user as a bookmark.
             |    - Paraphrase, summarize the contents in one line. Mention the deadline/state if included in the content.
@@ -92,8 +123,7 @@ object LegacyAiSummarySpec {
             |
             |    $titleSection
             |    $folderSection
-            """.trimMargin()
-    }
+        """.trimMargin()
 
     private fun summarySchema(
         includeAdditionalProperties: Boolean,

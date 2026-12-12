@@ -38,10 +38,10 @@ import com.qlink.link.repository.LinkRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
-import com.qlink.support.fixture.AiPromptFixture
 import com.qlink.support.fixture.AiProviderServer
 import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.LinkFixture
+import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -225,6 +225,7 @@ class AiSdkServiceTest :
                                 activeAt = RandomFixture.randomPastInstant(),
                             ),
                         )
+                    PromptFixture.insertSeededSummarySpec(providerId = provider.id!!, type = providerType)
                     user = userRepository.insert(UserFixture.createRandomValidUser())
                 }
 
@@ -250,7 +251,7 @@ class AiSdkServiceTest :
                         model = "model-${RandomFixture.randomId()}",
                         prompt = RandomFixture.randomSentenceWithMax(100),
                         systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                        outputSchema = AiPromptFixture.legacyOutputSchema(providerType).toString(),
+                        outputSchema = PromptFixture.legacyOutputSchema(providerType).toString(),
                     )
 
                 When("모델 목록 GET이 빈 본문 또는 다음 페이지 토큰을 포함하거나 해석할 수 없는 2xx를 반환하면") {
@@ -454,6 +455,7 @@ class AiSdkServiceTest :
                         if (it.type != TestType.Test) {
                             return@beforeTest
                         }
+                        PromptFixture.migrateRegisteredProviders()
                         key =
                             userProviderRepository.insert(
                                 UserProvider(
@@ -909,6 +911,7 @@ class AiSdkServiceTest :
 
                         beforeTest {
                             if (it.type != TestType.Test) return@beforeTest
+                            PromptFixture.migrateRegisteredProviders()
                             link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                             model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
                         }

@@ -1,16 +1,16 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.domain.AiJob
-import com.qlink.ai.domain.AiServerPromptVariable
+import com.qlink.ai.domain.ServerPromptVariable
 import com.qlink.ai.domain.service.AiModelAvailabilityDomainService
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.AiSummaryResponse
 import com.qlink.ai.dto.AiSummaryTodoRequest
-import com.qlink.ai.repository.AiCommonPromptVariablesRepository
 import com.qlink.ai.repository.AiJobRepository
-import com.qlink.ai.repository.AiPromptSpecRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.PromptSpecRepository
+import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.ai.worker.AiSummaryDispatcher
 import com.qlink.common.error.BusinessException
@@ -53,8 +53,8 @@ class UpdateLinkAiSummaryService(
     private val availableModelRepository: AvailableModelRepository,
     private val aiProviderRepository: AiProviderRepository,
     private val aiJobRepository: AiJobRepository,
-    private val aiPromptSpecRepository: AiPromptSpecRepository,
-    private val aiCommonPromptVariablesRepository: AiCommonPromptVariablesRepository,
+    private val promptSpecRepository: PromptSpecRepository,
+    private val promptVariableRepository: PromptVariableRepository,
     private val dispatcher: AiSummaryDispatcher,
     private val urlResolver: PreviewImageUrlResolver,
     private val linkContentRepository: LinkContentRepository,
@@ -86,6 +86,10 @@ class UpdateLinkAiSummaryService(
                 val provider =
                     aiProviderRepository.findById(userProvider.providerId) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
                 AiModelAvailabilityDomainService.validateUsable(provider = provider, model = requestModel)
+                val promptSpec =
+                    promptSpecRepository.findByProviderId(userProvider.providerId)
+                        ?: throw BusinessException(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
+                val commonVariables = promptVariableRepository.findCommonVariables()
                 val fixedFolder =
                     request.folderId?.let {
                         val locked = folderRepository.findAllByIdsForKeyShare(listOf(it)).singleOrNull()
@@ -140,12 +144,6 @@ class UpdateLinkAiSummaryService(
                         ?.let { FixedFolderPrompt(it.id!!) }
                         ?: AutoFolderPrompt(findPromptFoldersJson(loginId))
                 val todoPrompt = if (request.generateTodo) GenerateTodoPrompt else SkipTodoPrompt
-                val promptSpec =
-                    aiPromptSpecRepository.findByType(provider.type)
-                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
-                val commonVariables =
-                    aiCommonPromptVariablesRepository.find()
-                        ?: throw BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
 
                 val createdJob =
                     aiJobRepository.insert(
@@ -158,18 +156,18 @@ class UpdateLinkAiSummaryService(
                                 promptSpec.renderUserPrompt(
                                     serverVariables =
                                         mapOf(
-                                            AiServerPromptVariable.LINK_ID to link.id.toString(),
-                                            AiServerPromptVariable.URL to request.url,
-                                            AiServerPromptVariable.TITLE_INSTRUCTION to titlePrompt.toInstruction(),
-                                            AiServerPromptVariable.TODO_INSTRUCTION to todoPrompt.toInstruction(),
-                                            AiServerPromptVariable.FOLDER_INSTRUCTION to folderPrompt.toInstruction(),
-                                            AiServerPromptVariable.TITLE_SECTION to titlePrompt.toPromptSection(),
-                                            AiServerPromptVariable.FOLDER_SECTION to folderPrompt.toPromptSection(),
+                                            ServerPromptVariable.LINK_ID to link.id.toString(),
+                                            ServerPromptVariable.URL to request.url,
+                                            ServerPromptVariable.TITLE_INSTRUCTION to titlePrompt.toInstruction(),
+                                            ServerPromptVariable.TODO_INSTRUCTION to todoPrompt.toInstruction(),
+                                            ServerPromptVariable.FOLDER_INSTRUCTION to folderPrompt.toInstruction(),
+                                            ServerPromptVariable.TITLE_SECTION to titlePrompt.toPromptSection(),
+                                            ServerPromptVariable.FOLDER_SECTION to folderPrompt.toPromptSection(),
                                         ),
-                                    commonVariables = commonVariables.variables,
+                                    commonVariables = commonVariables,
                                 ),
                             fixedFolderId = fixedFolder?.id,
-                            systemPrompt = promptSpec.renderSystemPrompt(commonVariables.variables),
+                            systemPrompt = promptSpec.renderSystemPrompt(commonVariables),
                             outputSchema = promptSpec.renderOutputSchema(),
                         ),
                     )

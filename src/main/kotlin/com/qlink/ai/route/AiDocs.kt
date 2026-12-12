@@ -1,29 +1,29 @@
 package com.qlink.ai.route
 
-import com.qlink.ai.dto.AiCommonPromptVariablesResponse
 import com.qlink.ai.dto.AiDailyUsageResponse
 import com.qlink.ai.dto.AiDailyUsagesResponse
-import com.qlink.ai.dto.AiPromptSpecResponse
-import com.qlink.ai.dto.AiPromptSpecsResponse
 import com.qlink.ai.dto.AiProviderDetailResponse
 import com.qlink.ai.dto.AiProviderModelsResponse
 import com.qlink.ai.dto.AiProviderResponse
 import com.qlink.ai.dto.AiSharedKeyResponse
+import com.qlink.ai.dto.CommonPromptVariablesResponse
 import com.qlink.ai.dto.CreateAiProviderRequest
 import com.qlink.ai.dto.CreateAiResourceResponse
 import com.qlink.ai.dto.CreateAvailableModelRequest
+import com.qlink.ai.dto.PromptSpecResponse
+import com.qlink.ai.dto.PromptSpecsResponse
 import com.qlink.ai.dto.PutAiSharedKeyRequest
 import com.qlink.ai.dto.PutAiSharedKeyResponse
 import com.qlink.ai.dto.PutAiUserProviderRequest
 import com.qlink.ai.dto.PutAiUserProviderResponse
 import com.qlink.ai.dto.UpdateAiActiveRequest
 import com.qlink.ai.dto.UpdateAiActiveResponse
-import com.qlink.ai.dto.UpdateAiCommonPromptVariablesRequest
-import com.qlink.ai.dto.UpdateAiPromptSpecRequest
 import com.qlink.ai.dto.UpdateAiProviderRequest
 import com.qlink.ai.dto.UpdateAiProviderResponse
 import com.qlink.ai.dto.UpdateAvailableModelRequest
 import com.qlink.ai.dto.UpdateAvailableModelResponse
+import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
+import com.qlink.ai.dto.UpdatePromptSpecRequest
 import com.qlink.common.docs.authErrorResponse
 import com.qlink.common.docs.examples
 import com.qlink.common.error.ErrorCode
@@ -48,28 +48,28 @@ internal fun getAiProvidersDocs(): RouteConfig.() -> Unit =
         }
     }
 
-internal fun getAiPromptSpecsDocs(): RouteConfig.() -> Unit =
+internal fun getPromptSpecsDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 제공자 종류별 프롬프트 설정 조회"
-        description = "등록된 제공자 종류의 프롬프트와 출력 필드를 조회합니다. 비활성 제공자도 포함합니다."
+        description = "비활성 제공자도 포함합니다. 저장한 적이 없는 제공자는 빈 프롬프트, 빈 변수 목록, 설명이 비어 있는 출력 필드와 null 수정 시각을 반환합니다. 변수는 이름순입니다."
         response {
-            code(HttpStatusCode.OK) { body<ApiResponse<AiPromptSpecsResponse>>() }
+            code(HttpStatusCode.OK) { body<ApiResponse<PromptSpecsResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
         }
     }
 
-internal fun updateAiPromptSpecDocs(): RouteConfig.() -> Unit =
+internal fun updatePromptSpecDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 제공자 종류별 프롬프트 설정 저장"
-        description = "프롬프트, 추가 변수와 출력 필드 설명을 교체합니다. 출력 필드 8개를 한 번씩 보내야 하며 설명만 수정할 수 있습니다."
+        description = "제공자의 프롬프트, 추가 변수와 출력 필드 설명을 전체 저장합니다. 출력 필드 8개를 한 번씩 보내야 합니다. 변수는 이름순으로 반환합니다."
         request {
-            pathParameter<Long>("id") { description = "프롬프트 설정 ID" }
-            body<UpdateAiPromptSpecRequest>()
+            pathParameter<Long>("providerId") { description = "제공자 ID" }
+            body<UpdatePromptSpecRequest>()
         }
         response {
-            code(HttpStatusCode.OK) { body<ApiResponse<AiPromptSpecResponse>>() }
+            code(HttpStatusCode.OK) { body<ApiResponse<PromptSpecResponse>>() }
             code(HttpStatusCode.BadRequest) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -96,29 +96,28 @@ internal fun updateAiPromptSpecDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND) }
             }
-            code(HttpStatusCode.InternalServerError) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) } }
         }
     }
 
-internal fun getAiCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
+internal fun getCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 공통 프롬프트 변수 조회"
+        description = "공통 변수를 이름순으로 반환합니다. 저장하거나 삭제한 기록이 없으면 수정 시각은 null입니다."
         response {
-            code(HttpStatusCode.OK) { body<ApiResponse<AiCommonPromptVariablesResponse>>() }
+            code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
-            code(HttpStatusCode.InternalServerError) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) } }
         }
     }
 
-internal fun updateAiCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
+internal fun updateCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 공통 프롬프트 변수 저장"
-        description = "공통 변수 전체를 요청 순서대로 교체합니다. 프롬프트가 참조하는 이름은 삭제하거나 바꿀 수 없어요."
-        request { body<UpdateAiCommonPromptVariablesRequest>() }
+        description = "공통 변수 전체를 교체합니다. 프롬프트가 참조하는 이름은 삭제하거나 바꿀 수 없습니다. 변수는 이름순으로 반환합니다. 모두 삭제해도 삭제 시각을 반환하며, 빈 목록을 다시 저장하면 시각이 유지됩니다."
+        request { body<UpdateCommonPromptVariablesRequest>() }
         response {
-            code(HttpStatusCode.OK) { body<ApiResponse<AiCommonPromptVariablesResponse>>() }
+            code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
             code(HttpStatusCode.BadRequest) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -136,7 +135,6 @@ internal fun updateAiCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.UnprocessableEntity) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE) }
             }
-            code(HttpStatusCode.InternalServerError) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) } }
         }
     }
 

@@ -386,8 +386,8 @@ class AiSummaryWorkerRegressionTest :
                             userProviderRepository = userProviderRepository,
                             availableModelRepository = availableModels,
                             aiProviderRepository = aiProviders,
-                            aiPromptSpecRepository = koinGet(),
-                            aiCommonPromptVariablesRepository = koinGet(),
+                            promptSpecRepository = koinGet(),
+                            promptVariableRepository = koinGet(),
                             dailyUsageRepository =
                                 object : DailyUsageRepository by dailyUsageRepository {
                                     override suspend fun findAllByUserProviderAndUsageDate(
