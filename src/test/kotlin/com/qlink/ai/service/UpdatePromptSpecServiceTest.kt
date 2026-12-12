@@ -317,9 +317,10 @@ class UpdatePromptSpecServiceTest :
                     val providerId = initial.providerId
                     val before = outputFields.findByProviderId(providerId).single { it.field == changedField.field }
                     val request = currentRequest()
-                    val fields = request.outputFields.map {
-                        if (it.field == changedField.field) it.copy(description = changedField.description) else it
-                    }
+                    val fields =
+                        request.outputFields.map {
+                            if (it.field == changedField.field) it.copy(description = changedField.description) else it
+                        }
                     val response = update(request.copy(outputFields = fields))
                     val after = outputFields.findByProviderId(providerId).single { it.field == changedField.field }
                     after.id shouldBe before.id
