@@ -176,7 +176,7 @@ object PromptFixture {
             "DROP TABLE prompt_specs, prompt_variables, prompt_spec_output_fields, " +
                 "prompt_specs_history, prompt_variables_history, prompt_spec_output_fields_history",
         )
-        val migration = javaClass.getResource("/db/migration/V20__ai_prompt_specs.sql")!!.readText()
+        val migration = javaClass.getResource("/db/migration/V20__prompt_specs.sql")!!.readText()
         migration
             .split(';')
             .map(String::trim)
