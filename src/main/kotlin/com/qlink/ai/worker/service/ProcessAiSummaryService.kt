@@ -5,6 +5,7 @@ import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJob.Companion.DEFAULT_FAILURE_MESSAGE
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AvailableModel
+import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.domain.service.AiModelAvailabilityDomainService
 import com.qlink.ai.dto.AiSummaryClientRequest
@@ -16,6 +17,7 @@ import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.UserProviderRepository
@@ -45,6 +47,7 @@ class ProcessAiSummaryService(
     private val aiProviderRepository: AiProviderRepository,
     private val promptSpecRepository: PromptSpecRepository,
     private val promptVariableRepository: PromptVariableRepository,
+    private val promptSpecOutputFieldRepository: PromptSpecOutputFieldRepository,
     private val dailyUsageRepository: DailyUsageRepository,
     private val folderRepository: FolderRepository,
     private val linkRepository: LinkRepository,
@@ -273,12 +276,17 @@ class ProcessAiSummaryService(
                     }
 
                     job.systemPrompt == null && job.outputSchema == null -> {
-                        val promptSpec =
-                            promptSpecRepository.findByProviderId(currentModel.providerId)
+                        val providerId = currentModel.providerId
+                        val systemSpec =
+                            promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)
                                 ?: throw BusinessException(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
+                        (promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER) != null)
+                            .requireTrue(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
+                        val variables = promptVariableRepository.findByProviderId(providerId)
                         val commonVariables = promptVariableRepository.findCommonVariables()
-                        val outputSchema = provider.renderOutputSchema(promptSpec.outputFields)
-                        promptSpec.renderSystemPrompt(commonVariables) to outputSchema
+                        val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
+                        systemSpec.render(variables = variables, commonVariables = commonVariables) to
+                            provider.renderOutputSchema(outputFields)
                     }
 
                     else -> {

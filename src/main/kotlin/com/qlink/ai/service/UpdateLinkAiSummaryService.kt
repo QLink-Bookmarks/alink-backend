@@ -1,6 +1,7 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.domain.AiJob
+import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.ServerPromptVariable
 import com.qlink.ai.domain.service.AiModelAvailabilityDomainService
 import com.qlink.ai.dto.AiSummaryRequest
@@ -9,6 +10,7 @@ import com.qlink.ai.dto.AiSummaryTodoRequest
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.UserProviderRepository
@@ -55,6 +57,7 @@ class UpdateLinkAiSummaryService(
     private val aiJobRepository: AiJobRepository,
     private val promptSpecRepository: PromptSpecRepository,
     private val promptVariableRepository: PromptVariableRepository,
+    private val promptSpecOutputFieldRepository: PromptSpecOutputFieldRepository,
     private val dispatcher: AiSummaryDispatcher,
     private val urlResolver: PreviewImageUrlResolver,
     private val linkContentRepository: LinkContentRepository,
@@ -86,10 +89,16 @@ class UpdateLinkAiSummaryService(
                 val provider =
                     aiProviderRepository.findById(userProvider.providerId) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
                 AiModelAvailabilityDomainService.validateUsable(provider = provider, model = requestModel)
-                val promptSpec =
-                    promptSpecRepository.findByProviderId(userProvider.providerId)
+                val providerId = userProvider.providerId
+                val systemPrompt =
+                    promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)
                         ?: throw BusinessException(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
+                val userPrompt =
+                    promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)
+                        ?: throw BusinessException(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
+                val variables = promptVariableRepository.findByProviderId(providerId)
                 val commonVariables = promptVariableRepository.findCommonVariables()
+                val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
                 val fixedFolder =
                     request.folderId?.let {
                         val locked = folderRepository.findAllByIdsForKeyShare(listOf(it)).singleOrNull()
@@ -153,7 +162,9 @@ class UpdateLinkAiSummaryService(
                             requestModelId = requestModel.id!!,
                             requestedUrl = request.url,
                             prompt =
-                                promptSpec.renderUserPrompt(
+                                userPrompt.render(
+                                    variables = variables,
+                                    commonVariables = commonVariables,
                                     serverVariables =
                                         mapOf(
                                             ServerPromptVariable.LINK_ID to link.id.toString(),
@@ -164,11 +175,10 @@ class UpdateLinkAiSummaryService(
                                             ServerPromptVariable.TITLE_SECTION to titlePrompt.toPromptSection(),
                                             ServerPromptVariable.FOLDER_SECTION to folderPrompt.toPromptSection(),
                                         ),
-                                    commonVariables = commonVariables,
                                 ),
                             fixedFolderId = fixedFolder?.id,
-                            systemPrompt = promptSpec.renderSystemPrompt(commonVariables),
-                            outputSchema = provider.renderOutputSchema(promptSpec.outputFields),
+                            systemPrompt = systemPrompt.render(variables = variables, commonVariables = commonVariables),
+                            outputSchema = provider.renderOutputSchema(outputFields),
                         ),
                     )
 

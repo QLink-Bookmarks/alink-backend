@@ -1,106 +1,57 @@
 package com.qlink.ai.domain
 
 import com.qlink.common.error.ErrorCode
-import com.qlink.common.error.requireFalse
 import com.qlink.common.error.requireNotBlank
 import com.qlink.common.error.requireNotOver
-import com.qlink.common.error.requireTrue
 import kotlin.time.Instant
 
 class PromptSpec(
-    val providerId: Long,
-    val type: AiProviderType,
-    val systemPrompt: String,
-    val userPromptTemplate: String,
-    val variables: List<PromptVariable>,
-    val outputFields: List<PromptSpecOutputField>,
-    val updatedAt: Instant,
+    val id: Long? = null,
+    val providerId: Long?,
+    val type: PromptSpecType,
+    val content: String,
+    val createdAt: Instant? = null,
+    val updatedAt: Instant? = null,
 ) {
-    fun renderUserPrompt(
-        serverVariables: Map<ServerPromptVariable, String>,
+    fun render(
+        variables: List<PromptVariable>,
         commonVariables: List<PromptVariable>,
-    ): String =
-        renderPrompt(
-            prompt = userPromptTemplate,
-            values = variableValues(commonVariables) + serverVariables.mapKeys { it.key.placeholderName },
-        )
+        serverVariables: Map<ServerPromptVariable, String> = emptyMap(),
+    ): String {
+        val values =
+            variables.associate { it.name to it.value } +
+                commonVariables.associate { COMMON_PREFIX + it.name to it.value } +
+                serverVariables.mapKeys { it.key.placeholderName }
+        return placeholderPattern.replace(content) { values[it.groupValues[1]] ?: it.value }
+    }
 
-    fun renderSystemPrompt(commonVariables: List<PromptVariable>): String =
-        renderPrompt(prompt = systemPrompt, values = variableValues(commonVariables))
+    internal fun placeholderNames(): Set<String> = placeholderPattern.findAll(content).map { it.groupValues[1] }.toSet()
 
-    private fun variableValues(commonVariables: List<PromptVariable>): Map<String, String> =
-        variables.associate { it.name to it.value } + commonVariables.associate { COMMON_PREFIX + it.name to it.value }
+    internal fun commonVariableNames(): Set<String> =
+        placeholderNames().filter { it.startsWith(COMMON_PREFIX) }.map { it.removePrefix(COMMON_PREFIX) }.toSet()
 
     companion object {
+        internal const val COMMON_PREFIX = "common."
         private const val MAX_PROMPT_LENGTH = 10_000
-        private const val COMMON_PREFIX = "common."
         private val placeholderPattern = Regex("""\{\{((?:common\.)?${PromptVariable.NAME_PATTERN})\}\}""")
-        private val serverVariableNames = ServerPromptVariable.entries.map { it.placeholderName }.toSet()
 
         fun create(
-            providerId: Long,
-            type: AiProviderType,
-            systemPrompt: String,
-            userPromptTemplate: String,
-            variables: List<PromptVariableInput>,
-            outputFields: List<PromptSpecOutputFieldInput>,
-            commonVariableNames: Set<String>,
+            providerId: Long?,
+            type: PromptSpecType,
+            content: String,
             now: Instant,
         ): PromptSpec {
-            systemPrompt.requireNotBlank(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK)
-            systemPrompt.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_OVER_MAX)
-            userPromptTemplate.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX)
+            when (type) {
+                PromptSpecType.SYSTEM -> {
+                    content.requireNotBlank(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK)
+                    content.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_OVER_MAX)
+                }
 
-            val promptVariables = PromptVariable.createAll(variables)
-            val variableNames = promptVariables.map { it.name }.toSet()
-            serverVariableNames.any { it in variableNames }.requireFalse(ErrorCode.AI_PROMPT_VARIABLE_NAME_RESERVED)
-
-            val allowedNames = variableNames + commonVariableNames.map { COMMON_PREFIX + it }
-            validateSystemPrompt(systemPrompt = systemPrompt, allowedNames = allowedNames)
-            validateUserPrompt(template = userPromptTemplate, allowedNames = allowedNames + serverVariableNames)
-            val promptOutputFields = PromptSpecOutputField.createAll(outputFields)
-
-            return PromptSpec(
-                providerId = providerId,
-                type = type,
-                systemPrompt = systemPrompt,
-                userPromptTemplate = userPromptTemplate,
-                variables = promptVariables.sortedBy { it.name },
-                outputFields = promptOutputFields,
-                updatedAt = now,
-            )
+                PromptSpecType.USER -> {
+                    content.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX)
+                }
+            }
+            return PromptSpec(providerId = providerId, type = type, content = content, updatedAt = now)
         }
-
-        internal fun commonVariableNamesIn(prompts: List<String>): Set<String> =
-            prompts
-                .flatMap { placeholdersIn(it) }
-                .filter { it.startsWith(COMMON_PREFIX) }
-                .map { it.removePrefix(COMMON_PREFIX) }
-                .toSet()
-
-        private fun validateSystemPrompt(
-            systemPrompt: String,
-            allowedNames: Set<String>,
-        ) {
-            val names = placeholdersIn(systemPrompt)
-            names.any { it in serverVariableNames }.requireFalse(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_SERVER_VARIABLE)
-            allowedNames.containsAll(names).requireTrue(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE)
-        }
-
-        private fun validateUserPrompt(
-            template: String,
-            allowedNames: Set<String>,
-        ) {
-            val names = placeholdersIn(template)
-            allowedNames.containsAll(names).requireTrue(ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE)
-            names.containsAll(serverVariableNames).requireTrue(ErrorCode.AI_PROMPT_SPEC_REQUIRED_VARIABLE_MISSING)
-        }
-
-        private fun placeholdersIn(prompt: String): Set<String> = placeholderPattern.findAll(prompt).map { it.groupValues[1] }.toSet()
-
-        private fun renderPrompt(
-            prompt: String,
-            values: Map<String, String>,
-        ): String = placeholderPattern.replace(prompt) { values[it.groupValues[1]] ?: it.value }
     }
 }

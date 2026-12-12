@@ -78,6 +78,7 @@ fun workerModule(config: ApplicationConfig) =
                 aiProviderRepository = get(),
                 promptSpecRepository = get(),
                 promptVariableRepository = get(),
+                promptSpecOutputFieldRepository = get(),
                 dailyUsageRepository = get(),
                 folderRepository = get(),
                 linkRepository = get(),

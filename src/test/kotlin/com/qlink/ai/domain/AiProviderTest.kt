@@ -161,7 +161,13 @@ class AiProviderTest :
 
             fun outputFieldsWithTodoTitle(description: String): List<PromptSpecOutputField> =
                 defaults.map {
-                    if (it.field == field) PromptSpecOutputField.create(field = field, description = description) else it
+                    if (it.field ==
+                        field
+                    ) {
+                        PromptFixture.outputField(providerId = it.providerId, field = field, description = description)
+                    } else {
+                        it
+                    }
                 }
 
             fun todoTitle(schema: String): JsonObject =

@@ -4,6 +4,7 @@ import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.DailyUsage
+import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryExecutionResult
 import com.qlink.ai.dto.AiSummaryRequest
@@ -12,6 +13,7 @@ import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.ai.service.UpdateCommonPromptVariablesService
@@ -53,6 +55,7 @@ class ProcessAiSummaryServiceTest :
         val commandChannel = koinGet<Channel<Long>>()
         val aiJobRepository = koinGet<AiJobRepository>()
         val promptSpecRepository = koinGet<PromptSpecRepository>()
+        val promptSpecOutputFieldRepository = koinGet<PromptSpecOutputFieldRepository>()
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val modelRepository = koinGet<AvailableModelRepository>()
         val userProviderRepository = koinGet<UserProviderRepository>()
@@ -90,7 +93,7 @@ class ProcessAiSummaryServiceTest :
                         ),
                 )
                 val provider = aiProviderRepository.findById(providerId)!!
-                val outputFields = promptSpecRepository.findByProviderId(providerId)!!.outputFields
+                val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
                 return provider.renderOutputSchema(outputFields)
             }
 
@@ -272,6 +275,56 @@ class ProcessAiSummaryServiceTest :
                     job.fixedFolderId shouldBe fixedFolder.id
                     job.status shouldBe AiJobStatus.C
                     linkRepository.findById(result.linkId)!!.folderId shouldBe null
+                }
+            }
+        }
+
+        Given("시스템 프롬프트와 출력 스키마가 없는 이전 작업") {
+            lateinit var legacyJob: AiJob
+            var providerId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                aiClient.reset()
+                val userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val (userProvider, model) =
+                    insertAiContext(
+                        userId = userId,
+                        aiProviderRepository = aiProviderRepository,
+                        availableModelRepository = modelRepository,
+                        userProviderRepository = userProviderRepository,
+                        withPromptSpec = false,
+                    )
+                providerId = userProvider.providerId
+                val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = userId))
+                legacyJob =
+                    aiJobRepository.insert(
+                        AiJob(
+                            linkId = link.id!!,
+                            userProviderId = userProvider.id!!,
+                            requestModelId = model.id!!,
+                            requestedUrl = link.url,
+                            prompt = RandomFixture.randomSentenceWithMax(100),
+                        ),
+                    )
+            }
+
+            PromptSpecType.entries.forEach { type ->
+                When("현재 제공자에게 $type 프롬프트만 저장된 상태로 작업을 처리하면") {
+                    beforeTest {
+                        if (it.type != TestType.Test) return@beforeTest
+                        val adminId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                        promptSpecRepository.save(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
+                    }
+
+                    Then("클라이언트를 호출하기 전에 프롬프트 설정 오류를 반환한다") {
+                        val jobId = legacyJob.id!!
+                        val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
+
+                        result.error.shouldBeInstanceOf<BusinessException>().errorCode shouldBe ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED
+                        aiClient.requestedModels shouldBe emptyList()
+                        aiJobRepository.findById(jobId)!!.startedAt shouldNotBe null
+                    }
                 }
             }
         }

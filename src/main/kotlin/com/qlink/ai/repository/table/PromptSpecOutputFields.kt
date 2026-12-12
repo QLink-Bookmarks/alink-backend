@@ -7,8 +7,8 @@ import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.timestamp
-import kotlin.time.Instant
 import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 
 object PromptSpecOutputFields : Table("prompt_spec_output_fields") {
     val id = long("id").autoIncrement()
@@ -25,18 +25,19 @@ object PromptSpecOutputFields : Table("prompt_spec_output_fields") {
     }
 }
 
-fun ResultRow.toPromptSpecOutputFieldOrNull(): PromptSpecOutputField? =
-    getOrNull(PromptSpecOutputFields.field)?.let {
-        PromptSpecOutputField.create(field = it, description = this[PromptSpecOutputFields.description])
-    }
+fun ResultRow.toPromptSpecOutputFieldDomain(): PromptSpecOutputField =
+    PromptSpecOutputField(
+        id = this[PromptSpecOutputFields.id],
+        providerId = this[PromptSpecOutputFields.providerId],
+        field = this[PromptSpecOutputFields.field],
+        description = this[PromptSpecOutputFields.description],
+        createdAt = this[PromptSpecOutputFields.createdAt].toKotlinInstant(),
+        updatedAt = this[PromptSpecOutputFields.updatedAt].toKotlinInstant(),
+    )
 
-fun UpdateBuilder<*>.fromPromptSpecOutputField(
-    providerId: Long,
-    value: PromptSpecOutputField,
-    updatedAt: Instant,
-) {
-    this[PromptSpecOutputFields.providerId] = providerId
+fun UpdateBuilder<*>.fromDomain(value: PromptSpecOutputField) {
+    this[PromptSpecOutputFields.providerId] = value.providerId
     this[PromptSpecOutputFields.field] = value.field
     this[PromptSpecOutputFields.description] = value.description
-    this[PromptSpecOutputFields.updatedAt] = updatedAt.toJavaInstant()
+    value.updatedAt?.let { this[PromptSpecOutputFields.updatedAt] = it.toJavaInstant() }
 }
