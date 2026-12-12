@@ -23,7 +23,6 @@ class UpdateCommonPromptVariablesService(
     ): CommonPromptVariablesResponse =
         tx.required {
             adminValidator.validate(loginId)
-            promptSpecRepository.lockForSave()
             val current = promptVariableRepository.findCommonQuery()
             val now = Clock.System.now()
             val updated =

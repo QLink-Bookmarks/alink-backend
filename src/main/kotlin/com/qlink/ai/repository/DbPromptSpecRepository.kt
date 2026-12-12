@@ -24,7 +24,6 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
@@ -41,10 +40,6 @@ class DbPromptSpecRepository : PromptSpecRepository {
             .withDistinctOn(PromptSpecs.providerId to SortOrder.ASC, PromptSpecs.type to SortOrder.ASC)
             .orderBy(PromptSpecs.id to SortOrder.DESC)
             .map { it[PromptSpecs.content] }
-
-    override suspend fun lockForSave() {
-        TransactionManager.current().exec("LOCK TABLE prompt_specs IN SHARE ROW EXCLUSIVE MODE")
-    }
 
     override suspend fun save(
         spec: PromptSpec,

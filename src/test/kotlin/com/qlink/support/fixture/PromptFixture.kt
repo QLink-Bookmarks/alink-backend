@@ -119,7 +119,6 @@ object PromptFixture {
                 variables = variables,
             )
         val specs = koinGet<PromptSpecRepository>()
-        specs.lockForSave()
         val updatedAt = specs.save(spec = spec, adminId = adminId)
         koinGet<PromptVariableRepository>().replace(
             providerId = spec.providerId,

@@ -38,19 +38,6 @@ suspend fun <T> runWhileFolderLocked(
         action = action,
     )
 
-suspend fun <T> runWhilePromptSpecLocked(
-    tx: TransactionRunner,
-    holdLock: suspend () -> Unit,
-    action: suspend () -> T,
-): T =
-    runWhileLocked(
-        tx = tx,
-        table = "prompt_specs",
-        holdLock = holdLock,
-        afterWaiting = {},
-        action = action,
-    )
-
 private suspend fun <T> runWhileLocked(
     tx: TransactionRunner,
     table: String,

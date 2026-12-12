@@ -12,8 +12,6 @@ interface PromptSpecRepository {
 
     suspend fun findCurrentContents(): List<String>
 
-    suspend fun lockForSave()
-
     suspend fun save(
         spec: PromptSpec,
         adminId: Long,

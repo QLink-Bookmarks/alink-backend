@@ -29,7 +29,6 @@ class UpdatePromptSpecService(
     ): PromptSpecResponse =
         tx.required {
             adminValidator.validate(loginId)
-            promptSpecRepository.lockForSave()
             val provider = aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
             val spec =
                 PromptSpec.create(
