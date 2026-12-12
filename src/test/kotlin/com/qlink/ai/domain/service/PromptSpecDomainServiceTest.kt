@@ -39,14 +39,14 @@ class PromptSpecDomainServiceTest :
             When("추가 변수를 비우면") {
                 val validate = { validate(variables = emptyList()) }
                 Then("설정을 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
             When("틀에서 추가 변수를 사용하지 않으면") {
                 val validate = { validate() }
                 Then("설정을 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -63,7 +63,7 @@ class PromptSpecDomainServiceTest :
                     )
                 }
                 Then("두 프롬프트를 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -71,7 +71,7 @@ class PromptSpecDomainServiceTest :
                 val literal = "{{ linkId }} {{1a}} {단일} {{common.}} {{common. tone}}"
                 val validate = { validate(systemContent = literal, userContent = "$template $literal") }
                 Then("글자를 그대로 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -79,7 +79,7 @@ class PromptSpecDomainServiceTest :
                 val variables = PromptFixture.variables(count = 20, providerId = providerId)
                 val validate = { validate(variables = variables) }
                 Then("설정을 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -87,7 +87,7 @@ class PromptSpecDomainServiceTest :
                 val variables = listOf("tone", "Tone").map { PromptFixture.variable(name = it, providerId = providerId) }
                 val validate = { validate(variables = variables) }
                 Then("각 이름을 별도로 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -99,7 +99,7 @@ class PromptSpecDomainServiceTest :
                     validate(systemContent = prompt.content, variables = listOf(own), commonVariables = listOf(common))
                 }
                 Then("두 이름을 허용하고 각각의 값으로 바꾼다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                     prompt.render(variables = listOf(own), commonVariables = listOf(common)) shouldBe "${own.value} ${common.value}"
                 }
             }
@@ -107,7 +107,7 @@ class PromptSpecDomainServiceTest :
             When("출력 필드를 응답 순서와 다르게 보내면") {
                 val validate = { validate(outputFields = initialOutputFields.reversed()) }
                 Then("모든 필드를 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -239,7 +239,7 @@ class PromptSpecDomainServiceTest :
                 When(scenario) {
                     val validate = { validate(variables = variables, prompts = prompts) }
                     Then("교체를 허용한다") {
-                        shouldNotThrow { validate() }
+                        shouldNotThrow<BusinessException> { validate() }
                     }
                 }
             }

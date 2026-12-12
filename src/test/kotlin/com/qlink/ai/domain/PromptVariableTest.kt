@@ -15,7 +15,7 @@ class PromptVariableTest :
                 val variable = PromptFixture.variable()
                 val validate = { variable.validateNameAndValue() }
                 Then("이름과 값을 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -23,7 +23,7 @@ class PromptVariableTest :
                 val variable = PromptFixture.variable(value = "")
                 val validate = { variable.validateNameAndValue() }
                 Then("빈 값을 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -31,7 +31,7 @@ class PromptVariableTest :
                 val variable = PromptFixture.variable(name = "a".repeat(50))
                 val validate = { variable.validateNameAndValue() }
                 Then("이름을 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
@@ -49,7 +49,7 @@ class PromptVariableTest :
                 val variable = PromptFixture.variable(value = RandomFixture.randomFixedSentence(2_000))
                 val validate = { variable.validateNameAndValue() }
                 Then("값을 허용한다") {
-                    shouldNotThrow { validate() }
+                    shouldNotThrow<BusinessException> { validate() }
                 }
             }
 
