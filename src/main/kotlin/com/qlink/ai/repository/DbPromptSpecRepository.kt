@@ -39,17 +39,20 @@ class DbPromptSpecRepository : PromptSpecRepository {
             .orderBy(PromptSpecs.id to SortOrder.DESC)
             .map { it.toPromptSpecDomain() }
 
-    override suspend fun save(
+    override suspend fun insert(
         spec: PromptSpec,
         adminId: Long,
     ): PromptSpec {
-        val id = spec.id
-        val saved =
-            if (id == null) {
-                PromptSpecs.insertReturning { it.fromDomain(spec) }.single()
-            } else {
-                PromptSpecs.updateReturning(where = { PromptSpecs.id eq id }) { it.fromDomain(spec) }.single()
-            }
+        val saved = PromptSpecs.insertReturning { it.fromDomain(spec) }.single()
+        PromptSpecsHistory.insert { it.fromSavedPromptSpec(row = saved, adminId = adminId) }
+        return saved.toPromptSpecDomain()
+    }
+
+    override suspend fun update(
+        spec: PromptSpec,
+        adminId: Long,
+    ): PromptSpec {
+        val saved = PromptSpecs.updateReturning(where = { PromptSpecs.id eq spec.id!! }) { it.fromDomain(spec) }.single()
         PromptSpecsHistory.insert { it.fromSavedPromptSpec(row = saved, adminId = adminId) }
         return saved.toPromptSpecDomain()
     }

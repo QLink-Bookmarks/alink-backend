@@ -9,7 +9,6 @@ import com.qlink.ai.repository.table.fromDomain
 import com.qlink.ai.repository.table.fromSavedPromptVariable
 import com.qlink.ai.repository.table.selectLatestVariables
 import com.qlink.ai.repository.table.toPromptVariableDomain
-import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -17,6 +16,7 @@ import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteReturning
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.updateReturning
@@ -53,23 +53,23 @@ class DbPromptVariableRepository : PromptVariableRepository {
         )
     }
 
-    override suspend fun save(
-        variables: List<PromptVariable>,
+    override suspend fun insert(
+        variable: PromptVariable,
         adminId: Long,
     ) {
-        val saved =
-            variables.map { variable ->
-                val id = variable.id
-                if (id == null) {
-                    PromptVariables.insertReturning { it.fromDomain(variable) }.single()
-                } else {
-                    PromptVariables.updateReturning(where = { PromptVariables.id eq id }) { it.fromDomain(variable) }.single()
-                }
-            }
-        writeHistory(rows = saved, adminId = adminId)
+        val saved = PromptVariables.insertReturning { it.fromDomain(variable) }.single()
+        PromptVariablesHistory.insert { it.fromSavedPromptVariable(row = saved, adminId = adminId) }
     }
 
-    override suspend fun deleteByNames(
+    override suspend fun update(
+        variable: PromptVariable,
+        adminId: Long,
+    ) {
+        val saved = PromptVariables.updateReturning(where = { PromptVariables.id eq variable.id!! }) { it.fromDomain(variable) }.single()
+        PromptVariablesHistory.insert { it.fromSavedPromptVariable(row = saved, adminId = adminId) }
+    }
+
+    override suspend fun delete(
         providerId: Long?,
         names: Set<String>,
         updatedAt: Instant,
@@ -80,15 +80,7 @@ class DbPromptVariableRepository : PromptVariableRepository {
             PromptVariables
                 .deleteReturning { (PromptVariables.providerId eq providerId) and (PromptVariables.name inList names) }
                 .toList()
-        writeHistory(rows = deleted, adminId = adminId, updatedAt = updatedAt)
-    }
-
-    private fun writeHistory(
-        rows: List<ResultRow>,
-        adminId: Long,
-        updatedAt: Instant? = null,
-    ) {
-        PromptVariablesHistory.batchInsert(rows, shouldReturnGeneratedValues = false) {
+        PromptVariablesHistory.batchInsert(deleted, shouldReturnGeneratedValues = false) {
             fromSavedPromptVariable(row = it, adminId = adminId, updatedAt = updatedAt)
         }
     }

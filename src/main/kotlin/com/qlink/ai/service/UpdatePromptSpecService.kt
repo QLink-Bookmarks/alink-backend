@@ -33,19 +33,24 @@ class UpdatePromptSpecService(
         tx.required {
             adminValidator.validate(loginId)
             aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
+            val currentSystem = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)
+            val currentUser = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)
+            val currentVariables = promptVariableRepository.findByProviderId(providerId).associateBy { it.name }
+            val currentFields = promptSpecOutputFieldRepository.findByProviderId(providerId).associateBy { it.field }
             val commonVariables = promptVariableRepository.findCommonVariables()
             val now = Clock.System.now()
-            val system = PromptSpec.create(providerId = providerId, type = PromptSpecType.SYSTEM, content = request.systemPrompt, now = now)
+            val systemContent = request.systemPrompt
+            val userContent = request.userPromptTemplate
+            val system =
+                currentSystem?.changeContent(content = systemContent, now = now)
+                    ?: PromptSpec.create(providerId = providerId, type = PromptSpecType.SYSTEM, content = systemContent, now = now)
             val user =
-                PromptSpec.create(
-                    providerId = providerId,
-                    type = PromptSpecType.USER,
-                    content = request.userPromptTemplate,
-                    now = now,
-                )
+                currentUser?.changeContent(content = userContent, now = now)
+                    ?: PromptSpec.create(providerId = providerId, type = PromptSpecType.USER, content = userContent, now = now)
             val variables =
                 request.variables.map {
-                    PromptVariable.create(providerId = providerId, name = it.name, value = it.value, now = now)
+                    currentVariables[it.name]?.changeValue(value = it.value, now = now)
+                        ?: PromptVariable.create(providerId = providerId, name = it.name, value = it.value, now = now)
                 }
             PromptSpecDomainService.validateVariables(variables)
             PromptSpecDomainService.validateProviderPrompts(
@@ -56,34 +61,41 @@ class UpdatePromptSpecService(
             )
             val outputFields =
                 request.outputFields.map {
-                    PromptSpecOutputField.create(providerId = providerId, field = it.field, description = it.description, now = now)
+                    currentFields[it.field]?.changeDescription(description = it.description, now = now)
+                        ?: PromptSpecOutputField.create(providerId = providerId, field = it.field, description = it.description, now = now)
                 }
             PromptSpecDomainService.validateOutputFields(outputFields)
-            val promptsToSave =
-                listOf(system, user).mapNotNull { requested ->
-                    val current = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = requested.type)
-                    if (current == null) requested else current.update(requested)
+            persistPrompt(current = currentSystem, prompt = system, adminId = loginId)
+            persistPrompt(current = currentUser, prompt = user, adminId = loginId)
+            val removedNames = currentVariables.keys - variables.map { it.name }.toSet()
+            promptVariableRepository.delete(providerId = providerId, names = removedNames, updatedAt = now, adminId = loginId)
+            variables.forEach { variable ->
+                when (currentVariables[variable.name]) {
+                    null -> promptVariableRepository.insert(variable = variable, adminId = loginId)
+                    variable -> Unit
+                    else -> promptVariableRepository.update(variable = variable, adminId = loginId)
                 }
-            val currentVariables = promptVariableRepository.findByProviderId(providerId)
-            val currentFields = promptSpecOutputFieldRepository.findByProviderId(providerId).associateBy { it.field }
-            val fieldsToSave =
-                outputFields.sortedBy { it.field }.mapNotNull { requested ->
-                    val current = currentFields[requested.field]
-                    if (current == null) requested else current.update(requested)
+            }
+            outputFields.sortedBy { it.field }.forEach { field ->
+                when (currentFields[field.field]) {
+                    null -> promptSpecOutputFieldRepository.insert(field = field, adminId = loginId)
+                    field -> Unit
+                    else -> promptSpecOutputFieldRepository.update(field = field, adminId = loginId)
                 }
-            promptsToSave.forEach { promptSpecRepository.save(spec = it, adminId = loginId) }
-            promptVariableRepository.deleteByNames(
-                providerId = providerId,
-                names = PromptVariable.removedNames(current = currentVariables, requested = variables),
-                updatedAt = now,
-                adminId = loginId,
-            )
-            promptVariableRepository.save(
-                variables = PromptVariable.rowsToSave(current = currentVariables, requested = variables),
-                adminId = loginId,
-            )
-            promptSpecOutputFieldRepository.save(fields = fieldsToSave, adminId = loginId)
+            }
             promptSpecRepository.findRegisteredQueryByProviderId(providerId)?.toResponse()
                 ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
         }
+
+    private suspend fun persistPrompt(
+        current: PromptSpec?,
+        prompt: PromptSpec,
+        adminId: Long,
+    ) {
+        when (current) {
+            null -> promptSpecRepository.insert(spec = prompt, adminId = adminId)
+            prompt -> Unit
+            else -> promptSpecRepository.update(spec = prompt, adminId = adminId)
+        }
+    }
 }

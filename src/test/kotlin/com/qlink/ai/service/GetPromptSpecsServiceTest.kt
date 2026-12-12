@@ -237,18 +237,12 @@ class GetPromptSpecsServiceTest :
                                 type = AiProviderType.entries.random(),
                                 variables = listOf(original),
                             ).id!!
-                    koinGet<PromptVariableRepository>().save(
-                        variables =
-                            listOf(
-                                PromptFixture.variable(providerId = providerId, name = replacement.name, value = replacement.value),
-                            ),
+                    koinGet<PromptVariableRepository>().insert(
+                        variable = PromptFixture.variable(providerId = providerId, name = replacement.name, value = replacement.value),
                         adminId = adminId,
                     )
-                    outputFields.save(
-                        fields =
-                            listOf(
-                                PromptFixture.outputField(providerId = providerId, field = field.field, description = field.description),
-                            ),
+                    outputFields.insert(
+                        field = PromptFixture.outputField(providerId = providerId, field = field.field, description = field.description),
                         adminId = adminId,
                     )
                 }
@@ -302,8 +296,8 @@ class GetPromptSpecsServiceTest :
                             variables = listOf(PromptFixture.variable()),
                         ).id!!
                 val updatedAt = RandomFixture.randomPastInstant()
-                koinGet<PromptVariableRepository>().save(
-                    variables = listOf(PromptFixture.variable(updatedAt = updatedAt)),
+                koinGet<PromptVariableRepository>().insert(
+                    variable = PromptFixture.variable(updatedAt = updatedAt),
                     adminId = adminId,
                 )
             }

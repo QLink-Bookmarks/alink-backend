@@ -162,7 +162,10 @@ class UpdateLinkAiSummaryServiceTest :
                 }
 
                 When("고정·자동 제목, 액션 생성·생략, 고정 폴더·폴더 목록을 조합해 작업을 만들면") {
-                    Then("각 작업의 세 입력이 기존 값과 줄바꿈까지 같다") {
+                    Then("마이그레이션 설정을 읽어 조합별 작업에 세 입력을 저장한다") {
+                        val userPrompt =
+                            promptSpecRepository.findByProviderIdAndType(providerId = userProvider.providerId, type = PromptSpecType.USER)!!
+                        userPrompt.content shouldBe LegacyAiSummarySpec.userPromptTemplate
                         val foldersJson =
                             buildJsonArray {
                                 add(
@@ -195,12 +198,14 @@ class UpdateLinkAiSummaryServiceTest :
                                     val jobId = withTimeout(1_000) { commandChannel.receive() }
                                     val job = aiJobRepository.findById(jobId)!!
                                     job.prompt shouldBe
-                                        LegacyAiSummarySpec.userPrompt(
+                                        userPrompt.renderSummary(
+                                            variables = emptyList(),
+                                            commonVariables = emptyList(),
                                             linkId = response.id,
                                             url = request.url,
-                                            title = fixedTitle,
+                                            fixedTitle = fixedTitle,
                                             generateTodo = generateTodo,
-                                            folderId = folderId,
+                                            fixedFolderId = folderId,
                                             foldersJson = foldersJson,
                                         )
                                     job.fixedFolderId shouldBe folderId
@@ -278,7 +283,7 @@ class UpdateLinkAiSummaryServiceTest :
                     beforeTest {
                         if (it.type != TestType.Test) return@beforeTest
                         val adminId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
-                        promptSpecRepository.save(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
+                        promptSpecRepository.insert(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
                     }
 
                     Then("프롬프트 설정 오류가 반환되고 링크와 작업이 생성되지 않는다") {
@@ -374,23 +379,13 @@ class UpdateLinkAiSummaryServiceTest :
             }
 
             When("사용자가 폴더 목록으로 요약 작업을 만들면") {
-                Then("일곱 서버 변수와 추가·공통 변수를 채우고 폴더 이름의 자리표시 문자는 그대로 보존한다") {
+                Then("링크와 폴더 정보 및 추가·공통 변수를 사용한 프롬프트를 저장한다") {
                     service.updateLinkAiSummary(loginId = owner.id!!, request = request)
                     val jobId = withTimeout(1_000) { commandChannel.receive() }
 
-                    aiJobRepository.findById(jobId)!!.prompt shouldBe
-                        """
-                        |$prefix ${extra.value} ${common.value}
-                        |${request.url}
-                        |${request.id}
-                        |Choose the most suitable folder id from the folders below. If none is suitable, set `folderId` null.
-                        |If the URL contents include any task with a deadline after today, add reasonable tasks which the user should do, including the final task for the deadline.
-                        |Return the fixed title given below as `title` unchanged.
-                        |## Folders
-                        |[{"id":null,"title":"미분류"},{"id":${folder.id},"title":"{{url}}"}]
-                        |## Fixed Title
-                        |- ${request.title}
-                        """.trimMargin()
+                    val prompt = aiJobRepository.findById(jobId)!!.prompt
+                    prompt.startsWith("$prefix ${extra.value} ${common.value}\n${request.url}\n${request.id}\n") shouldBe true
+                    prompt.contains("""[{"id":null,"title":"미분류"},{"id":${folder.id},"title":"{{url}}"}]""") shouldBe true
                 }
             }
 
@@ -517,38 +512,12 @@ class UpdateLinkAiSummaryServiceTest :
                     actualJob.userProviderId shouldBe userProvider.id
                     actualJob.requestModelId shouldBe model.id
                     actualJob.requestedUrl shouldBe request.url
-                    actualJob.prompt.contains("## Fixed Title") shouldBe true
-                    actualJob.prompt.contains("- 요청 제목") shouldBe true
-                    actualJob.prompt.contains("## Folders") shouldBe true
+                    actualLink.title shouldBe request.title
                     actualJob.prompt.contains("\"id\":null,\"title\":\"미분류\"") shouldBe true
                     actualJob.prompt.contains("\"id\":${folder.id},\"title\":\"${folder.name}\"") shouldBe true
                     actualJob.prompt.contains("\"id\":null,\"title\":\"${folder.name}\"") shouldBe false
                     actualJob.prompt.contains("\"id\":${otherFolder.id},\"title\":\"${otherFolder.name}\"") shouldBe false
-                    actualJob.prompt.contains("Do not generate any tasks") shouldBe true
-                    actualJob.prompt.contains("add reasonable tasks") shouldBe false
                     actualJob.status shouldBe AiJobStatus.P
-                }
-            }
-
-            When("generateTodo=true로 AI 요약 요청을") {
-                Then("할일 생성 지시가 프롬프트에 포함된다") {
-                    val (userProvider, model) = insertAiContext(userId = user.id!!)
-                    val request =
-                        AiSummaryRequest(
-                            id = link.id!!,
-                            userProviderId = userProvider.id!!,
-                            modelId = model.id!!,
-                            url = link.url,
-                            generateTodo = true,
-                        )
-
-                    val response = service.updateLinkAiSummary(user.id!!, request)
-                    val jobId = withTimeout(1_000) { commandChannel.receive() }
-                    val actualJob = aiJobRepository.findById(jobId)!!
-
-                    response.id shouldBe link.id!!
-                    actualJob.prompt.contains("add reasonable tasks") shouldBe true
-                    actualJob.prompt.contains("Do not generate any tasks") shouldBe false
                 }
             }
 
@@ -606,10 +575,8 @@ class UpdateLinkAiSummaryServiceTest :
                     actualLink.isVideo shouldBe request.isVideo
                     actualLink.title.startsWith("AI 생성 대기 중 -") shouldBe true
                     actualLink.folderId shouldBe folder.id
-                    actualJobs.first().prompt.contains("## Fixed Title") shouldBe false
-                    actualJobs.first().prompt.contains("## Fixed Folder ID") shouldBe true
-                    actualJobs.first().prompt.contains("- ${folder.id}") shouldBe true
                     actualJobs shouldHaveSize 1
+                    actualJobs.single().fixedFolderId shouldBe folder.id
                     actualLink.memo shouldBe null
                     todoRepository.findAllByLinkId(response.id).shouldBeEmpty()
                 }

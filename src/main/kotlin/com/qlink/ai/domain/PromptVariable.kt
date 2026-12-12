@@ -13,15 +13,19 @@ class PromptVariable(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
 ) {
-    private fun update(requested: PromptVariable): PromptVariable? {
-        if (value == requested.value) return null
+    fun changeValue(
+        value: String,
+        now: Instant,
+    ): PromptVariable {
+        validate(name = name, value = value)
+        if (this.value == value) return this
         return PromptVariable(
             id = id,
             providerId = providerId,
             name = name,
-            value = requested.value,
+            value = value,
             createdAt = createdAt,
-            updatedAt = requested.updatedAt,
+            updatedAt = now,
         )
     }
 
@@ -30,31 +34,22 @@ class PromptVariable(
         private const val MAX_VALUE_LENGTH = 2_000
         private val namePattern = Regex(NAME_PATTERN)
 
-        fun rowsToSave(
-            current: List<PromptVariable>,
-            requested: List<PromptVariable>,
-        ): List<PromptVariable> {
-            val currentByName = current.associateBy { it.name }
-            return requested.mapNotNull { variable ->
-                val saved = currentByName[variable.name]
-                if (saved == null) variable else saved.update(variable)
-            }
-        }
-
-        fun removedNames(
-            current: List<PromptVariable>,
-            requested: List<PromptVariable>,
-        ): Set<String> = current.map { it.name }.toSet() - requested.map { it.name }.toSet()
-
         fun create(
             providerId: Long?,
             name: String,
             value: String,
             now: Instant,
         ): PromptVariable {
+            validate(name = name, value = value)
+            return PromptVariable(providerId = providerId, name = name, value = value, updatedAt = now)
+        }
+
+        private fun validate(
+            name: String,
+            value: String,
+        ) {
             namePattern.matches(name).requireTrue(ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID)
             value.requireNotOver(MAX_VALUE_LENGTH, ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX)
-            return PromptVariable(providerId = providerId, name = name, value = value, updatedAt = now)
         }
     }
 }

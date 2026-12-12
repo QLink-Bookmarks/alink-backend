@@ -16,7 +16,12 @@ interface PromptSpecRepository {
 
     suspend fun findCurrent(): List<PromptSpec>
 
-    suspend fun save(
+    suspend fun insert(
+        spec: PromptSpec,
+        adminId: Long,
+    ): PromptSpec
+
+    suspend fun update(
         spec: PromptSpec,
         adminId: Long,
     ): PromptSpec
