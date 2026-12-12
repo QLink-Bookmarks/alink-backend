@@ -18,13 +18,20 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptSpecOutputFieldsHistory
 import com.qlink.ai.repository.table.PromptSpecs
+import com.qlink.ai.repository.table.PromptSpecsHistory
+import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.ai.repository.table.fromPromptSpec
 import com.qlink.support.koinGet
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.time.Instant
 
 object PromptFixture {
@@ -144,6 +151,27 @@ object PromptFixture {
         PromptSpecs.insert {
             it.fromPromptSpec(providerId = providerId, type = type, content = content, updatedAt = updatedAt)
         }[PromptSpecs.id]
+
+    fun promptSpecHistory(providerId: Long): List<ResultRow> =
+        PromptSpecsHistory
+            .selectAll()
+            .where { PromptSpecsHistory.providerId eq providerId }
+            .orderBy(PromptSpecsHistory.historyId to SortOrder.ASC)
+            .toList()
+
+    fun promptVariableHistory(providerId: Long?): List<ResultRow> =
+        PromptVariablesHistory
+            .selectAll()
+            .where { PromptVariablesHistory.providerId eq providerId }
+            .orderBy(PromptVariablesHistory.historyId to SortOrder.ASC)
+            .toList()
+
+    fun promptOutputFieldHistory(providerId: Long): List<ResultRow> =
+        PromptSpecOutputFieldsHistory
+            .selectAll()
+            .where { PromptSpecOutputFieldsHistory.providerId eq providerId }
+            .orderBy(PromptSpecOutputFieldsHistory.historyId to SortOrder.ASC)
+            .toList()
 
     fun commonVariables(variables: List<PromptVariable> = listOf(variable())): CommonPromptVariables =
         CommonPromptVariables(variables = variables, updatedAt = RandomFixture.randomPastInstant())

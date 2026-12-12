@@ -1,17 +1,13 @@
 package com.qlink.ai.repository
 
 import com.qlink.ai.domain.PromptSpecOutputField
-import com.qlink.ai.domain.PromptSpecOutputFieldHistory
 import com.qlink.ai.repository.table.PromptSpecOutputFields
 import com.qlink.ai.repository.table.PromptSpecOutputFieldsHistory
 import com.qlink.ai.repository.table.fromPromptSpecOutputField
 import com.qlink.ai.repository.table.fromSavedPromptSpecOutputField
-import com.qlink.ai.repository.table.toPromptSpecOutputFieldHistory
-import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.time.Instant
 
 class DbPromptSpecOutputFieldRepository : PromptSpecOutputFieldRepository {
@@ -30,11 +26,4 @@ class DbPromptSpecOutputFieldRepository : PromptSpecOutputFieldRepository {
             fromSavedPromptSpecOutputField(row = it, adminId = adminId)
         }
     }
-
-    override suspend fun findHistory(providerId: Long): List<PromptSpecOutputFieldHistory> =
-        PromptSpecOutputFieldsHistory
-            .selectAll()
-            .where { PromptSpecOutputFieldsHistory.providerId eq providerId }
-            .orderBy(PromptSpecOutputFieldsHistory.historyId to SortOrder.ASC)
-            .map { it.toPromptSpecOutputFieldHistory() }
 }
