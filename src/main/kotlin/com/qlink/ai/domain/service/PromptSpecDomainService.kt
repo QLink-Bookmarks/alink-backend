@@ -43,12 +43,10 @@ object PromptSpecDomainService {
             .requireTrue(ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH)
     }
 
-    fun validateCommonVariables(
-        currentVariables: List<PromptVariable>,
-        variables: List<PromptVariable>,
+    fun validateCommonVariableRemoval(
+        removedNames: Set<String>,
         prompts: List<PromptSpec>,
     ) {
-        val removedNames = PromptVariable.removedNames(current = currentVariables, requested = variables)
         prompts
             .any { spec -> spec.commonVariableNames().any { it in removedNames } }
             .requireFalse(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE)

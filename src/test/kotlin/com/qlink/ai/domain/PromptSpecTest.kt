@@ -159,21 +159,23 @@ class PromptSpecTest :
             }
         }
         Given("저장된 프롬프트") {
-            val current = PromptFixture.spec()
+            val current = PromptFixture.spec(id = RandomFixture.randomId(), createdAt = RandomFixture.randomPastInstant())
+            val now = RandomFixture.randomPastInstant()
 
             When("같은 내용을 보내면") {
-                val requested = PromptFixture.spec(providerId = current.providerId, content = current.content)
-                Then("저장할 행이 없다") {
-                    current.update(requested) shouldBe null
+                Then("현재 행을 유지한다") {
+                    current.changeContent(content = current.content, now = now) shouldBe current
                 }
             }
 
             When("내용을 바꾸면") {
-                val requested = PromptFixture.spec(providerId = current.providerId)
-                Then("새 내용과 변경 시각을 담는다") {
-                    val updated = current.update(requested)!!
-                    updated.content shouldBe requested.content
-                    updated.updatedAt shouldBe requested.updatedAt
+                val content = PromptFixture.spec().content
+                Then("새 내용과 변경 시각을 담고 식별자와 생성 시각을 유지한다") {
+                    val updated = current.changeContent(content = content, now = now)
+                    updated.content shouldBe content
+                    updated.updatedAt shouldBe now
+                    updated.id shouldBe current.id
+                    updated.createdAt shouldBe current.createdAt
                 }
             }
         }
