@@ -4,13 +4,14 @@ import com.qlink.ai.dto.PromptVariableRequest
 import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
 import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
 import com.qlink.user.repository.UserRepository
-import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 
@@ -103,14 +104,11 @@ class GetCommonPromptVariablesServiceTest :
             }
 
             When("공통 변수를 조회하면") {
-                val get =
-                    suspend {
-                        listOf(userId, RandomFixture.randomId()).forEach { id ->
-                            shouldThrow<BusinessException> { service.getCommonPromptVariables(id) }
-                        }
-                    }
+                val get: suspend (Long) -> Unit = { id -> service.getCommonPromptVariables(id) }
+
                 Then("각 요청을 거절한다") {
-                    get()
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_REQUIRED.message) { get(userId) }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_USER_NOT_FOUND.message) { get(RandomFixture.randomId()) }
                 }
             }
         }

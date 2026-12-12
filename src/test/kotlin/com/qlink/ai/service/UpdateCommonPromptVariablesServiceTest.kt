@@ -16,7 +16,7 @@ import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
 import com.qlink.user.repository.UserRepository
-import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.equality.shouldBeEqualUsingFields
 import io.kotest.matchers.shouldBe
@@ -98,7 +98,7 @@ class UpdateCommonPromptVariablesServiceTest :
             When("사용 중인 language를 빼면") {
                 val action = suspend { update(listOf(retainedBrand)) }
                 Then("삭제를 거절하고 공통 변수는 그대로다") {
-                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE.message) { action() }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
                 }
             }
@@ -107,7 +107,7 @@ class UpdateCommonPromptVariablesServiceTest :
                 val renamed = PromptFixture.variableRequest(value = language.value)
                 val action = suspend { update(listOf(retainedBrand, renamed)) }
                 Then("이름 변경을 거절하고 공통 변수는 그대로다") {
-                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE.message) { action() }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
                 }
             }
@@ -124,7 +124,7 @@ class UpdateCommonPromptVariablesServiceTest :
                 }
                 val action = suspend { update(listOf(retainedLanguage)) }
                 Then("삭제를 거절하고 공통 변수와 이력은 그대로다") {
-                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE.message) { action() }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
                     commonVariables.findHistory(null).size shouldBe initialCommonHistory
                 }
@@ -143,7 +143,7 @@ class UpdateCommonPromptVariablesServiceTest :
 
                 val action = suspend { update(listOf(retainedLanguage)) }
                 Then("삭제를 거절한다") {
-                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE.message) { action() }
                     commonVariables.findCommonQuery() shouldBe initial
                 }
             }
@@ -205,7 +205,7 @@ class UpdateCommonPromptVariablesServiceTest :
             When("검증 오류로 저장이 거절되면") {
                 val action = suspend { update(listOf(retainedLanguage, retainedLanguage)) }
                 Then("공통 변수와 이력은 그대로다") {
-                    shouldThrow<BusinessException> { action() }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE.message) { action() }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
                     commonVariables.findHistory(null).size shouldBe initialCommonHistory
                 }
@@ -225,7 +225,8 @@ class UpdateCommonPromptVariablesServiceTest :
                 val request = UpdateCommonPromptVariablesRequest(listOf(PromptFixture.variableRequest()))
                 val action: suspend (Long) -> Unit = { id -> service.updateCommonPromptVariables(loginId = id, request = request) }
                 Then("요청을 거절하고 공통 변수와 이력은 그대로다") {
-                    listOf(userId, RandomFixture.randomId()).forEach { id -> shouldThrow<BusinessException> { action(id) } }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_REQUIRED.message) { action(userId) }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_USER_NOT_FOUND.message) { action(RandomFixture.randomId()) }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
                     commonVariables.findHistory(null) shouldBe emptyList()
                 }

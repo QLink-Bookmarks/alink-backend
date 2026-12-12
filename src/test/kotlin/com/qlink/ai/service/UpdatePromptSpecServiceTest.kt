@@ -28,7 +28,6 @@ import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
 import com.qlink.support.runWhilePromptSpecLocked
 import com.qlink.user.repository.UserRepository
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.equality.shouldBeEqualUsingFields
@@ -129,7 +128,7 @@ class UpdatePromptSpecServiceTest :
                 val request = PromptFixture.updateRequest(userPromptTemplate = PromptFixture.userTemplate() + " {{common.brand}}")
                 val action = suspend { update(request) }
                 Then("요청을 거절하고 기존 설정이 남는다") {
-                    shouldThrow<BusinessException> { action() }.errorCode shouldBe ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE.message) { action() }
                     specs.findByProviderId(initial.providerId)!!.shouldBeEqualUsingFields(initial)
                 }
             }
@@ -278,7 +277,7 @@ class UpdatePromptSpecServiceTest :
                 val request = PromptFixture.updateRequest(systemPrompt = "")
                 val action = suspend { update(request) }
                 Then("설정과 이력을 변경하지 않는다") {
-                    shouldThrow<BusinessException> { action() }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK.message) { action() }
                     specs.findByProviderId(initial.providerId)!!.shouldBeEqualUsingFields(initial)
                     specs.findHistory(initial.providerId).size shouldBe initialSpecHistory
                     variables.findHistory(initial.providerId).size shouldBe initialVariableHistory
@@ -357,7 +356,8 @@ class UpdatePromptSpecServiceTest :
                     Long,
                 ) -> Unit = { id -> service.updatePromptSpec(loginId = id, providerId = initial.providerId, request = request) }
                 Then("요청을 거절하고 설정과 이력은 그대로다") {
-                    listOf(userId, RandomFixture.randomId()).forEach { id -> shouldThrow<BusinessException> { action(id) } }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_REQUIRED.message) { action(userId) }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_USER_NOT_FOUND.message) { action(RandomFixture.randomId()) }
                     specs.findByProviderId(initial.providerId)!!.shouldBeEqualUsingFields(initial)
                     specs.findHistory(initial.providerId).size shouldBe historyBefore
                 }

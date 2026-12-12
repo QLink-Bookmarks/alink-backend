@@ -164,8 +164,8 @@ enum class ErrorCode(
     AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX("AI_400_0025", 400, "출력 필드 설명은 최대 2,000자예요"),
     AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE("AI_400_0027", 400, "시스템 프롬프트에 등록되지 않은 변수가 있어요"),
     AI_PROMPT_SPEC_SYSTEM_PROMPT_SERVER_VARIABLE("AI_400_0028", 400, "시스템 프롬프트에 서버 변수를 쓸 수 없어요"),
-    AI_PROMPT_SPEC_NOT_CONFIGURED("AI_400_0029", 400, "AI 제공자의 프롬프트 설정을 먼저 저장해 주세요"),
     AI_COMMON_PROMPT_VARIABLE_IN_USE("AI_422_0008", 422, "프롬프트에서 쓰고 있는 공통 변수는 지우거나 이름을 바꿀 수 없어요"),
+    AI_PROMPT_SPEC_NOT_CONFIGURED("AI_422_0009", 422, "프롬프트 설정이 없는 AI 제공자는 사용할 수 없어요"),
 
     // Todo
     TODO_TITLE_BLANK("TODO_400_0001", 400, "액션 제목이 입력되지 않았어요"),
