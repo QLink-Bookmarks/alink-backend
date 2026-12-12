@@ -5,7 +5,6 @@ import com.qlink.ai.domain.OutputFieldType
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.ai.repository.AiProviderRepository
-import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.common.error.BusinessException
@@ -14,6 +13,9 @@ import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.PromptFixture
+import com.qlink.support.fixture.PromptFixture.promptOutputFieldHistory
+import com.qlink.support.fixture.PromptFixture.promptSpecHistory
+import com.qlink.support.fixture.PromptFixture.promptVariableHistory
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -113,7 +115,9 @@ class GetPromptSpecsServiceTest :
                                 listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
                             }
                         response.outputFields.filter { it.isNullable }.map { it.field } shouldBe nullableFields
-                        specs.findByProviderId(response.providerId)!!.renderOutputSchema() shouldBe
+                        val provider = providers.findById(response.providerId)!!
+                        val spec = specs.findByProviderId(response.providerId)!!
+                        provider.renderOutputSchema(spec.outputFields) shouldBe
                             PromptFixture.legacyOutputSchema(response.type).toString()
                     }
                 }
@@ -266,19 +270,20 @@ class GetPromptSpecsServiceTest :
                     val responses = service.getPromptSpecs(1L).promptSpecs
                     responses.map { it.type }.toSet() shouldBe setOf(AiProviderType.GEMINI, AiProviderType.OPENAI)
                     val variables = koinGet<PromptVariableRepository>()
-                    val fields = koinGet<PromptSpecOutputFieldRepository>()
                     (responses.map { it.providerId } + providerId).distinct().forEach { id ->
-                        specs.findHistory(id) shouldBe emptyList()
-                        variables.findHistory(id) shouldBe emptyList()
-                        fields.findHistory(id) shouldBe emptyList()
+                        promptSpecHistory(id) shouldBe emptyList()
+                        promptVariableHistory(id) shouldBe emptyList()
+                        promptOutputFieldHistory(id) shouldBe emptyList()
                     }
                     variables.findCommonVariables() shouldBe emptyList()
-                    variables.findHistory(null) shouldBe emptyList()
+                    promptVariableHistory(null) shouldBe emptyList()
                     responses.forEach { response ->
                         response.systemPrompt shouldBe LegacyAiSummarySpec.systemInstruction
                         response.userPromptTemplate.contains("{{url}}") shouldBe true
                         response.variables shouldBe emptyList()
-                        specs.findByProviderId(response.providerId)!!.renderOutputSchema() shouldBe
+                        val provider = providers.findById(response.providerId)!!
+                        val spec = specs.findByProviderId(response.providerId)!!
+                        provider.renderOutputSchema(spec.outputFields) shouldBe
                             PromptFixture.legacyOutputSchema(response.type).toString()
                     }
                 }

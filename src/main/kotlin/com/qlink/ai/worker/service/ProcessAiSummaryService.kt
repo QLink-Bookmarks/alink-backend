@@ -277,7 +277,8 @@ class ProcessAiSummaryService(
                             promptSpecRepository.findByProviderId(currentModel.providerId)
                                 ?: throw BusinessException(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
                         val commonVariables = promptVariableRepository.findCommonVariables()
-                        promptSpec.renderSystemPrompt(commonVariables) to promptSpec.renderOutputSchema()
+                        val outputSchema = provider.renderOutputSchema(promptSpec.outputFields)
+                        promptSpec.renderSystemPrompt(commonVariables) to outputSchema
                     }
 
                     else -> {

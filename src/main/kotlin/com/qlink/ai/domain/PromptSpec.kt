@@ -5,13 +5,6 @@ import com.qlink.common.error.requireFalse
 import com.qlink.common.error.requireNotBlank
 import com.qlink.common.error.requireNotOver
 import com.qlink.common.error.requireTrue
-import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import kotlin.time.Instant
 
 class PromptSpec(
@@ -34,43 +27,6 @@ class PromptSpec(
 
     fun renderSystemPrompt(commonVariables: List<PromptVariable>): String =
         renderPrompt(prompt = systemPrompt, values = variableValues(commonVariables))
-
-    fun renderOutputSchema(): String = buildJsonObject { putOutputObject(parent = null) }.toString()
-
-    private fun JsonObjectBuilder.putOutputObject(parent: SummaryOutputField?) {
-        val fields = outputFields.filter { it.field.parent == parent }.sortedBy { it.field }
-        put("type", "object")
-        if (type != AiProviderType.GEMINI) put("additionalProperties", false)
-        putJsonObject("properties") {
-            fields.forEach { outputField ->
-                putJsonObject(outputField.field.propertyName) { putOutputField(outputField) }
-            }
-        }
-        putJsonArray("required") { fields.forEach { add(it.field.propertyName) } }
-    }
-
-    private fun JsonObjectBuilder.putOutputField(outputField: PromptSpecOutputField) {
-        val field = outputField.field
-        val fieldType = field.type(type)
-        if (field.isNullable(type)) {
-            put(
-                "type",
-                buildJsonArray {
-                    add(fieldType.jsonType)
-                    add("null")
-                },
-            )
-        } else {
-            put("type", fieldType.jsonType)
-        }
-        field.format?.let { put("format", it) }
-        if (outputField.description.isNotEmpty()) put("description", outputField.description)
-        when (fieldType) {
-            OutputFieldType.STRING_ARRAY -> putJsonObject("items") { put("type", "string") }
-            OutputFieldType.OBJECT_ARRAY -> putJsonObject("items") { putOutputObject(parent = field) }
-            else -> Unit
-        }
-    }
 
     private fun variableValues(commonVariables: List<PromptVariable>): Map<String, String> =
         variables.associate { it.name to it.value } + commonVariables.associate { COMMON_PREFIX + it.name to it.value }

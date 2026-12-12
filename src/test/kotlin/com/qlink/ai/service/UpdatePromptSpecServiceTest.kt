@@ -6,14 +6,19 @@ import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.CommonPromptVariablesQuery
 import com.qlink.ai.dto.UpdatePromptSpecRequest
 import com.qlink.ai.repository.AiProviderRepository
-import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptSpecOutputFieldsHistory
+import com.qlink.ai.repository.table.PromptSpecsHistory
+import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.PromptFixture
+import com.qlink.support.fixture.PromptFixture.promptOutputFieldHistory
+import com.qlink.support.fixture.PromptFixture.promptSpecHistory
+import com.qlink.support.fixture.PromptFixture.promptVariableHistory
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -22,13 +27,13 @@ import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.equality.shouldBeEqualUsingFields
 import io.kotest.matchers.shouldBe
+import kotlin.time.toKotlinInstant
 
 class UpdatePromptSpecServiceTest :
     BaseServiceTest({
         val service = koinGet<UpdatePromptSpecService>()
         val specs = koinGet<PromptSpecRepository>()
         val variables = koinGet<PromptVariableRepository>()
-        val outputFields = koinGet<PromptSpecOutputFieldRepository>()
         val providers = koinGet<AiProviderRepository>()
         val users = koinGet<UserRepository>()
 
@@ -65,9 +70,9 @@ class UpdatePromptSpecServiceTest :
                     adminId = adminId,
                 )
                 common = variables.findCommonQuery()
-                initialSpecHistory = specs.findHistory(initial.providerId).size
-                initialVariableHistory = variables.findHistory(initial.providerId).size
-                initialFieldHistory = outputFields.findHistory(initial.providerId).size
+                initialSpecHistory = promptSpecHistory(initial.providerId).size
+                initialVariableHistory = promptVariableHistory(initial.providerId).size
+                initialFieldHistory = promptOutputFieldHistory(initial.providerId).size
             }
 
             suspend fun update(request: UpdatePromptSpecRequest) =
@@ -186,12 +191,10 @@ class UpdatePromptSpecServiceTest :
                     specs.findByProviderId(initial.providerId)!!.outputFields.map { it.field to it.description } shouldBe secondFields
                     val unchanged = unchangedSpecs()
                     unchanged.map { it.outputFields } shouldBe otherSpecs.map { it.outputFields }
-                    outputFields
-                        .findHistory(initial.providerId)
-                        .drop(initialFieldHistory)
-                        .chunked(8)
-                        .map { snapshot -> snapshot.map { it.field to it.description } } shouldBe
-                        listOf(firstFields, secondFields)
+                    val history = promptOutputFieldHistory(initial.providerId).drop(initialFieldHistory)
+                    history
+                        .map { it[PromptSpecOutputFieldsHistory.field] to it[PromptSpecOutputFieldsHistory.description] }
+                        .chunked(8) shouldBe listOf(firstFields, secondFields)
                 }
             }
 
@@ -211,8 +214,8 @@ class UpdatePromptSpecServiceTest :
 
                 Then("가장 큰 ID를 가진 프롬프트 행을 갱신한다") {
                     update(request)
-                    val snapshot = specs.findHistory(initial.providerId).drop(initialSpecHistory)
-                    snapshot.single { it.type == PromptSpecType.SYSTEM }.id shouldBe newestId
+                    val snapshot = promptSpecHistory(initial.providerId).drop(initialSpecHistory)
+                    snapshot.single { it[PromptSpecsHistory.type] == PromptSpecType.SYSTEM }[PromptSpecsHistory.id] shouldBe newestId
                     specs.findByProviderId(initial.providerId)!!.systemPrompt shouldBe request.systemPrompt
                 }
             }
@@ -222,18 +225,27 @@ class UpdatePromptSpecServiceTest :
                 Then("저장한 관리자, 시각과 내용을 여섯 테이블의 해당 행으로 기록한다") {
                     update(request)
                     val stored = specs.findByProviderId(initial.providerId)!!
-                    val promptHistory = specs.findHistory(initial.providerId).drop(initialSpecHistory)
-                    val variableHistory = variables.findHistory(initial.providerId).drop(initialVariableHistory)
-                    val fieldHistory = outputFields.findHistory(initial.providerId).drop(initialFieldHistory)
-                    promptHistory.associate { it.type to it.content } shouldBe
+                    val promptHistory = promptSpecHistory(initial.providerId).drop(initialSpecHistory)
+                    val variableHistory = promptVariableHistory(initial.providerId).drop(initialVariableHistory)
+                    val fieldHistory = promptOutputFieldHistory(initial.providerId).drop(initialFieldHistory)
+                    promptHistory.associate { it[PromptSpecsHistory.type] to it[PromptSpecsHistory.content] } shouldBe
                         mapOf(PromptSpecType.SYSTEM to stored.systemPrompt, PromptSpecType.USER to stored.userPromptTemplate)
-                    variableHistory.map { it.name to it.value } shouldBe stored.variables.map { it.name to it.value }
-                    fieldHistory.map { it.field to it.description } shouldBe stored.outputFields.map { it.field to it.description }
-                    promptHistory.map { it.id } shouldBe specs.findHistory(initial.providerId).take(initialSpecHistory).map { it.id }
-                    (promptHistory.map { it.adminId } + variableHistory.map { it.adminId } + fieldHistory.map { it.adminId })
-                        .toSet() shouldBe setOf(adminId)
-                    (promptHistory.map { it.updatedAt } + variableHistory.map { it.updatedAt } + fieldHistory.map { it.updatedAt })
-                        .toSet() shouldBe setOf(stored.updatedAt)
+                    variableHistory.map { it[PromptVariablesHistory.name] to it[PromptVariablesHistory.value] } shouldBe
+                        stored.variables.map { it.name to it.value }
+                    fieldHistory.map { it[PromptSpecOutputFieldsHistory.field] to it[PromptSpecOutputFieldsHistory.description] } shouldBe
+                        stored.outputFields.map { it.field to it.description }
+                    promptHistory.map { it[PromptSpecsHistory.id] } shouldBe
+                        promptSpecHistory(initial.providerId).take(initialSpecHistory).map { it[PromptSpecsHistory.id] }
+                    val adminIds =
+                        promptHistory.map { it[PromptSpecsHistory.adminId] } +
+                            variableHistory.map { it[PromptVariablesHistory.adminId] } +
+                            fieldHistory.map { it[PromptSpecOutputFieldsHistory.adminId] }
+                    adminIds.toSet() shouldBe setOf(adminId)
+                    val updatedAt =
+                        promptHistory.map { it[PromptSpecsHistory.updatedAt] } +
+                            variableHistory.map { it[PromptVariablesHistory.updatedAt] } +
+                            fieldHistory.map { it[PromptSpecOutputFieldsHistory.updatedAt] }
+                    updatedAt.map { it.toKotlinInstant() }.toSet() shouldBe setOf(stored.updatedAt)
                 }
             }
 
@@ -248,12 +260,13 @@ class UpdatePromptSpecServiceTest :
                         excludedProperties = listOf(PromptSpec::updatedAt)
                         first
                     }
-                    specs.findHistory(initial.providerId).groupBy { it.type }.values.forEach { history ->
-                        history.map { it.id }.distinct().size shouldBe 1
-                        history.map { it.updatedAt } shouldBe listOf(initial.updatedAt, first.updatedAt, second.updatedAt)
+                    promptSpecHistory(initial.providerId).groupBy { it[PromptSpecsHistory.type] }.values.forEach { history ->
+                        history.map { it[PromptSpecsHistory.id] }.distinct().size shouldBe 1
+                        history.map { it[PromptSpecsHistory.updatedAt].toKotlinInstant() } shouldBe
+                            listOf(initial.updatedAt, first.updatedAt, second.updatedAt)
                     }
-                    variables.findHistory(initial.providerId).drop(initialVariableHistory).size shouldBe request.variables.size * 2
-                    outputFields.findHistory(initial.providerId).drop(initialFieldHistory).size shouldBe request.outputFields.size * 2
+                    promptVariableHistory(initial.providerId).drop(initialVariableHistory).size shouldBe request.variables.size * 2
+                    promptOutputFieldHistory(initial.providerId).drop(initialFieldHistory).size shouldBe request.outputFields.size * 2
                 }
             }
 
@@ -263,9 +276,9 @@ class UpdatePromptSpecServiceTest :
                 Then("설정과 이력을 변경하지 않는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK.message) { action() }
                     specs.findByProviderId(initial.providerId)!!.shouldBeEqualUsingFields(initial)
-                    specs.findHistory(initial.providerId).size shouldBe initialSpecHistory
-                    variables.findHistory(initial.providerId).size shouldBe initialVariableHistory
-                    outputFields.findHistory(initial.providerId).size shouldBe initialFieldHistory
+                    promptSpecHistory(initial.providerId).size shouldBe initialSpecHistory
+                    promptVariableHistory(initial.providerId).size shouldBe initialVariableHistory
+                    promptOutputFieldHistory(initial.providerId).size shouldBe initialFieldHistory
                 }
             }
 
@@ -275,9 +288,9 @@ class UpdatePromptSpecServiceTest :
                     suspend { service.updatePromptSpec(loginId = adminId, providerId = RandomFixture.randomId(), request = request) }
                 Then("제공자를 찾을 수 없다는 오류가 난다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND.message) { action() }
-                    specs.findHistory(initial.providerId).size shouldBe initialSpecHistory
-                    variables.findHistory(initial.providerId).size shouldBe initialVariableHistory
-                    outputFields.findHistory(initial.providerId).size shouldBe initialFieldHistory
+                    promptSpecHistory(initial.providerId).size shouldBe initialSpecHistory
+                    promptVariableHistory(initial.providerId).size shouldBe initialVariableHistory
+                    promptOutputFieldHistory(initial.providerId).size shouldBe initialFieldHistory
                 }
             }
         }
@@ -306,7 +319,7 @@ class UpdatePromptSpecServiceTest :
                     response.updatedAt shouldBe stored.updatedAt
                     stored.variables.map { it.name to it.value } shouldBe request.variables.sortedBy { it.name }.map { it.name to it.value }
                     stored.outputFields.map { it.field to it.description } shouldBe request.outputFields.map { it.field to it.description }
-                    specs.findHistory(providerId).map { it.type } shouldBe PromptSpecType.entries
+                    promptSpecHistory(providerId).map { it[PromptSpecsHistory.type] } shouldBe PromptSpecType.entries
                 }
             }
 
@@ -316,9 +329,9 @@ class UpdatePromptSpecServiceTest :
                 Then("입력을 거절하고 제공자는 미설정 상태로 남는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK.message) { action() }
                     specs.findByProviderId(providerId) shouldBe null
-                    specs.findHistory(providerId) shouldBe emptyList()
-                    variables.findHistory(providerId) shouldBe emptyList()
-                    outputFields.findHistory(providerId) shouldBe emptyList()
+                    promptSpecHistory(providerId) shouldBe emptyList()
+                    promptVariableHistory(providerId) shouldBe emptyList()
+                    promptOutputFieldHistory(providerId) shouldBe emptyList()
                 }
             }
         }
@@ -331,7 +344,7 @@ class UpdatePromptSpecServiceTest :
                 if (it.type != TestType.Test) return@beforeTest
                 userId = users.insert(UserFixture.createRandomValidUser()).id!!
                 initial = PromptFixture.storeSpec(adminId = userId, type = AiProviderType.entries.random())
-                historyBefore = specs.findHistory(initial.providerId).size
+                historyBefore = promptSpecHistory(initial.providerId).size
             }
 
             When("설정 변경을 요청하면") {
@@ -345,7 +358,7 @@ class UpdatePromptSpecServiceTest :
                         ErrorCode.AI_ADMIN_USER_NOT_FOUND.message,
                     ) { action(RandomFixture.randomId()) }
                     specs.findByProviderId(initial.providerId)!!.shouldBeEqualUsingFields(initial)
-                    specs.findHistory(initial.providerId).size shouldBe historyBefore
+                    promptSpecHistory(initial.providerId).size shouldBe historyBefore
                 }
             }
         }

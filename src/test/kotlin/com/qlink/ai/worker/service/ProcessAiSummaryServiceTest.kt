@@ -89,7 +89,9 @@ class ProcessAiSummaryServiceTest :
                             variables = listOf(extra),
                         ),
                 )
-                return promptSpecRepository.findByProviderId(providerId)!!.renderOutputSchema()
+                val provider = aiProviderRepository.findById(providerId)!!
+                val outputFields = promptSpecRepository.findByProviderId(providerId)!!.outputFields
+                return provider.renderOutputSchema(outputFields)
             }
 
             suspend fun requestJob(): Long {

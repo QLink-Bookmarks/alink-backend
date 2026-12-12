@@ -3,10 +3,12 @@ package com.qlink.ai.service
 import com.qlink.ai.dto.PromptVariableRequest
 import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.PromptFixture
+import com.qlink.support.fixture.PromptFixture.promptVariableHistory
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -14,6 +16,7 @@ import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
+import kotlin.time.toKotlinInstant
 
 class GetCommonPromptVariablesServiceTest :
     BaseServiceTest({
@@ -51,7 +54,7 @@ class GetCommonPromptVariablesServiceTest :
                     val response = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
                     response.variables shouldBe emptyList()
                     response.updatedAt shouldBe null
-                    commonVariables.findHistory(null) shouldBe emptyList()
+                    promptVariableHistory(null) shouldBe emptyList()
                 }
             }
 
@@ -76,22 +79,26 @@ class GetCommonPromptVariablesServiceTest :
                 }
 
                 Then("삭제 시각을 반환하고 빈 목록을 다시 저장해도 시각과 이력은 유지된다") {
-                    val historyBefore = commonVariables.findHistory(null)
+                    val historyBefore = promptVariableHistory(null)
                     val saved = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables shouldBe emptyList()
                     response.updatedAt shouldBe saved.updatedAt
-                    val history = commonVariables.findHistory(null)
+                    val history = promptVariableHistory(null)
                     val removed = history.drop(historyBefore.size).single()
-                    removed.id shouldBe historyBefore.single().id
-                    removed.name shouldBe historyBefore.single().name
-                    removed.value shouldBe historyBefore.single().value
-                    removed.adminId shouldBe adminId
-                    response.updatedAt shouldBe removed.updatedAt
-                    (removed.updatedAt > historyBefore.single().updatedAt) shouldBe true
+                    val original = historyBefore.single()
+                    removed[PromptVariablesHistory.id] shouldBe original[PromptVariablesHistory.id]
+                    removed[PromptVariablesHistory.name] shouldBe original[PromptVariablesHistory.name]
+                    removed[PromptVariablesHistory.value] shouldBe original[PromptVariablesHistory.value]
+                    removed[PromptVariablesHistory.adminId] shouldBe adminId
+                    response.updatedAt shouldBe removed[PromptVariablesHistory.updatedAt].toKotlinInstant()
+                    (removed[PromptVariablesHistory.updatedAt] > original[PromptVariablesHistory.updatedAt]) shouldBe true
                     val repeated = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
                     repeated.updatedAt shouldBe response.updatedAt
-                    commonVariables.findHistory(null) shouldBe history
+                    val repeatedHistory = promptVariableHistory(null)
+                    PromptVariablesHistory.columns.forEach { column ->
+                        repeatedHistory.map { it[column] } shouldBe history.map { it[column] }
+                    }
                 }
             }
         }
