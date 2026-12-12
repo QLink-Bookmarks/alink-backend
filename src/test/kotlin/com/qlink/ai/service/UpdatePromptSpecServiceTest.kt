@@ -317,12 +317,21 @@ class UpdatePromptSpecServiceTest :
                                 ),
                         ) to ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX
                     ),
+                    "추가 변수가 21개이고 한 이름의 형식도 틀리면" to (
+                        PromptFixture.updateRequest(
+                            variables = List(20) { PromptFixture.variableRequest() } + PromptFixture.variableRequest(name = ""),
+                        ) to ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID
+                    ),
+                    "출력 필드가 빠졌고 다른 필드 설명도 2,001자면" to (
+                        PromptFixture.updateRequest(outputFields = missingField.drop(1) + longDescription.first()) to
+                            ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX
+                    ),
                 )
             invalidRequests.forEach { (scenario, failure) ->
                 val (request, code) = failure
                 When(scenario) {
                     val action = suspend { update(request) }
-                    Then("계약에서 정한 첫 오류를 반환하고 설정을 유지한다") {
+                    Then("먼저 검사하는 항목의 오류를 반환하고 설정을 유지한다") {
                         shouldThrowWithMessage<BusinessException>(code.message) { action() }
                         findSpecQuery(initial.providerId) shouldBe initial
                     }
