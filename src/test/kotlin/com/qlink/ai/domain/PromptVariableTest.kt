@@ -67,4 +67,23 @@ class PromptVariableTest :
                 }
             }
         }
+        Given("저장된 변수") {
+            val current = PromptFixture.variable()
+
+            When("같은 이름과 값을 보내면") {
+                val requested = PromptFixture.variable(name = current.name, value = current.value)
+                Then("저장할 행이 없다") {
+                    PromptVariable.rowsToSave(current = listOf(current), requested = listOf(requested)) shouldBe emptyList()
+                }
+            }
+
+            When("값을 바꾸고 새 이름을 보내면") {
+                val changed = PromptFixture.variable(name = current.name)
+                val added = PromptFixture.variable()
+                Then("바뀐 값과 추가할 변수를 반환한다") {
+                    val rows = PromptVariable.rowsToSave(current = listOf(current), requested = listOf(changed, added))
+                    rows.map { it.name to it.value } shouldBe listOf(changed.name to changed.value, added.name to added.value)
+                }
+            }
+        }
     })

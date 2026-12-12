@@ -44,4 +44,33 @@ class PromptSpecOutputFieldTest :
                 }
             }
         }
+        Given("저장된 출력 필드") {
+            val current = PromptFixture.outputField()
+
+            When("같은 설명을 보내면") {
+                val requested =
+                    PromptFixture.outputField(
+                        providerId = current.providerId,
+                        field = current.field,
+                        description = current.description,
+                    )
+                Then("저장할 행이 없다") {
+                    current.update(requested) shouldBe null
+                }
+            }
+
+            When("설명을 바꾸면") {
+                val requested =
+                    PromptFixture.outputField(
+                        providerId = current.providerId,
+                        field = current.field,
+                        updatedAt = RandomFixture.randomPastInstant(),
+                    )
+                Then("새 설명과 변경 시각을 담는다") {
+                    val updated = current.update(requested)!!
+                    updated.description shouldBe requested.description
+                    updated.updatedAt shouldBe requested.updatedAt
+                }
+            }
+        }
     })
