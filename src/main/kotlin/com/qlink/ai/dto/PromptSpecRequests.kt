@@ -2,6 +2,8 @@
 
 package com.qlink.ai.dto
 
+import com.qlink.ai.domain.PromptSpecOutputFieldInput
+import com.qlink.ai.domain.PromptVariableInput
 import com.qlink.ai.domain.SummaryOutputField
 import kotlinx.serialization.Serializable
 
@@ -29,3 +31,8 @@ data class PromptSpecOutputFieldRequest(
     val field: SummaryOutputField,
     val description: String,
 )
+
+internal fun PromptVariableRequest.toDomainInput(): PromptVariableInput = PromptVariableInput(name = name, value = value)
+
+internal fun PromptSpecOutputFieldRequest.toDomainInput(): PromptSpecOutputFieldInput =
+    PromptSpecOutputFieldInput(field = field, description = description)

@@ -13,19 +13,6 @@ class PromptSpec(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
 ) {
-    internal fun validateContent() {
-        when (type) {
-            PromptSpecType.SYSTEM -> {
-                content.requireNotBlank(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK)
-                content.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_OVER_MAX)
-            }
-
-            PromptSpecType.USER -> {
-                content.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX)
-            }
-        }
-    }
-
     fun render(
         variables: List<PromptVariable>,
         commonVariables: List<PromptVariable>,
@@ -47,5 +34,24 @@ class PromptSpec(
         internal const val COMMON_PREFIX = "common."
         private const val MAX_PROMPT_LENGTH = 10_000
         private val placeholderPattern = Regex("""\{\{((?:common\.)?${PromptVariable.NAME_PATTERN})\}\}""")
+
+        fun create(
+            providerId: Long?,
+            type: PromptSpecType,
+            content: String,
+            now: Instant,
+        ): PromptSpec {
+            when (type) {
+                PromptSpecType.SYSTEM -> {
+                    content.requireNotBlank(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK)
+                    content.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_OVER_MAX)
+                }
+
+                PromptSpecType.USER -> {
+                    content.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX)
+                }
+            }
+            return PromptSpec(providerId = providerId, type = type, content = content, updatedAt = now)
+        }
     }
 }
