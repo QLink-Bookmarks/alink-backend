@@ -8,7 +8,11 @@ import com.qlink.ai.repository.DbAiJobRepository
 import com.qlink.ai.repository.DbAiProviderRepository
 import com.qlink.ai.repository.DbAvailableModelRepository
 import com.qlink.ai.repository.DbDailyUsageRepository
+import com.qlink.ai.repository.DbPromptSpecOutputFieldRepository
+import com.qlink.ai.repository.DbPromptVariableRepository
 import com.qlink.ai.repository.DbUserProviderRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
+import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.auth.repository.AuthProviderRepository
 import com.qlink.auth.repository.DbAuthProviderRepository
@@ -72,6 +76,12 @@ fun repositoryModule() =
 
         single<AiProviderRepository> {
             DbAiProviderRepository()
+        }
+        single<PromptVariableRepository> {
+            DbPromptVariableRepository()
+        }
+        single<PromptSpecOutputFieldRepository> {
+            DbPromptSpecOutputFieldRepository()
         }
 
         single<AvailableModelRepository> {
