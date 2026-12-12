@@ -110,7 +110,9 @@ class GetPromptSpecsServiceTest :
                                 listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
                             }
                         response.outputFields.filter { it.isNullable }.map { it.field } shouldBe nullableFields
-                        specs.findByProviderId(response.providerId)!!.renderOutputSchema() shouldBe
+                        val provider = providers.findById(response.providerId)!!
+                        val spec = specs.findByProviderId(response.providerId)!!
+                        provider.renderOutputSchema(spec.outputFields) shouldBe
                             PromptFixture.legacyOutputSchema(response.type).toString()
                     }
                 }
