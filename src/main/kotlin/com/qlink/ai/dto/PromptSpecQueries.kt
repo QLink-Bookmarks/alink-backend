@@ -8,7 +8,6 @@ import com.qlink.ai.repository.table.AiProviders
 import com.qlink.ai.repository.table.PromptSpecOutputFields
 import com.qlink.ai.repository.table.PromptSpecs
 import com.qlink.ai.repository.table.PromptVariables
-import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.QueryAlias
 import org.jetbrains.exposed.v1.core.ResultRow
 import kotlin.time.Instant
@@ -42,9 +41,10 @@ internal fun List<ResultRow>.toPromptSpecQuery(
     user: QueryAlias,
     variables: QueryAlias,
     fields: QueryAlias,
-    lastDeletedAt: Expression<java.time.Instant?>,
 ): PromptSpecQuery {
     val first = first()
+    val systemUpdatedAt = first.getOrNull(system[PromptSpecs.updatedAt])
+    val userUpdatedAt = first.getOrNull(user[PromptSpecs.updatedAt])
     val latestVariableTime = mapNotNull { it.getOrNull(variables[PromptVariables.updatedAt]) }.maxOrNull()
     val latestFieldTime = mapNotNull { it.getOrNull(fields[PromptSpecOutputFields.updatedAt]) }.maxOrNull()
     return PromptSpecQuery(
@@ -62,12 +62,10 @@ internal fun List<ResultRow>.toPromptSpecQuery(
                     row.getOrNull(fields[PromptSpecOutputFields.field])?.let { it to row[fields[PromptSpecOutputFields.description]] }
                 }.toMap(),
         updatedAt =
-            listOfNotNull(
-                first.getOrNull(system[PromptSpecs.updatedAt]),
-                first.getOrNull(user[PromptSpecs.updatedAt]),
-                latestVariableTime,
-                latestFieldTime,
-                first.getOrNull(lastDeletedAt),
-            ).maxOrNull()?.toKotlinInstant(),
+            if (systemUpdatedAt == null && userUpdatedAt == null) {
+                null
+            } else {
+                listOfNotNull(systemUpdatedAt, userUpdatedAt, latestVariableTime, latestFieldTime).maxOrNull()?.toKotlinInstant()
+            },
     )
 }
