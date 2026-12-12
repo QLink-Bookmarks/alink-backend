@@ -16,13 +16,20 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptSpecOutputFieldsHistory
 import com.qlink.ai.repository.table.PromptSpecs
+import com.qlink.ai.repository.table.PromptSpecsHistory
+import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.ai.repository.table.fromDomain
 import com.qlink.support.koinGet
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.time.Instant
 
 object PromptFixture {
@@ -105,13 +112,11 @@ object PromptFixture {
             spec = spec(providerId = providerId, type = PromptSpecType.USER, content = userPromptTemplate, updatedAt = updatedAt),
             adminId = adminId,
         )
-        koinGet<PromptVariableRepository>().replaceProviderVariables(
-            providerId = providerId,
+        koinGet<PromptVariableRepository>().save(
             variables = variables.map { variable(providerId = providerId, name = it.name, value = it.value, updatedAt = updatedAt) },
             adminId = adminId,
         )
-        koinGet<PromptSpecOutputFieldRepository>().replace(
-            providerId = providerId,
+        koinGet<PromptSpecOutputFieldRepository>().save(
             fields = SummaryOutputField.entries.map { outputField(providerId = providerId, field = it, updatedAt = updatedAt) },
             adminId = adminId,
         )
@@ -119,7 +124,7 @@ object PromptFixture {
     }
 
     fun insertPromptRow(
-        providerId: Long,
+        providerId: Long?,
         type: PromptSpecType,
         content: String,
         updatedAt: Instant,
@@ -127,6 +132,27 @@ object PromptFixture {
         PromptSpecs.insert {
             it.fromDomain(spec(providerId = providerId, type = type, content = content, updatedAt = updatedAt))
         }[PromptSpecs.id]
+
+    fun promptSpecHistory(providerId: Long): List<ResultRow> =
+        PromptSpecsHistory
+            .selectAll()
+            .where { PromptSpecsHistory.providerId eq providerId }
+            .orderBy(PromptSpecsHistory.historyId to SortOrder.ASC)
+            .toList()
+
+    fun promptVariableHistory(providerId: Long?): List<ResultRow> =
+        PromptVariablesHistory
+            .selectAll()
+            .where { PromptVariablesHistory.providerId eq providerId }
+            .orderBy(PromptVariablesHistory.historyId to SortOrder.ASC)
+            .toList()
+
+    fun promptOutputFieldHistory(providerId: Long): List<ResultRow> =
+        PromptSpecOutputFieldsHistory
+            .selectAll()
+            .where { PromptSpecOutputFieldsHistory.providerId eq providerId }
+            .orderBy(PromptSpecOutputFieldsHistory.historyId to SortOrder.ASC)
+            .toList()
 
     fun variableRequest(
         name: String = "variable_${RandomFixture.randomId()}",
