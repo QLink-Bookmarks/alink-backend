@@ -1,9 +1,9 @@
 package com.qlink.ai.service
 
+import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.domain.service.PromptSpecDomainService
 import com.qlink.ai.dto.CommonPromptVariablesResponse
 import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
-import com.qlink.ai.dto.toDomainInput
 import com.qlink.ai.dto.toResponse
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
@@ -26,11 +26,10 @@ class UpdateCommonPromptVariablesService(
             val prompts = promptSpecRepository.findCurrent()
             val now = Clock.System.now()
             val variables =
-                PromptSpecDomainService.createVariables(
-                    providerId = null,
-                    inputs = request.variables.map { it.toDomainInput() },
-                    now = now,
-                )
+                request.variables.map {
+                    PromptVariable.create(providerId = null, name = it.name, value = it.value, now = now)
+                }
+            PromptSpecDomainService.validateVariables(variables)
             PromptSpecDomainService.validateCommonVariables(currentVariables = current, variables = variables, prompts = prompts)
             promptVariableRepository.replaceCommonVariables(variables = variables, updatedAt = now, adminId = loginId)
             val saved = promptVariableRepository.findCommonQuery()
