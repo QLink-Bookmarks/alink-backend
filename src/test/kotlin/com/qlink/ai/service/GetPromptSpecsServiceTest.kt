@@ -1,6 +1,5 @@
 package com.qlink.ai.service
 
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.OutputFieldType
 import com.qlink.ai.domain.PromptSpecType
@@ -13,6 +12,7 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.AiFixture
+import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
@@ -50,7 +50,7 @@ class GetPromptSpecsServiceTest :
                     responses.map { it.type }.toSet() shouldBe AiProviderType.entries.toSet()
                     val stored = responses.associate { it.providerId to specs.findByProviderId(it.providerId)!! }
                     responses.forEach { response ->
-                        response.systemPrompt shouldBe AiSummarySpec.systemInstruction
+                        response.systemPrompt shouldBe LegacyAiSummarySpec.systemInstruction
                         response.systemPrompt shouldBe stored.getValue(response.providerId).systemPrompt
                         response.userPromptTemplate shouldBe stored.getValue(response.providerId).userPromptTemplate
                         response.updatedAt shouldBe stored.getValue(response.providerId).updatedAt
@@ -275,7 +275,7 @@ class GetPromptSpecsServiceTest :
                     variables.findCommonVariables() shouldBe emptyList()
                     variables.findHistory(null) shouldBe emptyList()
                     responses.forEach { response ->
-                        response.systemPrompt shouldBe AiSummarySpec.systemInstruction
+                        response.systemPrompt shouldBe LegacyAiSummarySpec.systemInstruction
                         response.userPromptTemplate.contains("{{url}}") shouldBe true
                         response.variables shouldBe emptyList()
                         specs.findByProviderId(response.providerId)!!.renderOutputSchema() shouldBe

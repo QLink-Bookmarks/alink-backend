@@ -1,7 +1,7 @@
 package com.qlink.ai.domain
 
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.support.fixture.LegacyAiSummarySpec
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
@@ -18,7 +18,7 @@ class AiSummarySpecTest :
     BehaviorSpec({
         Given("AI 요약 공통 스펙") {
             When("OpenAI용 JSON schema를 생성하면") {
-                val schema = AiSummarySpec.openAiJsonSchema
+                val schema = LegacyAiSummarySpec.openAiJsonSchema
                 val todoItem = schema.todoItemSchema()
                 val properties = schema.properties()
                 val reminderAt = todoItem.properties().getValue("reminderAt").jsonObject
@@ -48,7 +48,7 @@ class AiSummarySpecTest :
             }
 
             When("Gemini용 JSON schema를 생성하면") {
-                val schema = AiSummarySpec.geminiResponseSchema
+                val schema = LegacyAiSummarySpec.geminiResponseSchema
                 val todoItem = schema.todoItemSchema()
                 val properties = schema.properties()
                 val reminderAt = todoItem.properties().getValue("reminderAt").jsonObject
@@ -76,7 +76,7 @@ class AiSummarySpecTest :
             }
 
             When("시스템 지시문을 만들면") {
-                val instruction = AiSummarySpec.systemInstruction
+                val instruction = LegacyAiSummarySpec.systemInstruction
 
                 Then("액션 제목을 50자 이내로 쓰라는 지시를 포함한다") {
                     instruction shouldContain "Keep each todo title within 50 characters, including spaces."
@@ -85,7 +85,7 @@ class AiSummarySpecTest :
 
             When("OpenAI용 액션 제목 스키마를 만들면") {
                 val title =
-                    AiSummarySpec.openAiJsonSchema
+                    LegacyAiSummarySpec.openAiJsonSchema
                         .todoItemSchema()
                         .properties()
                         .getValue("title")
@@ -99,7 +99,7 @@ class AiSummarySpecTest :
 
             When("Gemini용 액션 제목 스키마를 만들면") {
                 val title =
-                    AiSummarySpec.geminiResponseSchema
+                    LegacyAiSummarySpec.geminiResponseSchema
                         .todoItemSchema()
                         .properties()
                         .getValue("title")
