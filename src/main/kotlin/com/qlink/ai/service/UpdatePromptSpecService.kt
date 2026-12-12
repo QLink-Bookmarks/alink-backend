@@ -6,9 +6,8 @@ import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.domain.service.PromptSpecDomainService
 import com.qlink.ai.dto.PromptSpecResponse
-import com.qlink.ai.dto.PromptVariableResponse
 import com.qlink.ai.dto.UpdatePromptSpecRequest
-import com.qlink.ai.dto.toPromptSpecResponse
+import com.qlink.ai.dto.toResponse
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
@@ -33,7 +32,7 @@ class UpdatePromptSpecService(
     ): PromptSpecResponse =
         tx.required {
             adminValidator.validate(loginId)
-            val provider = aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
+            aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
             val commonVariables = promptVariableRepository.findCommonVariables()
             val now = Clock.System.now()
             val system = PromptSpec.create(providerId = providerId, type = PromptSpecType.SYSTEM, content = request.systemPrompt, now = now)
@@ -60,28 +59,31 @@ class UpdatePromptSpecService(
                     PromptSpecOutputField.create(providerId = providerId, field = it.field, description = it.description, now = now)
                 }
             PromptSpecDomainService.validateOutputFields(outputFields)
-            val sortedVariables = variables.sortedBy { it.name }
-            val sortedOutputFields = outputFields.sortedBy { it.field }
-            promptSpecRepository.save(spec = system, adminId = loginId)
-            val savedUserPrompt = promptSpecRepository.save(spec = user, adminId = loginId)
-            promptVariableRepository.replaceProviderVariables(
+            val promptsToSave =
+                listOf(system, user).mapNotNull { requested ->
+                    val current = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = requested.type)
+                    if (current == null) requested else current.update(requested)
+                }
+            val currentVariables = promptVariableRepository.findByProviderId(providerId)
+            val currentFields = promptSpecOutputFieldRepository.findByProviderId(providerId).associateBy { it.field }
+            val fieldsToSave =
+                outputFields.sortedBy { it.field }.mapNotNull { requested ->
+                    val current = currentFields[requested.field]
+                    if (current == null) requested else current.update(requested)
+                }
+            promptsToSave.forEach { promptSpecRepository.save(spec = it, adminId = loginId) }
+            promptVariableRepository.deleteByNames(
                 providerId = providerId,
-                variables = sortedVariables,
+                names = PromptVariable.removedNames(current = currentVariables, requested = variables),
+                updatedAt = now,
                 adminId = loginId,
             )
-            promptSpecOutputFieldRepository.replace(
-                providerId = providerId,
-                fields = sortedOutputFields,
+            promptVariableRepository.save(
+                variables = PromptVariable.rowsToSave(current = currentVariables, requested = variables),
                 adminId = loginId,
             )
-            toPromptSpecResponse(
-                providerId = providerId,
-                type = provider.type,
-                systemPrompt = system.content,
-                userPromptTemplate = savedUserPrompt.content,
-                variables = sortedVariables.map { PromptVariableResponse(name = it.name, value = it.value) },
-                outputDescriptions = sortedOutputFields.associate { it.field to it.description },
-                updatedAt = savedUserPrompt.updatedAt,
-            )
+            promptSpecOutputFieldRepository.save(fields = fieldsToSave, adminId = loginId)
+            promptSpecRepository.findRegisteredQueryByProviderId(providerId)?.toResponse()
+                ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
         }
 }

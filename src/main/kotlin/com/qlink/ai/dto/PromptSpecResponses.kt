@@ -54,21 +54,13 @@ data class ServerPromptVariableResponse(
     val isRequired: Boolean,
 )
 
-internal fun toPromptSpecResponse(
-    providerId: Long,
-    type: AiProviderType,
-    systemPrompt: String,
-    userPromptTemplate: String,
-    variables: List<PromptVariableResponse>,
-    outputDescriptions: Map<SummaryOutputField, String>,
-    updatedAt: Instant?,
-): PromptSpecResponse =
+internal fun PromptSpecQuery.toResponse(): PromptSpecResponse =
     PromptSpecResponse(
         providerId = providerId,
         type = type,
-        systemPrompt = systemPrompt,
-        userPromptTemplate = userPromptTemplate,
-        variables = variables,
+        systemPrompt = systemPrompt.orEmpty(),
+        userPromptTemplate = userPromptTemplate.orEmpty(),
+        variables = variables.map { it.toResponse() },
         outputFields =
             SummaryOutputField.entries.map { field ->
                 PromptSpecOutputFieldResponse(

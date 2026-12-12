@@ -1,7 +1,6 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.dto.PromptVariableRequest
-import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
 import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.common.error.BusinessException
@@ -16,12 +15,12 @@ import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
+import kotlin.time.Clock
 import kotlin.time.toKotlinInstant
 
 class GetCommonPromptVariablesServiceTest :
     BaseServiceTest({
         val service = koinGet<GetCommonPromptVariablesService>()
-        val updateService = koinGet<UpdateCommonPromptVariablesService>()
         val commonVariables = koinGet<PromptVariableRepository>()
         val users = koinGet<UserRepository>()
 
@@ -34,9 +33,8 @@ class GetCommonPromptVariablesServiceTest :
 
             suspend fun storeCommonVariables(variables: List<PromptVariableRequest>) {
                 val updatedAt = RandomFixture.randomPastInstant()
-                commonVariables.replaceCommonVariables(
+                commonVariables.save(
                     variables = variables.map { PromptFixture.variable(name = it.name, value = it.value, updatedAt = updatedAt) },
-                    updatedAt = updatedAt,
                     adminId = adminId,
                 )
             }
@@ -46,15 +44,6 @@ class GetCommonPromptVariablesServiceTest :
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables shouldBe emptyList()
                     response.updatedAt shouldBe null
-                }
-            }
-
-            When("처음으로 빈 공통 변수 목록을 저장하면") {
-                Then("빈 목록과 null 수정 시각을 반환하고 이력은 비어 있다") {
-                    val response = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
-                    response.variables shouldBe emptyList()
-                    response.updatedAt shouldBe null
-                    promptVariableHistory(null) shouldBe emptyList()
                 }
             }
 
@@ -78,27 +67,43 @@ class GetCommonPromptVariablesServiceTest :
                     storeCommonVariables(listOf(PromptFixture.variableRequest()))
                 }
 
-                Then("삭제 시각을 반환하고 빈 목록을 다시 저장해도 시각과 이력은 유지된다") {
+                Then("빈 목록과 삭제 이력의 시각을 반환한다") {
                     val historyBefore = promptVariableHistory(null)
-                    val saved = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
+                    val original = historyBefore.single()
+                    commonVariables.deleteByNames(
+                        providerId = null,
+                        names = setOf(original[PromptVariablesHistory.name]),
+                        updatedAt = Clock.System.now(),
+                        adminId = adminId,
+                    )
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables shouldBe emptyList()
-                    response.updatedAt shouldBe saved.updatedAt
                     val history = promptVariableHistory(null)
                     val removed = history.drop(historyBefore.size).single()
-                    val original = historyBefore.single()
                     removed[PromptVariablesHistory.id] shouldBe original[PromptVariablesHistory.id]
                     removed[PromptVariablesHistory.name] shouldBe original[PromptVariablesHistory.name]
                     removed[PromptVariablesHistory.value] shouldBe original[PromptVariablesHistory.value]
                     removed[PromptVariablesHistory.adminId] shouldBe adminId
                     response.updatedAt shouldBe removed[PromptVariablesHistory.updatedAt].toKotlinInstant()
                     (removed[PromptVariablesHistory.updatedAt] > original[PromptVariablesHistory.updatedAt]) shouldBe true
-                    val repeated = updateService.updateCommonPromptVariables(adminId, UpdateCommonPromptVariablesRequest(emptyList()))
-                    repeated.updatedAt shouldBe response.updatedAt
-                    val repeatedHistory = promptVariableHistory(null)
-                    PromptVariablesHistory.columns.forEach { column ->
-                        repeatedHistory.map { it[column] } shouldBe history.map { it[column] }
-                    }
+                }
+            }
+
+            When("같은 이름의 공통 변수 행이 중복되면") {
+                val original = PromptFixture.variableRequest()
+                val replacement = PromptFixture.variableRequest(name = original.name)
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    storeCommonVariables(listOf(original, replacement))
+                }
+
+                Then("ID가 가장 큰 행의 값만 반환한다") {
+                    service
+                        .getCommonPromptVariables(adminId)
+                        .variables
+                        .single()
+                        .value shouldBe replacement.value
+                    commonVariables.findCommonVariables().single().value shouldBe replacement.value
                 }
             }
         }
