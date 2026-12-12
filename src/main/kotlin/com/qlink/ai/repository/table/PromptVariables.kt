@@ -6,8 +6,8 @@ import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.timestamp
-import kotlin.time.Instant
 import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 
 object PromptVariables : Table("prompt_variables") {
     val id = long("id").autoIncrement()
@@ -24,16 +24,19 @@ object PromptVariables : Table("prompt_variables") {
     }
 }
 
-fun ResultRow.toPromptVariableOrNull(): PromptVariable? =
-    getOrNull(PromptVariables.name)?.let { PromptVariable.create(name = it, value = this[PromptVariables.value]) }
+fun ResultRow.toPromptVariableDomain(): PromptVariable =
+    PromptVariable(
+        id = this[PromptVariables.id],
+        providerId = this[PromptVariables.providerId],
+        name = this[PromptVariables.name],
+        value = this[PromptVariables.value],
+        createdAt = this[PromptVariables.createdAt].toKotlinInstant(),
+        updatedAt = this[PromptVariables.updatedAt].toKotlinInstant(),
+    )
 
-fun UpdateBuilder<*>.fromPromptVariable(
-    providerId: Long?,
-    value: PromptVariable,
-    updatedAt: Instant,
-) {
-    this[PromptVariables.providerId] = providerId
+fun UpdateBuilder<*>.fromDomain(value: PromptVariable) {
+    this[PromptVariables.providerId] = value.providerId
     this[PromptVariables.name] = value.name
     this[PromptVariables.value] = value.value
-    this[PromptVariables.updatedAt] = updatedAt.toJavaInstant()
+    value.updatedAt?.let { this[PromptVariables.updatedAt] = it.toJavaInstant() }
 }

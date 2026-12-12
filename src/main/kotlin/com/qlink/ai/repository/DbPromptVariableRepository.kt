@@ -2,11 +2,12 @@ package com.qlink.ai.repository
 
 import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.dto.CommonPromptVariablesQuery
+import com.qlink.ai.dto.toPromptVariableQueryOrNull
 import com.qlink.ai.repository.table.PromptVariables
 import com.qlink.ai.repository.table.PromptVariablesHistory
-import com.qlink.ai.repository.table.fromPromptVariable
+import com.qlink.ai.repository.table.fromDomain
 import com.qlink.ai.repository.table.fromSavedPromptVariable
-import com.qlink.ai.repository.table.toPromptVariableOrNull
+import com.qlink.ai.repository.table.toPromptVariableDomain
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.alias
@@ -20,16 +21,24 @@ import org.jetbrains.exposed.v1.jdbc.deleteReturning
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
 class DbPromptVariableRepository : PromptVariableRepository {
+    override suspend fun findByProviderId(providerId: Long): List<PromptVariable> =
+        PromptVariables
+            .selectAll()
+            .where { PromptVariables.providerId eq providerId }
+            .map { it.toPromptVariableDomain() }
+            .sortedBy { it.name }
+
     override suspend fun findCommonVariables(): List<PromptVariable> =
         PromptVariables
-            .select(PromptVariables.name, PromptVariables.value)
+            .selectAll()
             .where { PromptVariables.providerId.isNull() }
-            .mapNotNull { it.toPromptVariableOrNull() }
+            .map { it.toPromptVariableDomain() }
             .sortedBy { it.name }
 
     override suspend fun findCommonQuery(): CommonPromptVariablesQuery {
@@ -47,62 +56,56 @@ class DbPromptVariableRepository : PromptVariableRepository {
         val latestRowTime = rows.mapNotNull { it.getOrNull(PromptVariables.updatedAt) }.maxOrNull()
         val updatedAt = listOfNotNull(latestRowTime, rows.first().getOrNull(history[latestHistoryTime])).maxOrNull()
         return CommonPromptVariablesQuery(
-            variables = rows.mapNotNull { it.toPromptVariableOrNull() }.sortedBy { it.name },
+            variables = rows.mapNotNull { it.toPromptVariableQueryOrNull() }.sortedBy { it.name },
             updatedAt = updatedAt?.toKotlinInstant(),
         )
     }
 
-    override suspend fun replace(
-        providerId: Long?,
+    override suspend fun replaceProviderVariables(
+        providerId: Long,
+        variables: List<PromptVariable>,
+        adminId: Long,
+    ) {
+        PromptVariables.deleteWhere { PromptVariables.providerId eq providerId }
+        val saved = PromptVariables.batchInsert(variables) { fromDomain(it) }
+        writeHistory(rows = saved, adminId = adminId)
+    }
+
+    override suspend fun replaceCommonVariables(
         variables: List<PromptVariable>,
         updatedAt: Instant,
         adminId: Long,
     ) {
-        val saved =
-            if (providerId == null) {
-                replaceCommon(variables = variables, updatedAt = updatedAt, adminId = adminId)
-            } else {
-                PromptVariables.deleteWhere { PromptVariables.providerId eq providerId }
-                PromptVariables.batchInsert(variables) {
-                    fromPromptVariable(providerId = providerId, value = it, updatedAt = updatedAt)
-                }
-            }
-        PromptVariablesHistory.batchInsert(saved, shouldReturnGeneratedValues = false) {
-            fromSavedPromptVariable(row = it, adminId = adminId)
-        }
-    }
-
-    private fun replaceCommon(
-        variables: List<PromptVariable>,
-        updatedAt: Instant,
-        adminId: Long,
-    ): List<ResultRow> {
         val names = variables.map { it.name }
         val deleted =
             PromptVariables
                 .deleteReturning { PromptVariables.providerId.isNull() and (PromptVariables.name notInList names) }
                 .toList()
-        PromptVariablesHistory.batchInsert(deleted, shouldReturnGeneratedValues = false) {
-            fromSavedPromptVariable(row = it, adminId = adminId, updatedAt = updatedAt)
-        }
+        writeHistory(rows = deleted, adminId = adminId, updatedAt = updatedAt)
         val existingIds =
             PromptVariables
                 .select(PromptVariables.id, PromptVariables.name)
                 .where { PromptVariables.providerId.isNull() }
                 .associate { it[PromptVariables.name] to it[PromptVariables.id] }
-        return variables.map { variable ->
-            val id = existingIds[variable.name]
-            if (id == null) {
-                PromptVariables
-                    .insertReturning {
-                        it.fromPromptVariable(providerId = null, value = variable, updatedAt = updatedAt)
-                    }.single()
-            } else {
-                PromptVariables
-                    .updateReturning(where = { PromptVariables.id eq id }) {
-                        it.fromPromptVariable(providerId = null, value = variable, updatedAt = updatedAt)
-                    }.single()
+        val saved =
+            variables.map { variable ->
+                val id = existingIds[variable.name]
+                if (id == null) {
+                    PromptVariables.insertReturning { it.fromDomain(variable) }.single()
+                } else {
+                    PromptVariables.updateReturning(where = { PromptVariables.id eq id }) { it.fromDomain(variable) }.single()
+                }
             }
+        writeHistory(rows = saved, adminId = adminId)
+    }
+
+    private fun writeHistory(
+        rows: List<ResultRow>,
+        adminId: Long,
+        updatedAt: Instant? = null,
+    ) {
+        PromptVariablesHistory.batchInsert(rows, shouldReturnGeneratedValues = false) {
+            fromSavedPromptVariable(row = it, adminId = adminId, updatedAt = updatedAt)
         }
     }
 }

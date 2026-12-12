@@ -6,6 +6,7 @@ import com.qlink.ai.domain.OutputFieldType
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.ai.repository.AiProviderRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
@@ -26,6 +27,7 @@ class GetPromptSpecsServiceTest :
         val service = koinGet<GetPromptSpecsService>()
         val providers = koinGet<AiProviderRepository>()
         val specs = koinGet<PromptSpecRepository>()
+        val outputFields = koinGet<PromptSpecOutputFieldRepository>()
         val users = koinGet<UserRepository>()
 
         Given("관리자와 등록된 제공자") {
@@ -45,12 +47,13 @@ class GetPromptSpecsServiceTest :
                 Then("세 설정에 서버 변수와 출력 필드가 고정 순서로 표시된다") {
                     val responses = service.getPromptSpecs(adminId).promptSpecs
                     responses.map { it.type }.toSet() shouldBe AiProviderType.entries.toSet()
-                    val stored = responses.associate { it.providerId to specs.findByProviderId(it.providerId)!! }
                     responses.forEach { response ->
+                        val system = specs.findByProviderIdAndType(providerId = response.providerId, type = PromptSpecType.SYSTEM)!!
+                        val user = specs.findByProviderIdAndType(providerId = response.providerId, type = PromptSpecType.USER)!!
                         response.systemPrompt shouldBe AiSummarySpec.systemInstruction
-                        response.systemPrompt shouldBe stored.getValue(response.providerId).systemPrompt
-                        response.userPromptTemplate shouldBe stored.getValue(response.providerId).userPromptTemplate
-                        response.updatedAt shouldBe stored.getValue(response.providerId).updatedAt
+                        response.systemPrompt shouldBe system.content
+                        response.userPromptTemplate shouldBe user.content
+                        response.updatedAt shouldBe maxOf(system.updatedAt!!, user.updatedAt!!)
                         response.variables shouldBe emptyList()
                         response.serverVariables.associate { it.name to it.description } shouldBe
                             mapOf(
@@ -67,7 +70,7 @@ class GetPromptSpecsServiceTest :
                             listOf("id", "title", "summary", "folderId", "tags", "todos", "todos[].title", "todos[].reminderAt")
                         response.outputFields.map { it.field } shouldBe SummaryOutputField.entries
                         response.outputFields.map { it.field to it.description } shouldBe
-                            stored.getValue(response.providerId).outputFields.map { it.field to it.description }
+                            outputFields.findByProviderId(response.providerId).map { it.field to it.description }
                     }
                 }
             }
@@ -111,8 +114,7 @@ class GetPromptSpecsServiceTest :
                             }
                         response.outputFields.filter { it.isNullable }.map { it.field } shouldBe nullableFields
                         val provider = providers.findById(response.providerId)!!
-                        val spec = specs.findByProviderId(response.providerId)!!
-                        provider.renderOutputSchema(spec.outputFields) shouldBe
+                        provider.renderOutputSchema(outputFields.findByProviderId(response.providerId)) shouldBe
                             PromptFixture.legacyOutputSchema(response.type).toString()
                     }
                 }
@@ -151,7 +153,9 @@ class GetPromptSpecsServiceTest :
                     unconfigured.outputFields.first().type shouldBe OutputFieldType.INTEGER
                     unconfigured.outputFields.filter { it.isNullable }.map { it.field } shouldBe
                         listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
-                    specs.findByProviderId(unconfigured.providerId) shouldBe null
+                    PromptSpecType.entries.forEach {
+                        specs.findByProviderIdAndType(providerId = unconfigured.providerId, type = it) shouldBe null
+                    }
                 }
             }
 
@@ -183,7 +187,7 @@ class GetPromptSpecsServiceTest :
                 var providerId = 0L
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    providerId = PromptFixture.storeSpec(adminId = adminId, type = AiProviderType.entries.random()).providerId
+                    providerId = PromptFixture.storeSpec(adminId = adminId, type = AiProviderType.entries.random()).id!!
                     PromptFixture.insertPromptRow(
                         providerId = providerId,
                         type = PromptSpecType.SYSTEM,
@@ -203,10 +207,11 @@ class GetPromptSpecsServiceTest :
                     response.providerId shouldBe providerId
                     response.systemPrompt shouldBe saved.systemPrompt
                     response.userPromptTemplate shouldBe saved.userPromptTemplate
-                    val stored = specs.findByProviderId(providerId)!!
-                    stored.systemPrompt shouldBe saved.systemPrompt
-                    stored.userPromptTemplate shouldBe saved.userPromptTemplate
-                    response.updatedAt shouldBe stored.updatedAt
+                    val system = specs.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)!!
+                    val user = specs.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)!!
+                    system.content shouldBe saved.systemPrompt
+                    user.content shouldBe saved.userPromptTemplate
+                    response.updatedAt shouldBe maxOf(system.updatedAt!!, user.updatedAt!!)
                 }
             }
         }

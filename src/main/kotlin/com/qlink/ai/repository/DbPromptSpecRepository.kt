@@ -3,17 +3,17 @@ package com.qlink.ai.repository
 import com.qlink.ai.domain.PromptSpec
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.PromptSpecQuery
-import com.qlink.ai.dto.toDomainOrNull
 import com.qlink.ai.dto.toPromptSpecQuery
 import com.qlink.ai.repository.table.AiProviders
 import com.qlink.ai.repository.table.PromptSpecOutputFields
 import com.qlink.ai.repository.table.PromptSpecs
 import com.qlink.ai.repository.table.PromptSpecsHistory
 import com.qlink.ai.repository.table.PromptVariables
-import com.qlink.ai.repository.table.fromPromptSpec
+import com.qlink.ai.repository.table.fromDomain
 import com.qlink.ai.repository.table.fromSavedPromptSpec
+import com.qlink.ai.repository.table.toPromptSpecDomain
 import org.jetbrains.exposed.v1.core.JoinType
-import org.jetbrains.exposed.v1.core.Op
+import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
@@ -21,62 +21,38 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.updateReturning
-import kotlin.time.Instant
-import kotlin.time.toKotlinInstant
 
 class DbPromptSpecRepository : PromptSpecRepository {
-    override suspend fun findRegisteredQueries(): List<PromptSpecQuery> = findQueries { Op.TRUE }
+    override suspend fun findByProviderIdAndType(
+        providerId: Long,
+        type: PromptSpecType,
+    ): PromptSpec? = findLatest(providerId = providerId, type = type)?.toPromptSpecDomain()
 
-    override suspend fun findByProviderId(providerId: Long): PromptSpec? =
-        findQueries { AiProviders.id eq providerId }.singleOrNull()?.toDomainOrNull()
-
-    override suspend fun findCurrentContents(): List<String> =
+    override suspend fun findCurrent(): List<PromptSpec> =
         PromptSpecs
-            .select(PromptSpecs.providerId, PromptSpecs.type, PromptSpecs.content)
+            .selectAll()
             .withDistinctOn(PromptSpecs.providerId to SortOrder.ASC, PromptSpecs.type to SortOrder.ASC)
             .orderBy(PromptSpecs.id to SortOrder.DESC)
-            .map { it[PromptSpecs.content] }
+            .map { it.toPromptSpecDomain() }
 
     override suspend fun save(
         spec: PromptSpec,
         adminId: Long,
-    ): Instant {
-        savePrompt(spec = spec, type = PromptSpecType.SYSTEM, content = spec.systemPrompt, adminId = adminId)
-        return savePrompt(spec = spec, type = PromptSpecType.USER, content = spec.userPromptTemplate, adminId = adminId)
-    }
-
-    private fun savePrompt(
-        spec: PromptSpec,
-        type: PromptSpecType,
-        content: String,
-        adminId: Long,
-    ): Instant {
-        val id =
-            PromptSpecs
-                .select(PromptSpecs.id)
-                .where { (PromptSpecs.providerId eq spec.providerId) and (PromptSpecs.type eq type) }
-                .orderBy(PromptSpecs.id to SortOrder.DESC)
-                .limit(1)
-                .singleOrNull()
-                ?.get(PromptSpecs.id)
+    ): PromptSpec {
+        val id = findLatest(providerId = spec.providerId, type = spec.type)?.get(PromptSpecs.id)
         val saved =
             if (id == null) {
-                PromptSpecs
-                    .insertReturning {
-                        it.fromPromptSpec(providerId = spec.providerId, type = type, content = content, updatedAt = spec.updatedAt)
-                    }.single()
+                PromptSpecs.insertReturning { it.fromDomain(spec) }.single()
             } else {
-                PromptSpecs
-                    .updateReturning(where = { PromptSpecs.id eq id }) {
-                        it.fromPromptSpec(providerId = spec.providerId, type = type, content = content, updatedAt = spec.updatedAt)
-                    }.single()
+                PromptSpecs.updateReturning(where = { PromptSpecs.id eq id }) { it.fromDomain(spec) }.single()
             }
         PromptSpecsHistory.insert { it.fromSavedPromptSpec(row = saved, adminId = adminId) }
-        return saved[PromptSpecs.updatedAt].toKotlinInstant()
+        return saved.toPromptSpecDomain()
     }
 
-    private fun findQueries(predicate: () -> Op<Boolean>): List<PromptSpecQuery> {
+    override suspend fun findRegisteredQueries(): List<PromptSpecQuery> {
         val system = latestByProvider(PromptSpecType.SYSTEM).alias("system_prompt")
         val user = latestByProvider(PromptSpecType.USER).alias("user_prompt")
         return AiProviders
@@ -97,12 +73,22 @@ class DbPromptSpecRepository : PromptSpecRepository {
                 PromptSpecOutputFields.id,
                 PromptSpecOutputFields.field,
                 PromptSpecOutputFields.description,
-            ).where { predicate() }
-            .orderBy(AiProviders.id to SortOrder.ASC)
+            ).orderBy(AiProviders.id to SortOrder.ASC)
             .groupBy { it[AiProviders.id] }
             .values
             .map { it.toPromptSpecQuery(system = system, user = user) }
     }
+
+    private fun findLatest(
+        providerId: Long?,
+        type: PromptSpecType,
+    ): ResultRow? =
+        PromptSpecs
+            .selectAll()
+            .where { (PromptSpecs.providerId eq providerId) and (PromptSpecs.type eq type) }
+            .orderBy(PromptSpecs.id to SortOrder.DESC)
+            .limit(1)
+            .singleOrNull()
 
     private fun latestByProvider(type: PromptSpecType) =
         PromptSpecs

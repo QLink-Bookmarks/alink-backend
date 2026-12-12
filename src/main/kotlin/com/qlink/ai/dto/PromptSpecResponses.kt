@@ -4,8 +4,6 @@ package com.qlink.ai.dto
 
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.OutputFieldType
-import com.qlink.ai.domain.PromptSpecOutputField
-import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.domain.ServerPromptVariable
 import com.qlink.ai.domain.SummaryOutputField
 import kotlinx.serialization.Serializable
@@ -61,8 +59,8 @@ internal fun toPromptSpecResponse(
     type: AiProviderType,
     systemPrompt: String,
     userPromptTemplate: String,
-    variables: List<PromptVariable>,
-    outputFields: List<PromptSpecOutputField>,
+    variables: List<PromptVariableResponse>,
+    outputDescriptions: Map<SummaryOutputField, String>,
     updatedAt: Instant?,
 ): PromptSpecResponse =
     PromptSpecResponse(
@@ -70,7 +68,7 @@ internal fun toPromptSpecResponse(
         type = type,
         systemPrompt = systemPrompt,
         userPromptTemplate = userPromptTemplate,
-        variables = variables.map { it.toResponse() },
+        variables = variables,
         outputFields =
             SummaryOutputField.entries.map { field ->
                 PromptSpecOutputFieldResponse(
@@ -78,7 +76,7 @@ internal fun toPromptSpecResponse(
                     path = field.path,
                     type = field.type(type),
                     isNullable = field.isNullable(type),
-                    description = outputFields.firstOrNull { it.field == field }?.description.orEmpty(),
+                    description = outputDescriptions[field].orEmpty(),
                 )
             },
         serverVariables =
@@ -88,4 +86,4 @@ internal fun toPromptSpecResponse(
         updatedAt = updatedAt,
     )
 
-internal fun PromptVariable.toResponse(): PromptVariableResponse = PromptVariableResponse(name = name, value = value)
+internal fun PromptVariableQuery.toResponse(): PromptVariableResponse = PromptVariableResponse(name = name, value = value)
