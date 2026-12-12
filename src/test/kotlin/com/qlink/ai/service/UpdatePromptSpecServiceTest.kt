@@ -289,6 +289,46 @@ class UpdatePromptSpecServiceTest :
                 }
             }
 
+            val missingField = PromptFixture.outputFieldRequests().dropLast(1)
+            val longDescription =
+                PromptFixture.outputFieldRequests().map {
+                    it.copy(
+                        description = RandomFixture.randomFixedSentence(2_001),
+                    )
+                }
+            val invalidRequests =
+                listOf(
+                    "시스템 프롬프트가 비고 출력 필드도 빠지면" to (
+                        PromptFixture.updateRequest(systemPrompt = "", outputFields = missingField) to
+                            ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK
+                    ),
+                    "틀에 필수 서버 변수가 빠졌고 출력 필드 설명도 2,001자면" to (
+                        PromptFixture.updateRequest(
+                            userPromptTemplate = PromptFixture.userTemplate().replace("{{url}}", ""),
+                            outputFields = longDescription,
+                        ) to ErrorCode.AI_PROMPT_SPEC_REQUIRED_VARIABLE_MISSING
+                    ),
+                    "첫 변수 값이 2,001자이고 둘째 이름이 서버 변수와 같으면" to (
+                        PromptFixture.updateRequest(
+                            variables =
+                                listOf(
+                                    PromptFixture.variableRequest(value = RandomFixture.randomFixedSentence(2_001)),
+                                    PromptFixture.variableRequest(name = "url"),
+                                ),
+                        ) to ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX
+                    ),
+                )
+            invalidRequests.forEach { (scenario, failure) ->
+                val (request, code) = failure
+                When(scenario) {
+                    val action = suspend { update(request) }
+                    Then("계약에서 정한 첫 오류를 반환하고 설정을 유지한다") {
+                        shouldThrowWithMessage<BusinessException>(code.message) { action() }
+                        findSpecQuery(initial.providerId) shouldBe initial
+                    }
+                }
+            }
+
             When("없는 제공자 ID로 저장하면") {
                 val request = PromptFixture.updateRequest()
                 val action =

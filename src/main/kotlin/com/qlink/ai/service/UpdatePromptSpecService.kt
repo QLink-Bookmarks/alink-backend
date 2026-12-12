@@ -1,13 +1,12 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.domain.PromptSpec
-import com.qlink.ai.domain.PromptSpecOutputField
 import com.qlink.ai.domain.PromptSpecType
-import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.domain.service.PromptSpecDomainService
 import com.qlink.ai.dto.PromptSpecResponse
 import com.qlink.ai.dto.PromptVariableResponse
 import com.qlink.ai.dto.UpdatePromptSpecRequest
+import com.qlink.ai.dto.toDomainInput
 import com.qlink.ai.dto.toPromptSpecResponse
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
@@ -36,29 +35,32 @@ class UpdatePromptSpecService(
             val provider = aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
             val commonVariables = promptVariableRepository.findCommonVariables()
             val now = Clock.System.now()
-            val system = PromptSpec(providerId = providerId, type = PromptSpecType.SYSTEM, content = request.systemPrompt, updatedAt = now)
+            val system = PromptSpec.create(providerId = providerId, type = PromptSpecType.SYSTEM, content = request.systemPrompt, now = now)
             val user =
-                PromptSpec(providerId = providerId, type = PromptSpecType.USER, content = request.userPromptTemplate, updatedAt = now)
+                PromptSpec.create(
+                    providerId = providerId,
+                    type = PromptSpecType.USER,
+                    content = request.userPromptTemplate,
+                    now = now,
+                )
             val variables =
-                request.variables.map {
-                    PromptVariable(
-                        providerId = providerId,
-                        name = it.name,
-                        value = it.value,
-                        updatedAt = now,
-                    )
-                }
-            val outputFields =
-                request.outputFields.map {
-                    PromptSpecOutputField(providerId = providerId, field = it.field, description = it.description, updatedAt = now)
-                }
-            PromptSpecDomainService.validateProviderSettings(
+                PromptSpecDomainService.createVariables(
+                    providerId = providerId,
+                    inputs = request.variables.map { it.toDomainInput() },
+                    now = now,
+                )
+            PromptSpecDomainService.validateProviderPrompts(
                 systemPrompt = system,
                 userPrompt = user,
                 variables = variables,
                 commonVariables = commonVariables,
-                outputFields = outputFields,
             )
+            val outputFields =
+                PromptSpecDomainService.createOutputFields(
+                    providerId = providerId,
+                    inputs = request.outputFields.map { it.toDomainInput() },
+                    now = now,
+                )
             val sortedVariables = variables.sortedBy { it.name }
             promptSpecRepository.save(spec = system, adminId = loginId)
             val savedUserPrompt = promptSpecRepository.save(spec = user, adminId = loginId)
@@ -69,7 +71,7 @@ class UpdatePromptSpecService(
             )
             promptSpecOutputFieldRepository.replace(
                 providerId = providerId,
-                fields = outputFields.sortedBy { it.field },
+                fields = outputFields,
                 adminId = loginId,
             )
             toPromptSpecResponse(

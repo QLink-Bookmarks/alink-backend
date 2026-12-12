@@ -217,6 +217,25 @@ class UpdateCommonPromptVariablesServiceTest :
                     promptVariableHistory(null).size shouldBe initialCommonHistory
                 }
             }
+
+            val duplicate = PromptFixture.variableRequest()
+            listOf(
+                "변수가 21개고 쓰는 변수도 빠졌으면" to (
+                    List(21) { PromptFixture.variableRequest() } to ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX
+                ),
+                "이름이 같은 변수가 있고 쓰는 변수도 빠졌으면" to (
+                    listOf(duplicate, duplicate) to ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE
+                ),
+            ).forEach { (scenario, failure) ->
+                val (variables, code) = failure
+                When(scenario) {
+                    val action = suspend { update(variables) }
+                    Then("삭제 검사 전에 목록 오류를 반환하고 공통 변수를 유지한다") {
+                        shouldThrowWithMessage<BusinessException>(code.message) { action() }
+                        commonVariables.findCommonQuery() shouldBe initial
+                    }
+                }
+            }
         }
 
         Given("관리자가 아닌 사용자와 존재하지 않는 사용자") {
