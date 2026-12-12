@@ -69,20 +69,21 @@ class PromptVariableTest :
         }
         Given("저장된 변수") {
             val current = PromptFixture.variable()
+            val now = RandomFixture.randomPastInstant()
 
-            When("같은 이름과 값을 보내면") {
-                val requested = PromptFixture.variable(name = current.name, value = current.value)
-                Then("저장할 행이 없다") {
-                    PromptVariable.rowsToSave(current = listOf(current), requested = listOf(requested)) shouldBe emptyList()
+            When("같은 값을 보내면") {
+                Then("현재 행을 유지한다") {
+                    current.changeValue(value = current.value, now = now) shouldBe current
                 }
             }
 
-            When("값을 바꾸고 새 이름을 보내면") {
-                val changed = PromptFixture.variable(name = current.name)
-                val added = PromptFixture.variable()
-                Then("바뀐 값과 추가할 변수를 반환한다") {
-                    val rows = PromptVariable.rowsToSave(current = listOf(current), requested = listOf(changed, added))
-                    rows.map { it.name to it.value } shouldBe listOf(changed.name to changed.value, added.name to added.value)
+            When("값을 바꾸면") {
+                val value = PromptFixture.variable().value
+                Then("이름을 유지하고 새 값과 변경 시각을 담는다") {
+                    val updated = current.changeValue(value = value, now = now)
+                    updated.name shouldBe current.name
+                    updated.value shouldBe value
+                    updated.updatedAt shouldBe now
                 }
             }
         }

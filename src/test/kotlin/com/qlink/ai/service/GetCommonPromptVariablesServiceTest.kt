@@ -32,10 +32,10 @@ class GetCommonPromptVariablesServiceTest :
 
             suspend fun storeCommonVariables(variables: List<PromptVariableRequest>) {
                 val updatedAt = RandomFixture.randomPastInstant()
-                commonVariables.save(
-                    variables = variables.map { PromptFixture.variable(name = it.name, value = it.value, updatedAt = updatedAt) },
-                    adminId = adminId,
-                )
+                variables.forEach {
+                    val variable = PromptFixture.variable(name = it.name, value = it.value, updatedAt = updatedAt)
+                    commonVariables.insert(variable = variable, adminId = adminId)
+                }
             }
 
             When("저장 전 공통 변수를 조회하면") {
@@ -69,7 +69,7 @@ class GetCommonPromptVariablesServiceTest :
                 Then("빈 목록과 null 수정 시각을 반환하고 삭제 이력은 남는다") {
                     val historyBefore = promptVariableHistory(null)
                     val original = historyBefore.single()
-                    commonVariables.deleteByNames(
+                    commonVariables.delete(
                         providerId = null,
                         names = setOf(original[PromptVariablesHistory.name]),
                         updatedAt = Clock.System.now(),

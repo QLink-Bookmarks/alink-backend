@@ -12,15 +12,19 @@ class PromptSpecOutputField(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
 ) {
-    fun update(requested: PromptSpecOutputField): PromptSpecOutputField? {
-        if (description == requested.description) return null
+    fun changeDescription(
+        description: String,
+        now: Instant,
+    ): PromptSpecOutputField {
+        validateDescription(description)
+        if (this.description == description) return this
         return PromptSpecOutputField(
             id = id,
             providerId = providerId,
             field = field,
-            description = requested.description,
+            description = description,
             createdAt = createdAt,
-            updatedAt = requested.updatedAt,
+            updatedAt = now,
         )
     }
 
@@ -33,8 +37,12 @@ class PromptSpecOutputField(
             description: String,
             now: Instant,
         ): PromptSpecOutputField {
-            description.requireNotOver(MAX_DESCRIPTION_LENGTH, ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX)
+            validateDescription(description)
             return PromptSpecOutputField(providerId = providerId, field = field, description = description, updatedAt = now)
+        }
+
+        private fun validateDescription(description: String) {
+            description.requireNotOver(MAX_DESCRIPTION_LENGTH, ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX)
         }
     }
 }
