@@ -264,7 +264,7 @@ class ProcessAiSummaryServiceTest :
             }
 
             When("대기 작업이 참조하는 고정 폴더를 삭제하면") {
-                Then("작업의 고정 폴더 ID가 비워지고 삭제된 폴더 없이 요약을 완료한다") {
+                Then("작업의 고정 폴더 ID가 비워지고 사용 가능한 추천 폴더로 요약을 완료한다") {
                     val jobId = requestJob()
                     folderRepository.deleteById(fixedFolder.id!!)
 
@@ -274,7 +274,7 @@ class ProcessAiSummaryServiceTest :
                     val job = aiJobRepository.findById(jobId)!!
                     job.fixedFolderId shouldBe null
                     job.status shouldBe AiJobStatus.C
-                    linkRepository.findById(result.linkId)!!.folderId shouldBe null
+                    linkRepository.findById(result.linkId)!!.folderId shouldBe aiClient.folderId
                 }
             }
         }
