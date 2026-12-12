@@ -93,7 +93,8 @@ class UpdateCommonPromptVariablesServiceTest :
                     deleted[PromptVariablesHistory.id] shouldBe original[PromptVariablesHistory.id]
                     deleted[PromptVariablesHistory.value] shouldBe brandName.value
                     deleted[PromptVariablesHistory.createdAt] shouldBe original[PromptVariablesHistory.createdAt]
-                    deleted[PromptVariablesHistory.updatedAt].toKotlinInstant() shouldBe response.updatedAt
+                    response.updatedAt shouldBe initial.updatedAt
+                    (deleted[PromptVariablesHistory.updatedAt].toKotlinInstant() > response.updatedAt!!) shouldBe true
                     deleted[PromptVariablesHistory.adminId] shouldBe adminId
                 }
             }
@@ -200,14 +201,16 @@ class UpdateCommonPromptVariablesServiceTest :
                     koinGet<UpdatePromptSpecService>().updatePromptSpec(loginId = adminId, providerId = openAiProviderId, request = change)
                 }
 
-                Then("삭제한 행의 이력과 삭제 시각을 저장한다") {
+                Then("빈 목록과 null 수정 시각을 반환하고 삭제 이력을 저장한다") {
                     val response = update(emptyList())
                     response.variables shouldBe emptyList()
+                    response.updatedAt shouldBe null
                     val deleted = promptVariableHistory(null).drop(initialCommonHistory).sortedBy { it[PromptVariablesHistory.name] }
                     deleted.map { it[PromptVariablesHistory.name] to it[PromptVariablesHistory.value] } shouldBe
                         initial.variables.map { it.name to it.value }
                     deleted.map { it[PromptVariablesHistory.adminId] }.toSet() shouldBe setOf(adminId)
-                    deleted.map { it[PromptVariablesHistory.updatedAt].toKotlinInstant() }.toSet() shouldBe setOf(response.updatedAt)
+                    val deletedAt = deleted.map { it[PromptVariablesHistory.updatedAt].toKotlinInstant() }.distinct().single()
+                    (deletedAt > initial.updatedAt!!) shouldBe true
                     commonVariables.findCommonQuery().updatedAt shouldBe response.updatedAt
                     update(emptyList()) shouldBe response
                     promptVariableHistory(null).size shouldBe initialCommonHistory + deleted.size
