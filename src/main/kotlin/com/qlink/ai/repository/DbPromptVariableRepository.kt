@@ -9,14 +9,12 @@ import com.qlink.ai.repository.table.fromDomain
 import com.qlink.ai.repository.table.fromSavedPromptVariable
 import com.qlink.ai.repository.table.selectLatestVariables
 import com.qlink.ai.repository.table.toPromptVariableDomain
-import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
-import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteReturning
 import org.jetbrains.exposed.v1.jdbc.insertReturning
@@ -41,27 +39,17 @@ class DbPromptVariableRepository : PromptVariableRepository {
             .sortedBy { it.name }
 
     override suspend fun findCommonQuery(): CommonPromptVariablesQuery {
-        val latestHistoryTime = PromptVariablesHistory.updatedAt.max().alias("last_saved_at")
-        val history =
-            PromptVariablesHistory
-                .select(latestHistoryTime)
-                .where { PromptVariablesHistory.providerId.isNull() }
-                .alias("common_history")
         val variables = PromptVariables.selectLatestVariables().where { PromptVariables.providerId.isNull() }.alias("common_variables")
         val rows =
-            history
-                .join(variables, JoinType.LEFT, additionalConstraint = { variables[PromptVariables.providerId].isNull() })
+            variables
                 .select(
                     variables[PromptVariables.name],
                     variables[PromptVariables.value],
                     variables[PromptVariables.updatedAt],
-                    history[latestHistoryTime],
                 ).toList()
-        val latestRowTime = rows.mapNotNull { it.getOrNull(variables[PromptVariables.updatedAt]) }.maxOrNull()
-        val updatedAt = listOfNotNull(latestRowTime, rows.first().getOrNull(history[latestHistoryTime])).maxOrNull()
         return CommonPromptVariablesQuery(
             variables = rows.mapNotNull { it.toPromptVariableQueryOrNull(variables) }.sortedBy { it.name },
-            updatedAt = updatedAt?.toKotlinInstant(),
+            updatedAt = rows.maxOfOrNull { it[variables[PromptVariables.updatedAt]] }?.toKotlinInstant(),
         )
     }
 
