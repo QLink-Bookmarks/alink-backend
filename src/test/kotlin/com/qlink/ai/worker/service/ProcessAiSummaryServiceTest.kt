@@ -264,7 +264,7 @@ class ProcessAiSummaryServiceTest :
             }
 
             When("대기 작업이 참조하는 고정 폴더를 삭제하면") {
-                Then("작업에 고정 폴더 ID를 보존하고 삭제된 폴더 없이 요약을 완료한다") {
+                Then("작업의 고정 폴더 ID가 비워지고 삭제된 폴더 없이 요약을 완료한다") {
                     val jobId = requestJob()
                     folderRepository.deleteById(fixedFolder.id!!)
 
@@ -272,7 +272,7 @@ class ProcessAiSummaryServiceTest :
                     completeService.complete(result.completion.getOrThrow())
 
                     val job = aiJobRepository.findById(jobId)!!
-                    job.fixedFolderId shouldBe fixedFolder.id
+                    job.fixedFolderId shouldBe null
                     job.status shouldBe AiJobStatus.C
                     linkRepository.findById(result.linkId)!!.folderId shouldBe null
                 }
@@ -382,6 +382,7 @@ class ProcessAiSummaryServiceTest :
                     val deletedFolderJobId = deletedFolderJob.id!!
                     val transaction = TransactionManager.current()
                     transaction.exec("CREATE TEMP TABLE folders ON COMMIT DROP AS SELECT * FROM folders WHERE id = $fixedFolderId")
+                    transaction.exec("ALTER TABLE pg_temp.folders ADD PRIMARY KEY (id)")
                     transaction.exec(
                         "CREATE TEMP TABLE ai_jobs ON COMMIT DROP AS SELECT * FROM ai_jobs " +
                             "WHERE id IN ($fixedJobId, $autoJobId, $deletedFolderJobId)",
