@@ -4,10 +4,8 @@ import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.PromptSpec
 import com.qlink.ai.domain.PromptSpecOutputField
-import com.qlink.ai.domain.PromptSpecOutputFieldInput
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.PromptVariable
-import com.qlink.ai.domain.PromptVariableInput
 import com.qlink.ai.domain.ServerPromptVariable
 import com.qlink.ai.domain.SummaryOutputField
 import kotlinx.serialization.json.JsonObject
@@ -16,11 +14,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Instant
 
 object PromptFixture {
-    fun variableInput(
-        name: String = "variable_${RandomFixture.randomId()}",
-        value: String = RandomFixture.randomSentenceWithMax(100),
-    ): PromptVariableInput = PromptVariableInput(name = name, value = value)
-
     fun variable(
         name: String = "variable_${RandomFixture.randomId()}",
         value: String = RandomFixture.randomSentenceWithMax(100),
@@ -51,9 +44,6 @@ object PromptFixture {
                 description = descriptions[field] ?: RandomFixture.randomSentenceWithMax(100),
             )
         }
-
-    fun outputFieldInputs(): List<PromptSpecOutputFieldInput> =
-        outputFields().map { PromptSpecOutputFieldInput(field = it.field, description = it.description) }
 
     fun legacyOutputSchema(type: AiProviderType): JsonObject =
         when (type) {
