@@ -33,6 +33,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import org.slf4j.Logger
 import java.io.IOException
@@ -60,11 +61,17 @@ class ClaudeCurlClient(
         val body =
             ClaudeMessagesRequest(
                 model = request.model,
-                system = AiSummarySpec.systemInstruction,
+                system = request.systemPrompt,
                 maxTokens = maxTokens,
                 messages = listOf(ClaudeMessagesRequest.Message(role = "user", content = request.prompt)),
                 tools = listOf(config.curlWebFetch(source.host)),
-                outputConfig = config.curlOutputConfig,
+                outputConfig =
+                    ClaudeMessagesRequest.OutputConfig(
+                        ClaudeMessagesRequest.OutputFormat(
+                            type = "json_schema",
+                            schema = json.parseToJsonElement(request.outputSchema).jsonObject,
+                        ),
+                    ),
             )
         val rawResponse =
             exchange(

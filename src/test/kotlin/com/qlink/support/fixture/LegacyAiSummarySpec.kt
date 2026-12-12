@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.support.fixture
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -8,7 +8,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-object AiSummarySpec {
+object LegacyAiSummarySpec {
     const val RESPONSE_SCHEMA_NAME = "qlink_bookmark_summary_result"
     private const val TODO_TITLE_MAX_LENGTH = 50
 
@@ -46,6 +46,84 @@ object AiSummarySpec {
             nullableFolderId = true,
             idType = "integer",
         )
+
+    fun userPrompt(
+        linkId: Long,
+        url: String,
+        title: String?,
+        generateTodo: Boolean,
+        folderId: Long?,
+        foldersJson: String,
+    ): String {
+        val titleInstruction =
+            if (title == null) {
+                "Entitle the link to highlight what the user wants to know."
+            } else {
+                "Return the fixed title given below as `title` unchanged."
+            }
+        val todoInstruction =
+            if (generateTodo) {
+                "If the URL contents include any task with a deadline after today, add reasonable tasks which the user " +
+                    "should do, including the final task for the deadline."
+            } else {
+                "Do not generate any tasks. Return an empty `todos` array."
+            }
+        val folderInstruction =
+            if (folderId == null) {
+                "Choose the most suitable folder id from the folders below. If none is suitable, set `folderId` null."
+            } else {
+                "Return the fixed folder id given below as `folderId`."
+            }
+        val titleSection = title?.let { "## Fixed Title\n- $it" }.orEmpty()
+        val folderSection = folderId?.let { "## Fixed Folder ID\n- $it" } ?: "## Folders\n$foldersJson"
+        return formatUserPrompt(
+            linkId = linkId.toString(),
+            url = url,
+            titleInstruction = titleInstruction,
+            todoInstruction = todoInstruction,
+            folderInstruction = folderInstruction,
+            titleSection = titleSection,
+            folderSection = folderSection,
+        )
+    }
+
+    val userPromptTemplate =
+        formatUserPrompt(
+            linkId = "{{linkId}}",
+            url = "{{url}}",
+            titleInstruction = "{{titleInstruction}}",
+            todoInstruction = "{{todoInstruction}}",
+            folderInstruction = "{{folderInstruction}}",
+            titleSection = "{{titleSection}}",
+            folderSection = "{{folderSection}}",
+        )
+
+    private fun formatUserPrompt(
+        linkId: String,
+        url: String,
+        titleInstruction: String,
+        todoInstruction: String,
+        folderInstruction: String,
+        titleSection: String,
+        folderSection: String,
+    ): String =
+        """
+            |    ## Instruction
+            |    - Understand the contents in the URL given below by the user as a bookmark.
+            |    - Paraphrase, summarize the contents in one line. Mention the deadline/state if included in the content.
+            |    - $titleInstruction
+            |    - $todoInstruction
+            |    - $folderInstruction
+            |
+            |    ## Link ID
+            |    - $linkId
+            |
+            |    ## URL
+            |    - $url
+            |
+            |    $titleSection
+            |    $folderSection
+        """.trimMargin()
 
     private fun summarySchema(
         includeAdditionalProperties: Boolean,
