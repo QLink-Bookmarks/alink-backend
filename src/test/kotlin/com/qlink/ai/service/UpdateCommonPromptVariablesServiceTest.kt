@@ -47,13 +47,10 @@ class UpdateCommonPromptVariablesServiceTest :
                 if (it.type != TestType.Test) return@beforeTest
                 adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
                 val updatedAt = RandomFixture.randomPastInstant()
-                commonVariables.save(
-                    variables =
-                        listOf(language, brandName).map {
-                            PromptFixture.variable(name = it.name, value = it.value, updatedAt = updatedAt)
-                        },
-                    adminId = adminId,
-                )
+                listOf(language, brandName).forEach {
+                    val row = PromptFixture.variable(name = it.name, value = it.value, updatedAt = updatedAt)
+                    commonVariables.insert(variable = row, adminId = adminId)
+                }
                 initial = commonVariables.findCommonQuery()
                 openAiProviderId =
                     PromptFixture

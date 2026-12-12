@@ -22,25 +22,25 @@ class UpdateCommonPromptVariablesService(
     ): CommonPromptVariablesResponse =
         tx.required {
             adminValidator.validate(loginId)
-            val current = promptVariableRepository.findCommonVariables()
+            val current = promptVariableRepository.findCommonVariables().associateBy { it.name }
             val prompts = promptSpecRepository.findCurrent()
             val now = Clock.System.now()
             val variables =
                 request.variables.map {
-                    PromptVariable.create(providerId = null, name = it.name, value = it.value, now = now)
+                    current[it.name]?.changeValue(value = it.value, now = now)
+                        ?: PromptVariable.create(providerId = null, name = it.name, value = it.value, now = now)
                 }
             PromptSpecDomainService.validateVariables(variables)
-            PromptSpecDomainService.validateCommonVariables(currentVariables = current, variables = variables, prompts = prompts)
-            promptVariableRepository.deleteByNames(
-                providerId = null,
-                names = PromptVariable.removedNames(current = current, requested = variables),
-                updatedAt = now,
-                adminId = loginId,
-            )
-            promptVariableRepository.save(
-                variables = PromptVariable.rowsToSave(current = current, requested = variables),
-                adminId = loginId,
-            )
+            val removedNames = current.keys - variables.map { it.name }.toSet()
+            PromptSpecDomainService.validateCommonVariableRemoval(removedNames = removedNames, prompts = prompts)
+            promptVariableRepository.delete(providerId = null, names = removedNames, updatedAt = now, adminId = loginId)
+            variables.forEach { variable ->
+                when (current[variable.name]) {
+                    null -> promptVariableRepository.insert(variable = variable, adminId = loginId)
+                    variable -> Unit
+                    else -> promptVariableRepository.update(variable = variable, adminId = loginId)
+                }
+            }
             val saved = promptVariableRepository.findCommonQuery()
             CommonPromptVariablesResponse(variables = saved.variables.map { it.toResponse() }, updatedAt = saved.updatedAt)
         }

@@ -9,6 +9,7 @@ import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.domain.ServerPromptVariable
 import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.ai.dto.PromptSpecOutputFieldRequest
+import com.qlink.ai.dto.PromptSpecQuery
 import com.qlink.ai.dto.PromptVariableRequest
 import com.qlink.ai.dto.UpdatePromptSpecRequest
 import com.qlink.ai.repository.AiProviderRepository
@@ -103,7 +104,10 @@ object PromptFixture {
         type: PromptSpecType = PromptSpecType.SYSTEM,
         content: String = if (type == PromptSpecType.SYSTEM) RandomFixture.randomSentenceWithMax(100) else userTemplate(),
         updatedAt: Instant = RandomFixture.randomPastInstant(),
-    ): PromptSpec = PromptSpec(providerId = providerId, type = type, content = content, updatedAt = updatedAt)
+        id: Long? = null,
+        createdAt: Instant? = null,
+    ): PromptSpec =
+        PromptSpec(id = id, providerId = providerId, type = type, content = content, createdAt = createdAt, updatedAt = updatedAt)
 
     suspend fun storeSpec(
         adminId: Long,
@@ -117,19 +121,20 @@ object PromptFixture {
         val providerId = provider.id!!
         val updatedAt = RandomFixture.randomPastInstant()
         val specs = koinGet<PromptSpecRepository>()
-        specs.save(spec = spec(providerId = providerId, content = systemPrompt, updatedAt = updatedAt), adminId = adminId)
-        specs.save(
+        specs.insert(spec = spec(providerId = providerId, content = systemPrompt, updatedAt = updatedAt), adminId = adminId)
+        specs.insert(
             spec = spec(providerId = providerId, type = PromptSpecType.USER, content = userPromptTemplate, updatedAt = updatedAt),
             adminId = adminId,
         )
-        koinGet<PromptVariableRepository>().save(
-            variables = variables.map { variable(providerId = providerId, name = it.name, value = it.value, updatedAt = updatedAt) },
-            adminId = adminId,
-        )
-        koinGet<PromptSpecOutputFieldRepository>().save(
-            fields = SummaryOutputField.entries.map { outputField(providerId = providerId, field = it, updatedAt = updatedAt) },
-            adminId = adminId,
-        )
+        val variableRepository = koinGet<PromptVariableRepository>()
+        variables.forEach {
+            val row = variable(providerId = providerId, name = it.name, value = it.value, updatedAt = updatedAt)
+            variableRepository.insert(variable = row, adminId = adminId)
+        }
+        val fieldRepository = koinGet<PromptSpecOutputFieldRepository>()
+        SummaryOutputField.entries.forEach {
+            fieldRepository.insert(field = outputField(providerId = providerId, field = it, updatedAt = updatedAt), adminId = adminId)
+        }
         return provider
     }
 
@@ -207,6 +212,17 @@ object PromptFixture {
 
     fun outputFieldRequests(): List<PromptSpecOutputFieldRequest> =
         outputFields().map { PromptSpecOutputFieldRequest(field = it.field, description = it.description) }
+
+    fun updateRequestFrom(query: PromptSpecQuery): UpdatePromptSpecRequest =
+        updateRequest(
+            systemPrompt = query.systemPrompt!!,
+            userPromptTemplate = query.userPromptTemplate!!,
+            variables = query.variables.map { variableRequest(name = it.name, value = it.value) },
+            outputFields =
+                query.outputDescriptions.map { (field, description) ->
+                    PromptSpecOutputFieldRequest(field = field, description = description)
+                },
+        )
 
     fun updateRequest(
         systemPrompt: String = RandomFixture.randomSentenceWithMax(100),
