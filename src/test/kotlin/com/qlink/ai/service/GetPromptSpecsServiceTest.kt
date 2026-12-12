@@ -311,7 +311,7 @@ private suspend fun restoreSeedForRegisteredProviders(types: Collection<AiProvid
         "DROP TABLE prompt_specs, prompt_variables, prompt_spec_output_fields, " +
             "prompt_specs_history, prompt_variables_history, prompt_spec_output_fields_history",
     )
-    executeSqlResource("/db/migration/V20__ai_prompt_specs.sql")
+    executeSqlResource("/db/migration/V20__prompt_specs.sql")
 }
 
 private fun executeSqlResource(path: String) {
