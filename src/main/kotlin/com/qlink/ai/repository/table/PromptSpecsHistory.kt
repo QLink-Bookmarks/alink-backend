@@ -1,11 +1,13 @@
 package com.qlink.ai.repository.table
 
+import com.qlink.ai.domain.PromptSpecHistory
 import com.qlink.ai.domain.PromptSpecType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.timestamp
+import kotlin.time.toKotlinInstant
 
 object PromptSpecsHistory : Table("prompt_specs_history") {
     val historyId = long("history_id").autoIncrement()
@@ -19,6 +21,18 @@ object PromptSpecsHistory : Table("prompt_specs_history") {
 
     override val primaryKey = PrimaryKey(historyId)
 }
+
+fun ResultRow.toPromptSpecHistory(): PromptSpecHistory =
+    PromptSpecHistory(
+        historyId = this[PromptSpecsHistory.historyId],
+        adminId = this[PromptSpecsHistory.adminId],
+        id = this[PromptSpecsHistory.id],
+        providerId = this[PromptSpecsHistory.providerId],
+        type = this[PromptSpecsHistory.type],
+        content = this[PromptSpecsHistory.content],
+        createdAt = this[PromptSpecsHistory.createdAt].toKotlinInstant(),
+        updatedAt = this[PromptSpecsHistory.updatedAt].toKotlinInstant(),
+    )
 
 fun UpdateBuilder<*>.fromSavedPromptSpec(
     row: ResultRow,

@@ -17,7 +17,9 @@ import com.qlink.ai.service.UpdateAiProviderActiveService
 import com.qlink.ai.service.UpdateAiProviderService
 import com.qlink.ai.service.UpdateAvailableModelActiveService
 import com.qlink.ai.service.UpdateAvailableModelService
+import com.qlink.ai.service.UpdateCommonPromptVariablesService
 import com.qlink.ai.service.UpdateLinkAiSummaryService
+import com.qlink.ai.service.UpdatePromptSpecService
 import com.qlink.auth.service.AuthTokenService
 import com.qlink.auth.service.ConnectAuthProviderService
 import com.qlink.auth.service.RandomUserNameGenerator
@@ -145,6 +147,24 @@ fun serviceModule() =
         }
         single {
             GetCommonPromptVariablesService(tx = get(), adminValidator = get(), promptVariableRepository = get())
+        }
+        single {
+            UpdatePromptSpecService(
+                tx = get(),
+                adminValidator = get(),
+                promptSpecRepository = get(),
+                promptVariableRepository = get(),
+                aiProviderRepository = get(),
+                promptSpecOutputFieldRepository = get(),
+            )
+        }
+        single {
+            UpdateCommonPromptVariablesService(
+                tx = get(),
+                adminValidator = get(),
+                promptVariableRepository = get(),
+                promptSpecRepository = get(),
+            )
         }
         single {
             CreateAiProviderService(tx = get(), adminValidator = get(), aiProviderRepository = get())

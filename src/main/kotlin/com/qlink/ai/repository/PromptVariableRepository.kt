@@ -1,6 +1,7 @@
 package com.qlink.ai.repository
 
 import com.qlink.ai.domain.PromptVariable
+import com.qlink.ai.domain.PromptVariableHistory
 import com.qlink.ai.dto.CommonPromptVariablesQuery
 import kotlin.time.Instant
 
@@ -15,4 +16,6 @@ interface PromptVariableRepository {
         updatedAt: Instant,
         adminId: Long,
     )
+
+    suspend fun findHistory(providerId: Long?): List<PromptVariableHistory>
 }

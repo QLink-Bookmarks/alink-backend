@@ -65,6 +65,12 @@ class AiResources {
     class Specs(
         val parent: AiResources = AiResources(),
     ) {
+        @Resource("{providerId}")
+        class ByProviderId(
+            val parent: Specs = Specs(),
+            val providerId: Long,
+        )
+
         @Resource("common-variables")
         class CommonVariables(
             val parent: Specs = Specs(),

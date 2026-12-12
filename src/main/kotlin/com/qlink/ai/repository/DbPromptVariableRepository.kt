@@ -1,14 +1,17 @@
 package com.qlink.ai.repository
 
 import com.qlink.ai.domain.PromptVariable
+import com.qlink.ai.domain.PromptVariableHistory
 import com.qlink.ai.dto.CommonPromptVariablesQuery
 import com.qlink.ai.repository.table.PromptVariables
 import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.ai.repository.table.fromPromptVariable
 import com.qlink.ai.repository.table.fromSavedPromptVariable
+import com.qlink.ai.repository.table.toPromptVariableHistory
 import com.qlink.ai.repository.table.toPromptVariableOrNull
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -20,6 +23,7 @@ import org.jetbrains.exposed.v1.jdbc.deleteReturning
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
@@ -105,4 +109,11 @@ class DbPromptVariableRepository : PromptVariableRepository {
             }
         }
     }
+
+    override suspend fun findHistory(providerId: Long?): List<PromptVariableHistory> =
+        PromptVariablesHistory
+            .selectAll()
+            .where { PromptVariablesHistory.providerId eq providerId }
+            .orderBy(PromptVariablesHistory.historyId to SortOrder.ASC)
+            .map { it.toPromptVariableHistory() }
 }

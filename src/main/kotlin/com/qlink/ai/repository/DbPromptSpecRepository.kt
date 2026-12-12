@@ -1,6 +1,7 @@
 package com.qlink.ai.repository
 
 import com.qlink.ai.domain.PromptSpec
+import com.qlink.ai.domain.PromptSpecHistory
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.PromptSpecQuery
 import com.qlink.ai.dto.toDomainOrNull
@@ -12,6 +13,7 @@ import com.qlink.ai.repository.table.PromptSpecsHistory
 import com.qlink.ai.repository.table.PromptVariables
 import com.qlink.ai.repository.table.fromPromptSpec
 import com.qlink.ai.repository.table.fromSavedPromptSpec
+import com.qlink.ai.repository.table.toPromptSpecHistory
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -21,6 +23,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
@@ -45,6 +48,13 @@ class DbPromptSpecRepository : PromptSpecRepository {
         savePrompt(spec = spec, type = PromptSpecType.SYSTEM, content = spec.systemPrompt, adminId = adminId)
         return savePrompt(spec = spec, type = PromptSpecType.USER, content = spec.userPromptTemplate, adminId = adminId)
     }
+
+    override suspend fun findHistory(providerId: Long): List<PromptSpecHistory> =
+        PromptSpecsHistory
+            .selectAll()
+            .where { PromptSpecsHistory.providerId eq providerId }
+            .orderBy(PromptSpecsHistory.historyId to SortOrder.ASC)
+            .map { it.toPromptSpecHistory() }
 
     private fun savePrompt(
         spec: PromptSpec,

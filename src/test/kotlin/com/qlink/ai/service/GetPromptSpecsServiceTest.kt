@@ -6,7 +6,9 @@ import com.qlink.ai.domain.OutputFieldType
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.ai.repository.AiProviderRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
+import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.BaseServiceTest
@@ -24,6 +26,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 class GetPromptSpecsServiceTest :
     BaseServiceTest({
         val service = koinGet<GetPromptSpecsService>()
+        val update = koinGet<UpdatePromptSpecService>()
         val providers = koinGet<AiProviderRepository>()
         val specs = koinGet<PromptSpecRepository>()
         val users = koinGet<UserRepository>()
@@ -205,6 +208,79 @@ class GetPromptSpecsServiceTest :
                     stored.systemPrompt shouldBe saved.systemPrompt
                     stored.userPromptTemplate shouldBe saved.userPromptTemplate
                     response.updatedAt shouldBe stored.updatedAt
+                }
+            }
+
+            When("등록된 종류의 설정을 변경한 뒤 조회하면") {
+                val type = AiProviderType.entries.random()
+                val request =
+                    PromptFixture.updateRequest(
+                        variables = listOf("tone", "brand", "language").map { PromptFixture.variableRequest(name = it) },
+                        outputFields = PromptFixture.outputFieldRequests().reversed(),
+                    )
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    val provider = providers.insert(AiFixture.createRandomValidAiProvider(type = type))
+                    update.updatePromptSpec(loginId = adminId, providerId = provider.id!!, request = request)
+                }
+
+                Then("저장한 값과 시각을 반환한다") {
+                    val response = service.getPromptSpecs(adminId).promptSpecs.single()
+                    val stored = specs.findByProviderId(response.providerId)!!
+                    response.providerId shouldBe stored.providerId
+                    response.systemPrompt shouldBe request.systemPrompt
+                    response.userPromptTemplate shouldBe request.userPromptTemplate
+                    response.outputFields.map { it.field to it.description } shouldBe
+                        request.outputFields.sortedBy { it.field }.map { it.field to it.description }
+                    response.variables.map { it.name to it.value } shouldBe
+                        request.variables.sortedBy { it.name }.map { it.name to it.value }
+                    response.updatedAt shouldBe stored.updatedAt
+                }
+            }
+        }
+
+        Given("제공자 설정과 공통 변수가 저장된 로컬 데이터베이스") {
+            var providerId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                val adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                providerId =
+                    PromptFixture
+                        .storeSpec(
+                            adminId = adminId,
+                            type = AiProviderType.CLAUDE,
+                            variables = listOf(PromptFixture.variable()),
+                        ).providerId
+                koinGet<PromptVariableRepository>().replace(
+                    providerId = null,
+                    variables = listOf(PromptFixture.variable()),
+                    updatedAt = RandomFixture.randomPastInstant(),
+                    adminId = adminId,
+                )
+            }
+
+            When("로컬 마이그레이션 후 데이터 스크립트를 실행하면") {
+                Then("기존 프롬프트와 이력을 비우고 스크립트가 등록한 제공자에 초기값을 넣는다") {
+                    executeSqlResource("/db/data/afterMigrate.sql")
+                    val responses = service.getPromptSpecs(1L).promptSpecs
+                    responses.map { it.type }.toSet() shouldBe setOf(AiProviderType.GEMINI, AiProviderType.OPENAI)
+                    val variables = koinGet<PromptVariableRepository>()
+                    val fields = koinGet<PromptSpecOutputFieldRepository>()
+                    (responses.map { it.providerId } + providerId).distinct().forEach { id ->
+                        specs.findHistory(id) shouldBe emptyList()
+                        variables.findHistory(id) shouldBe emptyList()
+                        fields.findHistory(id) shouldBe emptyList()
+                    }
+                    variables.findCommonVariables() shouldBe emptyList()
+                    variables.findHistory(null) shouldBe emptyList()
+                    responses.forEach { response ->
+                        response.systemPrompt shouldBe AiSummarySpec.systemInstruction
+                        response.userPromptTemplate.contains("{{url}}") shouldBe true
+                        response.variables shouldBe emptyList()
+                        specs.findByProviderId(response.providerId)!!.renderOutputSchema() shouldBe
+                            PromptFixture.legacyOutputSchema(response.type).toString()
+                    }
                 }
             }
         }
