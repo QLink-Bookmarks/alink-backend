@@ -1,6 +1,5 @@
 package com.qlink.support.fixture
 
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.CommonPromptVariables
 import com.qlink.ai.domain.PromptSpec
@@ -18,13 +17,17 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptSpecOutputFields
 import com.qlink.ai.repository.table.PromptSpecs
 import com.qlink.ai.repository.table.fromPromptSpec
+import com.qlink.ai.repository.table.fromPromptSpecOutputField
 import com.qlink.support.koinGet
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 object PromptFixture {
@@ -62,9 +65,9 @@ object PromptFixture {
 
     fun legacyOutputSchema(type: AiProviderType): JsonObject =
         when (type) {
-            AiProviderType.OPENAI -> AiSummarySpec.openAiJsonSchema
-            AiProviderType.GEMINI -> AiSummarySpec.geminiResponseSchema
-            AiProviderType.CLAUDE -> AiSummarySpec.claudeJsonSchema
+            AiProviderType.OPENAI -> LegacyAiSummarySpec.openAiJsonSchema
+            AiProviderType.GEMINI -> LegacyAiSummarySpec.geminiResponseSchema
+            AiProviderType.CLAUDE -> LegacyAiSummarySpec.claudeJsonSchema
         }
 
     fun legacyOutputFields(type: AiProviderType): List<PromptSpecOutputField> {
@@ -144,6 +147,42 @@ object PromptFixture {
         PromptSpecs.insert {
             it.fromPromptSpec(providerId = providerId, type = type, content = content, updatedAt = updatedAt)
         }[PromptSpecs.id]
+
+    fun insertSeededSummarySpec(
+        providerId: Long,
+        type: AiProviderType,
+    ) {
+        val now = Clock.System.now()
+        insertPromptRow(
+            providerId = providerId,
+            type = PromptSpecType.SYSTEM,
+            content = LegacyAiSummarySpec.systemInstruction,
+            updatedAt = now,
+        )
+        insertPromptRow(
+            providerId = providerId,
+            type = PromptSpecType.USER,
+            content = LegacyAiSummarySpec.userPromptTemplate,
+            updatedAt = now,
+        )
+        legacyOutputFields(type).forEach { field ->
+            PromptSpecOutputFields.insert { it.fromPromptSpecOutputField(providerId = providerId, value = field, updatedAt = now) }
+        }
+    }
+
+    fun migrateRegisteredProviders() {
+        val tx = TransactionManager.current()
+        tx.exec(
+            "DROP TABLE prompt_specs, prompt_variables, prompt_spec_output_fields, " +
+                "prompt_specs_history, prompt_variables_history, prompt_spec_output_fields_history",
+        )
+        val migration = javaClass.getResource("/db/migration/V20__prompt_specs.sql")!!.readText()
+        migration
+            .split(';')
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .forEach { tx.exec(it) }
+    }
 
     fun commonVariables(variables: List<PromptVariable> = listOf(variable())): CommonPromptVariables =
         CommonPromptVariables(variables = variables, updatedAt = RandomFixture.randomPastInstant())

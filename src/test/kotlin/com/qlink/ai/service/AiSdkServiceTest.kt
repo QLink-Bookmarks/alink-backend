@@ -41,6 +41,7 @@ import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.AiProviderServer
 import com.qlink.support.fixture.LinkFixture
+import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -224,6 +225,7 @@ class AiSdkServiceTest :
                                 activeAt = RandomFixture.randomPastInstant(),
                             ),
                         )
+                    PromptFixture.insertSeededSummarySpec(providerId = provider.id!!, type = providerType)
                     user = userRepository.insert(UserFixture.createRandomValidUser())
                 }
 
