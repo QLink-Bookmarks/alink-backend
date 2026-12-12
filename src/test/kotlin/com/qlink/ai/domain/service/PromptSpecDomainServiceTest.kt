@@ -200,13 +200,16 @@ class PromptSpecDomainServiceTest :
         Given("사용 중인 공통 변수를 교체할 때") {
             val language = PromptFixture.variable(name = "language")
             val unused = PromptFixture.variable()
-            val current = listOf(language, unused)
+            val currentNames = setOf(language.name, unused.name)
             val prompt = PromptFixture.spec(content = "{{common.${language.name}}}")
 
             fun validate(
                 variables: List<PromptVariable>,
                 prompts: List<PromptSpec> = listOf(prompt),
-            ) = PromptSpecDomainService.validateCommonVariables(currentVariables = current, variables = variables, prompts = prompts)
+            ) = PromptSpecDomainService.validateCommonVariableRemoval(
+                removedNames = currentNames - variables.map { it.name }.toSet(),
+                prompts = prompts,
+            )
 
             listOf(
                 "참조되는 이름이 없고 빈 목록을 주면" to (emptyList<PromptVariable>() to emptyList<PromptSpec>()),

@@ -74,5 +74,8 @@ object PromptFixture {
         type: PromptSpecType = PromptSpecType.SYSTEM,
         content: String = if (type == PromptSpecType.SYSTEM) RandomFixture.randomSentenceWithMax(100) else userTemplate(),
         updatedAt: Instant = RandomFixture.randomPastInstant(),
-    ): PromptSpec = PromptSpec(providerId = providerId, type = type, content = content, updatedAt = updatedAt)
+        id: Long? = null,
+        createdAt: Instant? = null,
+    ): PromptSpec =
+        PromptSpec(id = id, providerId = providerId, type = type, content = content, createdAt = createdAt, updatedAt = updatedAt)
 }

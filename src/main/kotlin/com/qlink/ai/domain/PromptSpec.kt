@@ -13,15 +13,19 @@ class PromptSpec(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
 ) {
-    fun update(requested: PromptSpec): PromptSpec? {
-        if (content == requested.content) return null
+    fun changeContent(
+        content: String,
+        now: Instant,
+    ): PromptSpec {
+        validateContent(type = type, content = content)
+        if (this.content == content) return this
         return PromptSpec(
             id = id,
             providerId = providerId,
             type = type,
-            content = requested.content,
+            content = content,
             createdAt = createdAt,
-            updatedAt = requested.updatedAt,
+            updatedAt = now,
         )
     }
 
@@ -53,6 +57,14 @@ class PromptSpec(
             content: String,
             now: Instant,
         ): PromptSpec {
+            validateContent(type = type, content = content)
+            return PromptSpec(providerId = providerId, type = type, content = content, updatedAt = now)
+        }
+
+        private fun validateContent(
+            type: PromptSpecType,
+            content: String,
+        ) {
             when (type) {
                 PromptSpecType.SYSTEM -> {
                     content.requireNotBlank(ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_BLANK)
@@ -63,7 +75,6 @@ class PromptSpec(
                     content.requireNotOver(MAX_PROMPT_LENGTH, ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_OVER_MAX)
                 }
             }
-            return PromptSpec(providerId = providerId, type = type, content = content, updatedAt = now)
         }
     }
 }
