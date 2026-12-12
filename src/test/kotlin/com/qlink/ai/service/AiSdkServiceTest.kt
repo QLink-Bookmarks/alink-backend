@@ -1,7 +1,6 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.client.AiClientRouter
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.client.ClaudeCurlClient
 import com.qlink.ai.client.ClaudeSdkClient
 import com.qlink.ai.client.GeminiCurlClient
@@ -40,7 +39,9 @@ import com.qlink.support.BaseServiceTest
 import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.AiProviderServer
+import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.LinkFixture
+import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
@@ -224,6 +225,7 @@ class AiSdkServiceTest :
                                 activeAt = RandomFixture.randomPastInstant(),
                             ),
                         )
+                    PromptFixture.insertSeededSummarySpec(providerId = provider.id!!, type = providerType)
                     user = userRepository.insert(UserFixture.createRandomValidUser())
                 }
 
@@ -248,6 +250,8 @@ class AiSdkServiceTest :
                         apiKey = apiKey,
                         model = "model-${RandomFixture.randomId()}",
                         prompt = RandomFixture.randomSentenceWithMax(100),
+                        systemPrompt = RandomFixture.randomSentenceWithMax(100),
+                        outputSchema = PromptFixture.legacyOutputSchema(providerType).toString(),
                     )
 
                 When("모델 목록 GET이 빈 본문 또는 다음 페이지 토큰을 포함하거나 해석할 수 없는 2xx를 반환하면") {
@@ -451,6 +455,7 @@ class AiSdkServiceTest :
                         if (it.type != TestType.Test) {
                             return@beforeTest
                         }
+                        PromptFixture.migrateRegisteredProviders()
                         key =
                             userProviderRepository.insert(
                                 UserProvider(
@@ -900,6 +905,65 @@ class AiSdkServiceTest :
                         }
                     }
 
+                    When("마이그레이션 직후 Curl 클라이언트에서 작업을 처리하면") {
+                        lateinit var link: Link
+                        lateinit var model: AvailableModel
+
+                        beforeTest {
+                            if (it.type != TestType.Test) return@beforeTest
+                            PromptFixture.migrateRegisteredProviders()
+                            link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
+                            model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
+                        }
+
+                        Then("기존 시스템 프롬프트와 출력 schema를 제공자 요청에 그대로 담는다") {
+                            val app = providerApplication(MapApplicationConfig(), curlModule(providerType))
+                            try {
+                                val apiKey = "test-${RandomFixture.randomId()}"
+                                val output =
+                                    summaryEnvelope(
+                                        providerType = providerType,
+                                        text =
+                                            buildJsonObject {
+                                                put("id", link.id!!)
+                                                put("title", RandomFixture.randomSentenceWithMax(40))
+                                                put("summary", RandomFixture.randomSentenceWithMax(100))
+                                            }.toString(),
+                                        tokens = RandomFixture.randomInt(1, 50),
+                                    )
+                                server.reply = { AiProviderServer.Reply(body = if (it.method == "POST") output else "{}") }
+                                val savedKey =
+                                    koinGet<PutAiUserProviderService>(app.koin)
+                                        .putAiUserProvider(loginId = user.id!!, request = registration(apiKey))
+                                koinGet<UpdateLinkAiSummaryService>(app.koin).updateLinkAiSummary(
+                                    loginId = user.id!!,
+                                    request =
+                                        AiSummaryRequest(
+                                            id = link.id!!,
+                                            userProviderId = savedKey.id,
+                                            modelId = model.id!!,
+                                            url = link.url,
+                                        ),
+                                )
+                                val jobId = withTimeout(2_000) { koinGet<Channel<Long>>(app.koin).receive() }
+                                val job = jobRepository.findById(jobId)!!
+
+                                koinGet<AiSummaryWorker>(app.koin).proceed(jobId)
+
+                                assertSummaryRequest(
+                                    request = server.requests.single { it.method == "POST" },
+                                    providerType = providerType,
+                                    basePath = "/stored$basePath",
+                                    prompt = job.prompt,
+                                    curl = true,
+                                )
+                                jobRepository.findById(jobId)!!.status shouldBe AiJobStatus.C
+                            } finally {
+                                app.close()
+                            }
+                        }
+                    }
+
                     When("Curl 테스트 fixture로 키를 등록하고 요약하면") {
                         Then("저장된 주소로 요청하고 결과와 사용량을 반환한다") {
                             val app = providerApplication(MapApplicationConfig(), curlModule(providerType))
@@ -1143,12 +1207,13 @@ private fun assertSummaryRequest(
     providerType: AiProviderType,
     basePath: String,
     prompt: String,
+    curl: Boolean = false,
 ) {
     request.method shouldBe "POST"
     val body = request.body!!
     if (providerType == AiProviderType.OPENAI) {
         request.path shouldBe "$basePath/responses"
-        body["instructions"]!!.jsonPrimitive.content shouldBe AiSummarySpec.systemInstruction
+        body["instructions"]!!.jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
         val message = body["input"]!!.jsonArray.single().jsonObject
         message["role"]!!.jsonPrimitive.content shouldBe "user"
         val content = message["content"]!!.jsonArray.single().jsonObject
@@ -1161,18 +1226,18 @@ private fun assertSummaryRequest(
             .jsonPrimitive.content shouldBe "web_search"
         val format = body["text"]!!.jsonObject["format"]!!.jsonObject
         format["type"]!!.jsonPrimitive.content shouldBe "json_schema"
-        format["name"]!!.jsonPrimitive.content shouldBe AiSummarySpec.RESPONSE_SCHEMA_NAME
+        format["name"]!!.jsonPrimitive.content shouldBe LegacyAiSummarySpec.RESPONSE_SCHEMA_NAME
         format["strict"]!!.jsonPrimitive.content shouldBe "true"
-        format["schema"] shouldBe AiSummarySpec.openAiJsonSchema
+        format["schema"] shouldBe LegacyAiSummarySpec.openAiJsonSchema
     } else {
         request.path shouldBe "$basePath/models/${requestModel(request = request, providerType = providerType)}:generateContent"
         val system =
-            body["systemInstruction"]!!
+            body[if (curl) "system_instruction" else "systemInstruction"]!!
                 .jsonObject["parts"]!!
                 .jsonArray
                 .single()
                 .jsonObject
-        system["text"]!!.jsonPrimitive.content shouldBe AiSummarySpec.systemInstruction
+        system["text"]!!.jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
         val content =
             body["contents"]!!
                 .jsonArray
@@ -1182,10 +1247,11 @@ private fun assertSummaryRequest(
                 .single()
                 .jsonObject
         content["text"]!!.jsonPrimitive.content shouldBe prompt
-        body["tools"]!!.jsonArray.single().jsonObject["urlContext"] shouldBe JsonObject(emptyMap())
+        val urlContext = if (curl) "url_context" else "urlContext"
+        body["tools"]!!.jsonArray.single().jsonObject[urlContext] shouldBe JsonObject(emptyMap())
         val config = body["generationConfig"]!!.jsonObject
         config["responseMimeType"]!!.jsonPrimitive.content shouldBe "application/json"
-        config["responseJsonSchema"] shouldBe AiSummarySpec.geminiResponseSchema
+        config["responseJsonSchema"] shouldBe LegacyAiSummarySpec.geminiResponseSchema
     }
 }
 

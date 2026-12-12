@@ -1,6 +1,5 @@
 package com.qlink.support.fixture
 
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.PromptSpec
@@ -17,6 +16,7 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptSpecOutputFields
 import com.qlink.ai.repository.table.PromptSpecOutputFieldsHistory
 import com.qlink.ai.repository.table.PromptSpecs
 import com.qlink.ai.repository.table.PromptSpecsHistory
@@ -31,6 +31,8 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 object PromptFixture {
@@ -67,13 +69,16 @@ object PromptFixture {
 
     fun legacyOutputSchema(type: AiProviderType): JsonObject =
         when (type) {
-            AiProviderType.OPENAI -> AiSummarySpec.openAiJsonSchema
-            AiProviderType.GEMINI -> AiSummarySpec.geminiResponseSchema
-            AiProviderType.CLAUDE -> AiSummarySpec.claudeJsonSchema
+            AiProviderType.OPENAI -> LegacyAiSummarySpec.openAiJsonSchema
+            AiProviderType.GEMINI -> LegacyAiSummarySpec.geminiResponseSchema
+            AiProviderType.CLAUDE -> LegacyAiSummarySpec.claudeJsonSchema
         }
 
-    fun legacyOutputFields(type: AiProviderType): List<PromptSpecOutputField> {
-        val providerId = RandomFixture.randomId()
+    fun legacyOutputFields(
+        type: AiProviderType,
+        providerId: Long = RandomFixture.randomId(),
+        updatedAt: Instant? = null,
+    ): List<PromptSpecOutputField> {
         val root = legacyOutputSchema(type).getValue("properties").jsonObject
         val todos =
             root
@@ -85,7 +90,12 @@ object PromptFixture {
                 .jsonObject
         return SummaryOutputField.entries.map { field ->
             val property = (if (field.path.startsWith("todos[].")) todos else root).getValue(field.path.substringAfterLast('.')).jsonObject
-            outputField(providerId = providerId, field = field, description = property.getValue("description").jsonPrimitive.content)
+            outputField(
+                providerId = providerId,
+                field = field,
+                description = property.getValue("description").jsonPrimitive.content,
+                updatedAt = updatedAt,
+            )
         }
     }
 
@@ -137,6 +147,42 @@ object PromptFixture {
         PromptSpecs.insert {
             it.fromDomain(spec(providerId = providerId, type = type, content = content, updatedAt = updatedAt))
         }[PromptSpecs.id]
+
+    fun insertSeededSummarySpec(
+        providerId: Long,
+        type: AiProviderType,
+    ) {
+        val now = Clock.System.now()
+        insertPromptRow(
+            providerId = providerId,
+            type = PromptSpecType.SYSTEM,
+            content = LegacyAiSummarySpec.systemInstruction,
+            updatedAt = now,
+        )
+        insertPromptRow(
+            providerId = providerId,
+            type = PromptSpecType.USER,
+            content = LegacyAiSummarySpec.userPromptTemplate,
+            updatedAt = now,
+        )
+        legacyOutputFields(type = type, providerId = providerId, updatedAt = now).forEach { field ->
+            PromptSpecOutputFields.insert { it.fromDomain(field) }
+        }
+    }
+
+    fun migrateRegisteredProviders() {
+        val tx = TransactionManager.current()
+        tx.exec(
+            "DROP TABLE prompt_specs, prompt_variables, prompt_spec_output_fields, " +
+                "prompt_specs_history, prompt_variables_history, prompt_spec_output_fields_history",
+        )
+        val migration = javaClass.getResource("/db/migration/V20__prompt_specs.sql")!!.readText()
+        migration
+            .split(';')
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .forEach { tx.exec(it) }
+    }
 
     fun promptSpecHistory(providerId: Long): List<ResultRow> =
         PromptSpecsHistory

@@ -1,6 +1,5 @@
 package com.qlink.ai.dto
 
-import com.qlink.ai.client.AiSummarySpec
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -34,5 +33,5 @@ internal data class GeminiTool(
 @Serializable
 internal data class GeminiGenerationConfig(
     val responseMimeType: String = "application/json",
-    val responseJsonSchema: JsonObject = AiSummarySpec.geminiResponseSchema,
+    val responseJsonSchema: JsonObject,
 )
