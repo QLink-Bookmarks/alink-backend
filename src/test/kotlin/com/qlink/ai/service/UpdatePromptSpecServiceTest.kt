@@ -3,6 +3,7 @@ package com.qlink.ai.service
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.CommonPromptVariablesQuery
+import com.qlink.ai.dto.PromptSpecOutputFieldRequest
 import com.qlink.ai.dto.PromptSpecQuery
 import com.qlink.ai.dto.UpdatePromptSpecRequest
 import com.qlink.ai.repository.AiProviderRepository
@@ -68,9 +69,8 @@ class UpdatePromptSpecServiceTest :
                 initial = seeded.single { it.type == type }
                 otherSpecs = seeded.filterNot { it.providerId == initial.providerId }
                 val updatedAt = RandomFixture.randomPastInstant()
-                variables.replaceCommonVariables(
+                variables.save(
                     variables = listOf(PromptFixture.variable(name = "language", updatedAt = updatedAt)),
-                    updatedAt = updatedAt,
                     adminId = adminId,
                 )
                 common = variables.findCommonQuery()
@@ -81,6 +81,17 @@ class UpdatePromptSpecServiceTest :
 
             suspend fun update(request: UpdatePromptSpecRequest) =
                 service.updatePromptSpec(loginId = adminId, providerId = initial.providerId, request = request)
+
+            fun currentRequest() =
+                PromptFixture.updateRequest(
+                    systemPrompt = initial.systemPrompt!!,
+                    userPromptTemplate = initial.userPromptTemplate!!,
+                    variables = initial.variables.map { PromptFixture.variableRequest(name = it.name, value = it.value) },
+                    outputFields =
+                        initial.outputDescriptions.map { (field, description) ->
+                            PromptSpecOutputFieldRequest(field = field, description = description)
+                        },
+                )
 
             When("유효한 값으로 한 종류를 바꾸면") {
                 val request = PromptFixture.updateRequest()
@@ -145,10 +156,23 @@ class UpdatePromptSpecServiceTest :
                 val request =
                     PromptFixture.updateRequest(
                         variables = reversed.map { PromptFixture.variableRequest(name = it.name, value = it.value) },
+                        outputFields = PromptFixture.outputFieldRequests().reversed(),
                     )
-                Then("변수가 이름순으로 반환된다") {
+                Then("저장한 설정을 조회하면 변수의 이름순과 출력 필드의 고정 순서가 유지된다") {
                     val response = update(request)
+                    val queried =
+                        koinGet<GetPromptSpecsService>().getPromptSpecs(adminId).promptSpecs.single {
+                            it.providerId ==
+                                initial.providerId
+                        }
+                    queried shouldBe response
+                    queried.systemPrompt shouldBe request.systemPrompt
+                    queried.userPromptTemplate shouldBe request.userPromptTemplate
                     response.variables.map { it.name } shouldBe initialVariables.map { it.name }
+                    queried.outputFields.map { it.field to it.description } shouldBe
+                        request.outputFields.sortedBy { it.field }.map { it.field to it.description }
+                    queried.updatedAt shouldBe
+                        specs.findByProviderIdAndType(providerId = initial.providerId, type = PromptSpecType.USER)!!.updatedAt
                     variables.findByProviderId(initial.providerId).map { it.name to it.value } shouldBe
                         initialVariables.map { it.name to it.value }
                 }
@@ -238,8 +262,8 @@ class UpdatePromptSpecServiceTest :
                     val fieldHistory = promptOutputFieldHistory(initial.providerId).drop(initialFieldHistory)
                     promptHistory.associate { it[PromptSpecsHistory.type] to it[PromptSpecsHistory.content] } shouldBe
                         mapOf(PromptSpecType.SYSTEM to stored.systemPrompt, PromptSpecType.USER to stored.userPromptTemplate)
-                    variableHistory.map { it[PromptVariablesHistory.name] to it[PromptVariablesHistory.value] } shouldBe
-                        stored.variables.map { it.name to it.value }
+                    variableHistory.map { it[PromptVariablesHistory.name] to it[PromptVariablesHistory.value] }.toSet() shouldBe
+                        (initial.variables + stored.variables).map { it.name to it.value }.toSet()
                     fieldHistory.associate {
                         it[PromptSpecOutputFieldsHistory.field] to it[PromptSpecOutputFieldsHistory.description]
                     } shouldBe
@@ -261,19 +285,115 @@ class UpdatePromptSpecServiceTest :
 
             When("같은 값으로 두 번 저장하면") {
                 val request = PromptFixture.updateRequest()
-                Then("저장한 값은 같고 프롬프트 타입마다 이력이 두 건씩 추가된다") {
-                    update(request)
-                    val first = findSpecQuery(initial.providerId)
-                    update(request)
-                    val second = findSpecQuery(initial.providerId)
-                    second.copy(updatedAt = first.updatedAt) shouldBe first
-                    promptSpecHistory(initial.providerId).groupBy { it[PromptSpecsHistory.type] }.values.forEach { history ->
-                        history.map { it[PromptSpecsHistory.id] }.distinct().size shouldBe 1
-                        history.map { it[PromptSpecsHistory.updatedAt].toKotlinInstant() } shouldBe
-                            listOf(initial.updatedAt, first.updatedAt, second.updatedAt)
+                Then("현재 행과 이력 및 수정 시각을 그대로 유지한다") {
+                    val providerId = initial.providerId
+                    val first = update(request)
+                    val prompts = PromptSpecType.entries.map { specs.findByProviderIdAndType(providerId = providerId, type = it)!! }
+                    val savedVariables = variables.findByProviderId(providerId)
+                    val savedFields = outputFields.findByProviderId(providerId)
+                    val specHistory = promptSpecHistory(providerId).size
+                    val variableHistory = promptVariableHistory(providerId).size
+                    val fieldHistory = promptOutputFieldHistory(providerId).size
+                    update(request) shouldBe first
+                    findSpecQuery(providerId).updatedAt shouldBe first.updatedAt
+                    prompts.forEach { row ->
+                        specs.findByProviderIdAndType(providerId = providerId, type = row.type)!!.shouldBeEqualUsingFields(row)
                     }
-                    promptVariableHistory(initial.providerId).drop(initialVariableHistory).size shouldBe request.variables.size * 2
-                    promptOutputFieldHistory(initial.providerId).drop(initialFieldHistory).size shouldBe request.outputFields.size * 2
+                    variables.findByProviderId(providerId).zip(savedVariables).forEach { (after, before) ->
+                        after.shouldBeEqualUsingFields(before)
+                    }
+                    outputFields.findByProviderId(providerId).zip(savedFields).forEach { (after, before) ->
+                        after.shouldBeEqualUsingFields(before)
+                    }
+                    promptSpecHistory(providerId).size shouldBe specHistory
+                    promptVariableHistory(providerId).size shouldBe variableHistory
+                    promptOutputFieldHistory(providerId).size shouldBe fieldHistory
+                }
+            }
+
+            When("출력 필드 설명 하나만 바꾸면") {
+                val changedField = PromptFixture.outputField()
+                Then("같은 행을 갱신하고 이력 한 행만 남긴다") {
+                    val providerId = initial.providerId
+                    val before = outputFields.findByProviderId(providerId).single { it.field == changedField.field }
+                    val request = currentRequest()
+                    val fields = request.outputFields.map {
+                        if (it.field == changedField.field) it.copy(description = changedField.description) else it
+                    }
+                    val response = update(request.copy(outputFields = fields))
+                    val after = outputFields.findByProviderId(providerId).single { it.field == changedField.field }
+                    after.id shouldBe before.id
+                    after.createdAt shouldBe before.createdAt
+                    after.description shouldBe changedField.description
+                    response.updatedAt shouldBe after.updatedAt
+                    val history = promptOutputFieldHistory(providerId).drop(initialFieldHistory).single()
+                    history[PromptSpecOutputFieldsHistory.id] shouldBe before.id
+                    history[PromptSpecOutputFieldsHistory.description] shouldBe changedField.description
+                    promptSpecHistory(providerId).size shouldBe initialSpecHistory
+                    promptVariableHistory(providerId).size shouldBe initialVariableHistory
+                }
+            }
+
+            When("추가 변수 하나씩을 변경하고 삭제하고 추가하면") {
+                val (removed, original) = initialVariables
+                val changed = PromptFixture.variableRequest(name = original.name)
+                val added = PromptFixture.variableRequest()
+                val retained = PromptFixture.variableRequest()
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    val row = PromptFixture.variable(providerId = initial.providerId, name = retained.name, value = retained.value)
+                    variables.save(variables = listOf(row), adminId = adminId)
+                }
+
+                Then("세 변경만 이력에 남기며 기존 행의 식별자와 생성 시각을 유지한다") {
+                    val providerId = initial.providerId
+                    val before = variables.findByProviderId(providerId).associateBy { it.name }
+                    val historySize = promptVariableHistory(providerId).size
+                    val response = update(currentRequest().copy(variables = listOf(changed, retained, added)))
+                    val after = variables.findByProviderId(providerId).associateBy { it.name }
+                    after.mapValues { it.value.value } shouldBe listOf(changed, retained, added).associate { it.name to it.value }
+                    after.getValue(changed.name).id shouldBe before.getValue(changed.name).id
+                    after.getValue(changed.name).createdAt shouldBe before.getValue(changed.name).createdAt
+                    after.getValue(retained.name).shouldBeEqualUsingFields(before.getValue(retained.name))
+                    val changes = promptVariableHistory(providerId).drop(historySize)
+                    changes.size shouldBe 3
+                    val history = changes.associateBy { it[PromptVariablesHistory.name] }
+                    history.mapValues { it.value[PromptVariablesHistory.value] } shouldBe
+                        mapOf(changed.name to changed.value, added.name to added.value, removed.name to removed.value)
+                    history.getValue(added.name)[PromptVariablesHistory.id] shouldBe after.getValue(added.name).id
+                    val deleted = history.getValue(removed.name)
+                    deleted[PromptVariablesHistory.id] shouldBe before.getValue(removed.name).id
+                    deleted[PromptVariablesHistory.createdAt].toKotlinInstant() shouldBe before.getValue(removed.name).createdAt
+                    deleted[PromptVariablesHistory.updatedAt].toKotlinInstant() shouldBe response.updatedAt
+                    deleted[PromptVariablesHistory.adminId] shouldBe adminId
+                }
+            }
+
+            When("중복 행이 있는 추가 변수만 빼고 저장하면") {
+                val removed = initialVariables.first()
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    variables.save(
+                        variables = listOf(PromptFixture.variable(providerId = initial.providerId, name = removed.name)),
+                        adminId = adminId,
+                    )
+                }
+
+                Then("이전 행이 다시 나타나지 않고 PUT과 GET의 시각이 삭제 이력을 따른다") {
+                    val providerId = initial.providerId
+                    val request = currentRequest()
+                    val before = findSpecQuery(providerId)
+                    val historySize = promptVariableHistory(providerId).size
+                    val response = update(request.copy(variables = request.variables.filterNot { it.name == removed.name }))
+                    val stored = koinGet<GetPromptSpecsService>().getPromptSpecs(adminId).promptSpecs.single { it.providerId == providerId }
+                    stored shouldBe response
+                    variables.findByProviderId(providerId).map { it.name } shouldBe listOf(initialVariables.last().name)
+                    val deleted = promptVariableHistory(providerId).drop(historySize)
+                    deleted.map { it[PromptVariablesHistory.name] } shouldBe listOf(removed.name, removed.name)
+                    deleted.map { it[PromptVariablesHistory.updatedAt].toKotlinInstant() }.toSet() shouldBe setOf(response.updatedAt)
+                    (response.updatedAt!! > before.updatedAt!!) shouldBe true
+                    promptSpecHistory(providerId).size shouldBe initialSpecHistory
+                    promptOutputFieldHistory(providerId).size shouldBe initialFieldHistory
                 }
             }
 

@@ -31,7 +31,16 @@ class UpdateCommonPromptVariablesService(
                 }
             PromptSpecDomainService.validateVariables(variables)
             PromptSpecDomainService.validateCommonVariables(currentVariables = current, variables = variables, prompts = prompts)
-            promptVariableRepository.replaceCommonVariables(variables = variables, updatedAt = now, adminId = loginId)
+            promptVariableRepository.deleteByNames(
+                providerId = null,
+                names = PromptVariable.removedNames(current = current, requested = variables),
+                updatedAt = now,
+                adminId = loginId,
+            )
+            promptVariableRepository.save(
+                variables = PromptVariable.rowsToSave(current = current, requested = variables),
+                adminId = loginId,
+            )
             val saved = promptVariableRepository.findCommonQuery()
             CommonPromptVariablesResponse(variables = saved.variables.map { it.toResponse() }, updatedAt = saved.updatedAt)
         }
