@@ -226,7 +226,9 @@ class UpdateCommonPromptVariablesServiceTest :
                 val action: suspend (Long) -> Unit = { id -> service.updateCommonPromptVariables(loginId = id, request = request) }
                 Then("요청을 거절하고 공통 변수와 이력은 그대로다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_REQUIRED.message) { action(userId) }
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_USER_NOT_FOUND.message) { action(RandomFixture.randomId()) }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND.message,
+                    ) { action(RandomFixture.randomId()) }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
                     commonVariables.findHistory(null) shouldBe emptyList()
                 }
