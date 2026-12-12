@@ -7,6 +7,8 @@ import com.qlink.ai.dto.PutAiUserProviderRequest
 import com.qlink.ai.dto.UpdateAiActiveRequest
 import com.qlink.ai.dto.UpdateAiProviderRequest
 import com.qlink.ai.dto.UpdateAvailableModelRequest
+import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
+import com.qlink.ai.dto.UpdatePromptSpecRequest
 import com.qlink.ai.service.CreateAiProviderService
 import com.qlink.ai.service.CreateAvailableModelService
 import com.qlink.ai.service.GetAiDailyUsageService
@@ -23,6 +25,8 @@ import com.qlink.ai.service.UpdateAiProviderActiveService
 import com.qlink.ai.service.UpdateAiProviderService
 import com.qlink.ai.service.UpdateAvailableModelActiveService
 import com.qlink.ai.service.UpdateAvailableModelService
+import com.qlink.ai.service.UpdateCommonPromptVariablesService
+import com.qlink.ai.service.UpdatePromptSpecService
 import com.qlink.auth.domain.JwtPrincipal
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
@@ -49,6 +53,8 @@ fun Route.aiRoutes() {
     val getAiDailyUsagesService by inject<GetAiDailyUsagesService>()
     val getPromptSpecsService by inject<GetPromptSpecsService>()
     val getCommonPromptVariablesService by inject<GetCommonPromptVariablesService>()
+    val updatePromptSpecService by inject<UpdatePromptSpecService>()
+    val updateCommonPromptVariablesService by inject<UpdateCommonPromptVariablesService>()
     val createAiProviderService by inject<CreateAiProviderService>()
     val updateAiProviderService by inject<UpdateAiProviderService>()
     val updateAiProviderActiveService by inject<UpdateAiProviderActiveService>()
@@ -140,8 +146,25 @@ fun Route.aiRoutes() {
             val response = getPromptSpecsService.getPromptSpecs(loginId = call.principal<JwtPrincipal>()!!.userId)
             call.respondSuccess(HttpStatusCode.OK, response)
         }
+        put<AiResources.Specs.ByProviderId>(updatePromptSpecDocs()) { resource ->
+            val response =
+                updatePromptSpecService.updatePromptSpec(
+                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    providerId = resource.providerId,
+                    request = call.receive<UpdatePromptSpecRequest>(),
+                )
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
         get<AiResources.Specs.CommonVariables>(getCommonPromptVariablesDocs()) {
             val response = getCommonPromptVariablesService.getCommonPromptVariables(loginId = call.principal<JwtPrincipal>()!!.userId)
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+        put<AiResources.Specs.CommonVariables>(updateCommonPromptVariablesDocs()) {
+            val response =
+                updateCommonPromptVariablesService.updateCommonPromptVariables(
+                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    request = call.receive<UpdateCommonPromptVariablesRequest>(),
+                )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         post<AiResources.Providers>(createAiProviderDocs()) {
