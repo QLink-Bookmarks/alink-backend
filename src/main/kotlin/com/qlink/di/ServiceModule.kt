@@ -643,6 +643,7 @@ fun serviceModule() =
                 aiJobRepository = get(),
                 promptSpecRepository = get(),
                 promptVariableRepository = get(),
+                promptSpecOutputFieldRepository = get(),
                 dispatcher = get(),
                 aiProviderRepository = get(),
                 urlResolver = get(),

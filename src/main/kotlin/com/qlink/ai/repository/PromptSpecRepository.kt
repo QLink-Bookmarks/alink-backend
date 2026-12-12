@@ -1,18 +1,21 @@
 package com.qlink.ai.repository
 
 import com.qlink.ai.domain.PromptSpec
+import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.PromptSpecQuery
-import kotlin.time.Instant
 
 interface PromptSpecRepository {
     suspend fun findRegisteredQueries(): List<PromptSpecQuery>
 
-    suspend fun findByProviderId(providerId: Long): PromptSpec?
+    suspend fun findByProviderIdAndType(
+        providerId: Long,
+        type: PromptSpecType,
+    ): PromptSpec?
 
-    suspend fun findCurrentContents(): List<String>
+    suspend fun findCurrent(): List<PromptSpec>
 
     suspend fun save(
         spec: PromptSpec,
         adminId: Long,
-    ): Instant
+    ): PromptSpec
 }

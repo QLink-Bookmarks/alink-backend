@@ -3,6 +3,7 @@ package com.qlink.ai.service
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
+import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.SummaryOutputField
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiSummaryRequest
@@ -11,6 +12,7 @@ import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
 import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.ai.repository.table.AiProviders
@@ -94,6 +96,7 @@ class UpdateLinkAiSummaryServiceTest :
         val userProviderRepository = koinGet<UserProviderRepository>()
         val aiJobRepository = koinGet<AiJobRepository>()
         val promptSpecRepository = koinGet<PromptSpecRepository>()
+        val promptSpecOutputFieldRepository = koinGet<PromptSpecOutputFieldRepository>()
         val updatePromptSpec = koinGet<UpdatePromptSpecService>()
         val updateCommonVariables = koinGet<UpdateCommonPromptVariablesService>()
         val commandChannel = koinGet<Channel<Long>>()
@@ -268,6 +271,28 @@ class UpdateLinkAiSummaryServiceTest :
                 }
             }
 
+            PromptSpecType.entries.forEach { type ->
+                When("$type 프롬프트만 저장된 제공자에게 요약을 요청하면") {
+                    val update = suspend { service.updateLinkAiSummary(loginId = owner.id!!, request = request) }
+
+                    beforeTest {
+                        if (it.type != TestType.Test) return@beforeTest
+                        val adminId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                        promptSpecRepository.save(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
+                    }
+
+                    Then("프롬프트 설정 오류가 반환되고 링크와 작업이 생성되지 않는다") {
+                        val urls = linkRepository.findAllUrlsByOwnerId(owner.id!!)
+                        val pendingCount = aiJobRepository.findAllByStatus(AiJobStatus.P).size
+
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message) { update() }
+
+                        linkRepository.findAllUrlsByOwnerId(owner.id!!) shouldBe urls
+                        aiJobRepository.findAllByStatus(AiJobStatus.P).size shouldBe pendingCount
+                    }
+                }
+            }
+
             When("관리자가 제공자 설정을 처음 저장한 뒤 요약을 요청하면") {
                 val extra = PromptFixture.variableRequest()
                 val spec =
@@ -291,7 +316,7 @@ class UpdateLinkAiSummaryServiceTest :
                     job.prompt.startsWith("${extra.value} ") shouldBe true
                     job.systemPrompt shouldBe spec.systemPrompt
                     val provider = aiProviderRepository.findById(providerId)!!
-                    val outputFields = promptSpecRepository.findByProviderId(providerId)!!.outputFields
+                    val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
                     job.outputSchema shouldBe provider.renderOutputSchema(outputFields)
                 }
             }
@@ -407,7 +432,7 @@ class UpdateLinkAiSummaryServiceTest :
                     val job = aiJobRepository.findById(jobId)!!
                     job.systemPrompt shouldBe "$systemPrefix ${extra.value} ${common.value}"
                     val provider = aiProviderRepository.findById(providerId)!!
-                    val outputFields = promptSpecRepository.findByProviderId(providerId)!!.outputFields
+                    val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
                     job.outputSchema shouldBe provider.renderOutputSchema(outputFields)
                 }
             }

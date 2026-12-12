@@ -1,13 +1,14 @@
 package com.qlink.ai.repository.table
 
+import com.qlink.ai.domain.PromptSpec
 import com.qlink.ai.domain.PromptSpecType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.timestamp
-import kotlin.time.Instant
 import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 
 object PromptSpecs : Table("prompt_specs") {
     val id = long("id").autoIncrement()
@@ -20,14 +21,19 @@ object PromptSpecs : Table("prompt_specs") {
     override val primaryKey = PrimaryKey(id)
 }
 
-fun UpdateBuilder<*>.fromPromptSpec(
-    providerId: Long,
-    type: PromptSpecType,
-    content: String,
-    updatedAt: Instant,
-) {
-    this[PromptSpecs.providerId] = providerId
-    this[PromptSpecs.type] = type
-    this[PromptSpecs.content] = content
-    this[PromptSpecs.updatedAt] = updatedAt.toJavaInstant()
+fun ResultRow.toPromptSpecDomain(): PromptSpec =
+    PromptSpec(
+        id = this[PromptSpecs.id],
+        providerId = this[PromptSpecs.providerId],
+        type = this[PromptSpecs.type],
+        content = this[PromptSpecs.content],
+        createdAt = this[PromptSpecs.createdAt].toKotlinInstant(),
+        updatedAt = this[PromptSpecs.updatedAt].toKotlinInstant(),
+    )
+
+fun UpdateBuilder<*>.fromDomain(value: PromptSpec) {
+    this[PromptSpecs.providerId] = value.providerId
+    this[PromptSpecs.type] = value.type
+    this[PromptSpecs.content] = value.content
+    value.updatedAt?.let { this[PromptSpecs.updatedAt] = it.toJavaInstant() }
 }

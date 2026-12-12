@@ -5,7 +5,6 @@ import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.CommonPromptVariablesQuery
 import com.qlink.ai.dto.PromptVariableRequest
 import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
-import com.qlink.ai.repository.PromptSpecRepository
 import com.qlink.ai.repository.PromptVariableRepository
 import com.qlink.ai.repository.table.PromptVariablesHistory
 import com.qlink.common.error.BusinessException
@@ -28,7 +27,6 @@ import kotlin.time.toKotlinInstant
 class UpdateCommonPromptVariablesServiceTest :
     BaseServiceTest({
         val service = koinGet<UpdateCommonPromptVariablesService>()
-        val specs = koinGet<PromptSpecRepository>()
         val commonVariables = koinGet<PromptVariableRepository>()
         val users = koinGet<UserRepository>()
 
@@ -48,10 +46,13 @@ class UpdateCommonPromptVariablesServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
-                commonVariables.replace(
-                    providerId = null,
-                    variables = listOf(language, brandName),
-                    updatedAt = RandomFixture.randomPastInstant(),
+                val updatedAt = RandomFixture.randomPastInstant()
+                commonVariables.replaceCommonVariables(
+                    variables =
+                        listOf(language, brandName).map {
+                            PromptFixture.variable(name = it.name, value = it.value, updatedAt = updatedAt)
+                        },
+                    updatedAt = updatedAt,
                     adminId = adminId,
                 )
                 initial = commonVariables.findCommonQuery()
@@ -62,7 +63,7 @@ class UpdateCommonPromptVariablesServiceTest :
                             type = AiProviderType.OPENAI,
                             systemPrompt = "{{common.language}}",
                             variables = listOf(providerLanguage),
-                        ).providerId
+                        ).id!!
                 initialSpecHistory = promptSpecHistory(openAiProviderId).size
                 initialCommonHistory = promptVariableHistory(null).size
                 initialFieldHistory = promptOutputFieldHistory(openAiProviderId).size
@@ -86,7 +87,7 @@ class UpdateCommonPromptVariablesServiceTest :
             When("사용하지 않는 brandName을 빼면") {
                 Then("공통 변수에서 brandName이 빠진다") {
                     val response = update(listOf(retainedLanguage))
-                    commonVariables.findCommonQuery().variables shouldBe listOf(language)
+                    commonVariables.findCommonVariables().map { it.name to it.value } shouldBe listOf(language.name to language.value)
                     val snapshot = promptVariableHistory(null)
                     val deleted = snapshot.drop(initialCommonHistory).single { it[PromptVariablesHistory.name] == brandName.name }
                     val original = snapshot.take(initialCommonHistory).single { it[PromptVariablesHistory.name] == brandName.name }
@@ -160,7 +161,8 @@ class UpdateCommonPromptVariablesServiceTest :
                         .variables
                         .single { it.name == language.name }
                         .value shouldBe changed.value
-                    specs.findByProviderId(openAiProviderId)!!.variables shouldBe listOf(providerLanguage)
+                    commonVariables.findByProviderId(openAiProviderId).map { it.name to it.value } shouldBe
+                        listOf(providerLanguage.name to providerLanguage.value)
                 }
             }
 
@@ -213,6 +215,25 @@ class UpdateCommonPromptVariablesServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE.message) { action() }
                     commonVariables.findCommonQuery().shouldBeEqualUsingFields(initial)
                     promptVariableHistory(null).size shouldBe initialCommonHistory
+                }
+            }
+
+            val duplicate = PromptFixture.variableRequest()
+            listOf(
+                "변수가 21개고 쓰는 변수도 빠졌으면" to (
+                    List(21) { PromptFixture.variableRequest() } to ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX
+                ),
+                "이름이 같은 변수가 있고 쓰는 변수도 빠졌으면" to (
+                    listOf(duplicate, duplicate) to ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE
+                ),
+            ).forEach { (scenario, failure) ->
+                val (variables, code) = failure
+                When(scenario) {
+                    val action = suspend { update(variables) }
+                    Then("삭제 검사 전에 목록 오류를 반환하고 공통 변수를 유지한다") {
+                        shouldThrowWithMessage<BusinessException>(code.message) { action() }
+                        commonVariables.findCommonQuery() shouldBe initial
+                    }
                 }
             }
         }

@@ -33,10 +33,10 @@ class GetCommonPromptVariablesServiceTest :
             }
 
             suspend fun storeCommonVariables(variables: List<PromptVariableRequest>) {
-                commonVariables.replace(
-                    providerId = null,
-                    variables = variables.map { PromptFixture.variable(name = it.name, value = it.value) },
-                    updatedAt = RandomFixture.randomPastInstant(),
+                val updatedAt = RandomFixture.randomPastInstant()
+                commonVariables.replaceCommonVariables(
+                    variables = variables.map { PromptFixture.variable(name = it.name, value = it.value, updatedAt = updatedAt) },
+                    updatedAt = updatedAt,
                     adminId = adminId,
                 )
             }
