@@ -1,5 +1,5 @@
 ALTER TABLE ai_jobs
-    ADD COLUMN fixed_folder_id BIGINT,
+    ADD COLUMN fixed_folder_id BIGINT REFERENCES folders(id) ON DELETE SET NULL,
     ADD COLUMN system_prompt TEXT,
     ADD COLUMN output_schema TEXT;
 
