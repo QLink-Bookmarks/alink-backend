@@ -1,6 +1,6 @@
 CREATE TABLE prompt_specs (
     id BIGSERIAL PRIMARY KEY,
-    provider_id BIGINT,
+    provider_id BIGINT REFERENCES ai_providers(id) ON DELETE CASCADE,
     type VARCHAR(10) NOT NULL,
     content TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT now(),
@@ -9,22 +9,20 @@ CREATE TABLE prompt_specs (
 
 CREATE TABLE prompt_variables (
     id BIGSERIAL PRIMARY KEY,
-    provider_id BIGINT,
+    provider_id BIGINT REFERENCES ai_providers(id) ON DELETE CASCADE,
     name VARCHAR(50) NOT NULL,
     value TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT now(),
-    updated_at TIMESTAMP NOT NULL DEFAULT now(),
-    CONSTRAINT prompt_variables_provider_name_unique UNIQUE (provider_id, name)
+    updated_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
 CREATE TABLE prompt_spec_output_fields (
     id BIGSERIAL PRIMARY KEY,
-    provider_id BIGINT NOT NULL,
+    provider_id BIGINT NOT NULL REFERENCES ai_providers(id) ON DELETE CASCADE,
     field VARCHAR(20) NOT NULL,
     description TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT now(),
-    updated_at TIMESTAMP NOT NULL DEFAULT now(),
-    CONSTRAINT prompt_spec_output_fields_provider_field_unique UNIQUE (provider_id, field)
+    updated_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
 CREATE TABLE prompt_specs_history (
