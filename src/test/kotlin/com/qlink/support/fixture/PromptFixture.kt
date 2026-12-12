@@ -6,13 +6,26 @@ import com.qlink.ai.domain.CommonPromptVariables
 import com.qlink.ai.domain.PromptSpec
 import com.qlink.ai.domain.PromptSpecOutputField
 import com.qlink.ai.domain.PromptSpecOutputFieldInput
+import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.domain.PromptVariable
 import com.qlink.ai.domain.PromptVariableInput
 import com.qlink.ai.domain.ServerPromptVariable
 import com.qlink.ai.domain.SummaryOutputField
+import com.qlink.ai.dto.PromptSpecOutputFieldRequest
+import com.qlink.ai.dto.PromptVariableRequest
+import com.qlink.ai.dto.UpdatePromptSpecRequest
+import com.qlink.ai.repository.AiProviderRepository
+import com.qlink.ai.repository.PromptSpecOutputFieldRepository
+import com.qlink.ai.repository.PromptSpecRepository
+import com.qlink.ai.repository.PromptVariableRepository
+import com.qlink.ai.repository.table.PromptSpecs
+import com.qlink.ai.repository.table.fromPromptSpec
+import com.qlink.support.koinGet
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.exposed.v1.jdbc.insert
+import kotlin.time.Instant
 
 object PromptFixture {
     fun variableInput(
@@ -24,6 +37,11 @@ object PromptFixture {
         name: String = "variable_${RandomFixture.randomId()}",
         value: String = RandomFixture.randomSentenceWithMax(100),
     ): PromptVariable = PromptVariable.create(name = name, value = value)
+
+    fun variableRequest(
+        name: String = "variable_${RandomFixture.randomId()}",
+        value: String = RandomFixture.randomSentenceWithMax(100),
+    ): PromptVariableRequest = PromptVariableRequest(name = name, value = value)
 
     fun variableInputs(count: Int): List<PromptVariableInput> = List(count) { variableInput() }
 
@@ -38,6 +56,9 @@ object PromptFixture {
 
     fun outputFieldInputsFrom(fields: List<PromptSpecOutputField>): List<PromptSpecOutputFieldInput> =
         fields.map { PromptSpecOutputFieldInput(field = it.field, description = it.description) }
+
+    fun outputFieldRequests(): List<PromptSpecOutputFieldRequest> =
+        outputFieldInputs().map { PromptSpecOutputFieldRequest(field = it.field, description = it.description) }
 
     fun legacyOutputSchema(type: AiProviderType): JsonObject =
         when (type) {
@@ -80,6 +101,63 @@ object PromptFixture {
             updatedAt = RandomFixture.randomPastInstant(),
         )
 
+    suspend fun storeSpec(
+        adminId: Long,
+        type: AiProviderType,
+        systemPrompt: String = RandomFixture.randomSentenceWithMax(100),
+        userPromptTemplate: String = userTemplate(),
+        variables: List<PromptVariable> = emptyList(),
+        isActive: Boolean = true,
+    ): PromptSpec {
+        val provider = koinGet<AiProviderRepository>().insert(AiFixture.createRandomValidAiProvider(type = type, isActive = isActive))
+        val spec =
+            spec(
+                providerId = provider.id!!,
+                type = type,
+                systemPrompt = systemPrompt,
+                userPromptTemplate = userPromptTemplate,
+                variables = variables,
+            )
+        val specs = koinGet<PromptSpecRepository>()
+        val updatedAt = specs.save(spec = spec, adminId = adminId)
+        koinGet<PromptVariableRepository>().replace(
+            providerId = spec.providerId,
+            variables = variables,
+            updatedAt = updatedAt,
+            adminId = adminId,
+        )
+        koinGet<PromptSpecOutputFieldRepository>().replace(
+            providerId = spec.providerId,
+            fields = spec.outputFields,
+            updatedAt = updatedAt,
+            adminId = adminId,
+        )
+        return specs.findByProviderId(spec.providerId)!!
+    }
+
+    fun insertPromptRow(
+        providerId: Long,
+        type: PromptSpecType,
+        content: String,
+        updatedAt: Instant,
+    ): Long =
+        PromptSpecs.insert {
+            it.fromPromptSpec(providerId = providerId, type = type, content = content, updatedAt = updatedAt)
+        }[PromptSpecs.id]
+
     fun commonVariables(variables: List<PromptVariable> = listOf(variable())): CommonPromptVariables =
         CommonPromptVariables(variables = variables, updatedAt = RandomFixture.randomPastInstant())
+
+    fun updateRequest(
+        systemPrompt: String = RandomFixture.randomSentenceWithMax(100),
+        userPromptTemplate: String = userTemplate(),
+        variables: List<PromptVariableRequest> = listOf(variableRequest()),
+        outputFields: List<PromptSpecOutputFieldRequest> = outputFieldRequests(),
+    ): UpdatePromptSpecRequest =
+        UpdatePromptSpecRequest(
+            systemPrompt = systemPrompt,
+            userPromptTemplate = userPromptTemplate,
+            variables = variables,
+            outputFields = outputFields,
+        )
 }

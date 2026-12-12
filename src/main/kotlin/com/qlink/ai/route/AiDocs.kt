@@ -6,9 +6,11 @@ import com.qlink.ai.dto.AiProviderDetailResponse
 import com.qlink.ai.dto.AiProviderModelsResponse
 import com.qlink.ai.dto.AiProviderResponse
 import com.qlink.ai.dto.AiSharedKeyResponse
+import com.qlink.ai.dto.CommonPromptVariablesResponse
 import com.qlink.ai.dto.CreateAiProviderRequest
 import com.qlink.ai.dto.CreateAiResourceResponse
 import com.qlink.ai.dto.CreateAvailableModelRequest
+import com.qlink.ai.dto.PromptSpecsResponse
 import com.qlink.ai.dto.PutAiSharedKeyRequest
 import com.qlink.ai.dto.PutAiSharedKeyResponse
 import com.qlink.ai.dto.PutAiUserProviderRequest
@@ -37,6 +39,30 @@ internal fun getAiProvidersDocs(): RouteConfig.() -> Unit =
                 description = "AI Provider 목록 조회 성공"
                 body<ApiResponse<List<AiProviderResponse>>>()
             }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
+            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+        }
+    }
+
+internal fun getPromptSpecsDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "AI 제공자 종류별 프롬프트 설정 조회"
+        description = "비활성 제공자도 포함합니다. 저장한 적이 없는 제공자는 빈 프롬프트, 빈 변수 목록, 설명이 비어 있는 출력 필드와 null 수정 시각을 반환합니다. 변수는 이름순입니다."
+        response {
+            code(HttpStatusCode.OK) { body<ApiResponse<PromptSpecsResponse>>() }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
+            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+        }
+    }
+
+internal fun getCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "AI 공통 프롬프트 변수 조회"
+        description = "공통 변수를 이름순으로 반환합니다. 저장하거나 삭제한 기록이 없으면 수정 시각은 null입니다."
+        response {
+            code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }

@@ -15,6 +15,8 @@ import com.qlink.ai.service.GetAiProviderModelsService
 import com.qlink.ai.service.GetAiProviderService
 import com.qlink.ai.service.GetAiProvidersService
 import com.qlink.ai.service.GetAiSharedKeyService
+import com.qlink.ai.service.GetCommonPromptVariablesService
+import com.qlink.ai.service.GetPromptSpecsService
 import com.qlink.ai.service.PutAiSharedKeyService
 import com.qlink.ai.service.PutAiUserProviderService
 import com.qlink.ai.service.UpdateAiProviderActiveService
@@ -45,6 +47,8 @@ fun Route.aiRoutes() {
     val putAiSharedKeyService by inject<PutAiSharedKeyService>()
     val getAiDailyUsageService by inject<GetAiDailyUsageService>()
     val getAiDailyUsagesService by inject<GetAiDailyUsagesService>()
+    val getPromptSpecsService by inject<GetPromptSpecsService>()
+    val getCommonPromptVariablesService by inject<GetCommonPromptVariablesService>()
     val createAiProviderService by inject<CreateAiProviderService>()
     val updateAiProviderService by inject<UpdateAiProviderService>()
     val updateAiProviderActiveService by inject<UpdateAiProviderActiveService>()
@@ -130,6 +134,14 @@ fun Route.aiRoutes() {
                     startDate = resource.startDate,
                     endDate = resource.endDate,
                 )
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+        get<AiResources.Specs>(getPromptSpecsDocs()) {
+            val response = getPromptSpecsService.getPromptSpecs(loginId = call.principal<JwtPrincipal>()!!.userId)
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+        get<AiResources.Specs.CommonVariables>(getCommonPromptVariablesDocs()) {
+            val response = getCommonPromptVariablesService.getCommonPromptVariables(loginId = call.principal<JwtPrincipal>()!!.userId)
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         post<AiResources.Providers>(createAiProviderDocs()) {

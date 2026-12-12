@@ -9,6 +9,8 @@ import com.qlink.ai.service.GetAiProviderModelsService
 import com.qlink.ai.service.GetAiProviderService
 import com.qlink.ai.service.GetAiProvidersService
 import com.qlink.ai.service.GetAiSharedKeyService
+import com.qlink.ai.service.GetCommonPromptVariablesService
+import com.qlink.ai.service.GetPromptSpecsService
 import com.qlink.ai.service.PutAiSharedKeyService
 import com.qlink.ai.service.PutAiUserProviderService
 import com.qlink.ai.service.UpdateAiProviderActiveService
@@ -137,6 +139,12 @@ fun serviceModule() =
         }
         single {
             AiAdminValidator(userRepository = get())
+        }
+        single {
+            GetPromptSpecsService(tx = get(), adminValidator = get(), promptSpecRepository = get())
+        }
+        single {
+            GetCommonPromptVariablesService(tx = get(), adminValidator = get(), promptVariableRepository = get())
         }
         single {
             CreateAiProviderService(tx = get(), adminValidator = get(), aiProviderRepository = get())
