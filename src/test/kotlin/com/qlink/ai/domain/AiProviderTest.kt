@@ -3,12 +3,18 @@ package com.qlink.ai.domain
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.fixture.AiFixture
+import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class AiProviderTest :
     BehaviorSpec({
@@ -132,6 +138,76 @@ class AiProviderTest :
                 val action = { original.validateActive() }
                 Then("규칙에 맞게 처리한다") {
                     shouldNotThrowAny { action() }
+                }
+            }
+        }
+
+        Given("저장된 출력 필드 설명으로 제공자별 schema를 만들 때") {
+            AiProviderType.entries.forEach { type ->
+                When("${type.name}에 기본 설명을 사용하면") {
+                    val provider = AiFixture.createRandomValidAiProvider(type = type)
+                    val outputFields = PromptFixture.legacyOutputFields(type)
+                    Then("기존 schema와 JSON 문자열이 같다") {
+                        provider.renderOutputSchema(outputFields) shouldBe PromptFixture.legacyOutputSchema(type).toString()
+                    }
+                }
+            }
+
+            val field = SummaryOutputField.TODO_TITLE
+            val type = AiProviderType.entries.random()
+            val provider = AiFixture.createRandomValidAiProvider(type = type)
+            val defaults = PromptFixture.legacyOutputFields(type)
+            val defaultDescription = defaults.single { it.field == field }.description
+
+            fun outputFieldsWithTodoTitle(description: String): List<PromptSpecOutputField> =
+                defaults.map {
+                    if (it.field ==
+                        field
+                    ) {
+                        PromptFixture.outputField(providerId = it.providerId, field = field, description = description)
+                    } else {
+                        it
+                    }
+                }
+
+            fun todoTitle(schema: String): JsonObject =
+                Json
+                    .parseToJsonElement(schema)
+                    .jsonObject
+                    .getValue("properties")
+                    .jsonObject
+                    .getValue("todos")
+                    .jsonObject
+                    .getValue("items")
+                    .jsonObject
+                    .getValue("properties")
+                    .jsonObject
+                    .getValue("title")
+                    .jsonObject
+
+            When("액션 제목 설명 하나만 바꾸면") {
+                val description = RandomFixture.randomSentenceWithMax(100)
+                Then("해당 필드의 설명만 바뀐다") {
+                    provider.renderOutputSchema(outputFieldsWithTodoTitle(description)) shouldBe
+                        PromptFixture
+                            .legacyOutputSchema(type)
+                            .toString()
+                            .replaceFirst(JsonPrimitive(defaultDescription).toString(), JsonPrimitive(description).toString())
+                }
+            }
+
+            When("액션 제목 설명이 빈 글이면") {
+                Then("해당 필드의 schema에는 description이 없다") {
+                    todoTitle(provider.renderOutputSchema(outputFieldsWithTodoTitle(""))).keys shouldBe setOf("type")
+                }
+            }
+
+            When("설명에 자리표시, 따옴표와 줄바꿈이 들어 있으면") {
+                val description = "\"{{common.language}}\"\n${RandomFixture.randomSentenceWithMax(100)}"
+                Then("JSON description 값에 글이 그대로 담긴다") {
+                    todoTitle(provider.renderOutputSchema(outputFieldsWithTodoTitle(description)))
+                        .getValue("description")
+                        .jsonPrimitive.content shouldBe description
                 }
             }
         }

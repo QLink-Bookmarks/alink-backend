@@ -18,6 +18,8 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 class GeminiCurlClient(
     private val httpClient: HttpClient,
@@ -33,7 +35,7 @@ class GeminiCurlClient(
                         attributes.put(omitExternalHttpResponseDetails, Unit)
                         parameter("key", request.apiKey)
                         contentType(ContentType.Application.Json)
-                        setBody(geminiSummaryRequest(request.prompt))
+                        setBody(request.toGeminiRequest())
                     }.let {
                         it.verifyVendorStatus(::geminiHttpError)
                         it.bodyAsText()
@@ -53,10 +55,10 @@ class GeminiCurlClient(
     }
 }
 
-private fun geminiSummaryRequest(prompt: String): GeminiGenerateContentRequest =
+private fun AiSummaryClientRequest.toGeminiRequest(): GeminiGenerateContentRequest =
     GeminiGenerateContentRequest(
-        systemInstruction = GeminiContent(parts = listOf(GeminiPart(text = AiSummarySpec.systemInstruction))),
+        systemInstruction = GeminiContent(parts = listOf(GeminiPart(text = systemPrompt))),
         contents = listOf(GeminiContent(parts = listOf(GeminiPart(text = prompt)))),
         tools = listOf(GeminiTool(urlContext = emptyMap())),
-        generationConfig = GeminiGenerationConfig(),
+        generationConfig = GeminiGenerationConfig(responseJsonSchema = Json.parseToJsonElement(outputSchema).jsonObject),
     )

@@ -2,6 +2,7 @@ package com.qlink.ai.repository.table
 
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
+import com.qlink.folder.repository.table.Folders
 import com.qlink.link.repository.table.Links
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -21,6 +22,9 @@ object AiJobs : Table("ai_jobs") {
     val responseModelId = reference("response_model_id", AvailableModels.id, onDelete = ReferenceOption.SET_NULL).nullable()
     val requestedUrl = text("requested_url")
     val prompt = text("prompt")
+    val fixedFolderId = reference("fixed_folder_id", Folders.id, onDelete = ReferenceOption.SET_NULL).nullable()
+    val systemPrompt = text("system_prompt").nullable()
+    val outputSchema = text("output_schema").nullable()
     val response = text("response").nullable()
     val status = enumerationByName<AiJobStatus>("status", 1).default(AiJobStatus.P)
     val requestedAt = timestamp("requested_at").defaultExpression(CurrentTimestamp)
@@ -49,6 +53,9 @@ fun ResultRow.toAiJobDomain(): AiJob =
         responseModelId = this[AiJobs.responseModelId],
         requestedUrl = this[AiJobs.requestedUrl],
         prompt = this[AiJobs.prompt],
+        fixedFolderId = this[AiJobs.fixedFolderId],
+        systemPrompt = this[AiJobs.systemPrompt],
+        outputSchema = this[AiJobs.outputSchema],
         response = this[AiJobs.response],
         status = this[AiJobs.status],
         requestedAt = this[AiJobs.requestedAt].toKotlinInstant(),
@@ -57,6 +64,13 @@ fun ResultRow.toAiJobDomain(): AiJob =
         createdAt = this[AiJobs.createdAt].toKotlinInstant(),
         updatedAt = this[AiJobs.updatedAt].toKotlinInstant(),
     )
+
+fun UpdateBuilder<*>.fromNewDomain(aiJob: AiJob) {
+    fromDomain(aiJob)
+    this[AiJobs.fixedFolderId] = aiJob.fixedFolderId
+    this[AiJobs.systemPrompt] = aiJob.systemPrompt
+    this[AiJobs.outputSchema] = aiJob.outputSchema
+}
 
 fun UpdateBuilder<*>.fromDomain(aiJob: AiJob) {
     this[AiJobs.linkId] = aiJob.linkId

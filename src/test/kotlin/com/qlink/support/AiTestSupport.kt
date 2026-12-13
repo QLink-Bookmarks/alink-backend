@@ -17,6 +17,7 @@ import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.auth.domain.Role
 import com.qlink.common.crypto.ApiKeyCipher
 import com.qlink.common.error.ErrorCode
+import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
 import org.koin.dsl.module
 
@@ -95,6 +96,7 @@ suspend fun insertAiContext(
     userProviderRepository: UserProviderRepository,
     role: Role = Role.NORMAL,
     type: AiProviderType = AiProviderType.OPENAI,
+    withPromptSpec: Boolean = true,
 ): Pair<UserProvider, AvailableModel> {
     val provider =
         aiProviderRepository.insert(
@@ -115,6 +117,9 @@ suspend fun insertAiContext(
                 activeAt = RandomFixture.randomPastInstant(),
             ),
         )
+    if (withPromptSpec) {
+        PromptFixture.insertSeededSummarySpec(providerId = provider.id, type = provider.type)
+    }
     val userProvider =
         userProviderRepository.insert(
             UserProvider(

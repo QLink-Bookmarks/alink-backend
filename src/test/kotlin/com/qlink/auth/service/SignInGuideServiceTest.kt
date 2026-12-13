@@ -1,5 +1,6 @@
 package com.qlink.auth.service
 
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.auth.domain.AuthProvider
 import com.qlink.auth.domain.AuthProviderType
 import com.qlink.auth.dto.AuthPlatform
@@ -8,7 +9,6 @@ import com.qlink.auth.repository.AuthProviderRepository
 import com.qlink.auth.repository.RefreshTokenRepository
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.guide.domain.GuideDefinition
-import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.SourceType
 import com.qlink.link.repository.LinkRepository
@@ -26,6 +26,28 @@ import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 
+private const val EXPECTED_GUIDE_THUMBNAIL_URL =
+    "https://images.archivelink.app/dev-preview-888a164807359e5c27ece15b8afd3242641aa822a78b50c1aaf1762e72b37a35.png"
+
+private val EXPECTED_GUIDE_TEXT =
+    """
+    흩어진 북마크를 편리하게, 액션으로 이어지는 저장, 편리한 검색까지.
+    북마크 아카이브 서비스 ALink의 팁 페이지입니다.
+    문의사항 및 피드백 : 앱 내 설정 > 피드백
+
+    이메일 문의 : [email protected]
+
+    </aside>
+
+    앱스토어 : https://apps.apple.com/kr/app/%EC%97%90%EC%9D%B4%EB%A7%81%ED%81%AC-alink-ai%EA%B0%80-%EB%8F%84%EC%99%80%EC%A3%BC%EB%8A%94-%EB%B6%81%EB%A7%88%ED%81%AC-%EC%95%84%EC%B9%B4%EC%9D%B4%EB%B8%8C/id6788230955
+
+    웹 바로가기 : https://archivelink.app/
+
+    문서를 클릭하면 더 자세히 볼 수 있어요
+
+    가이드북
+    """.trimIndent()
+
 class SignInGuideServiceTest :
     BaseServiceTest({
         val service = koinGet<SignInService>()
@@ -35,6 +57,7 @@ class SignInGuideServiceTest :
         val folders = koinGet<FolderRepository>()
         val links = koinGet<LinkRepository>()
         val contents = koinGet<LinkContentRepository>()
+        val aiJobs = koinGet<AiJobRepository>()
         val auth = koinGet<FakeAuthResourceClient>()
         val preview = koinGet<FakeLinkPreviewSyncClient>()
         val content = koinGet<FakeLinkContentSyncClient>()
@@ -54,7 +77,8 @@ class SignInGuideServiceTest :
         Given("새로 가입하는 소셜 사용자") {
             When("처음 로그인하면") {
                 val signIn = suspend { service.signIn(request) }
-                Then("개인 가이드 폴더와 정해진 순서의 네 링크 및 본문 행을 저장한다") {
+                Then("비공개 가이드 폴더에 공식 가이드 링크 한 개와 수집 완료 본문을 저장한다") {
+                    val pendingCount = contents.countPending()
                     val refreshToken = signIn().response.refreshToken.shouldNotBeNull()
                     val provider =
                         providers
@@ -68,46 +92,37 @@ class SignInGuideServiceTest :
                     folder.name shouldBe "ALink Tips"
                     folder.emoji shouldBe "💡"
                     folder.sharedAt shouldBe null
-                    val rows =
-                        links.search(
-                            ownerId = provider.userId,
-                            keyword = null,
-                            folderId = folder.id.shouldNotBeNull(),
-                            isFavorite = null,
-                            sort = LinkSort.of(orderKey = null, order = null),
-                            cursor = null,
-                            size = GuideDefinition.entries.size,
-                        )
-                    rows.map { it.title } shouldBe GuideDefinition.entries.map { it.title }
-                    rows.map { it.url } shouldBe GuideDefinition.entries.map { it.url }
-                    rows.map { it.tags } shouldBe GuideDefinition.entries.map { it.tags }
-                    rows.zip(GuideDefinition.entries).forEach { (row, definition) ->
-                        val link = links.findById(row.id).shouldNotBeNull()
-                        link.ownerId shouldBe provider.userId
-                        link.sourceType shouldBe SourceType.INPUT
-                        link.status shouldBe LinkStatus.C
-                        link.thumbnailUrl shouldBe definition.preview.thumbnailUrl
-                        link.faviconUrl shouldBe definition.preview.faviconUrl
-                        link.isVideo shouldBe definition.preview.isVideo
-                        val savedContent = contents.findByLinkId(row.id).shouldNotBeNull()
-                        savedContent.sourceUrl shouldBe definition.url
-                        savedContent.status shouldBe if (definition.page == null) ContentStatus.PENDING else ContentStatus.COLLECTED
-                        definition.page?.let {
-                            val savedPage = savedContent.page.shouldNotBeNull()
-                            savedPage.text shouldBe it.text
-                            savedPage.title shouldBe definition.title
-                            it.title shouldBe definition.title
-                            savedPage.siteName shouldBe it.siteName
-                            savedPage.author shouldBe it.author
-                            savedPage.publishedAt shouldBe it.publishedAt
-                            savedPage.canonicalUrl shouldBe it.canonicalUrl
-                            savedPage.finalUrl shouldBe it.finalUrl
-                            savedPage.language shouldBe it.language
-                            savedPage.isTruncated shouldBe it.isTruncated
-                            savedContent.excerpt.shouldNotBeNull()
-                            savedContent.collectedAt shouldBe link.createdAt
-                        }
-                    }
+                    val link = links.findAllByFolderIds(listOf(folder.id.shouldNotBeNull())).single()
+                    val linkId = link.id.shouldNotBeNull()
+                    link.ownerId shouldBe provider.userId
+                    link.title shouldBe "ALink Tips 공개 폴더"
+                    link.url shouldBe "https://archivelink.app/folders/64"
+                    link.tags shouldBe listOf("ALink Tips")
+                    link.sourceType shouldBe SourceType.INPUT
+                    link.status shouldBe LinkStatus.C
+                    link.thumbnailUrl shouldBe EXPECTED_GUIDE_THUMBNAIL_URL
+                    link.faviconUrl shouldBe null
+                    link.isVideo shouldBe false
+
+                    val savedContent = contents.findByLinkId(linkId).shouldNotBeNull()
+                    savedContent.sourceUrl shouldBe link.url
+                    savedContent.status shouldBe ContentStatus.COLLECTED
+                    savedContent.excerpt.shouldNotBeNull()
+                    savedContent.collectedAt shouldBe link.createdAt
+                    val savedPage = savedContent.page.shouldNotBeNull()
+                    savedPage.text shouldBe EXPECTED_GUIDE_TEXT
+                    savedPage.title shouldBe link.title
+                    savedPage.siteName shouldBe "ALink"
+                    savedPage.author shouldBe null
+                    savedPage.publishedAt shouldBe null
+                    savedPage.canonicalUrl shouldBe link.url
+                    savedPage.finalUrl shouldBe link.url
+                    savedPage.language shouldBe "ko"
+                    savedPage.isTruncated shouldBe false
+
+                    GuideDefinition.entries.size shouldBe 1
+                    contents.countPending() shouldBe pendingCount
+                    aiJobs.findAllByLinkId(linkId) shouldBe emptyList()
                     preview.calls.size shouldBe 0
                     content.calls.size shouldBe 0
                 }

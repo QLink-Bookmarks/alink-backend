@@ -54,6 +54,29 @@ class AiResources {
         val date: String? = null,
     )
 
+    @Resource("daily-usages")
+    class DailyUsages(
+        val parent: AiResources = AiResources(),
+        val startDate: String? = null,
+        val endDate: String? = null,
+    )
+
+    @Resource("specs")
+    class Specs(
+        val parent: AiResources = AiResources(),
+    ) {
+        @Resource("{providerId}")
+        class ByProviderId(
+            val parent: Specs = Specs(),
+            val providerId: Long,
+        )
+
+        @Resource("common-variables")
+        class CommonVariables(
+            val parent: Specs = Specs(),
+        )
+    }
+
     @Resource("users/providers")
     class UserProviders(
         val parent: AiResources = AiResources(),

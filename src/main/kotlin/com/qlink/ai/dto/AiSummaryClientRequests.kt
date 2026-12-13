@@ -13,6 +13,8 @@ data class AiSummaryClientRequest(
     val apiKey: String,
     val model: String,
     val prompt: String,
+    val systemPrompt: String,
+    val outputSchema: String,
     val requestedUrl: String? = null,
 )
 

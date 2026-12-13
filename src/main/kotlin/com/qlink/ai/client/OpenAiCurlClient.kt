@@ -19,6 +19,8 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 class OpenAiCurlClient(
     private val httpClient: HttpClient,
@@ -34,7 +36,7 @@ class OpenAiCurlClient(
                         attributes.put(omitExternalHttpResponseDetails, Unit)
                         bearerAuth(request.apiKey)
                         contentType(ContentType.Application.Json)
-                        setBody(openAiSummaryRequest(model = request.model, prompt = request.prompt))
+                        setBody(request.toOpenAiRequest())
                     }.let {
                         it.verifyVendorStatus { status, body -> openAiHttpError(status = status, body = body, summarizing = true) }
                         it.bodyAsText()
@@ -62,13 +64,10 @@ private fun String.openAiResponsesUrl(): String =
     removeSuffix("/")
         .let { "$it/responses" }
 
-private fun openAiSummaryRequest(
-    model: String,
-    prompt: String,
-): OpenAiResponsesRequest =
+private fun AiSummaryClientRequest.toOpenAiRequest(): OpenAiResponsesRequest =
     OpenAiResponsesRequest(
         model = model,
-        instructions = AiSummarySpec.systemInstruction,
+        instructions = systemPrompt,
         input =
             listOf(
                 OpenAiInput(
@@ -77,5 +76,8 @@ private fun openAiSummaryRequest(
                 ),
             ),
         tools = listOf(OpenAiTool(type = "web_search")),
-        text = OpenAiText(format = OpenAiFormat()),
+        text =
+            OpenAiText(
+                format = OpenAiFormat(name = OPENAI_SUMMARY_SCHEMA_NAME, schema = Json.parseToJsonElement(outputSchema).jsonObject),
+            ),
     )

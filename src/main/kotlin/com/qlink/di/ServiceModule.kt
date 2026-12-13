@@ -4,17 +4,22 @@ import com.qlink.ai.service.AiAdminValidator
 import com.qlink.ai.service.CreateAiProviderService
 import com.qlink.ai.service.CreateAvailableModelService
 import com.qlink.ai.service.GetAiDailyUsageService
+import com.qlink.ai.service.GetAiDailyUsagesService
 import com.qlink.ai.service.GetAiProviderModelsService
 import com.qlink.ai.service.GetAiProviderService
 import com.qlink.ai.service.GetAiProvidersService
 import com.qlink.ai.service.GetAiSharedKeyService
+import com.qlink.ai.service.GetCommonPromptVariablesService
+import com.qlink.ai.service.GetPromptSpecsService
 import com.qlink.ai.service.PutAiSharedKeyService
 import com.qlink.ai.service.PutAiUserProviderService
 import com.qlink.ai.service.UpdateAiProviderActiveService
 import com.qlink.ai.service.UpdateAiProviderService
 import com.qlink.ai.service.UpdateAvailableModelActiveService
 import com.qlink.ai.service.UpdateAvailableModelService
+import com.qlink.ai.service.UpdateCommonPromptVariablesService
 import com.qlink.ai.service.UpdateLinkAiSummaryService
+import com.qlink.ai.service.UpdatePromptSpecService
 import com.qlink.auth.service.AuthTokenService
 import com.qlink.auth.service.ConnectAuthProviderService
 import com.qlink.auth.service.RandomUserNameGenerator
@@ -132,7 +137,34 @@ fun serviceModule() =
             GetAiDailyUsageService(tx = get(), adminValidator = get(), dailyUsageRepository = get())
         }
         single {
+            GetAiDailyUsagesService(tx = get(), adminValidator = get(), dailyUsageRepository = get())
+        }
+        single {
             AiAdminValidator(userRepository = get())
+        }
+        single {
+            GetPromptSpecsService(tx = get(), adminValidator = get(), promptSpecRepository = get())
+        }
+        single {
+            GetCommonPromptVariablesService(tx = get(), adminValidator = get(), promptVariableRepository = get())
+        }
+        single {
+            UpdatePromptSpecService(
+                tx = get(),
+                adminValidator = get(),
+                promptSpecRepository = get(),
+                promptVariableRepository = get(),
+                aiProviderRepository = get(),
+                promptSpecOutputFieldRepository = get(),
+            )
+        }
+        single {
+            UpdateCommonPromptVariablesService(
+                tx = get(),
+                adminValidator = get(),
+                promptVariableRepository = get(),
+                promptSpecRepository = get(),
+            )
         }
         single {
             CreateAiProviderService(tx = get(), adminValidator = get(), aiProviderRepository = get())
@@ -609,6 +641,9 @@ fun serviceModule() =
                 userProviderRepository = get(),
                 availableModelRepository = get(),
                 aiJobRepository = get(),
+                promptSpecRepository = get(),
+                promptVariableRepository = get(),
+                promptSpecOutputFieldRepository = get(),
                 dispatcher = get(),
                 aiProviderRepository = get(),
                 urlResolver = get(),

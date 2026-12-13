@@ -1,6 +1,5 @@
 package com.qlink.ai.dto
 
-import com.qlink.ai.client.AiSummarySpec
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -38,7 +37,7 @@ internal data class OpenAiText(
 @Serializable
 internal data class OpenAiFormat(
     val type: String = "json_schema",
-    val name: String = AiSummarySpec.RESPONSE_SCHEMA_NAME,
+    val name: String,
     val strict: Boolean = true,
-    val schema: JsonObject = AiSummarySpec.openAiJsonSchema,
+    val schema: JsonObject,
 )

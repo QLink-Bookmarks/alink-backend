@@ -97,7 +97,7 @@ fun externalModule(
     single { get<OpenAiConfig>().client(get()) } onClose { it?.close() }
 
     single {
-        GeminiSdkClient(client = get(), transport = get(), config = get<GeminiConfig>().summary)
+        GeminiSdkClient(client = get(), transport = get())
     }
 
     single {
@@ -105,7 +105,6 @@ fun externalModule(
         OpenAiSdkClient(
             client = get(),
             transport = get(),
-            textConfig = openAiConfig.summary,
             webSearch = openAiConfig.webSearch,
         )
     }

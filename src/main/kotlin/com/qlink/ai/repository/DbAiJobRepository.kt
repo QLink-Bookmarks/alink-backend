@@ -4,6 +4,7 @@ import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.repository.table.AiJobs
 import com.qlink.ai.repository.table.fromDomain
+import com.qlink.ai.repository.table.fromNewDomain
 import com.qlink.ai.repository.table.refreshAiJobUpdatedAt
 import com.qlink.ai.repository.table.toAiJobDomain
 import com.qlink.common.database.DbNowMinus
@@ -25,7 +26,7 @@ import kotlin.time.toKotlinInstant
 class DbAiJobRepository : AiJobRepository {
     override suspend fun insert(aiJob: AiJob): AiJob =
         AiJobs
-            .insertReturning { it.fromDomain(aiJob) }
+            .insertReturning { it.fromNewDomain(aiJob) }
             .single()
             .toAiJobDomain()
 

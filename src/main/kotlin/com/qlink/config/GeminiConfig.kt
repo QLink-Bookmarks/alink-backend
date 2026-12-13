@@ -1,17 +1,9 @@
 package com.qlink.config
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.genai.Client
-import com.google.genai.types.AutomaticFunctionCallingConfig
 import com.google.genai.types.ClientOptions
-import com.google.genai.types.Content
-import com.google.genai.types.GenerateContentConfig
 import com.google.genai.types.HttpOptions
 import com.google.genai.types.HttpRetryOptions
-import com.google.genai.types.Part
-import com.google.genai.types.Tool
-import com.google.genai.types.UrlContext
-import com.qlink.ai.client.AiSummarySpec
 import com.qlink.ai.client.geminiHttpError
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
@@ -26,20 +18,6 @@ internal class GeminiConfig(
     val sdkEndpoint by lazy {
         (config.optionalString("ai.gemini.sdkEndpoint") ?: System.getenv("AI_GEMINI_SDK_ENDPOINT"))
             ?.takeIf(String::isNotBlank) ?: "https://generativelanguage.googleapis.com/v1beta"
-    }
-
-    private val mapper by lazy { ObjectMapper() }
-
-    val summary: GenerateContentConfig by lazy {
-        GenerateContentConfig
-            .builder()
-            .systemInstruction(Content.builder().parts(Part.builder().text(AiSummarySpec.systemInstruction)))
-            .tools(listOf(Tool.builder().urlContext(UrlContext.builder()).build()))
-            .responseMimeType("application/json")
-            .responseJsonSchema(mapper.readTree(AiSummarySpec.geminiResponseSchema.toString()))
-            .automaticFunctionCalling(AutomaticFunctionCallingConfig.builder().disable(true))
-            .shouldReturnHttpResponse(true)
-            .build()
     }
 
     fun client(transport: AiSdkHttpTransport): Client =

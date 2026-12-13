@@ -12,8 +12,10 @@ import com.qlink.ai.dto.AiSummaryCompletion
 import com.qlink.ai.dto.AiSummarySnapshot
 import com.qlink.ai.dto.AiSummaryTodo
 import com.qlink.ai.dto.AiSummaryTodoRequest
+import com.qlink.auth.domain.Role
 import com.qlink.link.domain.Link
 import com.qlink.todo.domain.RepeatDay
+import java.time.LocalDate
 import kotlin.random.Random
 import kotlin.time.Instant
 
@@ -23,16 +25,30 @@ object AiFixture {
         providerId: Long,
     ): UserProvider = UserProvider(userId = userId, providerId = providerId, apiKey = RandomFixture.randomFixedSentence(40))
 
+    fun createSharedUserProviderOf(
+        userId: Long,
+        providerId: Long,
+    ): UserProvider =
+        UserProvider(
+            userId = userId,
+            providerId = providerId,
+            userRole = Role.SUPER_ADMIN,
+            apiKey = RandomFixture.randomFixedSentence(40),
+        )
+
     fun createDailyUsageOf(
         userProviderId: Long,
         modelId: Long,
+        usageDate: LocalDate = RandomFixture.randomDateTime().toLocalDate(),
+        requests: Int = RandomFixture.randomInt(1, 100),
+        tokens: Int = RandomFixture.randomInt(1, 1000),
     ): DailyUsage =
         DailyUsage(
             userProviderId = userProviderId,
             modelId = modelId,
-            usageDate = RandomFixture.randomDateTime().toLocalDate(),
-            requests = RandomFixture.randomInt(1, 100),
-            tokens = RandomFixture.randomInt(1, 1000),
+            usageDate = usageDate,
+            requests = requests,
+            tokens = tokens,
         )
 
     fun createRandomValidAiProvider(

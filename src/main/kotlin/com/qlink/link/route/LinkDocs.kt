@@ -140,9 +140,9 @@ internal fun updateLinkAiSummaryDocs(): RouteConfig.() -> Unit =
                 }
             }
             code(HttpStatusCode.UnprocessableEntity) {
-                description = "요약에 사용할 제공자 또는 모델이 비활성"
+                description = "요약에 사용할 제공자 또는 모델이 비활성이거나 제공자의 프롬프트 설정이 없음"
                 body<ApiResponse<ErrorDetail>> {
-                    examples(ErrorCode.AI_PROVIDER_INACTIVE, ErrorCode.AI_MODEL_INACTIVE)
+                    examples(ErrorCode.AI_PROVIDER_INACTIVE, ErrorCode.AI_MODEL_INACTIVE, ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED)
                 }
             }
         }

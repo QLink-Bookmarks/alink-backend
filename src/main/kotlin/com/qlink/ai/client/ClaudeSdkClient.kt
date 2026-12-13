@@ -7,10 +7,13 @@ import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
 import com.anthropic.models.ErrorType
 import com.anthropic.models.messages.ContentBlock
+import com.anthropic.models.messages.JsonOutputFormat
 import com.anthropic.models.messages.Message
 import com.anthropic.models.messages.MessageCreateParams
+import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.Usage
 import com.anthropic.models.models.ModelListParams
+import com.fasterxml.jackson.databind.json.JsonMapper
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyValidationRequest
 import com.qlink.ai.dto.AiSummaryClientRequest
@@ -32,6 +35,7 @@ class ClaudeSdkClient(
     private val dispatcher: CoroutineDispatcher,
     private val log: Logger,
 ) : AiClient {
+    private val mapper = JsonMapper.builder().build()
     override val providerType: AiProviderType = AiProviderType.CLAUDE
 
     override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
@@ -64,12 +68,12 @@ class ClaudeSdkClient(
             MessageCreateParams
                 .builder()
                 .model(request.model)
-                .system(AiSummarySpec.systemInstruction)
+                .system(request.systemPrompt)
                 .maxTokens(maxTokens)
                 .putAdditionalHeader(CLAUDE_API_KEY_HEADER, validClaudeApiKey(request.apiKey))
                 .addUserMessage(request.prompt)
                 .addTool(config.webFetch(source.host))
-                .outputConfig(config.outputConfig)
+                .outputConfig(outputConfig(request.outputSchema))
                 .build()
         val message = exchange { client.messages().create(params) }
 
@@ -77,6 +81,12 @@ class ClaudeSdkClient(
         val usedTokens = readResponse(ErrorCode.AI_SUMMARY_USAGE_INVALID) { message.usage().totalTokens() }
         return parseClaudeSummary(text = text, usedTokens = usedTokens)
     }
+
+    private fun outputConfig(outputSchema: String): OutputConfig =
+        OutputConfig
+            .builder()
+            .format(JsonOutputFormat.of(mapper.readValue(outputSchema, JsonOutputFormat.Schema::class.java)))
+            .build()
 
     private fun validateEndpoint() {
         if (config.sdkEndpoint == null) {
