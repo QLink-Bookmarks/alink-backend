@@ -14,6 +14,7 @@ import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.DailyUsage
+import com.qlink.ai.domain.UsagePeriod
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiApiKeyValidationRequest
 import com.qlink.ai.dto.AiSummaryClientRequest
@@ -27,7 +28,6 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
 import com.qlink.ai.repository.UserProviderRepository
-import com.qlink.ai.service.GetAiDailyUsageService
 import com.qlink.ai.service.GetAiProviderModelsService
 import com.qlink.ai.service.PutAiSharedKeyService
 import com.qlink.ai.service.PutAiUserProviderService
@@ -1192,12 +1192,9 @@ class ClaudeAiSummaryServiceTest :
                             preserved.requests shouldBe previousUsage.requests
                             preserved.tokens shouldBe previousUsage.tokens
 
-                            val report =
-                                app.koin.get<GetAiDailyUsageService>().getAiDailyUsage(
-                                    loginId = nextAdmin.id!!,
-                                    date = LocalDate.now(ZoneOffset.UTC).toString(),
-                                )
-                            report.items.associate { it.modelId to it.requests } shouldBe mapOf(fallback.id to 1L)
+                            val date = LocalDate.now(ZoneOffset.UTC).toString()
+                            val report = usage.findSharedUsages(UsagePeriod.create(startDate = date, endDate = date))
+                            report.associate { it.modelId to it.requests } shouldBe mapOf(fallback.id to 1L)
                         }
                     }
                 }

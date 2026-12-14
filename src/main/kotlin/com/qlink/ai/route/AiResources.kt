@@ -48,12 +48,6 @@ class AiResources {
         }
     }
 
-    @Resource("daily-usage")
-    class DailyUsage(
-        val parent: AiResources = AiResources(),
-        val date: String? = null,
-    )
-
     @Resource("daily-usages")
     class DailyUsages(
         val parent: AiResources = AiResources(),

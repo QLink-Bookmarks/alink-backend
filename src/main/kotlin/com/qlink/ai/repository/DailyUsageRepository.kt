@@ -4,7 +4,6 @@ import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.domain.UsagePeriod
 import com.qlink.ai.dto.AiDailyUsageQuery
 import java.time.LocalDate
-import kotlin.time.Instant
 
 interface DailyUsageRepository {
     suspend fun insert(dailyUsage: DailyUsage): DailyUsage
@@ -20,8 +19,6 @@ interface DailyUsageRepository {
         modelIds: List<Long>,
         usageDate: LocalDate,
     ): List<DailyUsage>
-
-    suspend fun findSharedUsage(dayStart: Instant): List<AiDailyUsageQuery>
 
     suspend fun findSharedUsages(period: UsagePeriod): List<AiDailyUsageQuery>
 

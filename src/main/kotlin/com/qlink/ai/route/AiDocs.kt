@@ -1,6 +1,5 @@
 package com.qlink.ai.route
 
-import com.qlink.ai.dto.AiDailyUsageResponse
 import com.qlink.ai.dto.AiDailyUsagesResponse
 import com.qlink.ai.dto.AiProviderDetailResponse
 import com.qlink.ai.dto.AiProviderModelsResponse
@@ -275,25 +274,6 @@ internal fun putAiSharedKeyDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.InternalServerError) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) }
             }
-        }
-    }
-
-internal fun getAiDailyUsageDocs(): RouteConfig.() -> Unit =
-    {
-        summary = "AI 공용 키 일일 사용량 조회 (현재 DB 관리자 권한 필요)"
-        description = "지정한 UTC 날짜의 공용 키 사용량을 제공자와 모델별로 합산합니다."
-        request {
-            queryParameter<String>("date") {
-                description = "UTC 날짜 (YYYY-MM-DD)"
-                required = true
-            }
-        }
-        response {
-            code(HttpStatusCode.OK) { body<ApiResponse<AiDailyUsageResponse>>() }
-            authErrorResponse()
-            code(HttpStatusCode.BadRequest) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) } }
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
-            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
         }
     }
 
