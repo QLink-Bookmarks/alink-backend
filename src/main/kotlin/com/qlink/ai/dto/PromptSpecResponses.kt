@@ -67,7 +67,7 @@ internal fun PromptSpecQuery.toResponse(): PromptSpecResponse =
                     field = field,
                     path = field.path,
                     type = field.type(type),
-                    isNullable = field.isNullable(type),
+                    isNullable = field.isNullable(),
                     description = outputDescriptions[field].orEmpty(),
                 )
             },

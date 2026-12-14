@@ -82,7 +82,7 @@ class AiProvider(
     ) {
         val field = outputField.field
         val fieldType = field.type(type)
-        if (field.isNullable(type)) {
+        if (field.isNullable()) {
             put(
                 "type",
                 buildJsonArray {
