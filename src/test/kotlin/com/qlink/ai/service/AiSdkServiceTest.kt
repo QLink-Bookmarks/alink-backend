@@ -35,6 +35,8 @@ import com.qlink.di.workerModule
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
+import com.qlink.notification.domain.NotificationContext
+import com.qlink.notification.repository.NotificationRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
@@ -90,6 +92,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.time.Instant
 
 class AiSdkServiceTest :
     BaseServiceTest({
@@ -102,6 +105,7 @@ class AiSdkServiceTest :
         val jobRepository = koinGet<AiJobRepository>()
         val usageRepository = koinGet<DailyUsageRepository>()
         val todoRepository = koinGet<TodoRepository>()
+        val notificationRepository = koinGet<NotificationRepository>()
 
         fun providerApplication(
             overrides: MapApplicationConfig,
@@ -529,7 +533,11 @@ class AiSdkServiceTest :
                         savedLink.summary shouldBe summary
                         savedLink.tags shouldBe listOf(tag)
                         savedLink.folderId shouldBe null
-                        todoRepository.findAllByLinkId(link.id!!).single().title shouldBe todoTitle
+                        val savedTodo = todoRepository.findAllByLinkId(link.id!!).single()
+                        savedTodo.title shouldBe todoTitle
+                        savedTodo.reminderAt shouldBe null
+                        notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = savedTodo.id!!) shouldBe
+                            emptyList()
                         val usage =
                             usageRepository.findByUserIdAndProviderIdAndUsageDate(
                                 userProviderId = key.id!!,
@@ -538,6 +546,75 @@ class AiSdkServiceTest :
                             )!!
                         usage.tokens shouldBe tokens
                         usage.requests shouldBe 1
+                    }
+                }
+
+                if (providerType == AiProviderType.GEMINI && basePath == "/v1beta") {
+                    When("Gemini 응답에 액션 알림 시각이 있으면") {
+                        lateinit var request: AiSummaryRequest
+                        val todoTitle = RandomFixture.randomSentenceWithMax(30)
+                        val reminderAt = Instant.fromEpochSeconds(RandomFixture.randomFutureInstantAfterTomorrow().epochSeconds)
+
+                        beforeTest {
+                            if (it.type != TestType.Test) return@beforeTest
+                            val key = register(RandomFixture.randomFixedSentence(40))
+                            val model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
+                            val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
+                            request =
+                                AiSummaryRequest(
+                                    id = link.id!!,
+                                    userProviderId = key.id,
+                                    modelId = model.id!!,
+                                    url = link.url,
+                                    generateTodo = true,
+                                )
+
+                            val output =
+                                buildJsonObject {
+                                    put("id", link.id)
+                                    put("folderId", JsonNull)
+                                    put("title", link.title)
+                                    put("summary", RandomFixture.randomSentenceWithMax(100))
+                                    put("tags", buildJsonArray { add(JsonPrimitive(RandomFixture.randomSentenceWithMax(8))) })
+                                    put(
+                                        "todos",
+                                        buildJsonArray {
+                                            add(
+                                                buildJsonObject {
+                                                    put("title", todoTitle)
+                                                    put("reminderAt", reminderAt.toString())
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            val body =
+                                summaryEnvelope(
+                                    providerType = providerType,
+                                    text = output.toString(),
+                                    tokens = RandomFixture.randomInt(1, 50),
+                                )
+                            server.reply = { AiProviderServer.Reply(body = body) }
+                        }
+
+                        val proceed =
+                            suspend {
+                                koinGet<UpdateLinkAiSummaryService>(application.koin)
+                                    .updateLinkAiSummary(loginId = user.id!!, request = request)
+                                val jobId = withTimeout(2_000) { koinGet<Channel<Long>>(application.koin).receive() }
+                                koinGet<AiSummaryWorker>(application.koin).proceed(jobId)
+                            }
+
+                        Then("응답에 담긴 시각에 액션 알림을 저장한다") {
+                            shouldNotThrow<BusinessException> { proceed() }
+
+                            val savedTodo = todoRepository.findAllByLinkId(request.id!!).single()
+                            savedTodo.title shouldBe todoTitle
+                            savedTodo.reminderAt shouldBe reminderAt
+                            val pending =
+                                notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = savedTodo.id!!)
+                            pending.single().willFireAt shouldBe reminderAt
+                        }
                     }
                 }
 

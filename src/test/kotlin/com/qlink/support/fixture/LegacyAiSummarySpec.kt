@@ -25,25 +25,13 @@ object LegacyAiSummarySpec {
         - Return tags as short keywords extracted from the URL contents.
         """.trimIndent()
 
-    val openAiJsonSchema: JsonObject =
-        summarySchema(
-            includeAdditionalProperties = true,
-            nullableReminderAt = true,
-            nullableFolderId = true,
-        )
+    val openAiJsonSchema: JsonObject = summarySchema(includeAdditionalProperties = true)
 
-    val geminiResponseSchema: JsonObject =
-        summarySchema(
-            includeAdditionalProperties = false,
-            nullableReminderAt = false,
-            nullableFolderId = false,
-        )
+    val geminiResponseSchema: JsonObject = summarySchema(includeAdditionalProperties = false)
 
     val claudeJsonSchema: JsonObject =
         summarySchema(
             includeAdditionalProperties = true,
-            nullableReminderAt = true,
-            nullableFolderId = true,
             idType = "integer",
         )
 
@@ -127,8 +115,6 @@ object LegacyAiSummarySpec {
 
     private fun summarySchema(
         includeAdditionalProperties: Boolean,
-        nullableReminderAt: Boolean,
-        nullableFolderId: Boolean,
         idType: String = "number",
     ): JsonObject =
         buildJsonObject {
@@ -151,17 +137,13 @@ object LegacyAiSummarySpec {
                     )
                 }
                 putJsonObject("folderId") {
-                    if (nullableFolderId) {
-                        put(
-                            "type",
-                            buildJsonArray {
-                                add(JsonPrimitive(idType))
-                                add(JsonPrimitive("null"))
-                            },
-                        )
-                    } else {
-                        put("type", idType)
-                    }
+                    put(
+                        "type",
+                        buildJsonArray {
+                            add(JsonPrimitive(idType))
+                            add(JsonPrimitive("null"))
+                        },
+                    )
                     put("description", "folder id selected from the folders given in the prompt. Use null for 미분류.")
                 }
                 putJsonObject("tags") {
@@ -183,17 +165,13 @@ object LegacyAiSummarySpec {
                                 put("description", "title of the todo within $TODO_TITLE_MAX_LENGTH characters, including spaces")
                             }
                             putJsonObject("reminderAt") {
-                                if (nullableReminderAt) {
-                                    put(
-                                        "type",
-                                        buildJsonArray {
-                                            add(JsonPrimitive("string"))
-                                            add(JsonPrimitive("null"))
-                                        },
-                                    )
-                                } else {
-                                    put("type", "string")
-                                }
+                                put(
+                                    "type",
+                                    buildJsonArray {
+                                        add(JsonPrimitive("string"))
+                                        add(JsonPrimitive("null"))
+                                    },
+                                )
                                 put("format", "date-time")
                                 put(
                                     "description",

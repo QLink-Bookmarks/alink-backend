@@ -1,11 +1,14 @@
 package com.qlink.ai.domain
 
 import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.LegacyAiSummarySpec
+import com.qlink.support.fixture.PromptFixture
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -48,12 +51,15 @@ class AiSummarySpecTest :
             }
 
             When("Gemini용 JSON schema를 생성하면") {
-                val schema = LegacyAiSummarySpec.geminiResponseSchema
-                val todoItem = schema.todoItemSchema()
-                val properties = schema.properties()
-                val reminderAt = todoItem.properties().getValue("reminderAt").jsonObject
+                val provider = AiFixture.createRandomValidAiProvider(type = AiProviderType.GEMINI)
+                val fields = PromptFixture.legacyOutputFields(AiProviderType.GEMINI)
 
-                Then("vendor 비호환 제약을 제외한다") {
+                Then("폴더와 알림 시각의 null을 허용하고 Gemini 형식을 지킨다") {
+                    val schema = Json.parseToJsonElement(provider.renderOutputSchema(fields)).jsonObject
+                    val todoItem = schema.todoItemSchema()
+                    val properties = schema.properties()
+                    val reminderAt = todoItem.properties().getValue("reminderAt").jsonObject
+
                     schema.containsKey("additionalProperties") shouldBe false
                     todoItem.containsKey("additionalProperties") shouldBe false
                     properties
@@ -68,10 +74,13 @@ class AiSummarySpecTest :
                         .getValue("folderId")
                         .jsonObject
                         .getValue("type")
-                        .jsonPrimitive.content shouldBe
-                        "number"
-                    reminderAt.getValue("type").jsonPrimitive.content shouldBe "string"
+                        .jsonArray shouldBe
+                        JsonArray(listOf(JsonPrimitive("number"), JsonPrimitive("null")))
+                    reminderAt.getValue("type").jsonArray shouldBe
+                        JsonArray(listOf(JsonPrimitive("string"), JsonPrimitive("null")))
+                    reminderAt.getValue("format").jsonPrimitive.content shouldBe "date-time"
                     schema.required() shouldContainAll listOf("id", "title", "summary", "folderId", "tags", "todos")
+                    todoItem.required() shouldContainAll listOf("title", "reminderAt")
                 }
             }
 

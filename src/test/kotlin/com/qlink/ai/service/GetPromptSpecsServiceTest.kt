@@ -88,7 +88,7 @@ class GetPromptSpecsServiceTest :
                     restoreSeedForRegisteredProviders(AiProviderType.entries)
                 }
 
-                Then("응답의 타입과 null 표시, 저장된 설명으로 만든 schema가 제공자별 기존 형식과 같다") {
+                Then("제공자별 타입과 schema를 반환하고 폴더와 알림 시각만 null을 허용한다") {
                     val responses = service.getPromptSpecs(adminId).promptSpecs
                     responses.size shouldBe 3
                     responses.forEach { response ->
@@ -111,15 +111,8 @@ class GetPromptSpecsServiceTest :
                                 OutputFieldType.STRING,
                                 OutputFieldType.STRING,
                             )
-                        val nullableFields =
-                            if (response.type ==
-                                AiProviderType.GEMINI
-                            ) {
-                                emptyList()
-                            } else {
-                                listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
-                            }
-                        response.outputFields.filter { it.isNullable }.map { it.field } shouldBe nullableFields
+                        response.outputFields.filter { it.isNullable }.map { it.field } shouldBe
+                            listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
                         val provider = providers.findById(response.providerId)!!
                         provider.renderOutputSchema(outputFields.findByProviderId(response.providerId)) shouldBe
                             PromptFixture.legacyOutputSchema(response.type).toString()

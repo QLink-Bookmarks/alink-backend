@@ -22,5 +22,5 @@ enum class SummaryOutputField(
     fun type(provider: AiProviderType): OutputFieldType =
         if (provider == AiProviderType.CLAUDE && defaultType == OutputFieldType.NUMBER) OutputFieldType.INTEGER else defaultType
 
-    fun isNullable(provider: AiProviderType): Boolean = provider != AiProviderType.GEMINI && (this == FOLDER_ID || this == TODO_REMINDER_AT)
+    fun isNullable(): Boolean = this == FOLDER_ID || this == TODO_REMINDER_AT
 }
