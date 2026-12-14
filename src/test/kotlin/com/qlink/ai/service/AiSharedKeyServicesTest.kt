@@ -31,7 +31,6 @@ class AiSharedKeyServicesTest :
         val keys = koinGet<UserProviderRepository>()
         val getSharedKey = koinGet<GetAiSharedKeyService>()
         val putSharedKey = koinGet<PutAiSharedKeyService>()
-        val getDailyUsage = koinGet<GetAiDailyUsageService>()
         val cipher = koinGet<ApiKeyCipher>()
         val vendor = koinGet<FakeAiClient>()
 
@@ -206,14 +205,12 @@ class AiSharedKeyServicesTest :
 
             When("일반 사용자가 어드민 AI API를 호출하면") {
                 lateinit var normal: User
-                lateinit var date: String
 
                 beforeTest {
                     if (it.type != TestType.Test) {
                         return@beforeTest
                     }
                     normal = users.insert(UserFixture.createRandomValidUser())
-                    date = RandomFixture.randomDateTime().toLocalDate().toString()
                 }
 
                 Then("조회와 등록에 관리자 권한이 필요하다") {
@@ -225,9 +222,6 @@ class AiSharedKeyServicesTest :
                     }
                     shouldThrowWithMessage<BusinessException>(code.message) {
                         putSharedKey.putAiSharedKey(loginId = loginId, providerId = providerId, request = PutAiSharedKeyRequest(validKey))
-                    }
-                    shouldThrowWithMessage<BusinessException>(code.message) {
-                        getDailyUsage.getAiDailyUsage(loginId = loginId, date = date)
                     }
                     keys.findByUserIdAndProviderId(userId = admin.id!!, providerId = providerId) shouldBe null
                     vendor.requestedApiKeys.isEmpty() shouldBe true

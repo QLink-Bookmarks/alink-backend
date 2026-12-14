@@ -66,9 +66,6 @@ class DbDailyUsageRepository : DailyUsageRepository {
                     (DailyUsages.usageDate eq usageDate)
             }.map { it.toDailyUsageDomain() }
 
-    override suspend fun findSharedUsage(dayStart: Instant): List<AiDailyUsageQuery> =
-        findSharedUsagesBetween(firstDayStart = dayStart, lastDayStart = dayStart)
-
     override suspend fun findSharedUsages(period: UsagePeriod): List<AiDailyUsageQuery> =
         findSharedUsagesBetween(firstDayStart = period.firstDayStart, lastDayStart = period.lastDayStart)
 
