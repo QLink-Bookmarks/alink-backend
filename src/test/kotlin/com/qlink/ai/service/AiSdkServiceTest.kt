@@ -571,7 +571,7 @@ class AiSdkServiceTest :
 
                             val output =
                                 buildJsonObject {
-                                    put("id", link.id!!)
+                                    put("id", link.id)
                                     put("folderId", JsonNull)
                                     put("title", link.title)
                                     put("summary", RandomFixture.randomSentenceWithMax(100))
@@ -597,12 +597,13 @@ class AiSdkServiceTest :
                             server.reply = { AiProviderServer.Reply(body = body) }
                         }
 
-                        val proceed = suspend {
-                            koinGet<UpdateLinkAiSummaryService>(application.koin)
-                                .updateLinkAiSummary(loginId = user.id!!, request = request)
-                            val jobId = withTimeout(2_000) { koinGet<Channel<Long>>(application.koin).receive() }
-                            koinGet<AiSummaryWorker>(application.koin).proceed(jobId)
-                        }
+                        val proceed =
+                            suspend {
+                                koinGet<UpdateLinkAiSummaryService>(application.koin)
+                                    .updateLinkAiSummary(loginId = user.id!!, request = request)
+                                val jobId = withTimeout(2_000) { koinGet<Channel<Long>>(application.koin).receive() }
+                                koinGet<AiSummaryWorker>(application.koin).proceed(jobId)
+                            }
 
                         Then("응답에 담긴 시각에 액션 알림을 저장한다") {
                             shouldNotThrow<BusinessException> { proceed() }
