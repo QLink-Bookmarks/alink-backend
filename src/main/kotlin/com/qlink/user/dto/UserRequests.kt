@@ -11,6 +11,7 @@ data class UpdateMySettingsRequest(
     val allowsReminder: Boolean? = null,
     val defaultProviderId: Long? = null,
     val defaultModelId: Long? = null,
+    val entryScreen: String? = null,
 )
 
 @Serializable

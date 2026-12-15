@@ -40,6 +40,7 @@ data class UserDisplaySettingsResponse(
 @Serializable
 data class UserBehaviorSettingsResponse(
     val allowsReminderNotification: Boolean,
+    val entryScreen: String,
 )
 
 @Serializable

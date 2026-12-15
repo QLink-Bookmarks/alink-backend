@@ -122,6 +122,7 @@ internal fun updateMySettingsDocs(): RouteConfig.() -> Unit =
                     examples(
                         ErrorCode.USER_THEME_NOT_SUPPORTED,
                         ErrorCode.USER_ACCENT_NOT_SUPPORTED,
+                        ErrorCode.USER_ENTRY_SCREEN_NOT_SUPPORTED,
                         ErrorCode.AI_MODEL_DIFFERENT_PROVIDER,
                     )
                 }

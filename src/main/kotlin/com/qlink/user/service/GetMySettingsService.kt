@@ -39,6 +39,7 @@ class GetMySettingsService(
                 behavior =
                     UserBehaviorSettingsResponse(
                         allowsReminderNotification = user.allowsReminder,
+                        entryScreen = user.entryScreen.name,
                     ),
                 ai =
                     UserAiSettingsResponse(

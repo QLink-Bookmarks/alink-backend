@@ -30,6 +30,7 @@ class User(
     val defaultModelId: Long? = null,
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
+    val entryScreen: UserEntryScreen = UserEntryScreen.HOME,
 ) {
     init {
         validateUsername(username)
@@ -43,6 +44,7 @@ class User(
         allowsReminder: Boolean?,
         defaultAiProviderId: Long?,
         defaultModelId: Long?,
+        entryScreen: UserEntryScreen? = null,
     ): User =
         User(
             id = id,
@@ -60,6 +62,7 @@ class User(
             defaultModelId = defaultModelId ?: this.defaultModelId,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            entryScreen = entryScreen ?: this.entryScreen,
         )
 
     fun changeProfile(
@@ -84,6 +87,7 @@ class User(
             defaultModelId = defaultModelId,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            entryScreen = entryScreen,
         )
 
     fun changeAgreements(
@@ -106,6 +110,7 @@ class User(
             defaultModelId = defaultModelId,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            entryScreen = entryScreen,
         )
 
     fun hasSameSettings(other: User): Boolean =
@@ -113,7 +118,8 @@ class User(
             accent == other.accent &&
             allowsReminder == other.allowsReminder &&
             defaultAiProviderId == other.defaultAiProviderId &&
-            defaultModelId == other.defaultModelId
+            defaultModelId == other.defaultModelId &&
+            entryScreen == other.entryScreen
 
     private fun validateUsername(username: String) {
         username.requireNotBlank(ErrorCode.USER_USERNAME_BLANK)

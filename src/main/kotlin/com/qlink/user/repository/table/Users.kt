@@ -5,6 +5,7 @@ import com.qlink.ai.repository.table.AvailableModels
 import com.qlink.auth.domain.Role
 import com.qlink.user.domain.User
 import com.qlink.user.domain.UserAccent
+import com.qlink.user.domain.UserEntryScreen
 import com.qlink.user.domain.UserTheme
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -26,6 +27,7 @@ object Users : Table("users") {
     val theme = varchar("theme", 1).default(UserTheme.LIGHT.code)
     val accent = varchar("accent", 1).default(UserAccent.GRAY.code)
     val allowsReminder = bool("allows_reminder").default(true)
+    val entryScreen = varchar("entry_screen", 1).default(UserEntryScreen.HOME.code)
     val allowsPrivacy = bool("allows_privacy").default(false)
     val allowsAiUsage = bool("allows_ai_usage").default(false)
     val defaultAiProviderId =
@@ -61,6 +63,7 @@ fun ResultRow.toUserDomain(): User =
         defaultModelId = this[Users.defaultModelId],
         createdAt = this[Users.createdAt].toKotlinInstant(),
         updatedAt = this[Users.updatedAt].toKotlinInstant(),
+        entryScreen = UserEntryScreen.fromCode(this[Users.entryScreen]),
     )
 
 fun UpdateBuilder<*>.fromDomain(user: User) {
@@ -72,6 +75,7 @@ fun UpdateBuilder<*>.fromDomain(user: User) {
     this[Users.theme] = user.theme.code
     this[Users.accent] = user.accent.code
     this[Users.allowsReminder] = user.allowsReminder
+    this[Users.entryScreen] = user.entryScreen.code
     this[Users.allowsPrivacy] = user.allowsPrivacy
     this[Users.allowsAiUsage] = user.allowsAiUsage
     this[Users.defaultAiProviderId] = user.defaultAiProviderId

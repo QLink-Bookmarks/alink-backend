@@ -48,6 +48,7 @@ enum class ErrorCode(
     USER_NICKNAME_OVER_MAX("USER_400_0007", 400, "닉네임은 최대 50자에요"),
     USER_AVATAR_EMOJI_OVER_MAX("USER_400_0008", 400, "프로필 이모지는 최대 20자에요"),
     USER_AVATAR_EMOJI_INVALID("USER_400_0009", 400, "프로필 이모지 형식이 올바르지 않아요"),
+    USER_ENTRY_SCREEN_NOT_SUPPORTED("USER_400_0010", 400, "지원하지 않는 기본 진입 화면이에요"),
     USER_NOT_FOUND("USER_404_0001", 404, "로그인 사용자를 찾을 수 없어요"),
     USER_USERNAME_DUPLICATED("USER_409_0001", 409, "이미 사용 중인 사용자 이름이에요"),
     USER_DELETE_FOLDER_ID_REQUIRED("USER_500_0001", 500, "계정 삭제 대상 폴더에 ID가 없어요"),
