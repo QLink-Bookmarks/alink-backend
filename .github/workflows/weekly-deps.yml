@@ -68,7 +68,7 @@ jobs:
         env:
           DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_TITLE: 주간 의존성 점검
+          ISSUE_TITLE: Weekly Doctor
         shell: bash
         run: |
           if [[ "$DOWNLOAD_OUTCOME" != success || ! -d "$REPORT_DIR" ]]; then
