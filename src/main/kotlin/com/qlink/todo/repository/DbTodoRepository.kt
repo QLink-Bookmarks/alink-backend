@@ -200,6 +200,7 @@ class DbTodoRepository : TodoRepository {
                         when (filter) {
                             TodoReminderFilter.OVERDUE -> (Todos.reminderAt less nowValue) and Todos.completedAt.isNull()
                             TodoReminderFilter.UPCOMING -> (Todos.reminderAt greaterEq nowValue) and Todos.completedAt.isNull()
+                            TodoReminderFilter.DUE -> dueAt(now)
                         }
                     }
                 }
@@ -212,6 +213,9 @@ class DbTodoRepository : TodoRepository {
             .limit(size + 1)
             .map { it.toSearchTodosQuery(linkTitle) }
     }
+
+    private fun dueAt(now: Instant): Op<Boolean> =
+        (Todos.reminderAt less (now + Todo.DUE_SOON_WINDOW).toJavaInstant()) and Todos.completedAt.isNull()
 
     override suspend fun update(todo: Todo): Todo =
         Todos

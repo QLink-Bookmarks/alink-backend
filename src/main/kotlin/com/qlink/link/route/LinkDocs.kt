@@ -271,6 +271,9 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
             queryParameter<String?>("query") { description = "검색어 (1자면 본문 미검색, %·_·역슬래시는 글자 그대로)" }
             queryParameter<Long?>("folderId") { description = "폴더 ID 필터" }
             queryParameter<Boolean?>("isFavorite") { description = "바로가기 필터 (true: 바로가기만, false: 일반만, 미지정: 전체)" }
+            queryParameter<String?>("createdAt") {
+                description = "저장일 필터 (recent: 조회 시각 기준 96시간 전부터). 로그인한 목록 열람자만 사용할 수 있어요."
+            }
             queryParameter<String?>("orderKey") {
                 description =
                     "정렬 기준 (created_at: 기본 desc / title: 기본 asc / similarity: desc만), 기본값: created_at. " +

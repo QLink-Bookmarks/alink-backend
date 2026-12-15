@@ -10,6 +10,7 @@ import com.qlink.common.scroll.ScrollRequest
 import com.qlink.common.scroll.ScrollResponse
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.service.FolderAccessValidator
+import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.MatchedField
@@ -17,6 +18,7 @@ import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
 import com.qlink.link.dto.GetLinksContentResponse
 import com.qlink.link.dto.HighlightRange
+import com.qlink.link.dto.LinkCreatedAtFilter
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.PublicFolderLinkResponse
@@ -36,6 +38,7 @@ class GetLinksService(
     private val todoRepository: TodoRepository,
     private val userRepository: UserRepository,
     private val folderAccessValidator: FolderAccessValidator,
+    private val clock: Clock = Clock.System,
 ) {
     suspend fun getMemberLinksOrNull(
         viewerId: Long,
@@ -46,6 +49,7 @@ class GetLinksService(
         order: String?,
         scrollRequest: ScrollRequest,
         isPublic: Boolean? = null,
+        createdAt: String? = null,
     ): ScrollResponse<GetLinksContentResponse>? =
         tx.required {
             val folder = folderId?.takeUnless { it == 0L }?.let { folderAccessValidator.lockForRead(it) }
@@ -59,6 +63,7 @@ class GetLinksService(
                     order = order,
                     scrollRequest = scrollRequest,
                     isPublic = isPublic,
+                    createdAt = createdAt,
                 )
             } else {
                 null
@@ -73,10 +78,11 @@ class GetLinksService(
         order: String?,
         scrollRequest: ScrollRequest,
         isPublic: Boolean? = null,
+        createdAt: String? = null,
     ): ScrollResponse<PublicFolderLinkResponse> =
         tx.required {
             folderAccessValidator.lockForRead(folderId).isPublished.requireTrue(ErrorCode.FOLDER_NOT_FOUND)
-            (query == null && isFavorite == null).requireTrue(ErrorCode.COMMON_INVALID_FILTER)
+            (query == null && isFavorite == null && createdAt == null).requireTrue(ErrorCode.COMMON_INVALID_FILTER)
             readPublicLinks(folderId, orderKey, order, scrollRequest, isPublic)
         }
 
@@ -158,11 +164,20 @@ class GetLinksService(
         order: String?,
         scrollRequest: ScrollRequest,
         isPublic: Boolean?,
+        createdAt: String?,
     ): ScrollResponse<GetLinksContentResponse> {
         userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
         val sort = LinkSort.of(orderKey = orderKey, order = order)
         val keyword = SearchKeyword.of(query).takeUnless { it.isBlank }
+        val createdAtFilter =
+            createdAt?.let { LinkCreatedAtFilter.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
+        val now = clock.now()
+        val createdAtSince =
+            when (createdAtFilter) {
+                LinkCreatedAtFilter.RECENT -> now - Link.RECENT_WINDOW
+                null -> null
+            }
         val cursor =
             scrollRequest.cursor?.let { encoded ->
                 val decoded = decodeCursor(encoded = encoded, sort = sort, hasKeyword = keyword != null)
@@ -179,6 +194,7 @@ class GetLinksService(
                                 size = 1,
                                 isPublic = isPublic,
                                 linkId = decoded.value.id,
+                                createdAtSince = createdAtSince,
                             ).singleOrNull() ?: throw BusinessException(ErrorCode.COMMON_CURSOR_MALFORMED)
                     decoded.copy(value = decoded.value.copy(createdAt = anchor.createdAt))
                 } else {
@@ -196,11 +212,11 @@ class GetLinksService(
                 cursor = cursor,
                 size = size,
                 isPublic = isPublic,
+                createdAtSince = createdAtSince,
             )
         val hasNext = queries.size > size
         val contents = queries.take(size)
         val todosByLinkId = todoRepository.findAllByLinkIds(contents.map { it.id }).groupBy { it.linkId }
-        val now = Clock.System.now()
 
         return ScrollResponse(
             isEmpty = contents.isEmpty(),

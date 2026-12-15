@@ -55,7 +55,7 @@ class Todo(
             else -> TodoStatus.ACTIVE
         }
 
-    fun isDueSoon(now: Instant): Boolean = !isCompleted && reminderAt?.let { it >= now && it < now + 24.hours } == true
+    fun isDueSoon(now: Instant): Boolean = !isCompleted && reminderAt?.let { it >= now && it < now + DUE_SOON_WINDOW } == true
 
     fun validateOwner(ownerId: Long) {
         if (this.ownerId != ownerId) {
@@ -217,6 +217,8 @@ class Todo(
         )
 
     companion object {
+        val DUE_SOON_WINDOW = 24.hours
+
         fun create(
             id: Long? = null,
             linkId: Long,

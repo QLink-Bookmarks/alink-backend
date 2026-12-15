@@ -68,6 +68,7 @@ import org.jetbrains.exposed.v1.core.booleanLiteral
 import org.jetbrains.exposed.v1.core.castTo
 import org.jetbrains.exposed.v1.core.charLength
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
@@ -418,6 +419,7 @@ class DbLinkRepository : LinkRepository {
         size: Int,
         isPublic: Boolean?,
         linkId: Long?,
+        createdAtSince: Instant?,
     ): List<SearchLinksQuery> {
         if (keyword == null) {
             return searchAll(
@@ -429,6 +431,7 @@ class DbLinkRepository : LinkRepository {
                 size = size,
                 isPublic = isPublic,
                 linkId = linkId,
+                createdAtSince = createdAtSince,
             )
         }
 
@@ -443,6 +446,7 @@ class DbLinkRepository : LinkRepository {
                 size = size,
                 isPublic = isPublic,
                 linkId = linkId,
+                createdAtSince = createdAtSince,
             )
         val snippets =
             findSnippets(
@@ -596,6 +600,7 @@ class DbLinkRepository : LinkRepository {
         size: Int,
         isPublic: Boolean?,
         linkId: Long?,
+        createdAtSince: Instant?,
     ): List<SearchLinksQuery> {
         val columns = SearchColumns.withoutKeyword()
         val joined =
@@ -616,6 +621,7 @@ class DbLinkRepository : LinkRepository {
                     isFavorite = isFavorite,
                     isPublic = isPublic,
                     linkId = linkId,
+                    createdAtSince = createdAtSince,
                 ),
             sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = false),
             cursor = cursor,
@@ -633,6 +639,7 @@ class DbLinkRepository : LinkRepository {
         size: Int,
         isPublic: Boolean?,
         linkId: Long?,
+        createdAtSince: Instant?,
     ): List<SearchLinksQuery> {
         val pattern = likeQuery(keyword.value)
         val accessible =
@@ -642,6 +649,7 @@ class DbLinkRepository : LinkRepository {
                 isFavorite = isFavorite,
                 isPublic = isPublic,
                 linkId = linkId,
+                createdAtSince = createdAtSince,
             )
         val candidateLinkId = Links.id.alias("link_id")
         val candidateMetaHit = booleanLiteral(true).alias("meta_hit")
@@ -849,6 +857,7 @@ class DbLinkRepository : LinkRepository {
         isFavorite: Boolean?,
         isPublic: Boolean?,
         linkId: Long?,
+        createdAtSince: Instant?,
     ): Op<Boolean> =
         listOfNotNull(
             readableBy(ownerId),
@@ -859,6 +868,7 @@ class DbLinkRepository : LinkRepository {
                 }
             },
             linkId?.let { Links.id eq it },
+            createdAtSince?.let { createdAtSince(it) },
             isPublic?.let { published ->
                 if (published) {
                     Folders.turnsPublicAt.isNotNull() and Links.turnsPublicAt.isNotNull()
@@ -873,6 +883,8 @@ class DbLinkRepository : LinkRepository {
                 }
             },
         ).reduce { left, right -> left and right }
+
+    private fun createdAtSince(since: Instant): Op<Boolean> = Links.createdAt greaterEq since.toJavaInstant()
 
     private fun Join.joinCollectedContent(): Join =
         join(

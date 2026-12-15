@@ -15,6 +15,15 @@ import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
+enum class LinkCreatedAtFilter {
+    RECENT,
+    ;
+
+    companion object {
+        fun from(value: String): LinkCreatedAtFilter? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+    }
+}
+
 data class LinkChangeAggregateQuery(
     val part: Int,
     val rowCount: Long,

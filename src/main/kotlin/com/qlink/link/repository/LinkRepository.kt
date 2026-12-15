@@ -73,6 +73,7 @@ interface LinkRepository {
         size: Int,
         isPublic: Boolean? = null,
         linkId: Long? = null,
+        createdAtSince: Instant? = null,
     ): List<SearchLinksQuery>
 
     suspend fun update(link: Link): Link

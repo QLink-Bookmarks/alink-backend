@@ -27,6 +27,7 @@ data class TodoSearchCursorValue(
 enum class TodoReminderFilter {
     OVERDUE,
     UPCOMING,
+    DUE,
     ;
 
     companion object {

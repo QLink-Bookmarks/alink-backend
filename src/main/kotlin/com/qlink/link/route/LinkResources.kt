@@ -12,6 +12,7 @@ class LinkResources(
     val cursor: String? = null,
     val size: Int = 15,
     val isPublic: Boolean? = null,
+    val createdAt: String? = null,
 ) {
     @Resource("ai")
     class Ai(
