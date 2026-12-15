@@ -13,12 +13,14 @@ import com.qlink.common.search.SearchOrder
 import com.qlink.common.search.SortDirection
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
+import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.MatchedField
 import com.qlink.link.domain.Snippet
+import com.qlink.link.domain.SourceType
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.repository.LinkRepository
@@ -35,6 +37,7 @@ import com.qlink.support.fixture.UserFixture
 import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getMemberLinks
 import com.qlink.support.koinGet
+import com.qlink.support.truncatedToSecond
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
@@ -48,6 +51,8 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import java.text.Normalizer
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -66,6 +71,151 @@ class GetLinksServiceTest :
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val linkContentRepository = koinGet<LinkContentRepository>()
         val getLinkDetailService = koinGet<GetLinkDetailService>()
+
+        Given("최근 링크 두 개와 오래된 링크, 원래 저장일이 오래된 가져온 북마크가 있는 사용자") {
+            val now = Clock.System.now().truncatedToSecond()!!
+            val fixedTimeApplication =
+                koinApplication {
+                    modules(
+                        module {
+                            single {
+                                GetLinksService(
+                                    tx = koinGet(),
+                                    linkRepository = linkRepository,
+                                    todoRepository = todoRepository,
+                                    userRepository = userRepository,
+                                    folderAccessValidator = koinGet<FolderAccessValidator>(),
+                                    clock =
+                                        object : Clock {
+                                            override fun now(): Instant = now
+                                        },
+                                )
+                            }
+                        },
+                    )
+                }
+            val service = koinGet<GetLinksService>(fixedTimeApplication.koin)
+            afterSpec { fixedTimeApplication.close() }
+            var userId = 0L
+            lateinit var latest: Link
+            lateinit var favorite: Link
+            lateinit var old: Link
+            lateinit var imported: Link
+
+            suspend fun insertLink(
+                ageHours: Int,
+                favoriteAt: Instant? = null,
+                sourceType: SourceType = SourceType.INPUT,
+                ownerId: Long = userId,
+                folderId: Long? = null,
+            ): Link =
+                linkRepository.insert(
+                    LinkFixture.createRandomLinkOf(
+                        ownerId = ownerId,
+                        folderId = folderId,
+                        title = "$SEARCH_KEYWORD ${RandomFixture.randomSentenceWithMax(50)}",
+                        sourceType = sourceType,
+                        createdAt = now - ageHours.hours,
+                        favoriteAt = favoriteAt,
+                    ),
+                )
+
+            suspend fun getLinks(
+                createdAt: String? = "recent",
+                isFavorite: Boolean? = null,
+                orderKey: String? = null,
+                order: String? = null,
+                query: String? = null,
+                cursor: String? = null,
+                size: Int = 15,
+            ) = service.getMemberLinksOrNull(
+                viewerId = userId,
+                query = query,
+                folderId = null,
+                isFavorite = isFavorite,
+                orderKey = orderKey,
+                order = order,
+                scrollRequest = ScrollRequest(cursor = cursor, size = size),
+                createdAt = createdAt,
+            )!!
+
+            beforeTest {
+                userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                favorite = insertLink(ageHours = 2, favoriteAt = now)
+                latest = insertLink(ageHours = 1)
+                old = insertLink(ageHours = 97, favoriteAt = now)
+                imported = insertLink(ageHours = 98, sourceType = SourceType.IMPORT)
+            }
+
+            When("최근 필터로 조회하면") {
+                Then("96시간 안의 링크만 반환한다") {
+                    getLinks(createdAt = "ReCeNt").contents.map { it.id }.toSet() shouldBe setOf(latest.id, favorite.id)
+                }
+            }
+
+            When("최근 필터와 저장일 내림차순으로 조회하면") {
+                Then("더 최근에 저장한 링크를 먼저 반환한다") {
+                    getLinks(orderKey = "created_at", order = "desc").contents.map { it.id } shouldBe listOf(latest.id, favorite.id)
+                }
+            }
+
+            When("최근 필터와 즐겨찾기 필터를 함께 보내면") {
+                Then("최근 즐겨찾기 링크만 반환한다") {
+                    getLinks(isFavorite = true).contents.map { it.id } shouldBe listOf(favorite.id)
+                }
+            }
+
+            When("최근 필터와 검색어를 함께 보내면") {
+                Then("검색어에 일치하는 최근 링크만 반환한다") {
+                    getLinks(query = SEARCH_KEYWORD).contents.map { it.id }.toSet() shouldBe setOf(latest.id, favorite.id)
+                }
+            }
+
+            When("최근 필터에서 크기 1로 두 페이지를 조회하면") {
+                Then("두 페이지에 최근 링크가 하나씩 있으며 다음 페이지가 없다") {
+                    val first = getLinks(size = 1)
+                    val second = getLinks(size = 1, cursor = first.nextCursor.shouldNotBeNull())
+
+                    (first.contents + second.contents).map { it.id } shouldBe listOf(latest.id, favorite.id)
+                    second.hasNext shouldBe false
+                }
+            }
+
+            When("정확히 96시간 전에 저장한 링크가 있으면") {
+                lateinit var boundary: Link
+                beforeTest { boundary = insertLink(ageHours = 96) }
+
+                Then("최근 목록에 포함한다") {
+                    getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id, boundary.id)
+                }
+            }
+
+            When("저장일 필터를 생략하면") {
+                Then("기존 목록에 오래된 링크와 가져온 북마크도 포함한다") {
+                    getLinks(createdAt = null).contents.map { it.id } shouldBe listOf(latest.id, favorite.id, old.id, imported.id)
+                }
+            }
+
+            When("멤버가 아닌 폴더에 다른 사용자가 최근 링크를 저장하면") {
+                beforeTest {
+                    val otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                    val folder = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId))
+                    insertLink(ageHours = 1, ownerId = otherId, folderId = folder.id)
+                }
+
+                Then("읽기 범위의 최근 링크만 반환한다") {
+                    getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id)
+                }
+            }
+
+            When("지원하지 않는 저장일 필터를 보내면") {
+                val get = suspend { getLinks(createdAt = RandomFixture.randomFixedSentence(8)) }
+
+                Then("잘못된 필터 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
+                }
+            }
+        }
 
         suspend fun modelFixture(): AvailableModel {
             val provider =

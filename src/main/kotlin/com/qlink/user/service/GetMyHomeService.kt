@@ -24,7 +24,12 @@ class GetMyHomeService(
         tx.readOnly {
             userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
 
-            val now = clock.now().toJavaInstant().truncatedTo(ChronoUnit.MICROS).toKotlinInstant()
+            val now =
+                clock
+                    .now()
+                    .toJavaInstant()
+                    .truncatedTo(ChronoUnit.MICROS)
+                    .toKotlinInstant()
             val links = linkRepository.countReadable(userId = loginId, recentSince = now - Link.RECENT_WINDOW)
 
             GetMyHomeResponse(

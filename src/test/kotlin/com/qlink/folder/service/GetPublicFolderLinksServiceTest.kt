@@ -84,6 +84,25 @@ class GetPublicFolderLinksServiceTest :
                 }
             }
 
+            When("외부 열람자가 최근 링크 필터를 사용하면") {
+                val get =
+                    suspend {
+                        service.getPublicLinks(
+                            folderId = folder.id!!,
+                            query = null,
+                            isFavorite = null,
+                            orderKey = null,
+                            order = null,
+                            scrollRequest = ScrollRequest(),
+                            createdAt = "recent",
+                        )
+                    }
+
+                Then("잘못된 필터 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
+                }
+            }
+
             When("회원과 외부인이 공개 필터로 각각 조회하면") {
                 Then("각 요청의 공개 필터와 권한을 페이지 경계 전에 적용한다") {
                     val folderId = folder.id!!

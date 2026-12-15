@@ -22,8 +22,11 @@ import com.qlink.support.truncatedToSecond
 import com.qlink.todo.domain.RepeatDay
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.domain.TodoOrderKey
+import com.qlink.todo.domain.TodoSort
 import com.qlink.todo.domain.TodoStatus
 import com.qlink.todo.dto.GetTodosContentResponse
+import com.qlink.todo.dto.SearchTodosQuery
+import com.qlink.todo.dto.TodoReminderFilter
 import com.qlink.todo.dto.TodoSearchCursor
 import com.qlink.todo.dto.TodoSearchCursorValue
 import com.qlink.todo.repository.TodoRepository
@@ -43,6 +46,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.update
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
@@ -179,6 +184,107 @@ class GetTodosServiceTest :
                 repeatOverdue = insertAt(createdHours = 4, reminderAt = now - 1.hours, repeatUntil = now + 30.days),
                 repeatEnded = insertAt(createdHours = 7, repeatUntil = now - 1.days),
             )
+        }
+
+        Given("기한이 지났거나 임박한 액션과 오늘의 액션 범위 밖의 액션을 가진 사용자") {
+            val now = Clock.System.now().truncatedToSecond()!!
+            lateinit var owner: TodoOwner
+            var overdue = 0L
+            var dueSoon = 0L
+            var later = 0L
+
+            beforeTest {
+                owner = insertOwner()
+                overdue = insertTodoOf(owner = owner, reminderAt = now - 1.hours)
+                dueSoon = insertTodoOf(owner = owner, reminderAt = now + 1.hours)
+                later = insertTodoOf(owner = owner, reminderAt = now + 25.hours)
+                insertTodoOf(owner = owner, reminderAt = null)
+                insertTodoOf(owner = owner, reminderAt = now - 2.hours, completedAt = now - 1.hours)
+            }
+
+            When("reminderAt=due로 조회하면") {
+                Then("기한이 지났거나 24시간 안인 미완료 액션만 반환한다") {
+                    getTodos(ownerId = owner.userId, reminderAt = "DuE").ids() shouldContainExactlyInAnyOrder listOf(overdue, dueSoon)
+                }
+            }
+
+            When("reminderAt=due를 알림 시각 오름차순으로 조회하면") {
+                Then("기한이 이른 액션을 먼저 반환한다") {
+                    getTodos(
+                        ownerId = owner.userId,
+                        reminderAt = "due",
+                        isCompleted = false,
+                        orderKey = "reminder_at",
+                        order = "asc",
+                    ).ids() shouldContainExactly listOf(overdue, dueSoon)
+                }
+            }
+
+            When("조회 시각부터 정확히 24시간 뒤인 액션이 있으면") {
+                beforeTest { insertTodoOf(owner = owner, reminderAt = now + 24.hours) }
+
+                Then("due 필터에서 24시간 경계의 액션을 제외한다") {
+                    val fixedTimeRepository =
+                        object : TodoRepository by todoRepository {
+                            override suspend fun search(
+                                ownerId: Long,
+                                query: String?,
+                                sort: TodoSort,
+                                cursor: TodoSearchCursor?,
+                                size: Int,
+                                status: TodoStatus?,
+                                isCompleted: Boolean?,
+                                reminderAt: TodoReminderFilter?,
+                                now: Instant,
+                            ): List<SearchTodosQuery> =
+                                todoRepository.search(
+                                    ownerId = ownerId,
+                                    query = query,
+                                    sort = sort,
+                                    cursor = cursor,
+                                    size = size,
+                                    status = status,
+                                    isCompleted = isCompleted,
+                                    reminderAt = reminderAt,
+                                    now = fixedNow,
+                                )
+
+                            private val fixedNow = now
+                        }
+                    val fixedTimeApplication =
+                        koinApplication {
+                            modules(
+                                module {
+                                    single {
+                                        GetTodosService(
+                                            tx = koinGet(),
+                                            todoRepository = fixedTimeRepository,
+                                            userRepository = userRepository,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    try {
+                        koinGet<GetTodosService>(fixedTimeApplication.koin)
+                            .getTodos(
+                                loginId = owner.userId,
+                                scrollRequest = ScrollRequest(),
+                                isCompleted = null,
+                                reminderAt = "due",
+                            ).ids() shouldContainExactlyInAnyOrder listOf(overdue, dueSoon)
+                    } finally {
+                        fixedTimeApplication.close()
+                    }
+                }
+            }
+
+            When("기존 overdue와 upcoming 필터로 조회하면") {
+                Then("overdue는 지난 액션, upcoming은 상한 없이 남은 액션을 반환한다") {
+                    getTodos(ownerId = owner.userId, reminderAt = "overdue").ids() shouldContainExactly listOf(overdue)
+                    getTodos(ownerId = owner.userId, reminderAt = "upcoming").ids() shouldContainExactlyInAnyOrder listOf(dueSoon, later)
+                }
+            }
         }
 
         Given("할 일 목록 조회 서비스 테스트") {

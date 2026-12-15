@@ -14,6 +14,7 @@ import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
 import com.qlink.user.domain.User
 import com.qlink.user.domain.UserAccent
+import com.qlink.user.domain.UserEntryScreen
 import com.qlink.user.domain.UserTheme
 import com.qlink.user.dto.UpdateMySettingsRequest
 import com.qlink.user.repository.UserRepository
@@ -27,6 +28,50 @@ class UpdateMySettingsServiceTest :
         val userRepository = koinGet<UserRepository>()
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val availableModelRepository = koinGet<AvailableModelRepository>()
+
+        Given("기본 진입 화면이 HOME인 사용자") {
+            lateinit var user: User
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser(entryScreen = UserEntryScreen.HOME))
+            }
+
+            When("기본 진입 화면을 LINKS로 변경하면") {
+                val update = suspend { updateMySettingsService.updateMySettings(user.id!!, UpdateMySettingsRequest(entryScreen = "LINKS")) }
+
+                Then("LINKS가 저장된다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    userRepository.findById(user.id!!)!!.entryScreen shouldBe UserEntryScreen.LINKS
+                }
+            }
+
+            When("진입 화면을 지정하지 않고 테마만 변경하면") {
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(user.id!!, UpdateMySettingsRequest(theme = UserTheme.DARK.responseName))
+                    }
+
+                Then("HOME을 유지한다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    userRepository.findById(user.id!!)!!.entryScreen shouldBe UserEntryScreen.HOME
+                }
+            }
+
+            When("LINKS로 바꾸는 같은 요청을 두 번 보내면") {
+                val update = suspend { updateMySettingsService.updateMySettings(user.id!!, UpdateMySettingsRequest(entryScreen = "LINKS")) }
+
+                Then("두 번째 요청에도 첫 번째 요청의 설정이 유지된다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    val first = userRepository.findById(user.id!!)!!
+                    shouldNotThrow<BusinessException> { update() }
+                    val second = userRepository.findById(user.id!!)!!
+
+                    first.entryScreen shouldBe UserEntryScreen.LINKS
+                    second.entryScreen shouldBe UserEntryScreen.LINKS
+                    second.updatedAt shouldBe first.updatedAt
+                }
+            }
+        }
 
         Given("내 설정 변경 서비스 테스트") {
             lateinit var provider: AiProvider
