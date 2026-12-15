@@ -9,6 +9,7 @@ import com.qlink.link.dto.LinkDetailQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.PublicLinkDetailQuery
 import com.qlink.link.dto.PublicLinkQuery
+import com.qlink.link.dto.ReadableLinkCountsQuery
 import com.qlink.link.dto.SearchLinksQuery
 import kotlin.time.Instant
 
@@ -62,6 +63,11 @@ interface LinkRepository {
     ): LinkDetailQuery?
 
     suspend fun findChangeAggregates(userId: Long): List<LinkChangeAggregateQuery>
+
+    suspend fun countReadable(
+        userId: Long,
+        recentSince: Instant,
+    ): ReadableLinkCountsQuery
 
     suspend fun search(
         ownerId: Long,

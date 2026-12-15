@@ -143,6 +143,16 @@ class DbTodoRepository : TodoRepository {
             .where { Todos.ownerId eq ownerId }
             .map { it.toTodoDomain() }
 
+    override suspend fun countDue(
+        ownerId: Long,
+        now: Instant,
+    ): Int =
+        Todos
+            .selectAll()
+            .where { (Todos.ownerId eq ownerId) and dueAt(now) }
+            .count()
+            .toInt()
+
     override suspend fun search(
         ownerId: Long,
         query: String?,

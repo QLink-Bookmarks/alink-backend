@@ -80,6 +80,7 @@ import com.qlink.todo.service.PatchLinkTodosService
 import com.qlink.todo.service.PatchTodoService
 import com.qlink.todo.service.UpdateTodoService
 import com.qlink.user.service.DeleteAccountService
+import com.qlink.user.service.GetMyHomeService
 import com.qlink.user.service.GetMyProfileService
 import com.qlink.user.service.GetMySettingsService
 import com.qlink.user.service.UpdateMyAgreementsService
@@ -247,6 +248,15 @@ fun serviceModule() =
                 tx = get(),
                 userRepository = get(),
                 refreshTokenRepository = get(),
+            )
+        }
+
+        single {
+            GetMyHomeService(
+                tx = get(),
+                userRepository = get(),
+                linkRepository = get(),
+                todoRepository = get(),
             )
         }
 

@@ -31,6 +31,23 @@ data class LinkChangeAggregateQuery(
     val updatedAtSum: BigDecimal,
 )
 
+data class ReadableLinkCountsQuery(
+    val linkCount: Int,
+    val favoriteCount: Int,
+    val recentLinkCount: Int,
+)
+
+fun ResultRow.toReadableLinkCountsQuery(
+    linkCount: Expression<Long>,
+    favoriteCount: Expression<Long>,
+    recentLinkCount: Expression<Long>,
+): ReadableLinkCountsQuery =
+    ReadableLinkCountsQuery(
+        linkCount = this[linkCount].toInt(),
+        favoriteCount = this[favoriteCount].toInt(),
+        recentLinkCount = this[recentLinkCount].toInt(),
+    )
+
 fun ResultRow.toLinkChangeAggregateQuery(
     part: Expression<Int>,
     rowCount: Expression<Long>,

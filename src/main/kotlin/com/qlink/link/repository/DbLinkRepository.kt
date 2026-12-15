@@ -36,9 +36,11 @@ import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkSnippetQuery
 import com.qlink.link.dto.PublicLinkDetailQuery
 import com.qlink.link.dto.PublicLinkQuery
+import com.qlink.link.dto.ReadableLinkCountsQuery
 import com.qlink.link.dto.SearchLinksQuery
 import com.qlink.link.dto.toLinkChangeAggregateQuery
 import com.qlink.link.dto.toPublicLinkQuery
+import com.qlink.link.dto.toReadableLinkCountsQuery
 import com.qlink.link.repository.table.Links
 import com.qlink.link.repository.table.fromDomain
 import com.qlink.link.repository.table.fromDomainForInsert
@@ -67,6 +69,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.booleanLiteral
 import org.jetbrains.exposed.v1.core.castTo
 import org.jetbrains.exposed.v1.core.charLength
+import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
@@ -407,6 +410,25 @@ class DbLinkRepository : LinkRepository {
                     isContentPending = isContentPending,
                 )
             }
+    }
+
+    override suspend fun countReadable(
+        userId: Long,
+        recentSince: Instant,
+    ): ReadableLinkCountsQuery {
+        val linkCount = countAll()
+        val favoriteCount = Links.favoriteAt.count()
+        val recentLinkCount = Case().When(createdAtSince(recentSince), Links.id).Else(Op.nullOp()).count()
+
+        return accessibleLinks(userId)
+            .select(linkCount, favoriteCount, recentLinkCount)
+            .where { readableBy(userId) }
+            .single()
+            .toReadableLinkCountsQuery(
+                linkCount = linkCount,
+                favoriteCount = favoriteCount,
+                recentLinkCount = recentLinkCount,
+            )
     }
 
     override suspend fun search(

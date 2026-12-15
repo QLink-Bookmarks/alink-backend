@@ -7,6 +7,7 @@ import com.qlink.user.dto.UpdateMyAgreementsRequest
 import com.qlink.user.dto.UpdateMyProfileRequest
 import com.qlink.user.dto.UpdateMySettingsRequest
 import com.qlink.user.service.DeleteAccountService
+import com.qlink.user.service.GetMyHomeService
 import com.qlink.user.service.GetMyProfileService
 import com.qlink.user.service.GetMySettingsService
 import com.qlink.user.service.UpdateMyAgreementsService
@@ -24,6 +25,7 @@ import io.ktor.server.routing.Route
 import org.koin.ktor.ext.inject
 
 fun Route.userRoutes() {
+    val getMyHomeService by inject<GetMyHomeService>()
     val getMyProfileService by inject<GetMyProfileService>()
     val getMySettingsService by inject<GetMySettingsService>()
     val updateMyProfileService by inject<UpdateMyProfileService>()
@@ -32,6 +34,13 @@ fun Route.userRoutes() {
     val deleteAccountService by inject<DeleteAccountService>()
 
     authenticate {
+        get<UserResources.Me.Home>(getMyHomeDocs()) {
+            val principal = call.principal<JwtPrincipal>()!!
+            val response = getMyHomeService.getMyHome(principal.userId)
+
+            call.respondSuccess(HttpStatusCode.OK, response)
+        }
+
         get<UserResources.Me>(getMyProfileDocs()) {
             val principal = call.principal<JwtPrincipal>()!!
             val response = getMyProfileService.getMyProfile(principal.userId)

@@ -18,6 +18,14 @@ data class GetMyProfileResponse(
 )
 
 @Serializable
+data class GetMyHomeResponse(
+    val linkCount: Int,
+    val favoriteCount: Int,
+    val recentLinkCount: Int,
+    val dueTodoCount: Int,
+)
+
+@Serializable
 data class GetMySettingsResponse(
     val display: UserDisplaySettingsResponse,
     val behavior: UserBehaviorSettingsResponse,
