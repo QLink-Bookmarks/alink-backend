@@ -1,0 +1,125 @@
+name: Weekly dependency check
+
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-deps
+  queue: max
+
+env:
+  REPORT_DIR: ${{ github.workspace }}/weekly-deps-results
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: lambda/link-fetch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: lambda/link-fetch/package-lock.json
+      - run: npm ci
+      - name: npm 점검 결과 수집
+        shell: bash
+        run: |
+          mkdir -p "$REPORT_DIR"
+          for tool in audit outdated; do
+            args=("$tool" --json)
+            if [[ "$tool" == audit ]]; then
+              args+=(--omit=dev)
+            fi
+            exit_code=0
+            npm "${args[@]}" > "$REPORT_DIR/$tool.json" 2> "$REPORT_DIR/$tool.stderr" || exit_code=$?
+            printf '%s\n' "$exit_code" > "$REPORT_DIR/$tool.exit"
+          done
+      - name: 점검 결과 업로드
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-deps-results
+          path: ${{ env.REPORT_DIR }}
+          if-no-files-found: error
+          overwrite: true
+
+  report:
+    runs-on: ubuntu-latest
+    needs: check
+    if: ${{ !cancelled() }}
+    permissions:
+      issues: write
+    steps:
+      - name: 점검 결과 다운로드
+        id: download
+        if: ${{ needs.check.result == 'success' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: weekly-deps-results
+          path: ${{ env.REPORT_DIR }}
+      - name: 결과 요약과 이슈 갱신
+        if: ${{ !cancelled() }}
+        env:
+          DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_TITLE: Weekly Doctor
+        shell: bash
+        run: |
+          if [[ "$DOWNLOAD_OUTCOME" != success || ! -d "$REPORT_DIR" ]]; then
+            echo '점검 결과 파일을 가져오지 못했습니다.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          issue_body="$RUNNER_TEMP/weekly-deps-report.md"
+          {
+            printf '## 주간 npm 점검 결과\n\n'
+            for tool in audit outdated; do
+              printf '### npm %s (종료 코드 %s)\n\n' "$tool" "$(cat "$REPORT_DIR/$tool.exit")"
+              sed 's/^/    /' "$REPORT_DIR/$tool.json" "$REPORT_DIR/$tool.stderr"
+              printf '\n'
+            done
+          } | tee "$issue_body" >> "$GITHUB_STEP_SUMMARY"
+
+          audit_exit=$(cat "$REPORT_DIR/audit.exit")
+          outdated_exit=$(cat "$REPORT_DIR/outdated.exit")
+          audit_count=$(jq -er 'select(type == "object" and .auditReportVersion == 2 and (has("error") | not))
+            | .metadata.vulnerabilities.total | select(type == "number" and . >= 0)' "$REPORT_DIR/audit.json") || audit_count=invalid
+          outdated_count=$(jq -er 'select(type == "object" and (has("error") | not))
+            | select(all(.[]; type == "object" and (.latest | type) == "string" and (.wanted | type) == "string"))
+            | length' "$REPORT_DIR/outdated.json") || outdated_count=invalid
+
+          check_exit() {
+            local tool=$1 exit_code=$2 count=$3
+            if [[ "$count" =~ ^[0-9]+$ ]] && { [[ "$exit_code" == 0 && "$count" == 0 ]] || [[ "$exit_code" == 1 && "$count" != 0 ]]; }; then
+              return 0
+            fi
+            printf 'npm %s 실행 실패 (종료 코드 %s)\n' "$tool" "$exit_code" | tee -a "$GITHUB_STEP_SUMMARY"
+            return 1
+          }
+
+          report_exit=0
+          check_exit audit "$audit_exit" "$audit_count" || report_exit=1
+          check_exit outdated "$outdated_exit" "$outdated_count" || report_exit=1
+          if [[ "$report_exit" != 0 ]]; then
+            exit "$report_exit"
+          fi
+
+          endpoint="repos/$GITHUB_REPOSITORY/issues"
+          open_issues=$(gh api --paginate "$endpoint?state=open&per_page=100" |
+            jq -r --arg title "$ISSUE_TITLE" '.[] | select(.pull_request == null and .title == $title) | .number')
+          issue_number=${open_issues%%$'\n'*}
+          if [[ "$audit_count" != 0 ]]; then
+            if [[ -n "$issue_number" ]]; then
+              gh api --method PATCH "$endpoint/$issue_number" -F "body=@$issue_body" --silent
+            else
+              gh api --method POST "$endpoint" -f "title=$ISSUE_TITLE" -F "body=@$issue_body" --silent
+            fi
+          elif [[ -n "$issue_number" ]]; then
+            gh api --method PATCH "$endpoint/$issue_number" -f state=closed --silent
+          fi
