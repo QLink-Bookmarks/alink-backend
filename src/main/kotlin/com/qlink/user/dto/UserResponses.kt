@@ -25,6 +25,7 @@ data class GetMyHomeResponse(
     val dueTodoCount: Int,
     val frequentLinkCount: Int,
     val forgottenLinkCount: Int,
+    val failedLinkCount: Int,
 )
 
 @Serializable

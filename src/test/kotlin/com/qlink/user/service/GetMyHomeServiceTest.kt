@@ -5,6 +5,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
+import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.ReadableLinkCountsQuery
 import com.qlink.link.repository.LinkRepository
 import com.qlink.link.repository.LinkViewRepository
@@ -46,6 +47,7 @@ class GetMyHomeServiceTest :
             createdAt: Instant,
             folderId: Long? = null,
             favoriteAt: Instant? = null,
+            status: LinkStatus = LinkStatus.C,
         ): Link =
             linkRepository.insert(
                 LinkFixture.createRandomLinkOf(
@@ -53,6 +55,7 @@ class GetMyHomeServiceTest :
                     folderId = folderId,
                     createdAt = createdAt,
                     favoriteAt = favoriteAt,
+                    status = status,
                 ),
             )
 
@@ -245,6 +248,7 @@ class GetMyHomeServiceTest :
                             dueTodoCount = 2,
                             frequentLinkCount = 0,
                             forgottenLinkCount = 0,
+                            failedLinkCount = 0,
                         )
                 }
             }
@@ -265,6 +269,7 @@ class GetMyHomeServiceTest :
                             dueTodoCount = 0,
                             frequentLinkCount = 0,
                             forgottenLinkCount = 0,
+                            failedLinkCount = 0,
                         )
                 }
             }
@@ -331,6 +336,39 @@ class GetMyHomeServiceTest :
             }
         }
 
+        Given("상태가 다양한 자기 링크와 다른 사용자의 실패 링크가 있는 사용자") {
+            var userId = 0L
+            lateinit var failedLink: Link
+
+            beforeTest {
+                userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val shared = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId)).id!!
+                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = shared, userId = userId))
+                failedLink = insertLink(ownerId = userId, createdAt = now, status = LinkStatus.F)
+                insertLink(ownerId = userId, createdAt = now, folderId = shared, status = LinkStatus.F)
+                for (status in listOf(LinkStatus.A, LinkStatus.G, LinkStatus.C)) {
+                    insertLink(ownerId = userId, createdAt = now, status = status)
+                }
+                insertLink(ownerId = otherId, createdAt = now, folderId = shared, status = LinkStatus.F)
+                insertLink(ownerId = otherId, createdAt = now, status = LinkStatus.F)
+            }
+
+            When("홈 요약을 조회하면") {
+                Then("자기 실패 링크 두 개를 센다") {
+                    service.getMyHome(userId).failedLinkCount shouldBe 2
+                }
+            }
+
+            When("자기 실패 링크 하나가 다시 정리 중인 상태로 바뀌면") {
+                beforeTest { linkRepository.update(failedLink.copyAiStatus(status = LinkStatus.G, lastAiJobId = null)) }
+
+                Then("홈 요약에서 실패 링크가 하나 줄어든다") {
+                    service.getMyHome(userId).failedLinkCount shouldBe 1
+                }
+            }
+        }
+
         Given("최근에 저장한 링크만 있고 열람 기록이 없는 사용자") {
             var userId = 0L
 
@@ -344,6 +382,12 @@ class GetMyHomeServiceTest :
                     val home = service.getMyHome(userId)
                     home.frequentLinkCount shouldBe 0
                     home.forgottenLinkCount shouldBe 0
+                }
+            }
+
+            When("실패한 링크가 없이 홈 요약을 조회하면") {
+                Then("실패 링크 개수가 0이다") {
+                    service.getMyHome(userId).failedLinkCount shouldBe 0
                 }
             }
         }

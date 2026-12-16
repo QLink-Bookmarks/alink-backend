@@ -48,6 +48,7 @@ class GetMyHomeService(
                 dueTodoCount = todoRepository.countDue(ownerId = loginId, now = now),
                 frequentLinkCount = links.frequentLinkCount,
                 forgottenLinkCount = links.forgottenLinkCount,
+                failedLinkCount = links.failedLinkCount,
             )
         }
 }

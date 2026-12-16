@@ -485,9 +485,13 @@ class DbLinkRepository : LinkRepository {
                     .where { isForgotten },
             ).castTo(LongColumnType())
                 .alias("forgotten_link_count")
+        val failedLinkCount =
+            wrapAsExpression<Long>(Links.select(countAll()).where { (Links.ownerId eq userId) and (Links.status eq LinkStatus.F) })
+                .castTo(LongColumnType())
+                .alias("failed_link_count")
 
         return accessibleLinks(userId)
-            .select(linkCount, favoriteCount, recentLinkCount, frequentLinkCount, forgottenLinkCount)
+            .select(linkCount, favoriteCount, recentLinkCount, frequentLinkCount, forgottenLinkCount, failedLinkCount)
             .where { readableBy(userId) }
             .single()
             .toReadableLinkCountsQuery(
@@ -496,6 +500,7 @@ class DbLinkRepository : LinkRepository {
                 recentLinkCount = recentLinkCount,
                 frequentLinkCount = frequentLinkCount,
                 forgottenLinkCount = forgottenLinkCount,
+                failedLinkCount = failedLinkCount,
             )
     }
 
