@@ -2,6 +2,7 @@ package com.qlink.ai.client
 
 import com.anthropic.client.AnthropicClient
 import com.anthropic.core.JsonObject
+import com.anthropic.core.JsonValue
 import com.anthropic.errors.AnthropicInvalidDataException
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
@@ -108,7 +109,9 @@ class ClaudeSdkClient(
             log.info("Claude request failed with HTTP status={}", error.statusCode())
             val quotaExhausted =
                 error.type().getOrNull() == ErrorType.BILLING_ERROR || error.errorCode().getOrNull() in claudeBillingErrorCodes
-            throw BusinessException(aiVendorErrorCode(status = error.statusCode(), quotaExhausted = quotaExhausted, summarizing = summarizing))
+            throw BusinessException(
+                aiVendorErrorCode(status = error.statusCode(), quotaExhausted = quotaExhausted, summarizing = summarizing),
+            )
         } catch (failure: AnthropicIoException) {
             currentCoroutineContext().ensureActive()
             throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
@@ -149,11 +152,51 @@ class ClaudeSdkClient(
     }
 
     private fun Message.validateFetchResults() {
-        val results =
-            content().mapNotNull { it.webFetchToolResult().getOrNull()?._content()?.asKnown()?.getOrNull() }
-        if (results.any { it.isWebFetchBlock() }) return
-        val failure = results.firstNotNullOfOrNull { it.webFetchToolResultErrorBlock().getOrNull() } ?: return
-        throw BusinessException(claudeFetchError(failure._errorCode().asKnown().getOrNull()?.asString()))
+        var firstError: ErrorCode? = null
+        for (block in content()) {
+            val result = block.webFetchToolResult().getOrNull()?._content()
+            val known = result?.asKnown()?.getOrNull()
+            when (
+                known
+                    ?.webFetchBlock()
+                    ?.getOrNull()
+                    ?._type()
+                    ?.asString()
+                    ?.getOrNull()
+            ) {
+                "web_fetch_result" -> {
+                    return
+                }
+
+                "web_fetch_tool_result_error" -> {
+                    firstError = firstError ?: ErrorCode.AI_SUMMARY_INCOMPLETE
+                    continue
+                }
+            }
+            val failure = known?.webFetchToolResultErrorBlock()?.getOrNull()
+            if (failure != null) {
+                firstError = firstError ?: claudeFetchError(
+                    failure
+                        ._errorCode()
+                        .asKnown()
+                        .getOrNull()
+                        ?.asString(),
+                )
+                continue
+            }
+            val raw = known?._json()?.getOrNull() ?: result?.asUnknown()?.getOrNull() ?: block.rawFetchResult()
+            val fields = raw?.asObject()?.getOrNull() ?: continue
+            when (fields["type"]?.asString()?.getOrNull()) {
+                "web_fetch_result" -> return
+                "web_fetch_tool_result_error" -> firstError = firstError ?: claudeFetchError(fields["error_code"]?.asString()?.getOrNull())
+            }
+        }
+        firstError?.let { throw BusinessException(it) }
+    }
+
+    private fun ContentBlock.rawFetchResult(): JsonValue? {
+        val fields = _json().getOrNull()?.asObject()?.getOrNull() ?: return null
+        return fields["content"].takeIf { fields["type"]?.asString()?.getOrNull() == "web_fetch_tool_result" }
     }
 
     private fun Usage.totalTokens(): Int =

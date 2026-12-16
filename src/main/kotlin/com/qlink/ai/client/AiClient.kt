@@ -41,24 +41,25 @@ private val summaryJson = Json { ignoreUnknownKeys = true }
 internal fun parseSummaryResponse(
     rawResponse: String,
     usedTokens: Int,
-): AiSummaryClientResponse = try {
-    val normalizedResponse = rawResponse.extractJsonObject()
-    val result = summaryJson.decodeFromString<AiSummaryResult>(normalizedResponse)
+): AiSummaryClientResponse =
+    try {
+        val normalizedResponse = rawResponse.extractJsonObject()
+        val result = summaryJson.decodeFromString<AiSummaryResult>(normalizedResponse)
 
-    AiSummaryClientResponse(
-        linkId = result.linkId ?: result.id,
-        folderId = result.folderId,
-        rawResponse = normalizedResponse,
-        title = result.title,
-        summary = result.summary,
-        tags = result.tags,
-        todos = result.todos.map { AiSummaryTodo(title = it.title, reminderAt = it.reminderAt?.let(Instant::parse)) },
-        usedTokens = usedTokens,
-        sourceAccess = result.sourceAccess,
-    )
-} catch (_: IllegalArgumentException) {
-    throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-}
+        AiSummaryClientResponse(
+            linkId = result.linkId ?: result.id,
+            folderId = result.folderId,
+            rawResponse = normalizedResponse,
+            title = result.title,
+            summary = result.summary,
+            tags = result.tags,
+            todos = result.todos.map { AiSummaryTodo(title = it.title, reminderAt = it.reminderAt?.let(Instant::parse)) },
+            usedTokens = usedTokens,
+            sourceAccess = result.sourceAccess,
+        )
+    } catch (_: IllegalArgumentException) {
+        throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+    }
 
 private fun String.extractJsonObject(): String {
     val text = trim().removeMarkdownJsonFence().trim()

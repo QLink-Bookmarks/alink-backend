@@ -137,7 +137,8 @@ internal fun openAiHttpError(
     summarizing: Boolean,
 ): ErrorCode =
     if (status in 400..499 && status !in setOf(401, 403, 408) && !(summarizing && status in setOf(404, 413))) {
-        openAiDiagnostic(diagnostics = diagnostics, summarizing = summarizing) ?: aiVendorErrorCode(status = status, summarizing = summarizing)
+        openAiDiagnostic(diagnostics = diagnostics, summarizing = summarizing)
+            ?: aiVendorErrorCode(status = status, summarizing = summarizing)
     } else {
         aiVendorErrorCode(status = status, summarizing = summarizing)
     }

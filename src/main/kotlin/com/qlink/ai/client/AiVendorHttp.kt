@@ -26,11 +26,15 @@ internal suspend fun <T> executeVendorHttp(
         throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
     }
 
-internal fun vendorIoError(failure: Throwable, summarizing: Boolean): ErrorCode {
+internal fun vendorIoError(
+    failure: Throwable,
+    summarizing: Boolean,
+): ErrorCode {
     if (!summarizing) return ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
-    val timedOut = generateSequence(failure, Throwable::cause).any {
-        it is InterruptedIOException || it is HttpRequestTimeoutException || it is ConnectTimeoutException
-    }
+    val timedOut =
+        generateSequence(failure, Throwable::cause).any {
+            it is InterruptedIOException || it is HttpRequestTimeoutException || it is ConnectTimeoutException
+        }
     return if (timedOut) ErrorCode.AI_VENDOR_TIMEOUT else ErrorCode.AI_VENDOR_CONNECTION_FAILED
 }
 

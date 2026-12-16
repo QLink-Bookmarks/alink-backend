@@ -42,7 +42,7 @@ internal fun parseGeminiSummary(
                 ?.firstNotNullOfOrNull { part -> part.text?.trim()?.takeIf { !part.thought && it.isNotBlank() } }
                 ?: throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
         val summary = parseVendorSummary(rawResponse = text, totalTokens = response.usageMetadata.geminiTotalTokens())
-        candidate?.urlContextMetadata?.validateRetrieval(requestedUrl)
+        candidate.urlContextMetadata?.validateRetrieval(requestedUrl)
         summary
     } catch (_: IllegalArgumentException) {
         throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
