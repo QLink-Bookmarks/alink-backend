@@ -21,8 +21,9 @@ import com.qlink.ai.dto.AiApiKeyValidationRequest
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.common.error.BusinessException
-import com.qlink.common.error.ErrorCode
 import com.qlink.config.AiSdkHttpTransport
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okio.blackholeSink
 import okio.buffer
 import okio.source
@@ -99,10 +100,12 @@ internal class OpenAiSdkClient(
                     readDiagnostic { failure.type().orElse(null) },
                 )
             throw BusinessException(openAiHttpError(status = failure.statusCode(), diagnostics = diagnostics, summarizing = summarizing))
-        } catch (_: OpenAIIoException) {
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
-        } catch (_: IOException) {
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+        } catch (failure: OpenAIIoException) {
+            currentCoroutineContext().ensureActive()
+            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
+        } catch (failure: IOException) {
+            currentCoroutineContext().ensureActive()
+            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
         }
 
     private fun textConfig(outputSchema: String): ResponseTextConfig {

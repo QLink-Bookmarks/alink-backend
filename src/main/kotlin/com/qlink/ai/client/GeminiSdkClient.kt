@@ -16,9 +16,10 @@ import com.qlink.ai.dto.AiApiKeyValidationRequest
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.common.error.BusinessException
-import com.qlink.common.error.ErrorCode
 import com.qlink.config.AiSdkHttpTransport
 import com.qlink.config.GeminiConfig.Companion.GEMINI_API_KEY_HEADER
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.IOException
 
 internal class GeminiSdkClient(
@@ -31,7 +32,7 @@ internal class GeminiSdkClient(
     override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         request.validatePrompt()
         val body =
-            execute {
+            execute(summarizing = true) {
                 client.models
                     .generateContent(
                         request.model,
@@ -42,7 +43,7 @@ internal class GeminiSdkClient(
                     .orElse("")
             }
 
-        return parseGeminiSummary(body)
+        return parseGeminiSummary(body = body, requestedUrl = request.requestedUrl)
     }
 
     override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
@@ -65,12 +66,17 @@ internal class GeminiSdkClient(
 
     private fun keyOptions(apiKey: String): HttpOptions = HttpOptions.builder().headers(mapOf(GEMINI_API_KEY_HEADER to apiKey)).build()
 
-    private suspend fun <T> execute(block: () -> T): T =
+    private suspend fun <T> execute(
+        summarizing: Boolean = false,
+        block: () -> T,
+    ): T =
         try {
             transport.execute(block)
-        } catch (_: GenAiIOException) {
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
-        } catch (_: IOException) {
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+        } catch (failure: GenAiIOException) {
+            currentCoroutineContext().ensureActive()
+            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
+        } catch (failure: IOException) {
+            currentCoroutineContext().ensureActive()
+            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
         }
 }

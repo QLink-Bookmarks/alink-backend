@@ -27,6 +27,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import org.slf4j.Logger
+import java.io.IOException
 import kotlin.jvm.optionals.getOrNull
 
 class ClaudeSdkClient(
@@ -75,11 +76,13 @@ class ClaudeSdkClient(
                 .addTool(config.webFetch(source.host))
                 .outputConfig(outputConfig(request.outputSchema))
                 .build()
-        val message = exchange { client.messages().create(params) }
+        val message = exchange(summarizing = true) { client.messages().create(params) }
 
         val text = readResponse { message.summaryText() }
         val usedTokens = readResponse(ErrorCode.AI_SUMMARY_USAGE_INVALID) { message.usage().totalTokens() }
-        return parseClaudeSummary(text = text, usedTokens = usedTokens)
+        val summary = parseClaudeSummary(text = text, usedTokens = usedTokens)
+        readResponse { message.validateFetchResults() }
+        return summary
     }
 
     private fun outputConfig(outputSchema: String): OutputConfig =
@@ -94,7 +97,10 @@ class ClaudeSdkClient(
         }
     }
 
-    private suspend fun <T> exchange(call: () -> T): T =
+    private suspend fun <T> exchange(
+        summarizing: Boolean = false,
+        call: () -> T,
+    ): T =
         try {
             runInterruptible(dispatcher, call)
         } catch (error: AnthropicServiceException) {
@@ -102,10 +108,13 @@ class ClaudeSdkClient(
             log.info("Claude request failed with HTTP status={}", error.statusCode())
             val quotaExhausted =
                 error.type().getOrNull() == ErrorType.BILLING_ERROR || error.errorCode().getOrNull() in claudeBillingErrorCodes
-            throw BusinessException(aiVendorErrorCode(status = error.statusCode(), quotaExhausted = quotaExhausted))
-        } catch (_: AnthropicIoException) {
+            throw BusinessException(aiVendorErrorCode(status = error.statusCode(), quotaExhausted = quotaExhausted, summarizing = summarizing))
+        } catch (failure: AnthropicIoException) {
             currentCoroutineContext().ensureActive()
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
+        } catch (failure: IOException) {
+            currentCoroutineContext().ensureActive()
+            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
         } catch (_: AnthropicInvalidDataException) {
             currentCoroutineContext().ensureActive()
             throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
@@ -137,6 +146,14 @@ class ClaudeSdkClient(
             ?.asText()
             ?.text()
             ?.takeIf(String::isNotBlank) ?: throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
+    }
+
+    private fun Message.validateFetchResults() {
+        val results =
+            content().mapNotNull { it.webFetchToolResult().getOrNull()?._content()?.asKnown()?.getOrNull() }
+        if (results.any { it.isWebFetchBlock() }) return
+        val failure = results.firstNotNullOfOrNull { it.webFetchToolResultErrorBlock().getOrNull() } ?: return
+        throw BusinessException(claudeFetchError(failure._errorCode().asKnown().getOrNull()?.asString()))
     }
 
     private fun Usage.totalTokens(): Int =

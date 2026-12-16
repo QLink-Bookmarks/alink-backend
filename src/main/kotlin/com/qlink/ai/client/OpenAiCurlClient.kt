@@ -30,7 +30,7 @@ class OpenAiCurlClient(
     override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         request.validatePrompt()
         val body =
-            executeVendorHttp {
+            executeVendorHttp(summarizing = true) {
                 httpClient
                     .post(request.baseUrl.openAiResponsesUrl()) {
                         attributes.put(omitExternalHttpResponseDetails, Unit)

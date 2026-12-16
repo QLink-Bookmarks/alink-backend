@@ -27,16 +27,14 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import org.slf4j.Logger
-import java.io.IOException
 import java.net.URI
 
 class ClaudeCurlClient(
@@ -87,7 +85,9 @@ class ClaudeCurlClient(
                 throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
             }
         val text = message.summaryText()
-        return parseClaudeSummary(text = text, usedTokens = message.totalTokens())
+        val summary = parseClaudeSummary(text = text, usedTokens = message.totalTokens())
+        message.validateFetchResults()
+        return summary
     }
 
     private fun endpoint(
@@ -128,7 +128,7 @@ class ClaudeCurlClient(
                         ?.takeIf { response.status.value in statuses }
                         ?.let { claudeRedirectTarget(origin = url, location = it) }
                 if (target == null) {
-                    read(response.requireSuccess())
+                    read(response.requireSuccess(summarizing = method == HttpMethod.Post))
                 } else {
                     response.cancel()
                     null
@@ -138,16 +138,18 @@ class ClaudeCurlClient(
             return first
         }
         val redirect = target ?: throw BusinessException(ErrorCode.AI_VENDOR_REQUEST_REJECTED)
-        return send(url = redirect, apiKey = apiKey, method = method, body = body) { read(it.requireSuccess()) }
+        return send(url = redirect, apiKey = apiKey, method = method, body = body) {
+            read(it.requireSuccess(summarizing = method == HttpMethod.Post))
+        }
     }
 
-    private suspend fun HttpResponse.requireSuccess(): HttpResponse {
+    private suspend fun HttpResponse.requireSuccess(summarizing: Boolean): HttpResponse {
         if (!status.isSuccess()) {
             val status = status.value
             log.info("Claude request failed with HTTP status={}", status)
             val quotaExhausted = status in 400..499 && status !in setOf(401, 403, 408) && hasBillingError()
             cancel()
-            throw BusinessException(aiVendorErrorCode(status = status, quotaExhausted = quotaExhausted))
+            throw BusinessException(aiVendorErrorCode(status = status, quotaExhausted = quotaExhausted, summarizing = summarizing))
         }
         return this
     }
@@ -159,7 +161,7 @@ class ClaudeCurlClient(
         body: String?,
         read: suspend (HttpResponse) -> T,
     ): T =
-        try {
+        executeVendorHttp(summarizing = method == HttpMethod.Post) {
             httpClient
                 .prepareRequest(url.toASCIIString()) {
                     this.method = method
@@ -170,9 +172,6 @@ class ClaudeCurlClient(
                         setBody(body)
                     }
                 }.execute(read)
-        } catch (_: IOException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
         }
 
     private suspend fun HttpResponse.hasBillingError(): Boolean {
@@ -189,6 +188,13 @@ class ClaudeCurlClient(
         validateClaudeStopReason(stopReason)
         val lastText = content.lastOrNull { it.type.stringOrNull() == "text" } ?: throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
         return lastText.text.requiredString().takeIf(String::isNotBlank) ?: throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
+    }
+
+    private fun ClaudeMessagesResponse.validateFetchResults() {
+        val results = content.filter { it.type.stringOrNull() == "web_fetch_tool_result" }.mapNotNull { it.content as? JsonObject }
+        if (results.any { it.errorString("type") == "web_fetch_result" }) return
+        val failure = results.firstOrNull { it.errorString("type") == "web_fetch_tool_result_error" } ?: return
+        throw BusinessException(claudeFetchError(failure.errorString("error_code")))
     }
 
     private fun ClaudeMessagesResponse.totalTokens(): Int {

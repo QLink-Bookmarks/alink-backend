@@ -29,7 +29,7 @@ class GeminiCurlClient(
     override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         request.validatePrompt()
         val body =
-            executeVendorHttp {
+            executeVendorHttp(summarizing = true) {
                 httpClient
                     .post("${request.baseUrl}/models/${request.model}:generateContent") {
                         attributes.put(omitExternalHttpResponseDetails, Unit)
@@ -37,11 +37,11 @@ class GeminiCurlClient(
                         contentType(ContentType.Application.Json)
                         setBody(request.toGeminiRequest())
                     }.let {
-                        it.verifyVendorStatus(::geminiHttpError)
+                        it.verifyVendorStatus { status, body -> geminiHttpError(status = status, body = body, summarizing = true) }
                         it.bodyAsText()
                     }
             }
-        return parseGeminiSummary(body)
+        return parseGeminiSummary(body = body, requestedUrl = request.requestedUrl)
     }
 
     override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
@@ -50,7 +50,7 @@ class GeminiCurlClient(
                 .get("${request.baseUrl}/models") {
                     attributes.put(omitExternalHttpResponseDetails, Unit)
                     parameter("key", request.apiKey)
-                }.verifyVendorStatus(::geminiHttpError)
+                }.verifyVendorStatus { status, body -> geminiHttpError(status = status, body = body, summarizing = false) }
         }
     }
 }

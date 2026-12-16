@@ -19,7 +19,20 @@ class AiClientRouter(
     suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         val client = clientsByProvider[request.providerType] ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_SUPPORTED)
 
-        return client.summarize(request)
+        val response = executeVendorHttp(summarizing = true) { client.summarize(request) }
+        val errorCode =
+            when (response.sourceAccess) {
+                null, "OK" -> null
+                "LOGIN_REQUIRED" -> ErrorCode.AI_SUMMARY_SOURCE_LOGIN_REQUIRED
+                "BOT_BLOCKED" -> ErrorCode.AI_SUMMARY_SOURCE_BOT_BLOCKED
+                "PAYWALL" -> ErrorCode.AI_SUMMARY_SOURCE_PAYWALL
+                "UNAVAILABLE" -> ErrorCode.AI_SUMMARY_FETCH_FAILED
+                "NOT_FOUND" -> ErrorCode.AI_SUMMARY_SOURCE_NOT_FOUND
+                "UNSUPPORTED_CONTENT" -> ErrorCode.AI_SUMMARY_SOURCE_UNSUPPORTED_TYPE
+                else -> ErrorCode.AI_SUMMARY_RESPONSE_INVALID
+            }
+        if (errorCode != null) throw BusinessException(errorCode)
+        return response
     }
 
     internal suspend fun summarizeJob(request: AiSummaryClientRequest): AiSummaryClientResponse =

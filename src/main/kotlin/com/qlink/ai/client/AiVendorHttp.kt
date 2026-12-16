@@ -3,19 +3,36 @@ package com.qlink.ai.client
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
+import java.io.InterruptedIOException
 
-internal suspend fun <T> executeVendorHttp(request: suspend () -> T): T =
+internal suspend fun <T> executeVendorHttp(
+    summarizing: Boolean = false,
+    request: suspend () -> T,
+): T =
     try {
         request()
-    } catch (_: IOException) {
-        throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+    } catch (failure: IOException) {
+        currentCoroutineContext().ensureActive()
+        throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
     }
+
+internal fun vendorIoError(failure: Throwable, summarizing: Boolean): ErrorCode {
+    if (!summarizing) return ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
+    val timedOut = generateSequence(failure, Throwable::cause).any {
+        it is InterruptedIOException || it is HttpRequestTimeoutException || it is ConnectTimeoutException
+    }
+    return if (timedOut) ErrorCode.AI_VENDOR_TIMEOUT else ErrorCode.AI_VENDOR_CONNECTION_FAILED
+}
 
 internal suspend fun HttpResponse.verifyVendorStatus(classify: (Int, String) -> ErrorCode) {
     val statusCode = status.value

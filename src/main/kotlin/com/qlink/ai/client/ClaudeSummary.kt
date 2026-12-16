@@ -13,6 +13,7 @@ private const val LINKED_ORGANIZATION_SPEND_LIMIT_REACHED = "linked_organization
 private const val END_TURN = "end_turn"
 private const val REFUSAL = "refusal"
 private const val MAX_TOKENS = "max_tokens"
+private const val MODEL_CONTEXT_WINDOW_EXCEEDED = "model_context_window_exceeded"
 
 internal val claudeBillingErrorCodes =
     setOf(CONTRACT_SPEND_LIMIT_REACHED, LINKED_ORGANIZATION_BILLING_UNAVAILABLE, LINKED_ORGANIZATION_SPEND_LIMIT_REACHED)
@@ -40,6 +41,7 @@ internal fun validateClaudeStopReason(stopReason: String?) {
         END_TURN -> Unit
         REFUSAL -> throw BusinessException(ErrorCode.AI_SUMMARY_REFUSED)
         MAX_TOKENS -> throw BusinessException(ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_REACHED)
+        MODEL_CONTEXT_WINDOW_EXCEEDED -> throw BusinessException(ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED)
         else -> throw BusinessException(ErrorCode.AI_SUMMARY_INCOMPLETE)
     }
 }
@@ -54,15 +56,22 @@ internal fun claudeTotalTokens(counts: List<Long>): Int {
 internal fun parseClaudeSummary(
     text: String,
     usedTokens: Int,
-): AiSummaryClientResponse.Success {
-    val summary =
-        try {
-            parseSummaryResponse(rawResponse = text, usedTokens = usedTokens)
-        } catch (_: IllegalArgumentException) {
-            throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-        }
+): AiSummaryClientResponse {
+    val summary = parseSummaryResponse(rawResponse = text, usedTokens = usedTokens)
     if (summary.linkId == null) {
         throw BusinessException(ErrorCode.AI_SUMMARY_LINK_MISMATCH)
     }
     return summary
 }
+
+internal fun claudeFetchError(code: String?): ErrorCode =
+    when (code) {
+        "url_not_accessible" -> ErrorCode.AI_SUMMARY_FETCH_FAILED
+        "url_too_long" -> ErrorCode.AI_SUMMARY_SOURCE_URL_INVALID
+        "url_not_allowed" -> ErrorCode.AI_SUMMARY_SOURCE_RESTRICTED
+        "unsupported_content_type" -> ErrorCode.AI_SUMMARY_SOURCE_UNSUPPORTED_TYPE
+        "content_too_large" -> ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED
+        "too_many_requests" -> ErrorCode.AI_VENDOR_RATE_LIMITED
+        "unavailable" -> ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
+        else -> ErrorCode.AI_SUMMARY_INCOMPLETE
+    }

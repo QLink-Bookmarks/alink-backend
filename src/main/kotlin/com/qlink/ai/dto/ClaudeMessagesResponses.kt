@@ -33,6 +33,7 @@ internal data class ClaudeMessagesResponse(
     data class ContentBlock(
         val type: JsonElement? = null,
         val text: JsonElement? = null,
+        val content: JsonElement? = null,
     )
 
     @Serializable

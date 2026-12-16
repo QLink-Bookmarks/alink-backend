@@ -15,7 +15,10 @@ import kotlinx.serialization.json.longOrNull
 
 private val geminiResponseJson = Json { ignoreUnknownKeys = true }
 
-internal fun parseGeminiSummary(body: String): AiSummaryClientResponse.Success =
+internal fun parseGeminiSummary(
+    body: String,
+    requestedUrl: String?,
+): AiSummaryClientResponse =
     try {
         if (body.isBlank()) {
             throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
@@ -38,10 +41,29 @@ internal fun parseGeminiSummary(body: String): AiSummaryClientResponse.Success =
                 ?.parts
                 ?.firstNotNullOfOrNull { part -> part.text?.trim()?.takeIf { !part.thought && it.isNotBlank() } }
                 ?: throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
-        parseVendorSummary(rawResponse = text, totalTokens = response.usageMetadata.geminiTotalTokens())
+        val summary = parseVendorSummary(rawResponse = text, totalTokens = response.usageMetadata.geminiTotalTokens())
+        candidate?.urlContextMetadata?.validateRetrieval(requestedUrl)
+        summary
     } catch (_: IllegalArgumentException) {
         throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
     }
+
+private fun GeminiSummaryResponse.UrlContextMetadata.validateRetrieval(requestedUrl: String?) {
+    if (requestedUrl == null) return
+    val url = requestedUrl.trim()
+    val error =
+        urlMetadata.firstNotNullOfOrNull { metadata ->
+            metadata.urlRetrievalStatus?.takeIf { metadata.retrievedUrl == url }?.let { status ->
+                when (status) {
+                    "URL_RETRIEVAL_STATUS_ERROR" -> ErrorCode.AI_SUMMARY_FETCH_FAILED
+                    "URL_RETRIEVAL_STATUS_PAYWALL" -> ErrorCode.AI_SUMMARY_SOURCE_PAYWALL
+                    "URL_RETRIEVAL_STATUS_UNSAFE" -> ErrorCode.AI_SUMMARY_SOURCE_RESTRICTED
+                    else -> null
+                }
+            }
+        }
+    if (error != null) throw BusinessException(error)
+}
 
 private fun String.geminiFinishError(): ErrorCode? =
     when (FinishReason(this).knownEnum()) {
@@ -97,6 +119,7 @@ private fun JsonElement?.geminiTotalTokens(): Long? {
 internal fun geminiHttpError(
     status: Int,
     body: String,
+    summarizing: Boolean,
 ): ErrorCode {
     val reasons =
         (vendorErrorObject(body)?.get("details") as? JsonArray)
@@ -106,10 +129,10 @@ internal fun geminiHttpError(
                     ?.takeIf { it.errorString("@type") == "type.googleapis.com/google.rpc.ErrorInfo" }
                     ?.errorString("reason")
             }
-    if (status in 400..499 && "API_KEY_INVALID" in reasons) {
+    if (status in 400..499 && !(summarizing && status in setOf(404, 408, 413)) && "API_KEY_INVALID" in reasons) {
         return ErrorCode.AI_API_KEY_INVALID
     }
-    return aiVendorErrorCode(status = status, quotaExhausted = reasons.any { it in geminiQuotaReasons })
+    return aiVendorErrorCode(status = status, quotaExhausted = reasons.any { it in geminiQuotaReasons }, summarizing = summarizing)
 }
 
 private val geminiQuotaReasons = setOf("QUOTA_EXCEEDED", "BILLING_DISABLED", "BILLING_NOT_ACTIVE")

@@ -19,6 +19,18 @@ internal data class GeminiSummaryResponse(
     data class Candidate(
         val content: Content? = null,
         val finishReason: String? = null,
+        val urlContextMetadata: UrlContextMetadata? = null,
+    )
+
+    @Serializable
+    data class UrlContextMetadata(
+        val urlMetadata: List<UrlMetadata> = emptyList(),
+    )
+
+    @Serializable
+    data class UrlMetadata(
+        val retrievedUrl: String? = null,
+        val urlRetrievalStatus: String? = null,
     )
 
     @Serializable

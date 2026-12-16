@@ -136,10 +136,10 @@ internal fun openAiHttpError(
     diagnostics: List<String>,
     summarizing: Boolean,
 ): ErrorCode =
-    if (status in 400..499 && status !in setOf(401, 403, 408)) {
-        openAiDiagnostic(diagnostics = diagnostics, summarizing = summarizing) ?: aiVendorErrorCode(status)
+    if (status in 400..499 && status !in setOf(401, 403, 408) && !(summarizing && status in setOf(404, 413))) {
+        openAiDiagnostic(diagnostics = diagnostics, summarizing = summarizing) ?: aiVendorErrorCode(status = status, summarizing = summarizing)
     } else {
-        aiVendorErrorCode(status)
+        aiVendorErrorCode(status = status, summarizing = summarizing)
     }
 
 private fun openAiDiagnostic(
@@ -184,7 +184,7 @@ private val openAiQuotaCodes = setOf("insufficient_quota", "billing_hard_limit_r
 
 private val openAiRequestRejectedCodes = setOf("invalid_prompt", "data_residency_mismatch")
 
-private val openAiPolicyCodes = setOf("bio_policy", "misalignment_policy_violation", "content_policy_violation")
+private val openAiPolicyCodes = setOf("invalid_prompt", "bio_policy", "misalignment_policy_violation", "content_policy_violation")
 
 internal fun parseVendorSummary(
     rawResponse: String,
@@ -193,9 +193,5 @@ internal fun parseVendorSummary(
     if (totalTokens != null && totalTokens !in 0..Int.MAX_VALUE.toLong()) {
         throw BusinessException(ErrorCode.AI_SUMMARY_USAGE_INVALID)
     }
-    return try {
-        parseSummaryResponse(rawResponse = rawResponse, usedTokens = totalTokens?.toInt() ?: rawResponse.length)
-    } catch (_: IllegalArgumentException) {
-        throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-    }
+    return parseSummaryResponse(rawResponse = rawResponse, usedTokens = totalTokens?.toInt() ?: rawResponse.length)
 }

@@ -57,7 +57,7 @@ internal class GeminiConfig(
                                 } else {
                                     ""
                                 }
-                            throw BusinessException(geminiHttpError(status = it.code, body = body))
+                            throw BusinessException(geminiHttpError(status = it.code, body = body, summarizing = request.method == "POST"))
                         }
                     }
 

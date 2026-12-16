@@ -11,6 +11,7 @@ internal data class AiSummaryResult(
     val summary: String,
     val tags: List<String> = emptyList(),
     val todos: List<AiSummaryTodoResult> = emptyList(),
+    val sourceAccess: String? = null,
 )
 
 @Serializable
