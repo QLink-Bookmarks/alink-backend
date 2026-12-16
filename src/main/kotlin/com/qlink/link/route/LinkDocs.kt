@@ -156,6 +156,9 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
             "로그인은 선택이에요. 소유자와 멤버의 응답은 access가 MEMBER예요. " +
             "본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
             "로그인한 사용자가 링크를 소유하면 isOwner가 true예요. " +
+            "소유자와 멤버에게는 status가 F일 때 aiFailure가 실패 대분류(reason)와 제공자 ID(providerId)를 제공해요. " +
+            "사유가 기록되지 않았으면 reason은 LEGACY이고, 작업이 없으면 providerId는 null이에요. " +
+            "다른 상태에서는 aiFailure가 null이에요. " +
             "외부 열람 응답은 access가 PUBLIC이고 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공해요. " +
             "todos는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."

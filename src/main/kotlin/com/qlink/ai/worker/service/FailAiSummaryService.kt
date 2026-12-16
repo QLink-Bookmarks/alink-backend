@@ -37,13 +37,14 @@ class FailAiSummaryService(
                         sourceType = link.sourceType,
                         previewPublicBaseUrl = urlResolver.publicBaseUrl,
                         previewEnvironment = urlResolver.environment,
-                    ).copyAiStatus(status = LinkStatus.F, workModelId = link.workModelId)
+                    ).copyAiStatus(status = LinkStatus.F, lastAiJobId = jobId)
 
             aiJobRepository.update(job.fail(completedAt = now, reasonDetail = reasonDetail))
             linkRepository.updateAiFailure(
                 linkId = link.id!!,
                 title = failedLink.title,
                 status = failedLink.status,
+                lastAiJobId = jobId,
             )
         }
     }

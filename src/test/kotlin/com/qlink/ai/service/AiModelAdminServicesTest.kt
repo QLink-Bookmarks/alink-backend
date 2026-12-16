@@ -60,8 +60,9 @@ class AiModelAdminServicesTest :
                 provider = providers.insert(AiFixture.createRandomValidAiProvider())
                 model = models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
                 key = keys.insert(AiFixture.createUserProviderOf(userId = normal.id!!, providerId = provider.id!!))
-                link = links.insert(LinkFixture.createRandomLinkOf(ownerId = normal.id!!, workModelId = model.id))
+                link = links.insert(LinkFixture.createRandomLinkOf(ownerId = normal.id!!))
                 job = jobs.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!))
+                links.updateAiStatus(linkId = link.id!!, status = link.status, lastAiJobId = job.id!!)
                 usage = usages.insert(AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!))
                 normal =
                     users.update(
@@ -178,7 +179,7 @@ class AiModelAdminServicesTest :
                     savedUser.defaultAiProviderId shouldBe normal.defaultAiProviderId
                     savedUser.defaultModelId shouldBe normal.defaultModelId
                     savedUser.updatedAt shouldBe normal.updatedAt
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
+                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
                     val savedJob = jobs.findById(job.id!!).shouldNotBeNull()
                     savedJob.requestModelId shouldBe job.requestModelId
                     savedJob.responseModelId shouldBe job.responseModelId
@@ -238,7 +239,7 @@ class AiModelAdminServicesTest :
                     savedUser.defaultAiProviderId shouldBe normal.defaultAiProviderId
                     savedUser.defaultModelId shouldBe normal.defaultModelId
                     savedUser.updatedAt shouldBe normal.updatedAt
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
+                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
                     val savedJob = jobs.findById(job.id!!).shouldNotBeNull()
                     savedJob.requestModelId shouldBe job.requestModelId
                     savedJob.responseModelId shouldBe job.responseModelId

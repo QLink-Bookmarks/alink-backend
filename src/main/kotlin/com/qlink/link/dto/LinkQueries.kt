@@ -2,6 +2,7 @@
 
 package com.qlink.link.dto
 
+import com.qlink.ai.domain.AiFailureReason
 import com.qlink.common.search.SortCursor
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkStatus
@@ -159,8 +160,9 @@ data class LinkDetailQuery(
     val tags: List<String>,
     val sourceType: SourceType,
     val status: LinkStatus,
-    val workModelId: Long?,
     val workModel: String?,
+    val aiFailureReason: AiFailureReason?,
+    val aiFailureProviderId: Long?,
     val createdAt: Instant,
     val favoriteAt: Instant?,
     val hasContent: Boolean,

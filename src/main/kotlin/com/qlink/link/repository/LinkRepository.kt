@@ -125,14 +125,21 @@ interface LinkRepository {
         summary: String?,
         tags: List<String>,
         status: LinkStatus,
-        workModelId: Long?,
+        lastAiJobId: Long?,
         clearPublication: Boolean = false,
+    )
+
+    suspend fun updateAiStatus(
+        linkId: Long,
+        status: LinkStatus,
+        lastAiJobId: Long,
     )
 
     suspend fun updateAiFailure(
         linkId: Long,
         title: String,
         status: LinkStatus,
+        lastAiJobId: Long,
     )
 
     suspend fun updatePreview(link: Link): Boolean

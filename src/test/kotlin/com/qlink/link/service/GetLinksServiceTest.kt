@@ -3,8 +3,10 @@ package com.qlink.link.service
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.scroll.Base64CursorCodec
@@ -413,10 +415,18 @@ class GetLinksServiceTest :
                                 title = "검색 대상 첫 링크",
                                 url = "https://example.com/first",
                                 tags = listOf("검색", "첫번째"),
-                                workModelId = model.id,
                                 status = LinkStatus.A,
                             ),
                         )
+                    val key =
+                        koinGet<UserProviderRepository>().insert(
+                            AiFixture.createUserProviderOf(userId = user.id!!, providerId = model.providerId),
+                        )
+                    val job =
+                        koinGet<AiJobRepository>().insert(
+                            AiFixture.createPendingAiJobOf(link = firstLink, userProviderId = key.id!!, modelId = model.id!!),
+                        )
+                    linkRepository.updateAiStatus(linkId = firstLink.id!!, status = LinkStatus.A, lastAiJobId = job.id!!)
                     val secondLink =
                         linkRepository.insert(
                             LinkFixture.createRandomLinkOf(

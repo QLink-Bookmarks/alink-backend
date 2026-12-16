@@ -65,7 +65,6 @@ class CompleteAiSummaryServiceRegressionTest :
                             ownerId = userId,
                             memo = RandomFixture.randomSentenceWithMax(1000),
                             status = LinkStatus.G,
-                            workModelId = model.id,
                             thumbnailUrl = LinkFixture.validPreviewUrlOf(resolver),
                         ),
                     )
