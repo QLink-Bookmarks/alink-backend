@@ -71,6 +71,8 @@ data class GetLinksContentResponse(
     val status: LinkStatus,
     val tags: List<String>,
     val createdAt: Instant,
+    val recentViewCount: Int,
+    val lastViewedAt: Instant?,
     val workModel: String?,
     val todoCounts: TodoCountsResponse,
     val isFavorite: Boolean,

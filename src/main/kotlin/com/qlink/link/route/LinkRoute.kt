@@ -95,6 +95,18 @@ fun Route.linkRoutes() {
                     name = "isRecent",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
+            val isFrequent =
+                call.validateBooleanQueryParameter(
+                    value = resource.isFrequent,
+                    name = "isFrequent",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val isForgotten =
+                call.validateBooleanQueryParameter(
+                    value = resource.isForgotten,
+                    name = "isForgotten",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
             val scrollRequest = ScrollRequest(cursor = resource.cursor, size = resource.size)
             val member =
                 viewerId?.let {
@@ -105,6 +117,8 @@ fun Route.linkRoutes() {
                         isFavorite = resource.isFavorite,
                         isPublic = isPublic,
                         isRecent = isRecent,
+                        isFrequent = isFrequent,
+                        isForgotten = isForgotten,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,
@@ -121,6 +135,8 @@ fun Route.linkRoutes() {
                         isFavorite = resource.isFavorite,
                         isPublic = isPublic,
                         isRecent = isRecent,
+                        isFrequent = isFrequent,
+                        isForgotten = isForgotten,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,

@@ -26,17 +26,23 @@ data class ReadableLinkCountsQuery(
     val linkCount: Int,
     val favoriteCount: Int,
     val recentLinkCount: Int,
+    val frequentLinkCount: Int,
+    val forgottenLinkCount: Int,
 )
 
 fun ResultRow.toReadableLinkCountsQuery(
     linkCount: Expression<Long>,
     favoriteCount: Expression<Long>,
     recentLinkCount: Expression<Long>,
+    frequentLinkCount: Expression<Long>,
+    forgottenLinkCount: Expression<Long>,
 ): ReadableLinkCountsQuery =
     ReadableLinkCountsQuery(
         linkCount = this[linkCount].toInt(),
         favoriteCount = this[favoriteCount].toInt(),
         recentLinkCount = this[recentLinkCount].toInt(),
+        frequentLinkCount = this[frequentLinkCount].toInt(),
+        forgottenLinkCount = this[forgottenLinkCount].toInt(),
     )
 
 fun ResultRow.toLinkChangeAggregateQuery(
@@ -76,6 +82,11 @@ data class PublicLinkQuery(
     val contentExcerpt: String?,
 )
 
+data class LinkViewFiltersQuery(
+    val isFrequent: Boolean?,
+    val isForgotten: Boolean?,
+)
+
 fun ResultRow.toPublicLinkQuery(): PublicLinkQuery =
     PublicLinkQuery(
         id = this[Links.id],
@@ -102,6 +113,8 @@ data class SearchLinksQuery(
     val status: LinkStatus,
     val tags: List<String>,
     val createdAt: Instant,
+    val recentViewCount: Int,
+    val lastViewedAt: Instant?,
     val favoriteAt: Instant?,
     val turnsPublicAt: Instant?,
     val score: Double,
@@ -171,4 +184,6 @@ data class LinkSearchCursorValue(
     val memoScore: Double? = null,
     val isMetadataMatched: Boolean? = null,
     val contentScore: Double? = null,
+    val recentViewCount: Int? = null,
+    val lastViewedAt: Instant? = null,
 )

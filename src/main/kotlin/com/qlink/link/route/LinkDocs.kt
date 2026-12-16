@@ -260,11 +260,12 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크 검색 API"
         description =
-            "query가 있으면 본문까지 찾고 메타데이터가 일치한 링크를 먼저 둬요. " +
+            "query가 있으면 본문까지 찾아요. 저장일·제목·유사도 정렬에서는 메타데이터가 일치한 링크를 먼저 둬요. " +
             "%·_·역슬래시는 글자 그대로 찾고, 1자 검색어는 본문을 찾지 않아요. " +
             "폴더 범위에서는 현재 폴더 소유자와 멤버만 기존 목록 응답을 받아요. " +
             "공개 폴더 열람에는 로그인이 선택이에요. 외부 열람은 folderId와 created_at·title 정렬(asc / desc)을 지원해요. " +
-            "전체 개인 목록은 인증이 필요해요. " +
+            "전체 개인 목록은 인증이 필요해요. 개인·멤버 목록은 요청한 사용자의 최근 14일 열람 수(recentViewCount, 없으면 0)와 " +
+            "마지막 열람 시각(lastViewedAt, 없으면 null)을 제공해요. " +
             "외부 열람 목록 항목은 id, title, url, thumbnailUrl, faviconUrl, isVideo, contentExcerpt를 제공해요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
         protected = false
@@ -279,10 +280,20 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                     "false 또는 미지정이면 저장일 필터를 적용하지 않아요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
             }
+            queryParameter<Boolean?>("isFrequent") {
+                description = "최근 14일 동안 3번 이상 연 링크를 골라요. false면 그 밖의 링크를 조회해요. " +
+                    "소문자 true 또는 false를 한 번만 보내요. 공개 폴더 외부 열람에서는 지정할 수 없어요."
+            }
+            queryParameter<Boolean?>("isForgotten") {
+                description = "저장한 지 90일 이상이고 60일 이상 열지 않은 내 링크 중 제외하지 않은 링크를 골라요. " +
+                    "false면 그 밖의 링크를 조회해요. 소문자 true 또는 false를 한 번만 보내요. " +
+                    "공개 폴더 외부 열람에서는 지정할 수 없어요."
+            }
             queryParameter<String?>("orderKey") {
                 description =
                     "정렬 기준 (created_at: 기본 desc / title: 기본 asc / similarity: desc만), 기본값: created_at. " +
-                    "같은 값이면 id를 같은 방향으로 이어 정렬해요"
+                    "개인·멤버 목록에서는 recent_view_count(desc만)와 last_viewed_at(기본 asc)도 지원해요. " +
+                    "last_viewed_at은 열람 기록이 없으면 저장 시각을 써요. 같은 값이면 id를 같은 방향으로 이어 정렬해요."
             }
             queryParameter<String?>("order") {
                 description =

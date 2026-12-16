@@ -30,13 +30,23 @@ class GetMyHomeService(
                     .truncatedTo(ChronoUnit.MICROS)
                     .toKotlinInstant()
             val policy = LinkTimeWindowPolicy(now)
-            val links = linkRepository.countReadable(userId = loginId, recentSince = policy.recentSince())
+            val links =
+                linkRepository.countReadable(
+                    userId = loginId,
+                    recentSince = policy.recentSince(),
+                    frequentViewSince = policy.frequentViewSince(),
+                    minFrequentViewCount = policy.minFrequentViewCount(),
+                    forgottenSavedAtOrBefore = policy.forgottenSavedAtOrBefore(),
+                    forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
+                )
 
             GetMyHomeResponse(
                 linkCount = links.linkCount,
                 favoriteCount = links.favoriteCount,
                 recentLinkCount = links.recentLinkCount,
                 dueTodoCount = todoRepository.countDue(ownerId = loginId, now = now),
+                frequentLinkCount = links.frequentLinkCount,
+                forgottenLinkCount = links.forgottenLinkCount,
             )
         }
 }

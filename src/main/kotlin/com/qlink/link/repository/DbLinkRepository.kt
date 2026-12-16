@@ -34,6 +34,7 @@ import com.qlink.link.dto.LinkDetailQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkSnippetQuery
+import com.qlink.link.dto.LinkViewFiltersQuery
 import com.qlink.link.dto.PublicLinkDetailQuery
 import com.qlink.link.dto.PublicLinkQuery
 import com.qlink.link.dto.ReadableLinkCountsQuery
@@ -41,6 +42,7 @@ import com.qlink.link.dto.SearchLinksQuery
 import com.qlink.link.dto.toLinkChangeAggregateQuery
 import com.qlink.link.dto.toPublicLinkQuery
 import com.qlink.link.dto.toReadableLinkCountsQuery
+import com.qlink.link.repository.table.LinkViews
 import com.qlink.link.repository.table.Links
 import com.qlink.link.repository.table.fromDomain
 import com.qlink.link.repository.table.fromDomainForInsert
@@ -50,15 +52,18 @@ import com.qlink.link.repository.table.toLinkDomain
 import com.qlink.linkcontent.repository.table.LinkContents
 import com.qlink.todo.repository.table.Todos
 import org.jetbrains.exposed.v1.core.Case
+import org.jetbrains.exposed.v1.core.Coalesce
 import org.jetbrains.exposed.v1.core.ColumnSet
 import org.jetbrains.exposed.v1.core.DoubleColumnType
 import org.jetbrains.exposed.v1.core.EqOp
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ExpressionWithColumnType
 import org.jetbrains.exposed.v1.core.GreaterOp
+import org.jetbrains.exposed.v1.core.IntegerColumnType
 import org.jetbrains.exposed.v1.core.Join
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LessOp
+import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.QueryParameter
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -71,17 +76,23 @@ import org.jetbrains.exposed.v1.core.castTo
 import org.jetbrains.exposed.v1.core.charLength
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.minus
 import org.jetbrains.exposed.v1.core.neq
+import org.jetbrains.exposed.v1.core.not
+import org.jetbrains.exposed.v1.core.notExists
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.core.times
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
+import org.jetbrains.exposed.v1.core.wrapAsExpression
 import org.jetbrains.exposed.v1.jdbc.Query
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -94,6 +105,7 @@ import org.jetbrains.exposed.v1.jdbc.updateReturning
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
+import java.time.Instant as JavaInstant
 
 class DbLinkRepository : LinkRepository {
     private val ownLinksPart = intLiteral(1)
@@ -424,23 +436,42 @@ class DbLinkRepository : LinkRepository {
     override suspend fun countReadable(
         userId: Long,
         recentSince: Instant,
+        frequentViewSince: Instant,
+        minFrequentViewCount: Long,
+        forgottenSavedAtOrBefore: Instant,
+        forgottenViewedAtOrBefore: Instant,
     ): ReadableLinkCountsQuery {
         val linkCount = countAll()
         val favoriteCount = Links.favoriteAt.count()
+        val isRecent = createdAtSince(recentSince)
+        val isFrequent = frequentLinks(userId = userId, frequentViewSince = frequentViewSince, minFrequentViewCount = minFrequentViewCount)
+        val isForgotten = forgottenLinks(userId = userId, forgottenSavedAtOrBefore = forgottenSavedAtOrBefore, forgottenViewedAtOrBefore = forgottenViewedAtOrBefore)
         val recentLinkCount =
             Case()
-                .When(createdAtSince(recentSince), Links.id)
+                .When(isRecent, Links.id)
                 .Else(Op.nullOp())
                 .count()
+        val frequentLinkCount =
+            Case()
+                .When(isFrequent, Links.id)
+                .Else(Op.nullOp())
+                .count()
+        val forgottenLinksQuery = Links.select(countAll()).where { isForgotten }
+        val forgottenLinkCount =
+            wrapAsExpression<Long>(forgottenLinksQuery)
+                .castTo(LongColumnType())
+                .alias("forgotten_link_count")
 
         return accessibleLinks(userId)
-            .select(linkCount, favoriteCount, recentLinkCount)
+            .select(linkCount, favoriteCount, recentLinkCount, frequentLinkCount, forgottenLinkCount)
             .where { readableBy(userId) }
             .single()
             .toReadableLinkCountsQuery(
                 linkCount = linkCount,
                 favoriteCount = favoriteCount,
                 recentLinkCount = recentLinkCount,
+                frequentLinkCount = frequentLinkCount,
+                forgottenLinkCount = forgottenLinkCount,
             )
     }
 
@@ -453,20 +484,37 @@ class DbLinkRepository : LinkRepository {
         cursor: LinkSearchCursor?,
         size: Int,
         recentSince: Instant?,
+        frequentViewSince: Instant,
+        minFrequentViewCount: Long,
+        forgottenSavedAtOrBefore: Instant,
+        forgottenViewedAtOrBefore: Instant,
+        viewFilters: LinkViewFiltersQuery,
         isPublic: Boolean?,
         linkId: Long?,
     ): List<SearchLinksQuery> {
-        if (keyword == null) {
-            return searchAll(
+        val viewColumns = viewColumns(userId = ownerId, frequentViewSince = frequentViewSince)
+        val accessible =
+            accessibleWith(
                 ownerId = ownerId,
                 folderId = folderId,
                 isFavorite = isFavorite,
-                sort = sort,
-                cursor = cursor,
-                size = size,
                 isPublic = isPublic,
                 linkId = linkId,
                 recentSince = recentSince,
+                frequentViewSince = frequentViewSince,
+                minFrequentViewCount = minFrequentViewCount,
+                forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
+                forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
+                viewFilters = viewFilters,
+            )
+        if (keyword == null) {
+            return searchAll(
+                ownerId = ownerId,
+                accessible = accessible,
+                viewColumns = viewColumns,
+                sort = sort,
+                cursor = cursor,
+                size = size,
             )
         }
 
@@ -474,14 +522,11 @@ class DbLinkRepository : LinkRepository {
             searchByKeyword(
                 ownerId = ownerId,
                 keyword = keyword,
-                folderId = folderId,
-                isFavorite = isFavorite,
+                accessible = accessible,
+                viewColumns = viewColumns,
                 sort = sort,
                 cursor = cursor,
                 size = size,
-                isPublic = isPublic,
-                linkId = linkId,
-                recentSince = recentSince,
             )
         val snippets =
             findSnippets(
@@ -637,14 +682,11 @@ class DbLinkRepository : LinkRepository {
 
     private fun searchAll(
         ownerId: Long,
-        folderId: Long?,
-        isFavorite: Boolean?,
+        accessible: Op<Boolean>,
+        viewColumns: ViewColumns,
         sort: LinkSort,
         cursor: LinkSearchCursor?,
         size: Int,
-        isPublic: Boolean?,
-        linkId: Long?,
-        recentSince: Instant?,
     ): List<SearchLinksQuery> {
         val columns = SearchColumns.withoutKeyword()
         val joined =
@@ -658,16 +700,9 @@ class DbLinkRepository : LinkRepository {
         return selectPage(
             joined = joined,
             columns = columns,
-            condition =
-                accessibleWith(
-                    ownerId = ownerId,
-                    folderId = folderId,
-                    isFavorite = isFavorite,
-                    isPublic = isPublic,
-                    linkId = linkId,
-                    recentSince = recentSince,
-                ),
-            sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = false),
+            viewColumns = viewColumns,
+            condition = accessible,
+            sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = false, viewColumns = viewColumns),
             cursor = cursor,
             size = size,
         )
@@ -676,25 +711,13 @@ class DbLinkRepository : LinkRepository {
     private fun searchByKeyword(
         ownerId: Long,
         keyword: SearchKeyword,
-        folderId: Long?,
-        isFavorite: Boolean?,
+        accessible: Op<Boolean>,
+        viewColumns: ViewColumns,
         sort: LinkSort,
         cursor: LinkSearchCursor?,
         size: Int,
-        isPublic: Boolean?,
-        linkId: Long?,
-        recentSince: Instant?,
     ): List<SearchLinksQuery> {
         val pattern = likeQuery(keyword.value)
-        val accessible =
-            accessibleWith(
-                ownerId = ownerId,
-                folderId = folderId,
-                isFavorite = isFavorite,
-                isPublic = isPublic,
-                linkId = linkId,
-                recentSince = recentSince,
-            )
         val candidateLinkId = Links.id.alias("link_id")
         val candidateMetaHit = booleanLiteral(true).alias("meta_hit")
         val candidateContentHit = booleanLiteral(false).alias("content_hit")
@@ -756,8 +779,9 @@ class DbLinkRepository : LinkRepository {
         return selectPage(
             joined = joined,
             columns = columns,
+            viewColumns = viewColumns,
             condition = Op.TRUE,
-            sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = true),
+            sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = true, viewColumns = viewColumns),
             cursor = cursor,
             size = size,
         )
@@ -798,6 +822,7 @@ class DbLinkRepository : LinkRepository {
     private fun selectPage(
         joined: ColumnSet,
         columns: SearchColumns,
+        viewColumns: ViewColumns,
         condition: Op<Boolean>,
         sortKeys: List<SortKey>,
         cursor: LinkSearchCursor?,
@@ -827,6 +852,8 @@ class DbLinkRepository : LinkRepository {
                     LinkContents.excerpt,
                     Folders.turnsPublicAt,
                     Links.turnsPublicAt,
+                    viewColumns.recentViewCountAlias,
+                    viewColumns.lastViewedAtAlias,
                 ) + columns.aliases,
             ).where {
                 condition and (cursor?.value?.let { keysetAfter(sortKeys, it) } ?: Op.TRUE)
@@ -838,6 +865,7 @@ class DbLinkRepository : LinkRepository {
                     folderEmoji = folderEmoji,
                     workModel = workModel,
                     columns = columns,
+                    viewColumns = viewColumns,
                 )
             }
     }
@@ -902,6 +930,11 @@ class DbLinkRepository : LinkRepository {
         isPublic: Boolean?,
         linkId: Long?,
         recentSince: Instant?,
+        frequentViewSince: Instant,
+        minFrequentViewCount: Long,
+        forgottenSavedAtOrBefore: Instant,
+        forgottenViewedAtOrBefore: Instant,
+        viewFilters: LinkViewFiltersQuery,
     ): Op<Boolean> =
         listOfNotNull(
             readableBy(ownerId),
@@ -913,6 +946,14 @@ class DbLinkRepository : LinkRepository {
             },
             linkId?.let { Links.id eq it },
             recentSince?.let { createdAtSince(it) },
+            viewFilters.isFrequent?.let { matches ->
+                val frequent = frequentLinks(userId = ownerId, frequentViewSince = frequentViewSince, minFrequentViewCount = minFrequentViewCount)
+                if (matches) frequent else not(frequent)
+            },
+            viewFilters.isForgotten?.let { matches ->
+                val forgotten = forgottenLinks(userId = ownerId, forgottenSavedAtOrBefore = forgottenSavedAtOrBefore, forgottenViewedAtOrBefore = forgottenViewedAtOrBefore)
+                if (matches) forgotten else not(forgotten)
+            },
             isPublic?.let { published ->
                 if (published) {
                     Folders.turnsPublicAt.isNotNull() and Links.turnsPublicAt.isNotNull()
@@ -930,6 +971,61 @@ class DbLinkRepository : LinkRepository {
 
     private fun createdAtSince(since: Instant): Op<Boolean> = Links.createdAt greaterEq since.toJavaInstant()
 
+    private fun frequentLinks(
+        userId: Long,
+        frequentViewSince: Instant,
+        minFrequentViewCount: Long,
+    ): Op<Boolean> =
+        Links.id inSubQuery
+            LinkViews
+                .select(LinkViews.linkId)
+                .where { recentViews(userId = userId, since = frequentViewSince) }
+                .groupBy(LinkViews.linkId)
+                .having { LinkViews.linkId.count() greaterEq minFrequentViewCount }
+
+    private fun forgottenLinks(
+        userId: Long,
+        forgottenSavedAtOrBefore: Instant,
+        forgottenViewedAtOrBefore: Instant,
+    ): Op<Boolean> =
+        (Links.ownerId eq userId) and
+            (Links.createdAt lessEq forgottenSavedAtOrBefore.toJavaInstant()) and
+            Links.forgottenExcludedAt.isNull() and
+            notExists(
+                LinkViews.select(LinkViews.linkId).where {
+                    (LinkViews.userId eq userId) and
+                        (LinkViews.viewedAt greater forgottenViewedAtOrBefore.toJavaInstant()) and
+                        (LinkViews.linkId eq Links.id)
+                },
+            )
+
+    private fun recentViews(
+        userId: Long,
+        since: Instant,
+    ): Op<Boolean> = (LinkViews.userId eq userId) and (LinkViews.viewedAt greaterEq since.toJavaInstant())
+
+    private fun viewColumns(
+        userId: Long,
+        frequentViewSince: Instant,
+    ): ViewColumns {
+        val recentViewCount =
+            LinkViews
+                .select(
+                    countAll(),
+                ).where { recentViews(userId = userId, since = frequentViewSince) and (LinkViews.linkId eq Links.id) }
+        val lastViewedAt =
+            LinkViews
+                .select(LinkViews.viewedAt)
+                .where { (LinkViews.linkId eq Links.id) and (LinkViews.userId eq userId) }
+                .orderBy(LinkViews.viewedAt, SortOrder.DESC)
+                .limit(1)
+
+        return ViewColumns(
+            recentViewCount = wrapAsExpression<Int>(recentViewCount).castTo(IntegerColumnType()),
+            lastViewedAt = wrapAsExpression<JavaInstant>(lastViewedAt).castTo(LinkViews.viewedAt.columnType),
+        )
+    }
+
     private fun Join.joinCollectedContent(): Join =
         join(
             otherTable = LinkContents,
@@ -944,6 +1040,7 @@ class DbLinkRepository : LinkRepository {
         sort: LinkSort,
         columns: SearchColumns,
         hasKeyword: Boolean,
+        viewColumns: ViewColumns? = null,
     ): List<SortKey> {
         val metadataKey =
             SortKey(boolToInt(columns.isMetadataMatched), SortOrder.DESC) { intLiteral(if (it.isMetadataMatched == true) 1 else 0) }
@@ -975,6 +1072,22 @@ class DbLinkRepository : LinkRepository {
                             null
                         },
                         SortKey(Links.id, SortOrder.DESC) { longLiteral(it.id ?: Long.MAX_VALUE) },
+                    )
+                }
+
+                LinkOrderKey.RECENT_VIEW_COUNT -> {
+                    return listOf(
+                        SortKey(viewColumns!!.recentViewCount, sortOrder) { intLiteral(it.recentViewCount!!) },
+                        SortKey(Links.id, sortOrder) { longLiteral(it.id!!) },
+                    )
+                }
+
+                LinkOrderKey.LAST_VIEWED_AT -> {
+                    return listOf(
+                        SortKey(viewColumns!!.lastActivityAt, sortOrder) {
+                            QueryParameter(it.lastViewedAt!!.toJavaInstant(), Links.createdAt.columnType)
+                        },
+                        SortKey(Links.id, sortOrder) { longLiteral(it.id!!) },
                     )
                 }
             }
@@ -1012,6 +1125,15 @@ class DbLinkRepository : LinkRepository {
                 SortOrder.DESC -> LessOp(expression, cursorValueOf(cursorValue))
                 else -> GreaterOp(expression, cursorValueOf(cursorValue))
             }
+    }
+
+    private class ViewColumns(
+        val recentViewCount: ExpressionWithColumnType<Int>,
+        lastViewedAt: ExpressionWithColumnType<JavaInstant?>,
+    ) {
+        val recentViewCountAlias = recentViewCount.alias("recent_view_count")
+        val lastViewedAtAlias = lastViewedAt.alias("last_viewed_at")
+        val lastActivityAt = Coalesce(lastViewedAt, Links.createdAt)
     }
 
     private class SearchColumns(
@@ -1119,6 +1241,7 @@ class DbLinkRepository : LinkRepository {
         folderEmoji: Expression<String?>,
         workModel: Expression<String>,
         columns: SearchColumns,
+        viewColumns: ViewColumns,
     ): SearchLinksQuery =
         SearchLinksQuery(
             id = this[Links.id],
@@ -1134,6 +1257,8 @@ class DbLinkRepository : LinkRepository {
             status = this[Links.status],
             tags = this[Links.tags],
             createdAt = this[Links.createdAt].toKotlinInstant(),
+            recentViewCount = this[viewColumns.recentViewCountAlias],
+            lastViewedAt = this[viewColumns.lastViewedAtAlias]?.toKotlinInstant(),
             favoriteAt = this[Links.favoriteAt]?.toKotlinInstant(),
             turnsPublicAt = effectivePublicationAt(),
             score = this[columns.scoreAlias],

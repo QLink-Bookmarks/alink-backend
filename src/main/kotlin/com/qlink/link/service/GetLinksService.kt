@@ -12,14 +12,15 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
-import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.domain.MatchedField
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
+import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.dto.GetLinksContentResponse
 import com.qlink.link.dto.HighlightRange
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
+import com.qlink.link.dto.LinkViewFiltersQuery
 import com.qlink.link.dto.PublicFolderLinkResponse
 import com.qlink.link.dto.SearchLinksQuery
 import com.qlink.link.dto.SnippetResponse
@@ -28,8 +29,11 @@ import com.qlink.link.repository.LinkRepository
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.repository.UserRepository
+import java.time.temporal.ChronoUnit
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 
 class GetLinksService(
     private val tx: TransactionRunner,
@@ -48,6 +52,8 @@ class GetLinksService(
         scrollRequest: ScrollRequest,
         isPublic: Boolean? = null,
         isRecent: Boolean? = null,
+        isFrequent: Boolean? = null,
+        isForgotten: Boolean? = null,
     ): ScrollResponse<GetLinksContentResponse>? =
         tx.required {
             val folder = folderId?.takeUnless { it == 0L }?.let { folderAccessValidator.lockForRead(it) }
@@ -62,6 +68,8 @@ class GetLinksService(
                     scrollRequest = scrollRequest,
                     isPublic = isPublic,
                     isRecent = isRecent,
+                    isFrequent = isFrequent,
+                    isForgotten = isForgotten,
                 )
             } else {
                 null
@@ -77,10 +85,13 @@ class GetLinksService(
         scrollRequest: ScrollRequest,
         isPublic: Boolean? = null,
         isRecent: Boolean? = null,
+        isFrequent: Boolean? = null,
+        isForgotten: Boolean? = null,
     ): ScrollResponse<PublicFolderLinkResponse> =
         tx.required {
             folderAccessValidator.lockForRead(folderId).isPublished.requireTrue(ErrorCode.FOLDER_NOT_FOUND)
-            (query == null && isFavorite == null && isRecent != true).requireTrue(ErrorCode.COMMON_INVALID_FILTER)
+            (query == null && isFavorite == null && isRecent != true && isFrequent == null && isForgotten == null)
+                .requireTrue(ErrorCode.COMMON_INVALID_FILTER)
             readPublicLinks(folderId, orderKey, order, scrollRequest, isPublic)
         }
 
@@ -163,14 +174,22 @@ class GetLinksService(
         scrollRequest: ScrollRequest,
         isPublic: Boolean?,
         isRecent: Boolean?,
+        isFrequent: Boolean?,
+        isForgotten: Boolean?,
     ): ScrollResponse<GetLinksContentResponse> {
         userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
         val sort = LinkSort.of(orderKey = orderKey, order = order)
         val keyword = SearchKeyword.of(query).takeUnless { it.isBlank }
-        val now = Clock.System.now()
+        val now =
+            Clock.System
+                .now()
+                .toJavaInstant()
+                .truncatedTo(ChronoUnit.MICROS)
+                .toKotlinInstant()
         val policy = LinkTimeWindowPolicy(now)
         val recentSince = policy.recentSince(isRecent)
+        val viewFilters = LinkViewFiltersQuery(isFrequent = isFrequent, isForgotten = isForgotten)
         val cursor =
             scrollRequest.cursor?.let { encoded ->
                 val decoded = decodeCursor(encoded = encoded, sort = sort, hasKeyword = keyword != null)
@@ -186,6 +205,11 @@ class GetLinksService(
                                 cursor = null,
                                 size = 1,
                                 recentSince = recentSince,
+                                frequentViewSince = policy.frequentViewSince(),
+                                minFrequentViewCount = policy.minFrequentViewCount(),
+                                forgottenSavedAtOrBefore = policy.forgottenSavedAtOrBefore(),
+                                forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
+                                viewFilters = viewFilters,
                                 isPublic = isPublic,
                                 linkId = decoded.value.id,
                             ).singleOrNull() ?: throw BusinessException(ErrorCode.COMMON_CURSOR_MALFORMED)
@@ -205,6 +229,11 @@ class GetLinksService(
                 cursor = cursor,
                 size = size,
                 recentSince = recentSince,
+                frequentViewSince = policy.frequentViewSince(),
+                minFrequentViewCount = policy.minFrequentViewCount(),
+                forgottenSavedAtOrBefore = policy.forgottenSavedAtOrBefore(),
+                forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
+                viewFilters = viewFilters,
                 isPublic = isPublic,
             )
         val hasNext = queries.size > size
@@ -229,6 +258,8 @@ class GetLinksService(
                         status = queryRow.status,
                         tags = queryRow.tags,
                         createdAt = queryRow.createdAt,
+                        recentViewCount = queryRow.recentViewCount,
+                        lastViewedAt = queryRow.lastViewedAt,
                         todoCounts = todosByLinkId[queryRow.id].orEmpty().toCounts(now),
                         isFavorite = queryRow.favoriteAt != null,
                         contentExcerpt = queryRow.contentExcerpt,
@@ -283,6 +314,16 @@ class GetLinksService(
                 value.score ?: throw BusinessException(ErrorCode.COMMON_CURSOR_FIELD_MISSING)
                 value.id ?: throw BusinessException(ErrorCode.COMMON_CURSOR_FIELD_MISSING)
             }
+
+            LinkOrderKey.RECENT_VIEW_COUNT -> {
+                value.recentViewCount ?: throw BusinessException(ErrorCode.COMMON_CURSOR_FIELD_MISSING)
+                value.id ?: throw BusinessException(ErrorCode.COMMON_CURSOR_FIELD_MISSING)
+            }
+
+            LinkOrderKey.LAST_VIEWED_AT -> {
+                value.lastViewedAt ?: throw BusinessException(ErrorCode.COMMON_CURSOR_FIELD_MISSING)
+                value.id ?: throw BusinessException(ErrorCode.COMMON_CURSOR_FIELD_MISSING)
+            }
         }
     }
 
@@ -309,6 +350,8 @@ class GetLinksService(
                         memoScore = query.memoScore.takeIf { bySimilarity },
                         isMetadataMatched = query.isMetadataMatched.takeIf { hasKeyword },
                         contentScore = query.contentScore.takeIf { hasKeyword && bySimilarity },
+                        recentViewCount = query.recentViewCount.takeIf { sort.orderKey == LinkOrderKey.RECENT_VIEW_COUNT },
+                        lastViewedAt = (query.lastViewedAt ?: query.createdAt).takeIf { sort.orderKey == LinkOrderKey.LAST_VIEWED_AT },
                     ),
             ),
         )

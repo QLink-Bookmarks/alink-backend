@@ -25,6 +25,7 @@ import com.qlink.link.domain.Snippet
 import com.qlink.link.domain.SourceType
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
+import com.qlink.link.dto.LinkViewFiltersQuery
 import com.qlink.link.dto.SearchLinksQuery
 import com.qlink.link.repository.LinkRepository
 import com.qlink.linkcontent.repository.LinkContentRepository
@@ -210,6 +211,11 @@ class GetLinksServiceTest :
                                 cursor: LinkSearchCursor?,
                                 size: Int,
                                 recentSince: Instant?,
+                                frequentViewSince: Instant,
+                                minFrequentViewCount: Long,
+                                forgottenSavedAtOrBefore: Instant,
+                                forgottenViewedAtOrBefore: Instant,
+                                viewFilters: LinkViewFiltersQuery,
                                 isPublic: Boolean?,
                                 linkId: Long?,
                             ): List<SearchLinksQuery> =
@@ -222,6 +228,11 @@ class GetLinksServiceTest :
                                     cursor = cursor,
                                     size = size,
                                     recentSince = cutoff.takeIf { recentSince != null },
+                                    frequentViewSince = frequentViewSince,
+                                    minFrequentViewCount = minFrequentViewCount,
+                                    forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
+                                    forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
+                                    viewFilters = viewFilters,
                                     isPublic = isPublic,
                                     linkId = linkId,
                                 )
