@@ -39,6 +39,7 @@ object Links : Table("links") {
         reference("work_model_id", AvailableModels.id, onDelete = ReferenceOption.SET_NULL)
             .nullable()
     val favoriteAt = timestamp("favorite_at").nullable()
+    val forgottenExcludedAt = timestamp("forgotten_excluded_at").nullable()
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)
     val turnsPublicAt = timestamp("turns_public_at").nullable()
@@ -75,6 +76,7 @@ fun ResultRow.toLinkDomain(): Link =
         createdAt = this[Links.createdAt].toKotlinInstant(),
         updatedAt = this[Links.updatedAt].toKotlinInstant(),
         turnsPublicAt = this[Links.turnsPublicAt]?.toKotlinInstant(),
+        forgottenExcludedAt = this[Links.forgottenExcludedAt]?.toKotlinInstant(),
     )
 
 fun UpdateBuilder<*>.fromDomain(link: Link) {
@@ -94,6 +96,7 @@ fun UpdateBuilder<*>.fromDomain(link: Link) {
     this[Links.status] = link.status
     this[Links.workModelId] = link.workModelId
     this[Links.favoriteAt] = link.favoriteAt?.toJavaInstant()
+    this[Links.forgottenExcludedAt] = link.forgottenExcludedAt?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.fromDomainForInsert(link: Link) {

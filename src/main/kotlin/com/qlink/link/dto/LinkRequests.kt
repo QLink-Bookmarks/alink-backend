@@ -53,6 +53,11 @@ data class SetLinkFavoriteRequest(
 )
 
 @Serializable
+data class SetLinkForgottenExclusionRequest(
+    val isExcluded: Boolean,
+)
+
+@Serializable
 data class CopyLinkRequest(
     val fromFolderId: Long,
     val toFolderId: Long? = null,

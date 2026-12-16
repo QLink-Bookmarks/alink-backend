@@ -40,6 +40,7 @@ class GetMySettingsService(
                     UserBehaviorSettingsResponse(
                         allowsReminderNotification = user.allowsReminder,
                         entryScreen = user.entryScreen.name,
+                        isForgottenExclusionConfirmSkipped = user.isForgottenExclusionConfirmSkipped,
                     ),
                 ai =
                     UserAiSettingsResponse(

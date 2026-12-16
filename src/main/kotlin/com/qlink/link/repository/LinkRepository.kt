@@ -27,6 +27,11 @@ interface LinkRepository {
 
     suspend fun findById(linkId: Long): Link?
 
+    suspend fun existsReadableBy(
+        linkId: Long,
+        userId: Long,
+    ): Boolean
+
     suspend fun findByIdForUpdate(linkId: Long): Link?
 
     suspend fun findByIdForShare(linkId: Long): Link?
@@ -87,6 +92,11 @@ interface LinkRepository {
     suspend fun updateFavorite(
         linkId: Long,
         favoriteAt: Instant?,
+    )
+
+    suspend fun updateForgottenExclusion(
+        linkId: Long,
+        forgottenExcludedAt: Instant?,
     )
 
     suspend fun updatePatchFields(

@@ -57,7 +57,9 @@ import com.qlink.link.service.GetLinkDetailService
 import com.qlink.link.service.GetLinkVersionService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.PatchLinkService
+import com.qlink.link.service.RecordLinkViewService
 import com.qlink.link.service.SetLinkFavoriteService
+import com.qlink.link.service.SetLinkForgottenExclusionService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.link.service.UpdateLinkService
 import com.qlink.notification.service.GetNotificationsService
@@ -541,6 +543,23 @@ fun serviceModule() =
 
         single {
             SetLinkFavoriteService(
+                tx = get(),
+                linkRepository = get(),
+                userRepository = get(),
+            )
+        }
+
+        single {
+            RecordLinkViewService(
+                tx = get(),
+                linkRepository = get(),
+                linkViewRepository = get(),
+                userRepository = get(),
+            )
+        }
+
+        single {
+            SetLinkForgottenExclusionService(
                 tx = get(),
                 linkRepository = get(),
                 userRepository = get(),

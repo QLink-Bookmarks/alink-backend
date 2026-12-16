@@ -32,6 +32,7 @@ class Link(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
     val turnsPublicAt: Instant? = null,
+    val forgottenExcludedAt: Instant? = null,
 ) {
     val tags: List<String> = tags.distinct()
 
@@ -134,6 +135,7 @@ class Link(
             createdAt = createdAt,
             updatedAt = updatedAt,
             turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = forgottenExcludedAt,
         )
     }
 
@@ -225,9 +227,39 @@ class Link(
                     createdAt = createdAt,
                     updatedAt = updatedAt,
                     turnsPublicAt = turnsPublicAt,
+                    forgottenExcludedAt = forgottenExcludedAt,
                 )
             }
         }
+
+    fun changeForgottenExclusion(
+        isExcluded: Boolean,
+        now: Instant,
+    ): Link? {
+        if (isExcluded == (forgottenExcludedAt != null)) return null
+
+        return Link(
+            id = id,
+            ownerId = ownerId,
+            folderId = folderId,
+            url = url,
+            title = title,
+            summary = summary,
+            memo = memo,
+            tags = tags,
+            thumbnailUrl = thumbnailUrl,
+            faviconUrl = faviconUrl,
+            isVideo = isVideo,
+            sourceType = sourceType,
+            status = status,
+            workModelId = workModelId,
+            favoriteAt = favoriteAt,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+            turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = now.takeIf { isExcluded },
+        )
+    }
 
     fun isEditedFrom(
         url: String,
@@ -266,6 +298,7 @@ class Link(
                     createdAt = createdAt,
                     updatedAt = updatedAt,
                     turnsPublicAt = turnsPublicAt,
+                    forgottenExcludedAt = forgottenExcludedAt,
                 )
             }
         }
@@ -293,6 +326,7 @@ class Link(
             createdAt = createdAt,
             updatedAt = updatedAt,
             turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = forgottenExcludedAt,
         )
 
     private fun resolveFavoriteAt(

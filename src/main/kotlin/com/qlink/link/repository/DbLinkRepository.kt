@@ -252,6 +252,15 @@ class DbLinkRepository : LinkRepository {
             .singleOrNull()
             ?.toLinkDomain()
 
+    override suspend fun existsReadableBy(
+        linkId: Long,
+        userId: Long,
+    ): Boolean =
+        !accessibleLinks(userId)
+            .select(Links.id)
+            .where { (Links.id eq linkId) and readableBy(userId) }
+            .empty()
+
     override suspend fun clearFolderVisibility(folderId: Long) {
         Links.update(where = { Links.folderId eq folderId }) {
             it[turnsPublicAt] = null
@@ -498,6 +507,15 @@ class DbLinkRepository : LinkRepository {
         Links.update(where = { Links.id eq linkId }) {
             it[Links.favoriteAt] = favoriteAt?.toJavaInstant()
             it.refreshUpdatedAt()
+        }
+    }
+
+    override suspend fun updateForgottenExclusion(
+        linkId: Long,
+        forgottenExcludedAt: Instant?,
+    ) {
+        Links.update(where = { Links.id eq linkId }) {
+            it[Links.forgottenExcludedAt] = forgottenExcludedAt?.toJavaInstant()
         }
     }
 

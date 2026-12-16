@@ -20,6 +20,7 @@ import com.qlink.link.dto.LinkPrivacyResponse
 import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.dto.PatchLinkResponse
 import com.qlink.link.dto.SetLinkFavoriteRequest
+import com.qlink.link.dto.SetLinkForgottenExclusionRequest
 import com.qlink.link.dto.SetLinkPrivacyRequest
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.dto.UpdateLinkResponse
@@ -514,6 +515,52 @@ internal fun setLinkFavoriteDocs(): RouteConfig.() -> Unit =
                         ErrorCode.LINK_NOT_FOUND,
                     )
                 }
+            }
+        }
+    }
+
+internal fun recordLinkViewDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "링크 원본 열람 기록 API"
+        request {
+            pathParameter<Long>("id") { description = "열람한 링크 ID" }
+        }
+        response {
+            code(HttpStatusCode.Created) {
+                description = "링크 열람 기록 성공"
+                body<EmptySuccessResponse>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.NotFound) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.LINK_OWNER_NOT_FOUND, ErrorCode.LINK_NOT_FOUND) }
+            }
+        }
+    }
+
+internal fun setLinkForgottenExclusionDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "잊고 있던 링크 제외 설정 API"
+        request {
+            pathParameter<Long>("id") { description = "링크 ID" }
+            body<SetLinkForgottenExclusionRequest>()
+        }
+        response {
+            code(HttpStatusCode.OK) {
+                description = "잊고 있던 링크 제외 설정 성공"
+                body<EmptySuccessResponse>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.LINK_DIFFERENT_OWNER) }
+            }
+            code(HttpStatusCode.NotFound) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.LINK_OWNER_NOT_FOUND, ErrorCode.LINK_NOT_FOUND) }
             }
         }
     }

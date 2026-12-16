@@ -139,6 +139,7 @@ internal fun updateMySettingsDocs(): RouteConfig.() -> Unit =
                 description = "사용자 설정 변경 요청 유효성 검증 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
                         ErrorCode.USER_THEME_NOT_SUPPORTED,
                         ErrorCode.USER_ACCENT_NOT_SUPPORTED,
                         ErrorCode.USER_ENTRY_SCREEN_NOT_SUPPORTED,

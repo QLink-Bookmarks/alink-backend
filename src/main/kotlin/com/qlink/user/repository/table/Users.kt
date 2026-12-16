@@ -28,6 +28,7 @@ object Users : Table("users") {
     val accent = varchar("accent", 1).default(UserAccent.GRAY.code)
     val allowsReminder = bool("allows_reminder").default(true)
     val entryScreen = varchar("entry_screen", 1).default(UserEntryScreen.HOME.code)
+    val isForgottenExclusionConfirmSkipped = bool("is_forgotten_exclusion_confirm_skipped").default(false)
     val allowsPrivacy = bool("allows_privacy").default(false)
     val allowsAiUsage = bool("allows_ai_usage").default(false)
     val defaultAiProviderId =
@@ -64,6 +65,7 @@ fun ResultRow.toUserDomain(): User =
         createdAt = this[Users.createdAt].toKotlinInstant(),
         updatedAt = this[Users.updatedAt].toKotlinInstant(),
         entryScreen = UserEntryScreen.fromCode(this[Users.entryScreen]),
+        isForgottenExclusionConfirmSkipped = this[Users.isForgottenExclusionConfirmSkipped],
     )
 
 fun UpdateBuilder<*>.fromDomain(user: User) {
@@ -76,6 +78,7 @@ fun UpdateBuilder<*>.fromDomain(user: User) {
     this[Users.accent] = user.accent.code
     this[Users.allowsReminder] = user.allowsReminder
     this[Users.entryScreen] = user.entryScreen.code
+    this[Users.isForgottenExclusionConfirmSkipped] = user.isForgottenExclusionConfirmSkipped
     this[Users.allowsPrivacy] = user.allowsPrivacy
     this[Users.allowsAiUsage] = user.allowsAiUsage
     this[Users.defaultAiProviderId] = user.defaultAiProviderId

@@ -12,6 +12,7 @@ import com.qlink.link.dto.CopyLinkRequest
 import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.dto.SetLinkFavoriteRequest
+import com.qlink.link.dto.SetLinkForgottenExclusionRequest
 import com.qlink.link.dto.SetLinkPrivacyRequest
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.service.CopyLinkService
@@ -21,7 +22,9 @@ import com.qlink.link.service.GetLinkDetailService
 import com.qlink.link.service.GetLinkVersionService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.PatchLinkService
+import com.qlink.link.service.RecordLinkViewService
 import com.qlink.link.service.SetLinkFavoriteService
+import com.qlink.link.service.SetLinkForgottenExclusionService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.link.service.UpdateLinkService
 import com.qlink.plugin.respondMissingAccessToken
@@ -53,6 +56,8 @@ fun Route.linkRoutes() {
     val patchLinkTodosService by inject<PatchLinkTodosService>()
     val deleteLinkService by inject<DeleteLinkService>()
     val setLinkFavoriteService by inject<SetLinkFavoriteService>()
+    val recordLinkViewService by inject<RecordLinkViewService>()
+    val setLinkForgottenExclusionService by inject<SetLinkForgottenExclusionService>()
     val copyLinkService by inject<CopyLinkService>()
     val updateLinkAiSummaryService by inject<UpdateLinkAiSummaryService>()
 
@@ -196,6 +201,27 @@ fun Route.linkRoutes() {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<SetLinkFavoriteRequest>()
             setLinkFavoriteService.setFavorite(principal.userId, resource.parent.id, request.isFavorite)
+
+            call.respondSuccess(HttpStatusCode.OK)
+        }
+    }
+
+    authenticate {
+        post<LinkResources.ById.Views>(recordLinkViewDocs()) { resource ->
+            val principal = call.principal<JwtPrincipal>()!!
+            recordLinkViewService.recordView(loginId = principal.userId, linkId = resource.parent.id)
+
+            call.respondSuccess(HttpStatusCode.Created)
+        }
+
+        put<LinkResources.ById.ForgottenExclusion>(setLinkForgottenExclusionDocs()) { resource ->
+            val principal = call.principal<JwtPrincipal>()!!
+            val request = call.receive<SetLinkForgottenExclusionRequest>()
+            setLinkForgottenExclusionService.setForgottenExclusion(
+                loginId = principal.userId,
+                linkId = resource.parent.id,
+                isExcluded = request.isExcluded,
+            )
 
             call.respondSuccess(HttpStatusCode.OK)
         }

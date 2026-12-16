@@ -12,6 +12,7 @@ data class UpdateMySettingsRequest(
     val defaultProviderId: Long? = null,
     val defaultModelId: Long? = null,
     val entryScreen: String? = null,
+    val isForgottenExclusionConfirmSkipped: Boolean? = null,
 )
 
 @Serializable

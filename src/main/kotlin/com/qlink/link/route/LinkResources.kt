@@ -39,6 +39,16 @@ class LinkResources(
             val parent: ById,
         )
 
+        @Resource("views")
+        class Views(
+            val parent: ById,
+        )
+
+        @Resource("forgotten-exclusion")
+        class ForgottenExclusion(
+            val parent: ById,
+        )
+
         @Resource("copy")
         class Copy(
             val parent: ById,

@@ -54,6 +54,7 @@ class UpdateMySettingsService(
                     defaultAiProviderId = request.defaultProviderId,
                     defaultModelId = request.defaultModelId,
                     entryScreen = entryScreen,
+                    isForgottenExclusionConfirmSkipped = request.isForgottenExclusionConfirmSkipped,
                 )
 
             if (!user.hasSameSettings(changed)) {
