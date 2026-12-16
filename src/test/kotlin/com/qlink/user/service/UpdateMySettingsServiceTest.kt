@@ -29,6 +29,124 @@ class UpdateMySettingsServiceTest :
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val availableModelRepository = koinGet<AvailableModelRepository>()
 
+        Given("확인창 생략이 꺼져 있고 다른 설정을 저장한 사용자") {
+            lateinit var user: User
+
+            beforeTest {
+                val provider = providerFixture(type = AiProviderType.GEMINI, aiProviderRepository = aiProviderRepository)
+                val model = modelFixture(providerId = provider.id!!, availableModelRepository = availableModelRepository)
+                user =
+                    userRepository.insert(
+                        UserFixture
+                            .createRandomValidUser(entryScreen = UserEntryScreen.LINKS)
+                            .changeSettings(
+                                theme = UserTheme.DARK,
+                                accent = UserAccent.PINK,
+                                allowsReminder = false,
+                                defaultAiProviderId = provider.id,
+                                defaultModelId = model.id,
+                            ),
+                    )
+            }
+
+            When("확인창 생략만 켜면") {
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(
+                            loginId = user.id!!,
+                            request = UpdateMySettingsRequest(isForgottenExclusionConfirmSkipped = true),
+                        )
+                    }
+
+                Then("확인창 생략 값만 true로 저장된다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    val saved = userRepository.findById(user.id!!)!!
+
+                    saved.isForgottenExclusionConfirmSkipped shouldBe true
+                    saved.theme shouldBe user.theme
+                    saved.accent shouldBe user.accent
+                    saved.allowsReminder shouldBe user.allowsReminder
+                    saved.defaultAiProviderId shouldBe user.defaultAiProviderId
+                    saved.defaultModelId shouldBe user.defaultModelId
+                    saved.entryScreen shouldBe user.entryScreen
+                }
+            }
+
+            When("확인창 생략 값 없이 리마인더만 바꾸면") {
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(
+                            loginId = user.id!!,
+                            request = UpdateMySettingsRequest(allowsReminder = !user.allowsReminder),
+                        )
+                    }
+
+                Then("확인창 생략 값은 false로 유지된다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    val saved = userRepository.findById(user.id!!)!!
+
+                    saved.allowsReminder shouldBe !user.allowsReminder
+                    saved.isForgottenExclusionConfirmSkipped shouldBe false
+                }
+            }
+        }
+
+        Given("확인창 생략을 켠 사용자") {
+            lateinit var user: User
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser(isForgottenExclusionConfirmSkipped = true))
+            }
+
+            When("확인창 생략을 끄면") {
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(
+                            loginId = user.id!!,
+                            request = UpdateMySettingsRequest(isForgottenExclusionConfirmSkipped = false),
+                        )
+                    }
+
+                Then("false로 저장된다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    userRepository.findById(user.id!!)!!.isForgottenExclusionConfirmSkipped shouldBe false
+                }
+            }
+
+            When("확인창 생략 값으로 다시 true를 보내면") {
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(
+                            loginId = user.id!!,
+                            request = UpdateMySettingsRequest(isForgottenExclusionConfirmSkipped = true),
+                        )
+                    }
+
+                Then("true로 유지되고 다시 저장하지 않는다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    val saved = userRepository.findById(user.id!!)!!
+
+                    saved.isForgottenExclusionConfirmSkipped shouldBe true
+                    saved.updatedAt shouldBe user.updatedAt
+                }
+            }
+
+            When("확인창 생략 값으로 null을 보내면") {
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(
+                            loginId = user.id!!,
+                            request = UpdateMySettingsRequest(isForgottenExclusionConfirmSkipped = null),
+                        )
+                    }
+
+                Then("true로 유지된다") {
+                    shouldNotThrow<BusinessException> { update() }
+                    userRepository.findById(user.id!!)!!.isForgottenExclusionConfirmSkipped shouldBe true
+                }
+            }
+        }
+
         Given("기본 진입 화면이 HOME인 사용자") {
             lateinit var user: User
 

@@ -35,6 +35,7 @@ object LinkFixture {
         createdAt: Instant? = null,
         isPublic: Boolean = false,
         turnsPublicAt: Instant? = if (isPublic) RandomFixture.randomPastInstant() else null,
+        forgottenExcludedAt: Instant? = null,
     ): Link =
         Link(
             id = id,
@@ -55,6 +56,7 @@ object LinkFixture {
             createdAt = createdAt,
             updatedAt = createdAt,
             turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = forgottenExcludedAt,
         )
 
     fun createValidLinkRequest(
