@@ -27,7 +27,7 @@ interface LinkRepository {
 
     suspend fun findById(linkId: Long): Link?
 
-    suspend fun existsReadableBy(
+    suspend fun existsReadableByIdAndUserId(
         linkId: Long,
         userId: Long,
     ): Boolean

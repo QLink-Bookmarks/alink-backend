@@ -252,7 +252,7 @@ class DbLinkRepository : LinkRepository {
             .singleOrNull()
             ?.toLinkDomain()
 
-    override suspend fun existsReadableBy(
+    override suspend fun existsReadableByIdAndUserId(
         linkId: Long,
         userId: Long,
     ): Boolean =
