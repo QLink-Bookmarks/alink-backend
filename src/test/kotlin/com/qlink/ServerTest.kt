@@ -8,6 +8,7 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.config.SecurityConfig
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
+import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
 import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.FolderFixture
@@ -310,6 +311,23 @@ class ServerTest :
                         val expectedCode = if (filter == "isPublic") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
                         apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
                     }
+                    for (filter in listOf(
+                        "isOwner",
+                        "isOwner=",
+                        "isOwner=TRUE",
+                        "isOwner=1",
+                        "isOwner=true&isOwner=true",
+                        "isOwner=true&isOwner=false",
+                        "status=",
+                        "status=${RandomFixture.randomId()}",
+                        "status=F&status=F",
+                        "status=F&status=G",
+                    )) {
+                        val rejected = client.get("/api/links?$filter") { bearerAuth(token(member)) }
+                        rejected.status shouldBe HttpStatusCode.BadRequest
+                        val expectedCode = if (filter == "isOwner") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
+                        apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
+                    }
                     val previousCursor = memberLinks.getValue("nextCursor").jsonPrimitive.content
                     val wrongCursor =
                         client.get("$linksPath&isPublic=true") {
@@ -554,6 +572,17 @@ class ServerTest :
                         .getValue("contents")
                         .jsonArray.size shouldBe 0
                     client.get(todosPath).status shouldBe HttpStatusCode.Unauthorized
+
+                    val failedLinkId =
+                        tx.required {
+                            links.insert(LinkFixture.createRandomLinkOf(ownerId = owner, folderId = folder, status = LinkStatus.F))
+                            links.insert(LinkFixture.createRandomLinkOf(ownerId = member, status = LinkStatus.C))
+                            links.insert(LinkFixture.createRandomLinkOf(ownerId = member, status = LinkStatus.F)).id!!
+                        }
+                    val failedLinks = client.get("/api/links?isOwner=true&status=F") { bearerAuth(token(member)) }.readContents()
+                    failedLinks.map { it.getValue("id").jsonPrimitive.long } shouldBe listOf(failedLinkId)
+                    failedLinks.single().getValue("status") shouldBe JsonPrimitive("F")
+                    client.get("/api/links?isOwner=true&status=f") { bearerAuth(token(member)) }.readContents() shouldBe failedLinks
                 }
             } finally {
                 ServiceTestEnvironment.start()

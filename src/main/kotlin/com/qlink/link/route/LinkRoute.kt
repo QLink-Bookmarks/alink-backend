@@ -8,6 +8,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.http.validateBooleanQueryParameter
 import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
+import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.CopyLinkRequest
 import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.PatchLinkRequest
@@ -107,6 +108,21 @@ fun Route.linkRoutes() {
                     name = "isForgotten",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
+            val isOwner =
+                call.validateBooleanQueryParameter(
+                    value = resource.isOwner,
+                    name = "isOwner",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val status =
+                resource.status?.let {
+                    val value =
+                        call.request.queryParameters
+                            .getAll("status")
+                            ?.singleOrNull()
+                    LinkStatus.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+                }
             val scrollRequest = ScrollRequest(cursor = resource.cursor, size = resource.size)
             val member =
                 viewerId?.let {
@@ -119,6 +135,8 @@ fun Route.linkRoutes() {
                         isRecent = isRecent,
                         isFrequent = isFrequent,
                         isForgotten = isForgotten,
+                        status = status,
+                        isOwner = isOwner,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,
@@ -131,12 +149,15 @@ fun Route.linkRoutes() {
                 val public =
                     getLinksService.getPublicLinks(
                         folderId = folderId,
+                        viewerId = viewerId,
                         query = resource.query,
                         isFavorite = resource.isFavorite,
                         isPublic = isPublic,
                         isRecent = isRecent,
                         isFrequent = isFrequent,
                         isForgotten = isForgotten,
+                        status = status,
+                        isOwner = isOwner,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,

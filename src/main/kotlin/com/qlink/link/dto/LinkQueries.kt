@@ -91,6 +91,11 @@ data class LinkViewFiltersQuery(
     val isForgotten: Boolean?,
 )
 
+data class LinkListFiltersQuery(
+    val status: LinkStatus? = null,
+    val isOwner: Boolean? = null,
+)
+
 fun ResultRow.toPublicLinkQuery(): PublicLinkQuery =
     PublicLinkQuery(
         id = this[Links.id],

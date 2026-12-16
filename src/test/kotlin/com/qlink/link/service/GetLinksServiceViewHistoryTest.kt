@@ -13,6 +13,7 @@ import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.qlink.link.domain.SearchKeyword
+import com.qlink.link.dto.LinkListFiltersQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkViewFiltersQuery
@@ -68,6 +69,7 @@ class GetLinksServiceViewHistoryTest :
                     viewFilters: LinkViewFiltersQuery,
                     isPublic: Boolean?,
                     linkId: Long?,
+                    listFilters: LinkListFiltersQuery,
                 ): List<SearchLinksQuery> =
                     links.search(
                         ownerId = ownerId,
@@ -85,6 +87,7 @@ class GetLinksServiceViewHistoryTest :
                         viewFilters = viewFilters,
                         isPublic = isPublic,
                         linkId = linkId,
+                        listFilters = listFilters,
                     )
             }
         val application =

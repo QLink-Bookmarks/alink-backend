@@ -12,6 +12,7 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
+import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.qlink.link.domain.MatchedField
@@ -19,6 +20,7 @@ import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
 import com.qlink.link.dto.GetLinksContentResponse
 import com.qlink.link.dto.HighlightRange
+import com.qlink.link.dto.LinkListFiltersQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkViewFiltersQuery
@@ -55,6 +57,8 @@ class GetLinksService(
         isRecent: Boolean? = null,
         isFrequent: Boolean? = null,
         isForgotten: Boolean? = null,
+        status: LinkStatus? = null,
+        isOwner: Boolean? = null,
     ): ScrollResponse<GetLinksContentResponse>? =
         tx.required {
             val folder = folderId?.takeUnless { it == 0L }?.let { folderAccessValidator.lockForRead(it) }
@@ -71,6 +75,7 @@ class GetLinksService(
                     isRecent = isRecent,
                     isFrequent = isFrequent,
                     isForgotten = isForgotten,
+                    listFilters = LinkListFiltersQuery(status = status, isOwner = isOwner),
                 )
             } else {
                 null
@@ -88,20 +93,33 @@ class GetLinksService(
         isRecent: Boolean? = null,
         isFrequent: Boolean? = null,
         isForgotten: Boolean? = null,
+        status: LinkStatus? = null,
+        isOwner: Boolean? = null,
+        viewerId: Long? = null,
     ): ScrollResponse<PublicFolderLinkResponse> =
         tx.required {
             folderAccessValidator.lockForRead(folderId).isPublished.requireTrue(ErrorCode.FOLDER_NOT_FOUND)
             (query == null && isFavorite == null && isRecent != true && isFrequent == null && isForgotten == null)
                 .requireTrue(ErrorCode.COMMON_INVALID_FILTER)
-            readPublicLinks(folderId, orderKey, order, scrollRequest, isPublic)
+            readPublicLinks(
+                folderId = folderId,
+                viewerId = viewerId,
+                orderKey = orderKey,
+                order = order,
+                scrollRequest = scrollRequest,
+                isPublic = isPublic,
+                listFilters = LinkListFiltersQuery(status = status, isOwner = isOwner),
+            )
         }
 
     private suspend fun readPublicLinks(
         folderId: Long,
+        viewerId: Long?,
         orderKey: String?,
         order: String?,
         scrollRequest: ScrollRequest,
         isPublic: Boolean?,
+        listFilters: LinkListFiltersQuery,
     ): ScrollResponse<PublicFolderLinkResponse> {
         val size = scrollRequest.size
         (size > 0).requireTrue(ErrorCode.COMMON_BAD_REQUEST)
@@ -120,6 +138,8 @@ class GetLinksService(
             } else {
                 linkRepository.findPublicByFolderId(
                     folderId = folderId,
+                    viewerId = viewerId,
+                    listFilters = listFilters,
                     sort = sort,
                     cursor = cursor,
                     limit = (size.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
@@ -177,6 +197,7 @@ class GetLinksService(
         isRecent: Boolean?,
         isFrequent: Boolean?,
         isForgotten: Boolean?,
+        listFilters: LinkListFiltersQuery,
     ): ScrollResponse<GetLinksContentResponse> {
         userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
@@ -213,6 +234,7 @@ class GetLinksService(
                                 viewFilters = viewFilters,
                                 isPublic = isPublic,
                                 linkId = decoded.value.id,
+                                listFilters = listFilters,
                             ).singleOrNull() ?: throw BusinessException(ErrorCode.COMMON_CURSOR_MALFORMED)
                     decoded.copy(value = decoded.value.copy(createdAt = anchor.createdAt))
                 } else {
@@ -236,6 +258,7 @@ class GetLinksService(
                 forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
                 viewFilters = viewFilters,
                 isPublic = isPublic,
+                listFilters = listFilters,
             )
         val hasNext = queries.size > size
         val contents = queries.take(size)

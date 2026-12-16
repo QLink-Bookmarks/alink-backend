@@ -266,7 +266,8 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
             "query가 있으면 본문까지 찾아요. 저장일·제목·유사도 정렬에서는 메타데이터가 일치한 링크를 먼저 둬요. " +
             "%·_·역슬래시는 글자 그대로 찾고, 1자 검색어는 본문을 찾지 않아요. " +
             "폴더 범위에서는 현재 폴더 소유자와 멤버만 기존 목록 응답을 받아요. " +
-            "공개 폴더 열람에는 로그인이 선택이에요. 외부 열람은 folderId와 created_at·title 정렬(asc / desc)을 지원해요. " +
+            "공개 폴더 열람에는 로그인이 선택이에요. 외부 열람은 folderId와 created_at·title 정렬(asc / desc), " +
+            "isPublic·status·isOwner 필터를 지원해요. " +
             "전체 개인 목록은 인증이 필요해요. 개인·멤버 목록은 요청한 사용자의 최근 14일 열람 수(recentViewCount, 없으면 0)와 " +
             "마지막 열람 시각(lastViewedAt, 없으면 null)을 제공해요. " +
             "외부 열람 목록 항목은 id, title, url, thumbnailUrl, faviconUrl, isVideo, contentExcerpt를 제공해요. " +
@@ -282,6 +283,17 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                     "true는 개인 목록과 공유 폴더 멤버 목록에서 조회 시각 기준 96시간 전 이후에 저장한 링크만 반환해요. " +
                     "false 또는 미지정이면 저장일 필터를 적용하지 않아요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
+            }
+            queryParameter<String?>("status") {
+                description =
+                    "링크 상태 필터. G·A·C·F 중 하나를 대소문자 구분 없이 한 번만 보내요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER를 반환해요."
+            }
+            queryParameter<Boolean?>("isOwner") {
+                description =
+                    "소유자 필터. 소문자 true면 내 링크만, false면 읽을 수 있는 다른 사용자의 링크만 조회해요. " +
+                    "로그인하지 않은 외부 열람에서는 true면 빈 목록을, false면 읽을 수 있는 공개 링크를 반환해요. " +
+                    "한 번만 보낼 수 있으며 잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER를 반환해요."
             }
             queryParameter<Boolean?>("isFrequent") {
                 description = "최근 14일 동안 3번 이상 연 링크를 골라요. false면 그 밖의 링크를 조회해요. " +

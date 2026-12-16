@@ -34,6 +34,7 @@ import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
 import com.qlink.link.dto.LinkChangeAggregateQuery
 import com.qlink.link.dto.LinkDetailQuery
+import com.qlink.link.dto.LinkListFiltersQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkSnippetQuery
@@ -226,6 +227,8 @@ class DbLinkRepository : LinkRepository {
         sort: LinkSort,
         cursor: LinkSearchCursor?,
         limit: Int,
+        viewerId: Long?,
+        listFilters: LinkListFiltersQuery,
     ): List<PublicLinkQuery> {
         val sortKeys = sortKeys(sort = sort, columns = SearchColumns.withoutKeyword(), hasKeyword = false)
         return Links
@@ -244,6 +247,8 @@ class DbLinkRepository : LinkRepository {
                 (Folders.id eq folderId) and
                     Folders.turnsPublicAt.isNotNull() and
                     Links.turnsPublicAt.isNotNull() and
+                    (listFilters.status?.let { Links.status eq it } ?: Op.TRUE) and
+                    (listFilters.isOwner?.let { ownerMatches(viewerId = viewerId, isOwner = it) } ?: Op.TRUE) and
                     (cursor?.value?.let { keysetAfter(sortKeys, it) } ?: Op.TRUE)
             }.orderBy(*sortKeys.map { it.expression to it.sortOrder }.toTypedArray())
             .limit(limit)
@@ -520,6 +525,7 @@ class DbLinkRepository : LinkRepository {
         viewFilters: LinkViewFiltersQuery,
         isPublic: Boolean?,
         linkId: Long?,
+        listFilters: LinkListFiltersQuery,
     ): List<SearchLinksQuery> {
         val viewColumns = viewColumns(userId = ownerId, frequentViewSince = frequentViewSince)
         val accessible =
@@ -535,6 +541,7 @@ class DbLinkRepository : LinkRepository {
                 forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
                 forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
                 viewFilters = viewFilters,
+                listFilters = listFilters,
             )
         if (keyword == null) {
             return searchAll(
@@ -1003,6 +1010,7 @@ class DbLinkRepository : LinkRepository {
         forgottenSavedAtOrBefore: Instant,
         forgottenViewedAtOrBefore: Instant,
         viewFilters: LinkViewFiltersQuery,
+        listFilters: LinkListFiltersQuery,
     ): Op<Boolean> =
         listOfNotNull(
             readableBy(ownerId),
@@ -1014,6 +1022,8 @@ class DbLinkRepository : LinkRepository {
             },
             linkId?.let { Links.id eq it },
             recentSince?.let { createdAtSince(it) },
+            listFilters.status?.let { Links.status eq it },
+            listFilters.isOwner?.let { ownerMatches(viewerId = ownerId, isOwner = it) },
             viewFilters.isFrequent?.let { matches ->
                 val frequent =
                     frequentLinks(
@@ -1046,6 +1056,14 @@ class DbLinkRepository : LinkRepository {
                 }
             },
         ).reduce { left, right -> left and right }
+
+    private fun ownerMatches(
+        viewerId: Long?,
+        isOwner: Boolean,
+    ): Op<Boolean> {
+        val ownedByViewer = viewerId?.let { Links.ownerId eq it } ?: Op.FALSE
+        return if (isOwner) ownedByViewer else not(ownedByViewer)
+    }
 
     private fun createdAtSince(since: Instant): Op<Boolean> = Links.createdAt greaterEq since.toJavaInstant()
 
