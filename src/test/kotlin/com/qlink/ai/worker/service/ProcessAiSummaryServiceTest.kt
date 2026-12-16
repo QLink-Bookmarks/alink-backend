@@ -153,10 +153,9 @@ class ProcessAiSummaryServiceTest :
             When("첫 호출은 거절되고 그 뒤의 호출은 모두 제공자 서버 오류로 실패하면") {
                 Then("처음과 마지막 시도의 사유를 각각 저장하고 마지막 사유로 실패한다") {
                     aiClient.beforeSummary = {
+                        val isFirstCall = aiClient.requestedModels.size == 1
                         val code =
-                            if (aiClient.requestedModels.size ==
-                                1
-                            ) {
+                            if (isFirstCall) {
                                 ErrorCode.AI_SUMMARY_REFUSED
                             } else {
                                 ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
