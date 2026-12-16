@@ -5,6 +5,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
+import com.qlink.link.dto.ReadableLinkCountsQuery
 import com.qlink.link.repository.LinkRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
@@ -14,14 +15,16 @@ import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
+import com.qlink.support.truncatedToSecond
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.dto.GetMyHomeResponse
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.matchers.shouldBe
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class GetMyHomeServiceTest :
@@ -62,26 +65,58 @@ class GetMyHomeServiceTest :
         )
 
         Given("자기 링크와 공유 폴더 링크, 즐겨찾기, 액션이 있는 사용자") {
-            lateinit var now: Instant
+            lateinit var fixedNow: Instant
             var userId = 0L
             var otherId = 0L
             lateinit var ownLink: Link
 
+            val fixedTimeLinkRepository =
+                object : LinkRepository by linkRepository {
+                    override suspend fun countReadable(
+                        userId: Long,
+                        recentSince: Instant,
+                    ): ReadableLinkCountsQuery = linkRepository.countReadable(userId = userId, recentSince = fixedNow - 96.hours)
+                }
+            val fixedTimeTodoRepository =
+                object : TodoRepository by todoRepository {
+                    override suspend fun countDue(
+                        ownerId: Long,
+                        now: Instant,
+                    ): Int = todoRepository.countDue(ownerId = ownerId, now = fixedNow)
+                }
+            val fixedTimeApplication =
+                koinApplication {
+                    modules(
+                        module {
+                            single {
+                                GetMyHomeService(
+                                    tx = koinGet(),
+                                    userRepository = userRepository,
+                                    linkRepository = fixedTimeLinkRepository,
+                                    todoRepository = fixedTimeTodoRepository,
+                                )
+                            }
+                        },
+                    )
+                }
+            val fixedTimeService = koinGet<GetMyHomeService>(fixedTimeApplication.koin)
+            afterSpec { fixedTimeApplication.close() }
+
             beforeTest {
-                now = Clock.System.now()
+                fixedNow = Clock.System.now().truncatedToSecond()!!
                 userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
                 otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
                 val shared = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId))
                 folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = shared.id!!, userId = userId))
-                ownLink = insertLink(ownerId = userId, createdAt = now - 1.hours, favoriteAt = now)
-                insertLink(ownerId = otherId, createdAt = now - 2.hours, folderId = shared.id, favoriteAt = now)
-                insertLink(ownerId = userId, createdAt = now - 97.hours)
-                insertTodo(link = ownLink, reminderAt = now - 1.hours)
+                ownLink = insertLink(ownerId = userId, createdAt = fixedNow - 1.hours, favoriteAt = fixedNow)
+                insertLink(ownerId = otherId, createdAt = fixedNow - 2.hours, folderId = shared.id, favoriteAt = fixedNow)
+                insertLink(ownerId = userId, createdAt = fixedNow - 97.hours)
+                insertTodo(link = ownLink, reminderAt = fixedNow - 1.hours)
                 todoRepository.insert(
                     TodoFixture.createRepeatingTodoOf(
                         linkId = ownLink.id!!,
                         ownerId = userId,
-                        reminderAt = now + 1.hours,
+                        reminderAt = fixedNow + 1.hours,
                     ),
                 )
             }
@@ -97,8 +132,8 @@ class GetMyHomeServiceTest :
                     val unjoined = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId))
                     val unshared = folderRepository.insert(FolderFixture.createValidUnsharedFolder(otherId))
                     folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = unshared.id!!, userId = userId))
-                    insertLink(ownerId = otherId, createdAt = now, folderId = unjoined.id)
-                    insertLink(ownerId = otherId, createdAt = now, folderId = unshared.id)
+                    insertLink(ownerId = otherId, createdAt = fixedNow, folderId = unjoined.id)
+                    insertLink(ownerId = otherId, createdAt = fixedNow, folderId = unshared.id)
                 }
 
                 Then("읽을 수 있는 링크만 센다") {
@@ -120,9 +155,9 @@ class GetMyHomeServiceTest :
 
             When("완료·알림 없음·24시간 이후인 액션이 있으면") {
                 beforeTest {
-                    insertTodo(link = ownLink, reminderAt = now - 2.hours, completedAt = now - 1.hours)
+                    insertTodo(link = ownLink, reminderAt = fixedNow - 2.hours, completedAt = fixedNow - 1.hours)
                     insertTodo(link = ownLink, reminderAt = null)
-                    insertTodo(link = ownLink, reminderAt = now + 25.hours)
+                    insertTodo(link = ownLink, reminderAt = fixedNow + 25.hours)
                 }
 
                 Then("기한 조건을 만족하는 미완료 액션만 센다") {
@@ -130,19 +165,19 @@ class GetMyHomeServiceTest :
                 }
             }
 
-            When("알림 시각이 23시간 뒤인 미완료 액션이 있으면") {
-                beforeTest { insertTodo(link = ownLink, reminderAt = now + 23.hours) }
+            When("알림 시각이 정확히 24시간 뒤인 미완료 액션이 있으면") {
+                beforeTest { insertTodo(link = ownLink, reminderAt = fixedNow + 24.hours) }
 
-                Then("그 액션도 센다") {
-                    service.getMyHome(userId).dueTodoCount shouldBe 3
+                Then("그 액션을 개수에서 제외한다") {
+                    fixedTimeService.getMyHome(userId).dueTodoCount shouldBe 2
                 }
             }
 
-            When("알림 시각이 조회 시각 직전인 미완료 액션이 있으면") {
-                beforeTest { insertTodo(link = ownLink, reminderAt = now - 1.minutes) }
+            When("알림 시각이 조회 시각과 같은 미완료 액션이 있으면") {
+                beforeTest { insertTodo(link = ownLink, reminderAt = fixedNow) }
 
                 Then("그 액션도 센다") {
-                    service.getMyHome(userId).dueTodoCount shouldBe 3
+                    fixedTimeService.getMyHome(userId).dueTodoCount shouldBe 3
                 }
             }
 
@@ -152,11 +187,11 @@ class GetMyHomeServiceTest :
                 }
             }
 
-            When("조회 시각 기준 95시간 전에 만든 링크가 있으면") {
-                beforeTest { insertLink(ownerId = userId, createdAt = now - 95.hours) }
+            When("조회 시각 기준 정확히 96시간 전에 만든 링크가 있으면") {
+                beforeTest { insertLink(ownerId = userId, createdAt = fixedNow - 96.hours) }
 
                 Then("그 링크도 센다") {
-                    service.getMyHome(userId).recentLinkCount shouldBe 3
+                    fixedTimeService.getMyHome(userId).recentLinkCount shouldBe 3
                 }
             }
 
@@ -168,7 +203,7 @@ class GetMyHomeServiceTest :
                             folderId = null,
                             url = RandomFixture.randomUrl(),
                             title = RandomFixture.randomSentenceWithMax(50),
-                            createdAt = now - 98.hours,
+                            createdAt = fixedNow - 98.hours,
                         ),
                     )
                 }
@@ -180,8 +215,8 @@ class GetMyHomeServiceTest :
 
             When("다른 사용자에게도 링크, 즐겨찾기, 액션이 있으면") {
                 beforeTest {
-                    val other = insertLink(ownerId = otherId, createdAt = now, favoriteAt = now)
-                    insertTodo(link = other, reminderAt = now - 1.hours)
+                    val other = insertLink(ownerId = otherId, createdAt = fixedNow, favoriteAt = fixedNow)
+                    insertTodo(link = other, reminderAt = fixedNow - 1.hours)
                 }
 
                 Then("읽기 범위 밖의 링크와 다른 사용자의 액션을 제외한다") {

@@ -7,34 +7,28 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
-import com.qlink.common.response.ApiResponse
-import com.qlink.common.response.ErrorDetail
 import com.qlink.common.scroll.Base64CursorCodec
 import com.qlink.common.scroll.ScrollRequest
 import com.qlink.common.search.SearchOrder
 import com.qlink.common.search.SortDirection
-import com.qlink.di.pluginModule
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
+import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkOrderKey
+import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.MatchedField
+import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
 import com.qlink.link.domain.SourceType
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
+import com.qlink.link.dto.SearchLinksQuery
 import com.qlink.link.repository.LinkRepository
-import com.qlink.link.route.linkRoutes
 import com.qlink.linkcontent.repository.LinkContentRepository
-import com.qlink.plugin.configureDocs
-import com.qlink.plugin.configureResources
-import com.qlink.plugin.configureSecurity
-import com.qlink.plugin.configureSerialization
-import com.qlink.plugin.configureStatusPages
 import com.qlink.support.BaseServiceTest
-import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
@@ -46,6 +40,7 @@ import com.qlink.support.fixture.UserFixture
 import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getMemberLinks
 import com.qlink.support.koinGet
+import com.qlink.support.truncatedToSecond
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
@@ -59,16 +54,8 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.install
-import io.ktor.server.config.MapApplicationConfig
-import io.ktor.server.routing.route
-import io.ktor.server.routing.routing
-import io.ktor.server.testing.testApplication
-import kotlinx.serialization.json.Json
-import org.koin.ktor.plugin.KoinIsolated
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import java.text.Normalizer
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -122,7 +109,8 @@ class GetLinksServiceTest :
                 query: String? = null,
                 cursor: String? = null,
                 size: Int = 15,
-            ) = getLinksService.getMemberLinksOrNull(
+                service: GetLinksService = getLinksService,
+            ) = service.getMemberLinksOrNull(
                 viewerId = userId,
                 query = query,
                 folderId = null,
@@ -134,7 +122,7 @@ class GetLinksServiceTest :
             )!!
 
             beforeTest {
-                now = Clock.System.now()
+                now = Clock.System.now().truncatedToSecond()!!
                 userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
                 favorite = insertLink(ageHours = 2, favoriteAt = now)
                 latest = insertLink(ageHours = 1)
@@ -176,12 +164,61 @@ class GetLinksServiceTest :
                 }
             }
 
-            When("95시간 전에 저장한 링크가 있으면") {
-                lateinit var recent: Link
-                beforeTest { recent = insertLink(ageHours = 95) }
+            When("정확히 96시간 전에 저장한 링크가 있으면") {
+                lateinit var boundary: Link
+                beforeTest { boundary = insertLink(ageHours = 96) }
 
                 Then("최근 목록에 포함한다") {
-                    getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id, recent.id)
+                    val cutoff = now - 96.hours
+                    val fixedTimeRepository =
+                        object : LinkRepository by linkRepository {
+                            override suspend fun search(
+                                ownerId: Long,
+                                keyword: SearchKeyword?,
+                                folderId: Long?,
+                                isFavorite: Boolean?,
+                                sort: LinkSort,
+                                cursor: LinkSearchCursor?,
+                                size: Int,
+                                isPublic: Boolean?,
+                                linkId: Long?,
+                                recentSince: Instant?,
+                            ): List<SearchLinksQuery> =
+                                linkRepository.search(
+                                    ownerId = ownerId,
+                                    keyword = keyword,
+                                    folderId = folderId,
+                                    isFavorite = isFavorite,
+                                    sort = sort,
+                                    cursor = cursor,
+                                    size = size,
+                                    isPublic = isPublic,
+                                    linkId = linkId,
+                                    recentSince = recentSince?.let { cutoff },
+                                )
+                        }
+                    val fixedTimeApplication =
+                        koinApplication {
+                            modules(
+                                module {
+                                    single {
+                                        GetLinksService(
+                                            tx = koinGet(),
+                                            linkRepository = fixedTimeRepository,
+                                            todoRepository = todoRepository,
+                                            userRepository = userRepository,
+                                            folderAccessValidator = koinGet<FolderAccessValidator>(),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    try {
+                        val service = koinGet<GetLinksService>(fixedTimeApplication.koin)
+                        getLinks(service = service).contents.map { it.id } shouldBe listOf(latest.id, favorite.id, boundary.id)
+                    } finally {
+                        fixedTimeApplication.close()
+                    }
                 }
             }
 
@@ -206,37 +243,6 @@ class GetLinksServiceTest :
 
                 Then("읽기 범위의 최근 링크만 반환한다") {
                     getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id)
-                }
-            }
-        }
-
-        Given("링크 목록 API") {
-            When("최근 필터에 잘못된 값이나 중복 값을 보내면") {
-                Then("잘못된 필터 오류를 반환한다") {
-                    val config = ServiceTestEnvironment.applicationConfig()
-                    testApplication {
-                        environment { this.config = MapApplicationConfig() }
-                        application {
-                            install(KoinIsolated) { modules(pluginModule(config)) }
-                            configureSerialization()
-                            configureResources()
-                            configureSecurity()
-                            configureDocs()
-                            configureStatusPages()
-                            routing {
-                                route("/api") { linkRoutes() }
-                            }
-                        }
-
-                        val path = "/api/links?folderId=${RandomFixture.randomId()}"
-                        for (filter in listOf("isRecent=recent", "isRecent=True", "isRecent=", "isRecent=true&isRecent=true")) {
-                            val response = client.get("$path&$filter")
-
-                            response.status shouldBe HttpStatusCode.BadRequest
-                            val body = Json.decodeFromString<ApiResponse<ErrorDetail>>(response.bodyAsText())
-                            body.error?.code shouldBe ErrorCode.COMMON_INVALID_FILTER.code
-                        }
-                    }
                 }
             }
         }

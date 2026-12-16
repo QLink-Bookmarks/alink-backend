@@ -298,6 +298,11 @@ class ServerTest :
                         "isPublic=1",
                         "isPublic=true&isPublic=true",
                         "isPublic=true&isPublic=false",
+                        "isRecent=recent",
+                        "isRecent=True",
+                        "isRecent=",
+                        "isRecent=true&isRecent=true",
+                        "isRecent=true&isRecent=false",
                     )) {
                         val rejected = client.get("$linksPath&$filter")
                         rejected.status shouldBe HttpStatusCode.BadRequest
