@@ -441,7 +441,7 @@ class DbLinkRepository : LinkRepository {
         size: Int,
         isPublic: Boolean?,
         linkId: Long?,
-        createdAtSince: Instant?,
+        recentSince: Instant?,
     ): List<SearchLinksQuery> {
         if (keyword == null) {
             return searchAll(
@@ -453,7 +453,7 @@ class DbLinkRepository : LinkRepository {
                 size = size,
                 isPublic = isPublic,
                 linkId = linkId,
-                createdAtSince = createdAtSince,
+                recentSince = recentSince,
             )
         }
 
@@ -468,7 +468,7 @@ class DbLinkRepository : LinkRepository {
                 size = size,
                 isPublic = isPublic,
                 linkId = linkId,
-                createdAtSince = createdAtSince,
+                recentSince = recentSince,
             )
         val snippets =
             findSnippets(
@@ -622,7 +622,7 @@ class DbLinkRepository : LinkRepository {
         size: Int,
         isPublic: Boolean?,
         linkId: Long?,
-        createdAtSince: Instant?,
+        recentSince: Instant?,
     ): List<SearchLinksQuery> {
         val columns = SearchColumns.withoutKeyword()
         val joined =
@@ -643,7 +643,7 @@ class DbLinkRepository : LinkRepository {
                     isFavorite = isFavorite,
                     isPublic = isPublic,
                     linkId = linkId,
-                    createdAtSince = createdAtSince,
+                    recentSince = recentSince,
                 ),
             sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = false),
             cursor = cursor,
@@ -661,7 +661,7 @@ class DbLinkRepository : LinkRepository {
         size: Int,
         isPublic: Boolean?,
         linkId: Long?,
-        createdAtSince: Instant?,
+        recentSince: Instant?,
     ): List<SearchLinksQuery> {
         val pattern = likeQuery(keyword.value)
         val accessible =
@@ -671,7 +671,7 @@ class DbLinkRepository : LinkRepository {
                 isFavorite = isFavorite,
                 isPublic = isPublic,
                 linkId = linkId,
-                createdAtSince = createdAtSince,
+                recentSince = recentSince,
             )
         val candidateLinkId = Links.id.alias("link_id")
         val candidateMetaHit = booleanLiteral(true).alias("meta_hit")
@@ -879,7 +879,7 @@ class DbLinkRepository : LinkRepository {
         isFavorite: Boolean?,
         isPublic: Boolean?,
         linkId: Long?,
-        createdAtSince: Instant?,
+        recentSince: Instant?,
     ): Op<Boolean> =
         listOfNotNull(
             readableBy(ownerId),
@@ -890,7 +890,7 @@ class DbLinkRepository : LinkRepository {
                 }
             },
             linkId?.let { Links.id eq it },
-            createdAtSince?.let { createdAtSince(it) },
+            recentSince?.let { createdAtSince(it) },
             isPublic?.let { published ->
                 if (published) {
                     Folders.turnsPublicAt.isNotNull() and Links.turnsPublicAt.isNotNull()

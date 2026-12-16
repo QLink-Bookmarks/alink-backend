@@ -12,17 +12,11 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ResultRow
 import java.math.BigDecimal
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
-enum class LinkCreatedAtFilter {
-    RECENT,
-    ;
-
-    companion object {
-        fun from(value: String): LinkCreatedAtFilter? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
-    }
-}
+internal val RECENT_WINDOW = 96.hours
 
 data class LinkChangeAggregateQuery(
     val part: Int,

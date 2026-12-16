@@ -271,8 +271,12 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
             queryParameter<String?>("query") { description = "검색어 (1자면 본문 미검색, %·_·역슬래시는 글자 그대로)" }
             queryParameter<Long?>("folderId") { description = "폴더 ID 필터" }
             queryParameter<Boolean?>("isFavorite") { description = "바로가기 필터 (true: 바로가기만, false: 일반만, 미지정: 전체)" }
-            queryParameter<String?>("createdAt") {
-                description = "저장일 필터 (recent: 조회 시각 기준 96시간 전부터). 개인 목록과 공유 폴더 멤버 목록에서 사용할 수 있어요."
+            queryParameter<Boolean?>("isRecent") {
+                description =
+                    "최근 링크 필터. 소문자 true 또는 false를 한 번만 보내요. " +
+                    "true는 개인 목록과 공유 폴더 멤버 목록에서 조회 시각 기준 96시간 전 이후에 저장한 링크만 반환해요. " +
+                    "false 또는 미지정이면 저장일 필터를 적용하지 않아요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
             }
             queryParameter<String?>("orderKey") {
                 description =

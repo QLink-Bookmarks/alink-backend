@@ -94,7 +94,7 @@ class GetPublicFolderLinksServiceTest :
                             orderKey = null,
                             order = null,
                             scrollRequest = ScrollRequest(),
-                            createdAt = "recent",
+                            isRecent = true,
                         )
                     }
 

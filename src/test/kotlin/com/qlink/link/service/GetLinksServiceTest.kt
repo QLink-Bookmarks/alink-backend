@@ -7,13 +7,15 @@ import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
+import com.qlink.common.response.ApiResponse
+import com.qlink.common.response.ErrorDetail
 import com.qlink.common.scroll.Base64CursorCodec
 import com.qlink.common.scroll.ScrollRequest
 import com.qlink.common.search.SearchOrder
 import com.qlink.common.search.SortDirection
+import com.qlink.di.pluginModule
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
-import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkOrderKey
@@ -24,8 +26,15 @@ import com.qlink.link.domain.SourceType
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.route.linkRoutes
 import com.qlink.linkcontent.repository.LinkContentRepository
+import com.qlink.plugin.configureDocs
+import com.qlink.plugin.configureResources
+import com.qlink.plugin.configureSecurity
+import com.qlink.plugin.configureSerialization
+import com.qlink.plugin.configureStatusPages
 import com.qlink.support.BaseServiceTest
+import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
@@ -37,7 +46,6 @@ import com.qlink.support.fixture.UserFixture
 import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getMemberLinks
 import com.qlink.support.koinGet
-import com.qlink.support.truncatedToSecond
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
@@ -51,8 +59,16 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.install
+import io.ktor.server.config.MapApplicationConfig
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
+import org.koin.ktor.plugin.KoinIsolated
 import java.text.Normalizer
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -73,29 +89,7 @@ class GetLinksServiceTest :
         val getLinkDetailService = koinGet<GetLinkDetailService>()
 
         Given("최근 링크 두 개와 오래된 링크, 원래 저장일이 오래된 가져온 북마크가 있는 사용자") {
-            val now = Clock.System.now().truncatedToSecond()!!
-            val fixedTimeApplication =
-                koinApplication {
-                    modules(
-                        module {
-                            single {
-                                GetLinksService(
-                                    tx = koinGet(),
-                                    linkRepository = linkRepository,
-                                    todoRepository = todoRepository,
-                                    userRepository = userRepository,
-                                    folderAccessValidator = koinGet<FolderAccessValidator>(),
-                                    clock =
-                                        object : Clock {
-                                            override fun now(): Instant = now
-                                        },
-                                )
-                            }
-                        },
-                    )
-                }
-            val service = koinGet<GetLinksService>(fixedTimeApplication.koin)
-            afterSpec { fixedTimeApplication.close() }
+            lateinit var now: Instant
             var userId = 0L
             lateinit var latest: Link
             lateinit var favorite: Link
@@ -121,14 +115,14 @@ class GetLinksServiceTest :
                 )
 
             suspend fun getLinks(
-                createdAt: String? = "recent",
+                isRecent: Boolean? = true,
                 isFavorite: Boolean? = null,
                 orderKey: String? = null,
                 order: String? = null,
                 query: String? = null,
                 cursor: String? = null,
                 size: Int = 15,
-            ) = service.getMemberLinksOrNull(
+            ) = getLinksService.getMemberLinksOrNull(
                 viewerId = userId,
                 query = query,
                 folderId = null,
@@ -136,10 +130,11 @@ class GetLinksServiceTest :
                 orderKey = orderKey,
                 order = order,
                 scrollRequest = ScrollRequest(cursor = cursor, size = size),
-                createdAt = createdAt,
+                isRecent = isRecent,
             )!!
 
             beforeTest {
+                now = Clock.System.now()
                 userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
                 favorite = insertLink(ageHours = 2, favoriteAt = now)
                 latest = insertLink(ageHours = 1)
@@ -149,7 +144,7 @@ class GetLinksServiceTest :
 
             When("최근 필터로 조회하면") {
                 Then("96시간 안의 링크만 반환한다") {
-                    getLinks(createdAt = "ReCeNt").contents.map { it.id }.toSet() shouldBe setOf(latest.id, favorite.id)
+                    getLinks().contents.map { it.id }.toSet() shouldBe setOf(latest.id, favorite.id)
                 }
             }
 
@@ -181,18 +176,24 @@ class GetLinksServiceTest :
                 }
             }
 
-            When("정확히 96시간 전에 저장한 링크가 있으면") {
-                lateinit var boundary: Link
-                beforeTest { boundary = insertLink(ageHours = 96) }
+            When("95시간 전에 저장한 링크가 있으면") {
+                lateinit var recent: Link
+                beforeTest { recent = insertLink(ageHours = 95) }
 
                 Then("최근 목록에 포함한다") {
-                    getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id, boundary.id)
+                    getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id, recent.id)
                 }
             }
 
-            When("저장일 필터를 생략하면") {
+            When("최근 필터를 생략하면") {
                 Then("기존 목록에 오래된 링크와 가져온 북마크도 포함한다") {
-                    getLinks(createdAt = null).contents.map { it.id } shouldBe listOf(latest.id, favorite.id, old.id, imported.id)
+                    getLinks(isRecent = null).contents.map { it.id } shouldBe listOf(latest.id, favorite.id, old.id, imported.id)
+                }
+            }
+
+            When("최근 필터에 false를 보내면") {
+                Then("필터를 생략했을 때와 같은 링크를 반환한다") {
+                    getLinks(isRecent = false).contents shouldBe getLinks(isRecent = null).contents
                 }
             }
 
@@ -207,12 +208,35 @@ class GetLinksServiceTest :
                     getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id)
                 }
             }
+        }
 
-            When("지원하지 않는 저장일 필터를 보내면") {
-                val get = suspend { getLinks(createdAt = RandomFixture.randomFixedSentence(8)) }
-
+        Given("링크 목록 API") {
+            When("최근 필터에 잘못된 값이나 중복 값을 보내면") {
                 Then("잘못된 필터 오류를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
+                    val config = ServiceTestEnvironment.applicationConfig()
+                    testApplication {
+                        environment { this.config = MapApplicationConfig() }
+                        application {
+                            install(KoinIsolated) { modules(pluginModule(config)) }
+                            configureSerialization()
+                            configureResources()
+                            configureSecurity()
+                            configureDocs()
+                            configureStatusPages()
+                            routing {
+                                route("/api") { linkRoutes() }
+                            }
+                        }
+
+                        val path = "/api/links?folderId=${RandomFixture.randomId()}"
+                        for (filter in listOf("isRecent=recent", "isRecent=True", "isRecent=", "isRecent=true&isRecent=true")) {
+                            val response = client.get("$path&$filter")
+
+                            response.status shouldBe HttpStatusCode.BadRequest
+                            val body = Json.decodeFromString<ApiResponse<ErrorDetail>>(response.bodyAsText())
+                            body.error?.code shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                        }
+                    }
                 }
             }
         }

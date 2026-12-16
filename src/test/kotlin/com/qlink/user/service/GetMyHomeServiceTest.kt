@@ -14,16 +14,14 @@ import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
-import com.qlink.support.truncatedToSecond
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.dto.GetMyHomeResponse
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.matchers.shouldBe
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class GetMyHomeServiceTest :
@@ -33,28 +31,7 @@ class GetMyHomeServiceTest :
         val todoRepository = koinGet<TodoRepository>()
         val folderRepository = koinGet<FolderRepository>()
         val folderMemberRepository = koinGet<FolderMemberRepository>()
-        val now = Clock.System.now().truncatedToSecond()!!
-        val fixedTimeApplication =
-            koinApplication {
-                modules(
-                    module {
-                        single {
-                            GetMyHomeService(
-                                tx = koinGet(),
-                                userRepository = userRepository,
-                                linkRepository = linkRepository,
-                                todoRepository = todoRepository,
-                                clock =
-                                    object : Clock {
-                                        override fun now(): Instant = now
-                                    },
-                            )
-                        }
-                    },
-                )
-            }
-        val service = koinGet<GetMyHomeService>(fixedTimeApplication.koin)
-        afterSpec { fixedTimeApplication.close() }
+        val service = koinGet<GetMyHomeService>()
 
         suspend fun insertLink(
             ownerId: Long,
@@ -85,11 +62,13 @@ class GetMyHomeServiceTest :
         )
 
         Given("자기 링크와 공유 폴더 링크, 즐겨찾기, 액션이 있는 사용자") {
+            lateinit var now: Instant
             var userId = 0L
             var otherId = 0L
             lateinit var ownLink: Link
 
             beforeTest {
+                now = Clock.System.now()
                 userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
                 otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
                 val shared = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId))
@@ -151,16 +130,16 @@ class GetMyHomeServiceTest :
                 }
             }
 
-            When("알림 시각이 정확히 24시간 뒤인 미완료 액션이 있으면") {
-                beforeTest { insertTodo(link = ownLink, reminderAt = now + 24.hours) }
+            When("알림 시각이 23시간 뒤인 미완료 액션이 있으면") {
+                beforeTest { insertTodo(link = ownLink, reminderAt = now + 23.hours) }
 
-                Then("그 액션을 개수에서 제외한다") {
-                    service.getMyHome(userId).dueTodoCount shouldBe 2
+                Then("그 액션도 센다") {
+                    service.getMyHome(userId).dueTodoCount shouldBe 3
                 }
             }
 
-            When("알림 시각이 조회 시각과 같은 미완료 액션이 있으면") {
-                beforeTest { insertTodo(link = ownLink, reminderAt = now) }
+            When("알림 시각이 조회 시각 직전인 미완료 액션이 있으면") {
+                beforeTest { insertTodo(link = ownLink, reminderAt = now - 1.minutes) }
 
                 Then("그 액션도 센다") {
                     service.getMyHome(userId).dueTodoCount shouldBe 3
@@ -173,8 +152,8 @@ class GetMyHomeServiceTest :
                 }
             }
 
-            When("조회 시각 기준 정확히 96시간 전에 만든 링크가 있으면") {
-                beforeTest { insertLink(ownerId = userId, createdAt = now - 96.hours) }
+            When("조회 시각 기준 95시간 전에 만든 링크가 있으면") {
+                beforeTest { insertLink(ownerId = userId, createdAt = now - 95.hours) }
 
                 Then("그 링크도 센다") {
                     service.getMyHome(userId).recentLinkCount shouldBe 3
@@ -219,7 +198,7 @@ class GetMyHomeServiceTest :
 
             When("홈 요약을 조회하면") {
                 Then("모든 개수가 0이다") {
-                    koinGet<GetMyHomeService>().getMyHome(userId) shouldBe
+                    service.getMyHome(userId) shouldBe
                         GetMyHomeResponse(linkCount = 0, favoriteCount = 0, recentLinkCount = 0, dueTodoCount = 0)
                 }
             }

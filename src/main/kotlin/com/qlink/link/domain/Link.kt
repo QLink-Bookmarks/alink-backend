@@ -8,7 +8,6 @@ import com.qlink.common.error.requireTrue
 import com.qlink.common.text.hasSchemeIn
 import java.net.URI
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 private const val MAX_TITLE_LENGTH = 300
@@ -326,8 +325,6 @@ class Link(
     }
 
     companion object {
-        val RECENT_WINDOW = 96.hours
-
         fun resolveNewVisibility(
             folderIsPublic: Boolean,
             isPublic: Boolean?,
