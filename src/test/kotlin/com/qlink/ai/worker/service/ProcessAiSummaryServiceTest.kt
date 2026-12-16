@@ -108,9 +108,15 @@ class ProcessAiSummaryServiceTest :
                         role = Role.SUPER_ADMIN,
                     )
                 firstModel = model
-                nextModel = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = model.priority + 1))
+                nextModel =
+                    modelRepository.insert(
+                        AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = model.priority + 1),
+                    )
                 val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = userId))
-                job = aiJobRepository.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!))
+                job =
+                    aiJobRepository.insert(
+                        AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!, startedAt = null),
+                    )
             }
 
             When("첫 모델이 요청 빈도 제한으로 실패하고 다음 모델이 성공하면") {
@@ -148,7 +154,13 @@ class ProcessAiSummaryServiceTest :
                 Then("처음과 마지막 시도의 사유를 각각 저장하고 마지막 사유로 실패한다") {
                     aiClient.beforeSummary = {
                         val code =
-                            if (aiClient.requestedModels.size == 1) ErrorCode.AI_SUMMARY_REFUSED else ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
+                            if (aiClient.requestedModels.size ==
+                                1
+                            ) {
+                                ErrorCode.AI_SUMMARY_REFUSED
+                            } else {
+                                ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
+                            }
                         throw BusinessException(code)
                     }
 

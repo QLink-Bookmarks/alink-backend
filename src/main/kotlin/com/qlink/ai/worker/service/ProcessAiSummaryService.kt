@@ -261,11 +261,17 @@ class ProcessAiSummaryService(
 
     private fun attemptError(error: Throwable): Throwable =
         when (error) {
-            is IOException -> BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            is IOException -> {
+                BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            }
+
             is JsonConvertException, is NoTransformationFoundException, is SerializationException -> {
                 BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
             }
-            else -> error
+
+            else -> {
+                error
+            }
         }
 
     private suspend fun recordFailure(

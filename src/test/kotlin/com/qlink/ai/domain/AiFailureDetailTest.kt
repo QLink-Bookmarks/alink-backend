@@ -108,8 +108,9 @@ class AiFailureDetailTest :
                     AiFailureReason.SOURCE_RESTRICTED to
                         setOf(SOURCE_LOGIN_REQUIRED, SOURCE_BOT_BLOCKED, SOURCE_PAYWALL, SOURCE_RESTRICTED_OTHER),
                 )
-            val stopsRetry = sourceDetails.values.flatten().toSet() +
-                setOf(PROVIDER_AUTH_FAILED, PROVIDER_PERMISSION_DENIED, PROVIDER_QUOTA_EXHAUSTED)
+            val stopsRetry =
+                sourceDetails.values.flatten().toSet() +
+                    setOf(PROVIDER_AUTH_FAILED, PROVIDER_PERMISSION_DENIED, PROVIDER_QUOTA_EXHAUSTED)
 
             When("원문 접근 문제이거나 제공자 인증·권한·쿼터 문제이면") {
                 Then("재시도를 중단하는 소분류에 속한다") {

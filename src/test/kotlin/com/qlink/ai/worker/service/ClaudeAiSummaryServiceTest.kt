@@ -1274,6 +1274,7 @@ class ClaudeAiSummaryServiceTest :
                                     ErrorCode.AI_VENDOR_PERMISSION_DENIED,
                                     ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED,
                                     -> listOf(model.model)
+
                                     else -> List(5) { listOf(model.model, fallback.model) }.flatten()
                                 }
                             http.requests.filter { it.method == "POST" }.map { summaryModel(it) } shouldBe expectedModels
