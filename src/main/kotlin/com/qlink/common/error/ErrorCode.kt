@@ -141,6 +141,7 @@ enum class ErrorCode(
     AI_VENDOR_REQUEST_REJECTED("AI_422_0005", 422, "AI 제공자가 요청을 거부했어요"),
     AI_VENDOR_RATE_LIMITED("AI_429_0001", 429, "AI 제공자 요청이 너무 많아요"),
     AI_VENDOR_QUOTA_EXHAUSTED("AI_429_0002", 429, "AI 제공자 사용 한도를 모두 사용했어요"),
+    AI_SUMMARY_DAILY_LIMIT_REACHED("AI_429_0003", 429, "오늘 쓸 수 있는 AI 정리 횟수를 다 썼어요. 내일 다시 시도해주세요."),
 
     AI_SUMMARY_SOURCE_URL_INVALID("AI_400_0010", 400, "AI가 가져올 원문 주소가 올바르지 않아요"),
     AI_SUMMARY_FETCH_FAILED("AI_502_0002", 502, "AI가 원문을 가져오지 못했어요"),

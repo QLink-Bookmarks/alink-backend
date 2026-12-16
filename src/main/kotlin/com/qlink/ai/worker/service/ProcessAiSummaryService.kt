@@ -1,8 +1,9 @@
 package com.qlink.ai.worker.service
 
 import com.qlink.ai.client.AiClientRouter
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJob
-import com.qlink.ai.domain.AiJob.Companion.DEFAULT_FAILURE_MESSAGE
+import com.qlink.ai.domain.AiJobFailure
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.PromptSpecType
@@ -13,6 +14,7 @@ import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryCompletion
 import com.qlink.ai.dto.AiSummaryExecutionResult
 import com.qlink.ai.dto.AiSummarySnapshot
+import com.qlink.ai.repository.AiJobFailureRepository
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
@@ -26,7 +28,6 @@ import com.qlink.common.coroutines.catchingFailure
 import com.qlink.common.crypto.ApiKeyCipher
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
-import com.qlink.common.error.messageOrFallback
 import com.qlink.common.error.requireTrue
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.repository.FolderRepository
@@ -42,6 +43,7 @@ import java.time.ZoneOffset
 class ProcessAiSummaryService(
     private val tx: TransactionRunner,
     private val aiJobRepository: AiJobRepository,
+    private val aiJobFailureRepository: AiJobFailureRepository,
     private val userProviderRepository: UserProviderRepository,
     private val availableModelRepository: AvailableModelRepository,
     private val aiProviderRepository: AiProviderRepository,
@@ -203,7 +205,7 @@ class ProcessAiSummaryService(
                 AiModelAvailabilityDomainService.validateUsable(provider = provider, model = requestModel)
                 listOf(requestModel)
             }
-        if (models.isEmpty()) return emptyList()
+        models.isNotEmpty().requireTrue(ErrorCode.AI_MODEL_INACTIVE)
 
         val usages =
             dailyUsageRepository
@@ -212,7 +214,9 @@ class ProcessAiSummaryService(
                     modelIds = models.map { it.id!! },
                     usageDate = LocalDate.now(ZoneOffset.UTC),
                 ).associateBy { it.modelId }
-        return models.filterNot { model -> usages[model.id]?.isOverLimit(model) == true }
+        return models
+            .filterNot { model -> usages[model.id]?.isOverLimit(model) == true }
+            .ifEmpty { throw BusinessException(ErrorCode.AI_SUMMARY_DAILY_LIMIT_REACHED) }
     }
 
     private suspend fun summarize(context: AiSummaryContext): AiSummaryResult {
@@ -220,42 +224,61 @@ class ProcessAiSummaryService(
         var lastFailure: Throwable? = null
         val cycles = if (context.userProvider.userRole == Role.SUPER_ADMIN) MAX_MODEL_CYCLES else 1
 
-        repeat(cycles) {
-            availableModels.forEach { model ->
+        for (round in 1..cycles) {
+            for (model in availableModels) {
                 log.info("[WORKER] Trial model=${model.model}")
 
                 val summary =
                     catchingFailure {
                         aiClientRouter.summarize(createAttemptRequest(context = context, model = model))
                     }
-                val result = summary.getOrNull()
-                if (result == null) {
-                    lastFailure =
-                        when (val failure = summary.exceptionOrNull()) {
-                            is IOException -> {
-                                BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
-                            }
-
-                            is JsonConvertException, is NoTransformationFoundException, is SerializationException -> {
-                                BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
-                            }
-
-                            else -> {
-                                failure
-                            }
-                        }
-                    return@forEach
+                val failure = summary.exceptionOrNull()
+                if (failure != null) {
+                    val error = attemptError(failure)
+                    val detail = AiFailureDetail.from((error as? BusinessException)?.errorCode)
+                    recordFailure(jobId = context.snapshot.jobId, modelId = model.id!!, round = round, detail = detail)
+                    if (detail.stopsRetry) throw error
+                    lastFailure = error
+                    continue
                 }
 
-                (result.linkId == null || result.linkId == context.job.linkId).requireTrue(ErrorCode.AI_SUMMARY_LINK_MISMATCH)
+                val result = summary.getOrThrow()
+                if (result.linkId != null && result.linkId != context.job.linkId) {
+                    recordFailure(
+                        jobId = context.snapshot.jobId,
+                        modelId = model.id!!,
+                        round = round,
+                        detail = AiFailureDetail.RESPONSE_LINK_MISMATCH,
+                    )
+                    throw BusinessException(ErrorCode.AI_SUMMARY_LINK_MISMATCH)
+                }
                 return AiSummaryResult(model = model, response = result)
             }
         }
 
-        if (lastFailure is BusinessException) {
-            throw lastFailure
+        throw lastFailure ?: BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
+    }
+
+    private fun attemptError(error: Throwable): Throwable =
+        when (error) {
+            is IOException -> BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            is JsonConvertException, is NoTransformationFoundException, is SerializationException -> {
+                BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+            }
+            else -> error
         }
-        throw IllegalStateException(lastFailure.messageOrFallback(DEFAULT_FAILURE_MESSAGE), lastFailure)
+
+    private suspend fun recordFailure(
+        jobId: Long,
+        modelId: Long,
+        round: Int,
+        detail: AiFailureDetail,
+    ) {
+        tx.required {
+            aiJobFailureRepository.insert(
+                AiJobFailure(aiJobId = jobId, modelId = modelId, round = round, reasonDetail = detail),
+            )
+        }
     }
 
     private suspend fun createAttemptRequest(

@@ -1,5 +1,7 @@
 package com.qlink.ai.worker.service
 
+import com.qlink.ai.domain.AiFailureDetail
+import com.qlink.ai.domain.AiJob.Companion.DEFAULT_FAILURE_MESSAGE
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.image.service.PreviewImageUrlResolver
@@ -16,8 +18,9 @@ class FailAiSummaryService(
 ) {
     suspend fun fail(
         jobId: Long,
-        reason: String,
+        reason: AiFailureDetail,
         now: Instant,
+        failureMessage: String = DEFAULT_FAILURE_MESSAGE,
     ) {
         tx.required {
             val job = aiJobRepository.findById(jobId) ?: return@required
@@ -29,7 +32,7 @@ class FailAiSummaryService(
                         folderId = link.folderId,
                         url = link.url,
                         title = failedTitle(link.url),
-                        summary = reason,
+                        summary = failureMessage,
                         memo = link.memo,
                         tags = link.tags,
                         thumbnailUrl = link.thumbnailUrl,
@@ -38,7 +41,7 @@ class FailAiSummaryService(
                         previewEnvironment = urlResolver.environment,
                     ).copyAiStatus(status = LinkStatus.F, workModelId = link.workModelId)
 
-            aiJobRepository.update(job.fail(now))
+            aiJobRepository.update(job.fail(completedAt = now, reasonDetail = reason))
             linkRepository.updateAiFailure(
                 linkId = link.id!!,
                 title = failedLink.title,

@@ -1,11 +1,14 @@
 package com.qlink.ai.worker.service
 
+import com.qlink.ai.domain.AiFailureDetail
+import com.qlink.ai.domain.AiFailureReason
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.UserProviderRepository
+import com.qlink.ai.repository.table.AiJobs
 import com.qlink.common.error.BusinessException
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.link.domain.Link
@@ -31,6 +34,8 @@ import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.select
 import java.net.URI
 import kotlin.time.Clock
 
@@ -75,9 +80,10 @@ class FailAiSummaryServiceTest :
             }
 
             When("실패를 저장하면") {
-                val reason = RandomFixture.randomSentenceWithMax(200)
+                val reason = AiFailureDetail.PROVIDER_RATE_LIMITED
+                val failureMessage = RandomFixture.randomSentenceWithMax(200)
                 val now = Clock.System.now()
-                val fail = suspend { service.fail(jobId = job.id!!, reason = reason, now = now) }
+                val fail = suspend { service.fail(jobId = job.id!!, reason = reason, now = now, failureMessage = failureMessage) }
 
                 Then("작업이 실패 상태가 되고 링크의 제목·요약·상태만 바뀌며 links.url·folder_id는 그대로다") {
                     shouldNotThrow<BusinessException> { fail() }
@@ -86,8 +92,11 @@ class FailAiSummaryServiceTest :
 
                     actualJob.status shouldBe AiJobStatus.F
                     actualJob.completedAt.truncatedToSecond() shouldBe now.truncatedToSecond()
+                    actualJob.reasonDetail shouldBe reason
+                    AiJobs.select(AiJobs.reason).where { AiJobs.id eq job.id!! }.single()[AiJobs.reason] shouldBe
+                        AiFailureReason.REQUEST_REJECTED
                     actual.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
-                    actual.summary shouldBe reason
+                    actual.summary shouldBe failureMessage
                     actual.status shouldBe LinkStatus.F
                     actual.url shouldBe link.url
                     actual.folderId shouldBe link.folderId
@@ -95,7 +104,7 @@ class FailAiSummaryServiceTest :
                     actual.tags shouldBe link.tags
                     actual.workModelId shouldBe link.workModelId
                     searchTextOf(link.id!!) shouldBe
-                        listOf(actual.title, link.url, link.tags.joinToString(" "), reason, link.memo.orEmpty()).joinToString(" ")
+                        listOf(actual.title, link.url, link.tags.joinToString(" "), failureMessage, link.memo.orEmpty()).joinToString(" ")
                 }
             }
 
@@ -104,7 +113,7 @@ class FailAiSummaryServiceTest :
                     suspend {
                         service.fail(
                             jobId = RandomFixture.randomId(),
-                            reason = RandomFixture.randomSentenceWithMax(200),
+                            reason = AiFailureDetail.UNCLASSIFIED,
                             now = Clock.System.now(),
                         )
                     }
@@ -129,7 +138,7 @@ class FailAiSummaryServiceTest :
 
                 val fail =
                     suspend {
-                        service.fail(jobId = job.id!!, reason = RandomFixture.randomSentenceWithMax(200), now = Clock.System.now())
+                        service.fail(jobId = job.id!!, reason = AiFailureDetail.UNCLASSIFIED, now = Clock.System.now())
                     }
 
                 Then("아무것도 바꾸지 않고 끝난다") {
@@ -187,7 +196,7 @@ class FailAiSummaryServiceTest :
             When("실패를 저장하면") {
                 val fail =
                     suspend {
-                        service.fail(jobId = job.id!!, reason = RandomFixture.randomSentenceWithMax(200), now = Clock.System.now())
+                        service.fail(jobId = job.id!!, reason = AiFailureDetail.UNCLASSIFIED, now = Clock.System.now())
                     }
 
                 Then("링크는 실패 상태가 되고 메모와 입력한 액션, 대기 알림 문구·시각이 그대로다") {

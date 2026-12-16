@@ -73,6 +73,7 @@ fun workerModule(config: ApplicationConfig) =
             ProcessAiSummaryService(
                 tx = get(),
                 aiJobRepository = get(),
+                aiJobFailureRepository = get(),
                 userProviderRepository = get(),
                 availableModelRepository = get(),
                 aiProviderRepository = get(),

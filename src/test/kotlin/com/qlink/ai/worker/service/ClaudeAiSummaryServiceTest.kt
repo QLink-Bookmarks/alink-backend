@@ -830,17 +830,12 @@ class ClaudeAiSummaryServiceTest :
 
                 When("기본 Claude 공급자 작업의 저장된 원문 URL을 사용할 수 없으면") {
                     lateinit var job: AiJob
-                    lateinit var fallbackModel: String
                     beforeTest {
                         if (it.type != TestType.Test) {
                             return@beforeTest
                         }
                         val queued = enqueueDefault()
-                        fallbackModel =
-                            models
-                                .insert(
-                                    AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority + 1),
-                                ).model
+                        models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority + 1))
                         job =
                             jobs.update(
                                 AiJob(
@@ -856,14 +851,11 @@ class ClaudeAiSummaryServiceTest :
 
                     val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
 
-                    Then("기존 후보 순회 후 원문 오류를 저장하고 HTTP 요청을 보내지 않는다") {
+                    Then("원문 오류를 저장하고 다음 모델이나 HTTP 호출로 넘어가지 않는다") {
                         shouldNotThrow<BusinessException> { action() }
                         appender.list
                             .filter { it.formattedMessage.startsWith("[WORKER] Trial model=") }
-                            .map { it.formattedMessage } shouldBe
-                            List(5) {
-                                listOf("[WORKER] Trial model=${model.model}", "[WORKER] Trial model=$fallbackModel")
-                            }.flatten()
+                            .map { it.formattedMessage } shouldBe listOf("[WORKER] Trial model=${model.model}")
                         http.requests shouldBe emptyList()
                         jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
                         links.findById(job.linkId)!!.summary shouldBe ErrorCode.AI_SUMMARY_SOURCE_URL_INVALID.message
@@ -1274,10 +1266,17 @@ class ClaudeAiSummaryServiceTest :
                             }
                         }
                         val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
-                        Then("기존 후보 순회를 유지하고 정제된 실패만 저장한다") {
+                        Then("오류 사유에 따른 재시도 횟수만큼 호출하고 정제된 실패를 저장한다") {
                             shouldNotThrow<BusinessException> { action() }
-                            http.requests.filter { it.method == "POST" }.map { summaryModel(it) } shouldBe
-                                List(5) { listOf(model.model, fallback.model) }.flatten()
+                            val expectedModels =
+                                when (error) {
+                                    ErrorCode.AI_API_KEY_INVALID,
+                                    ErrorCode.AI_VENDOR_PERMISSION_DENIED,
+                                    ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED,
+                                    -> listOf(model.model)
+                                    else -> List(5) { listOf(model.model, fallback.model) }.flatten()
+                                }
+                            http.requests.filter { it.method == "POST" }.map { summaryModel(it) } shouldBe expectedModels
                             jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
                             links.findById(job.linkId)!!.summary shouldBe error.message
                             recordedUsage(job) shouldBe null

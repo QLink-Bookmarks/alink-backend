@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
 import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AvailableModel
@@ -149,14 +150,15 @@ class AiSummaryWorkerRegressionTest :
 
                 val action = suspend { worker.proceed(jobId) }
 
-                Then("시작 기록을 남기고 외부 호출과 완료·실패를 생략한다") {
+                Then("외부 호출 없이 문맥 손실로 바로 실패 처리한다") {
                     shouldNotThrow<BusinessException> { action() }
 
                     val saved = aiJobRepository.findById(jobId)!!
                     (saved.startedAt != null) shouldBe true
-                    saved.completedAt shouldBe null
-                    saved.status shouldBe AiJobStatus.P
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.G
+                    (saved.completedAt != null) shouldBe true
+                    saved.status shouldBe AiJobStatus.F
+                    saved.reasonDetail shouldBe AiFailureDetail.JOB_CONTEXT_LOST
+                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
                     fakeAiClient.requestedModels shouldBe emptyList()
                 }
             }
@@ -178,14 +180,36 @@ class AiSummaryWorkerRegressionTest :
                     shouldNotThrow<BusinessException> { action() }
 
                     fakeAiClient.requestedModels shouldBe listOf(model.model)
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
+                    val saved = aiJobRepository.findById(jobId)!!
+                    saved.status shouldBe AiJobStatus.F
+                    saved.reasonDetail shouldBe AiFailureDetail.UNCLASSIFIED
                     linkRepository.findById(link.id!!)!!.summary shouldBe reason
+                }
+            }
+
+            When("요약 응답은 받았지만 제목을 저장할 수 없으면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    enqueue()
+                    fakeAiClient.title = ""
+                }
+
+                val action = suspend { worker.proceed(jobId) }
+
+                Then("요약 시도는 한 번 하고 작업은 저장 실패로 끝난다") {
+                    shouldNotThrow<BusinessException> { action() }
+
+                    fakeAiClient.requestedModels shouldBe listOf(model.model)
+                    val saved = aiJobRepository.findById(jobId)!!
+                    saved.status shouldBe AiJobStatus.F
+                    saved.reasonDetail shouldBe AiFailureDetail.SAVE_FAILED
+                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
                 }
             }
 
             listOf(
                 ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE to { detail: String -> IOException(detail) },
-                ErrorCode.AI_EMPTY_RESPONSE to { detail: String -> JsonConvertException(detail) },
+                ErrorCode.AI_SUMMARY_RESPONSE_INVALID to { detail: String -> JsonConvertException(detail) },
             ).forEach { (error, failure) ->
                 When("레거시 공급자가 ${error.name}에 해당하는 전송 또는 응답 오류를 반환하면") {
                     beforeTest {
@@ -236,9 +260,9 @@ class AiSummaryWorkerRegressionTest :
                         shouldNotThrow<BusinessException> { action() }
                         fakeAiClient.requestedModels shouldBe List(5) { listOf(model.model, fallback.model) }.flatten()
                         aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        linkRepository.findById(link.id!!)!!.summary shouldBe ErrorCode.AI_EMPTY_RESPONSE.message
+                        linkRepository.findById(link.id!!)!!.summary shouldBe ErrorCode.AI_SUMMARY_RESPONSE_INVALID.message
                         val failure = appender.list.single { it.formattedMessage == "AI summary failed. jobId=$jobId" }
-                        failure.throwableProxy.message shouldBe ErrorCode.AI_EMPTY_RESPONSE.message
+                        failure.throwableProxy.message shouldBe ErrorCode.AI_SUMMARY_RESPONSE_INVALID.message
                         ThrowableProxyUtil.asString(failure.throwableProxy) shouldNotContain rawMarker
                     } finally {
                         logger.detachAppender(appender)
@@ -363,7 +387,9 @@ class AiSummaryWorkerRegressionTest :
                 Then("작업에 링크 불일치를 남기고 응답이 가리킨 링크는 보존한다") {
                     shouldNotThrow<BusinessException> { action() }
 
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
+                    val failedJob = aiJobRepository.findById(jobId)!!
+                    failedJob.status shouldBe AiJobStatus.F
+                    failedJob.reasonDetail shouldBe AiFailureDetail.RESPONSE_LINK_MISMATCH
                     linkRepository.findById(link.id!!)!!.summary shouldBe ErrorCode.AI_SUMMARY_LINK_MISMATCH.message
                     val saved = linkRepository.findById(otherLink.id!!)!!
                     saved.status shouldBe otherLink.status
@@ -383,6 +409,7 @@ class AiSummaryWorkerRegressionTest :
                         ProcessAiSummaryService(
                             tx = koinGet(),
                             aiJobRepository = aiJobRepository,
+                            aiJobFailureRepository = koinGet(),
                             userProviderRepository = userProviderRepository,
                             availableModelRepository = availableModels,
                             aiProviderRepository = aiProviders,
@@ -450,15 +477,16 @@ class AiSummaryWorkerRegressionTest :
 
                     val action = suspend { workerWithMissingContextRow(errorCode) { true }.proceed(jobId) }
 
-                    Then("선점 기록만 남고 외부 요약은 호출하지 않는다") {
+                    Then("외부 요약을 호출하지 않고 문맥 손실로 실패 처리한다") {
                         shouldNotThrow<BusinessException> { action() }
 
                         fakeAiClient.requestedModels shouldBe emptyList()
                         val saved = aiJobRepository.findById(jobId)!!
                         (saved.startedAt != null) shouldBe true
-                        saved.completedAt shouldBe null
-                        saved.status shouldBe AiJobStatus.P
-                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.G
+                        (saved.completedAt != null) shouldBe true
+                        saved.status shouldBe AiJobStatus.F
+                        saved.reasonDetail shouldBe AiFailureDetail.JOB_CONTEXT_LOST
+                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
                     }
                 }
 

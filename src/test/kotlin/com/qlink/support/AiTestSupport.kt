@@ -45,6 +45,7 @@ class FakeAiClient : AiClient {
     override val providerType: AiProviderType = AiProviderType.OPENAI
     var linkId: Long? = null
     var folderId: Long? = null
+    var title: String = "AI 제목"
     var tags: List<String> = listOf("AI 태그")
     var usedTokens: Int = 11
     var failuresByModel: Map<String, Throwable> = emptyMap()
@@ -63,7 +64,7 @@ class FakeAiClient : AiClient {
             linkId = linkId,
             folderId = folderId,
             rawResponse = """{"id":1,"title":"AI 제목","summary":"AI 요약","todos":[{"title":"AI 할 일","reminderAt":null}]}""",
-            title = "AI 제목",
+            title = title,
             summary = "AI 요약",
             tags = tags,
             todos = listOf(AiSummaryTodo(title = "AI 할 일", reminderAt = null)),
@@ -79,6 +80,7 @@ class FakeAiClient : AiClient {
     fun reset() {
         linkId = null
         folderId = null
+        title = "AI 제목"
         tags = listOf("AI 태그")
         usedTokens = 11
         failuresByModel = emptyMap()
