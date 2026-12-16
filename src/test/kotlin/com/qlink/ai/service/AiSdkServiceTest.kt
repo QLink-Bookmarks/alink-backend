@@ -299,10 +299,12 @@ class AiSdkServiceTest :
                                     Triple(403, ErrorCode.AI_VENDOR_PERMISSION_DENIED, false),
                                     Triple(400, ErrorCode.AI_VENDOR_REQUEST_REJECTED, false),
                                     Triple(404, ErrorCode.AI_VENDOR_REQUEST_REJECTED, false),
+                                    Triple(408, ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE, false),
                                     Triple(413, ErrorCode.AI_VENDOR_REQUEST_REJECTED, false),
                                     Triple(418, ErrorCode.AI_VENDOR_REQUEST_REJECTED, false),
                                     Triple(422, ErrorCode.AI_VENDOR_REQUEST_REJECTED, false),
                                     Triple(503, ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE, false),
+                                    Triple(504, ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE, false),
                                     Triple(429, ErrorCode.AI_VENDOR_RATE_LIMITED, false),
                                     Triple(429, ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED, true),
                                     Triple(307, ErrorCode.AI_VENDOR_REQUEST_REJECTED, false),
@@ -355,12 +357,14 @@ class AiSdkServiceTest :
                         403 to true,
                         400 to true,
                         404 to true,
+                        408 to true,
                         413 to true,
                         422 to true,
                         429 to true,
                         429 to false,
                         503 to true,
                         503 to false,
+                        504 to true,
                         200 to false,
                         200 to true,
                     )
@@ -371,6 +375,9 @@ class AiSdkServiceTest :
                             200 -> AiFailureDetail.RESPONSE_MALFORMED
                             401 -> AiFailureDetail.PROVIDER_AUTH_FAILED
                             403 -> AiFailureDetail.PROVIDER_PERMISSION_DENIED
+                            404 -> AiFailureDetail.PROVIDER_MODEL_NOT_FOUND
+                            408, 504 -> AiFailureDetail.PROVIDER_TIMEOUT
+                            413 -> AiFailureDetail.SOURCE_TOO_LARGE
                             429 -> AiFailureDetail.PROVIDER_RATE_LIMITED
                             503 -> AiFailureDetail.PROVIDER_SERVER_ERROR
                             else -> AiFailureDetail.PROVIDER_REQUEST_REJECTED
@@ -440,12 +447,26 @@ class AiSdkServiceTest :
                             val saved = linkRepository.findById(link.id!!)!!
                             job.status shouldBe AiJobStatus.F
                             job.response shouldBe null
+                            job.reasonDetail shouldBe AiFailureDetail.from(expectedCode)
                             saved.status shouldBe LinkStatus.F
                             job.reasonDetail shouldBe expectedReason
                             saved.summary shouldBe link.summary
                             val captured = server.requests.single()
                             captured.method shouldBe "POST"
                             assertAuthentication(request = captured, providerType = providerType, key = apiKey)
+                        }
+                    }
+                }
+
+                if (providerType == AiProviderType.OPENAI) {
+                    When("OpenAI가 invalid_prompt를 반환하면") {
+                        val summarize =
+                            suspend {
+                                server.reply = { AiProviderServer.Reply(status = 400, body = """{"error":{"code":"invalid_prompt"}}""") }
+                                koinGet<AiClientRouter>(application.koin).summarize(summaryRequest("test-${RandomFixture.randomId()}"))
+                            }
+                        Then("요약 입력 차단으로 분류한다") {
+                            shouldThrowWithMessage<BusinessException>(ErrorCode.AI_SUMMARY_PROMPT_BLOCKED.message) { summarize() }
                         }
                     }
                 }
@@ -1232,13 +1253,29 @@ class AiSdkServiceTest :
                                     shouldThrowWithMessage<BusinessException>(
                                         ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE.message,
                                     ) { register() }
-                                    summary.await().errorCode shouldBe ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
+                                    summary.await().errorCode shouldBe ErrorCode.AI_VENDOR_TIMEOUT
                                 }
                                 server.requests.map { it.method }.sorted() shouldBe listOf("GET", "POST")
                                 userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!) shouldBe null
                             } finally {
                                 release.countDown()
                             }
+                        }
+                    }
+
+                    When("공급자에 연결할 수 없으면") {
+                        val summarize =
+                            suspend {
+                                val closedEndpoint = AiProviderServer().use { it.baseUrl + basePath }
+                                val app = providerApplication(MapApplicationConfig("$configPrefix.sdkEndpoint" to closedEndpoint))
+                                try {
+                                    koinGet<AiClientRouter>(app.koin).summarize(summaryRequest("test-${RandomFixture.randomId()}"))
+                                } finally {
+                                    app.close()
+                                }
+                            }
+                        Then("연결 실패로 분류한다") {
+                            shouldThrowWithMessage<BusinessException>(ErrorCode.AI_VENDOR_CONNECTION_FAILED.message) { summarize() }
                         }
                     }
                 }

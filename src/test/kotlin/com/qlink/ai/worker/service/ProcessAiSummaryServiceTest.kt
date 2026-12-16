@@ -202,6 +202,70 @@ class ProcessAiSummaryServiceTest :
                 }
             }
 
+            mapOf(
+                "LOGIN_REQUIRED" to AiFailureDetail.SOURCE_LOGIN_REQUIRED,
+                "BOT_BLOCKED" to AiFailureDetail.SOURCE_BOT_BLOCKED,
+                "PAYWALL" to AiFailureDetail.SOURCE_PAYWALL,
+                "UNAVAILABLE" to AiFailureDetail.SOURCE_FETCH_FAILED,
+                "NOT_FOUND" to AiFailureDetail.SOURCE_NOT_FOUND,
+                "UNSUPPORTED_CONTENT" to AiFailureDetail.SOURCE_UNSUPPORTED_TYPE,
+            ).forEach { (sourceAccess, detail) ->
+                When("첫 모델이 원문 접근 상태 $sourceAccess 를 반환하면") {
+                    Then("접근 실패를 기록하고 다음 모델을 호출하지 않는다") {
+                        aiClient.sourceAccess = sourceAccess
+
+                        assertFailure(service.proceed(job.id!!), detail)
+
+                        aiClient.requestedModels shouldBe listOf(firstModel.model)
+                        val failure = failures(job.id!!).single()
+                        failure.modelId shouldBe firstModel.id
+                        failure.round shouldBe 1
+                        failure.reasonDetail shouldBe detail
+                    }
+                }
+            }
+
+            listOf("OK", null).forEach { sourceAccess ->
+                When("첫 모델이 원문 접근 상태 ${sourceAccess ?: "없음"}을 반환하면") {
+                    Then("요약을 반환하고 실패를 기록하지 않는다") {
+                        aiClient.sourceAccess = sourceAccess
+
+                        service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+
+                        aiClient.requestedModels shouldBe listOf(firstModel.model)
+                        failures(job.id!!) shouldBe emptyList()
+                    }
+                }
+            }
+
+            When("첫 모델이 모르는 원문 접근 상태를 반환하면") {
+                Then("응답 형식 오류를 기록하고 다음 모델의 응답을 사용한다") {
+                    aiClient.beforeSummary = { request ->
+                        aiClient.sourceAccess = RandomFixture.randomId().toString().takeIf { request.model == firstModel.model }
+                    }
+
+                    service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+
+                    aiClient.requestedModels shouldBe listOf(firstModel.model, nextModel.model)
+                    failures(job.id!!).single().reasonDetail shouldBe AiFailureDetail.RESPONSE_MALFORMED
+                }
+            }
+
+            When("첫 호출은 거절되고 그 뒤에 시간 초과가 계속 발생하면") {
+                Then("마지막 시도를 제공자 시간 초과로 분류한다") {
+                    aiClient.beforeSummary = {
+                        val code =
+                            if (aiClient.requestedModels.size == 1) ErrorCode.AI_SUMMARY_REFUSED else ErrorCode.AI_VENDOR_TIMEOUT
+                        throw BusinessException(code)
+                    }
+
+                    assertFailure(service.proceed(job.id!!), AiFailureDetail.PROVIDER_TIMEOUT)
+
+                    failures(job.id!!).map { it.reasonDetail } shouldBe
+                        listOf(AiFailureDetail.REFUSED) + List(9) { AiFailureDetail.PROVIDER_TIMEOUT }
+                }
+            }
+
             When("첫 모델이 다른 링크의 요약을 반환하면") {
                 Then("링크 불일치를 첫 시도에 기록하고 다른 모델을 부르지 않는다") {
                     val savedLink = linkRepository.findById(job.linkId)!!

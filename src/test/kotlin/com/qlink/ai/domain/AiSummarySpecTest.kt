@@ -1,9 +1,15 @@
 package com.qlink.ai.domain
 
+import com.qlink.ai.client.parseGeminiSummary
 import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
 import com.qlink.support.fixture.AiFixture
+import com.qlink.support.fixture.GeminiSummaryFixture
 import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.PromptFixture
+import com.qlink.support.fixture.RandomFixture
+import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
@@ -152,6 +158,65 @@ class AiSummarySpecTest :
                 Then("id를 linkId로 정규화한다") {
                     response.linkId shouldBe 2L
                     response.usedTokens shouldBe 10
+                    response.sourceAccess shouldBe null
+                }
+            }
+
+            listOf("OK", "LOGIN_REQUIRED", "BOT_BLOCKED", "PAYWALL", "UNAVAILABLE", "NOT_FOUND", "UNSUPPORTED_CONTENT").forEach { status ->
+                When("원문 접근 상태 $status 가 있는 JSON을 파싱하면") {
+                    val fixture = GeminiSummaryFixture(sourceAccess = status)
+                    Then("공통 응답에 원문 접근 상태를 담는다") {
+                        parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens).sourceAccess shouldBe
+                            status
+                    }
+                }
+            }
+
+            When("요약 JSON의 구조가 올바르지 않으면") {
+                val parse = { parseSummaryResponse(rawResponse = "{}", usedTokens = RandomFixture.randomId().toInt()) }
+                Then("응답 형식 오류를 던진다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_SUMMARY_RESPONSE_INVALID.message) { parse() }
+                }
+            }
+        }
+
+        Given("Gemini의 URL 가져오기 메타데이터가 있는 요약 응답") {
+            val fixture = GeminiSummaryFixture(sourceAccess = "OK")
+            mapOf(
+                "URL_RETRIEVAL_STATUS_ERROR" to ErrorCode.AI_SUMMARY_FETCH_FAILED,
+                "URL_RETRIEVAL_STATUS_PAYWALL" to ErrorCode.AI_SUMMARY_SOURCE_PAYWALL,
+                "URL_RETRIEVAL_STATUS_UNSAFE" to ErrorCode.AI_SUMMARY_SOURCE_RESTRICTED,
+            ).forEach { (status, expected) ->
+                When("모델이 OK를 반환해도 요청한 URL의 가져오기 상태가 $status 이면") {
+                    val body = fixture.envelope(status)
+                    val parse = { parseGeminiSummary(body = body, requestedUrl = fixture.sourceUrl) }
+                    Then("URL 가져오기 오류를 던진다") {
+                        shouldThrowWithMessage<BusinessException>(expected.message) { parse() }
+                    }
+                }
+            }
+
+            listOf("URL_RETRIEVAL_STATUS_SUCCESS", "URL_RETRIEVAL_STATUS_UNSPECIFIED", "FUTURE_STATUS", null).forEach { status ->
+                When("요청한 URL의 가져오기 상태가 ${status ?: "없음"}이면") {
+                    val body = fixture.envelope(status)
+                    Then("요약을 반환한다") {
+                        parseGeminiSummary(body = body, requestedUrl = fixture.sourceUrl).summary shouldBe fixture.summary
+                    }
+                }
+            }
+
+            When("다른 URL을 가져오는 데 실패하면") {
+                val body = fixture.envelope(status = "URL_RETRIEVAL_STATUS_ERROR")
+                Then("요청한 URL의 요약을 반환한다") {
+                    parseGeminiSummary(body = body, requestedUrl = RandomFixture.randomUrl()).summary shouldBe fixture.summary
+                }
+            }
+
+            When("출력이 잘렸고 URL 가져오기에도 실패하면") {
+                val body = fixture.envelope(status = "URL_RETRIEVAL_STATUS_ERROR", finishReason = "MAX_TOKENS")
+                val parse = { parseGeminiSummary(body = body, requestedUrl = fixture.sourceUrl) }
+                Then("출력 한도 오류를 우선한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_REACHED.message) { parse() }
                 }
             }
         }

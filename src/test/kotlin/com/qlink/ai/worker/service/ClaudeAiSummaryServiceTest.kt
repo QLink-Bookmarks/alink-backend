@@ -109,6 +109,8 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.slf4j.LoggerFactory
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -459,6 +461,7 @@ class ClaudeAiSummaryServiceTest :
                     HttpStatusCode.PayloadTooLarge to ErrorCode.AI_VENDOR_REQUEST_REJECTED,
                     HttpStatusCode.UnprocessableEntity to ErrorCode.AI_VENDOR_REQUEST_REJECTED,
                     HttpStatusCode.RequestTimeout to ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE,
+                    HttpStatusCode.GatewayTimeout to ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE,
                     HttpStatusCode.ServiceUnavailable to ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE,
                     HttpStatusCode.Found to ErrorCode.AI_VENDOR_REQUEST_REJECTED,
                     HttpStatusCode.TooManyRequests to ErrorCode.AI_VENDOR_RATE_LIMITED,
@@ -1247,7 +1250,10 @@ class ClaudeAiSummaryServiceTest :
                 listOf(
                     HttpStatusCode.Unauthorized to AiFailureDetail.PROVIDER_AUTH_FAILED,
                     HttpStatusCode.Forbidden to AiFailureDetail.PROVIDER_PERMISSION_DENIED,
-                    HttpStatusCode.NotFound to AiFailureDetail.PROVIDER_REQUEST_REJECTED,
+                    HttpStatusCode.NotFound to AiFailureDetail.PROVIDER_MODEL_NOT_FOUND,
+                    HttpStatusCode.PayloadTooLarge to AiFailureDetail.SOURCE_TOO_LARGE,
+                    HttpStatusCode.RequestTimeout to AiFailureDetail.PROVIDER_TIMEOUT,
+                    HttpStatusCode.GatewayTimeout to AiFailureDetail.PROVIDER_TIMEOUT,
                     HttpStatusCode.TooManyRequests to AiFailureDetail.PROVIDER_RATE_LIMITED,
                     HttpStatusCode.PaymentRequired to AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED,
                 ).forEach { (status, error) ->
@@ -1277,6 +1283,7 @@ class ClaudeAiSummaryServiceTest :
                                     AiFailureDetail.PROVIDER_AUTH_FAILED,
                                     AiFailureDetail.PROVIDER_PERMISSION_DENIED,
                                     AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED,
+                                    AiFailureDetail.SOURCE_TOO_LARGE,
                                     -> listOf(model.model)
 
                                     else -> List(5) { listOf(model.model, fallback.model) }.flatten()
@@ -1374,6 +1381,73 @@ class ClaudeAiSummaryServiceTest :
                             }
                         },
                     )
+
+                fun summarizeClaudeRequest() =
+                    AiSummaryClientRequest(
+                        providerType = AiProviderType.CLAUDE,
+                        baseUrl = provider.baseUrl,
+                        apiKey = apiKey,
+                        model = model.model,
+                        prompt = fixture.sourceUrl,
+                        systemPrompt = RandomFixture.randomSentenceWithMax(100),
+                        outputSchema = LegacyAiSummarySpec.claudeJsonSchema.toString(),
+                        requestedUrl = fixture.sourceUrl,
+                    )
+
+                mapOf(
+                    "url_not_accessible" to ErrorCode.AI_SUMMARY_FETCH_FAILED,
+                    "url_too_long" to ErrorCode.AI_SUMMARY_SOURCE_URL_INVALID,
+                    "url_not_allowed" to ErrorCode.AI_SUMMARY_SOURCE_RESTRICTED,
+                    "unsupported_content_type" to ErrorCode.AI_SUMMARY_SOURCE_UNSUPPORTED_TYPE,
+                    "content_too_large" to ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED,
+                    "too_many_requests" to ErrorCode.AI_VENDOR_RATE_LIMITED,
+                    "unavailable" to ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE,
+                    "invalid_tool_input" to ErrorCode.AI_SUMMARY_INCOMPLETE,
+                    "max_uses_exceeded" to ErrorCode.AI_SUMMARY_INCOMPLETE,
+                    "url_not_in_prior_context" to ErrorCode.AI_SUMMARY_INCOMPLETE,
+                    "future_error" to ErrorCode.AI_SUMMARY_INCOMPLETE,
+                    null to ErrorCode.AI_SUMMARY_INCOMPLETE,
+                ).forEach { (code, expected) ->
+                    When("모델이 OK를 반환했지만 가져오기 오류는 ${code ?: "코드 없음"}이면") {
+                        val summarize =
+                            suspend {
+                                http.messagesBody =
+                                    fixture.messagesResponse(
+                                        finalText =
+                                            fixture.summaryJson(
+                                                linkId = RandomFixture.randomId(),
+                                                folderId = null,
+                                                sourceAccess = "OK",
+                                            ),
+                                        fetchStatus = "web_fetch_tool_result_error",
+                                        fetchErrorCode = code,
+                                    )
+                                koinGet<AiClientRouter>(app.koin).summarize(summarizeClaudeRequest())
+                            }
+                        Then("가져오기 오류에 해당하는 코드로 실패한다") {
+                            shouldThrowWithMessage<BusinessException>(expected.message) { summarize() }
+                        }
+                    }
+                }
+
+                if (useSdk) {
+                    mapOf(
+                        SocketTimeoutException() to ErrorCode.AI_VENDOR_TIMEOUT,
+                        ConnectException() to ErrorCode.AI_VENDOR_CONNECTION_FAILED,
+                    ).forEach { (ioFailure, expected) ->
+                        When("Claude SDK 전송이 ${ioFailure.javaClass.simpleName}으로 실패하면") {
+                            val summarize =
+                                suspend {
+                                    http.sdkIoFailure = ioFailure
+                                    koinGet<AiClientRouter>(app.koin).summarize(summarizeClaudeRequest())
+                                }
+                            Then("중첩된 전송 실패 원인에 해당하는 코드로 실패한다") {
+                                shouldThrowWithMessage<BusinessException>(expected.message) { summarize() }
+                            }
+                        }
+                    }
+                }
+
                 val messagesWithIgnoredBlocks: Map<String, (AiJob) -> String> =
                     linkedMapOf(
                         "가져오기 요청의 URL 불일치" to {
@@ -1384,19 +1458,6 @@ class ClaudeAiSummaryServiceTest :
                         },
                         "다른 도구 호출 ID" to {
                             fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), resultId = "wrong")
-                        },
-                        "가져오기 오류" to {
-                            fixture.messagesResponse(
-                                finalText = fixture.summaryJson(it.linkId, null),
-                                fetchStatus = "web_fetch_tool_result_error",
-                            )
-                        },
-                        "SDK 형식의 가져오기 오류" to {
-                            fixture.messagesResponse(
-                                finalText = fixture.summaryJson(it.linkId, null),
-                                fetchStatus = "web_fetch_tool_result_error",
-                                fetchErrorCode = "url_not_accessible",
-                            )
                         },
                         "가져오기 결과 누락" to {
                             fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), fetchStatus = null)
@@ -1608,6 +1669,12 @@ class ClaudeAiSummaryServiceTest :
                         },
                         "max_tokens" to
                             { fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), stopReason = "max_tokens") },
+                        "model_context_window_exceeded" to {
+                            fixture.messagesResponse(
+                                finalText = fixture.summaryJson(it.linkId, null),
+                                stopReason = "model_context_window_exceeded",
+                            )
+                        },
                         "pause_turn" to
                             { fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), stopReason = "pause_turn") },
                         "tool_use 종료" to {
@@ -1678,6 +1745,10 @@ class ClaudeAiSummaryServiceTest :
 
                                     "max_tokens" -> {
                                         AiFailureDetail.RESPONSE_OUTPUT_LIMIT
+                                    }
+
+                                    "model_context_window_exceeded" -> {
+                                        ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED
                                     }
 
                                     "pause_turn", "tool_use 종료" -> {

@@ -15,6 +15,7 @@ import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLProtocol
 import kotlinx.coroutines.channels.Channel
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
@@ -63,6 +64,8 @@ class ClaudeHttpFixture : AutoCloseable {
     @Volatile var heldPath: String? = null
 
     @Volatile var failKtorPipeline = false
+
+    @Volatile var sdkIoFailure: IOException? = null
 
     fun releaseResponses() = responseGate.countDown()
 
@@ -162,6 +165,7 @@ class ClaudeHttpFixture : AutoCloseable {
                 val url = URI(request.url())
                 assertClaudeOrigin(url)
                 sdkRequestUrls.add(url)
+                sdkIoFailure?.let { throw AnthropicIoException(TRANSPORT_MARKER, IOException(TRANSPORT_MARKER, it)) }
                 val base = URI(request.baseUrl)
                 val localBase =
                     "http://127.0.0.1:${server.address.port}${base.rawPath}" +

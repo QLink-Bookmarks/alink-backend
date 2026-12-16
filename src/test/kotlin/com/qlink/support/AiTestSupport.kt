@@ -48,6 +48,7 @@ class FakeAiClient : AiClient {
     var title: String = "AI 제목"
     var tags: List<String> = listOf("AI 태그")
     var usedTokens: Int = 11
+    var sourceAccess: String? = null
     var failuresByModel: Map<String, Throwable> = emptyMap()
     val requestedModels: MutableList<String> = mutableListOf()
     val requestedApiKeys: MutableList<String> = mutableListOf()
@@ -69,6 +70,7 @@ class FakeAiClient : AiClient {
             tags = tags,
             todos = listOf(AiSummaryTodo(title = "AI 할 일", reminderAt = null)),
             usedTokens = usedTokens,
+            sourceAccess = sourceAccess,
         )
     }
 
@@ -83,6 +85,7 @@ class FakeAiClient : AiClient {
         title = "AI 제목"
         tags = listOf("AI 태그")
         usedTokens = 11
+        sourceAccess = null
         failuresByModel = emptyMap()
         requestedModels.clear()
         requestedApiKeys.clear()
