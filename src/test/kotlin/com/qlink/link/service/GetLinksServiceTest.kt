@@ -147,16 +147,19 @@ class GetLinksServiceTest :
             }
 
             suspend fun getLinks(includeTodos: Boolean) =
-                service.getMemberLinksOrNull(
-                    viewerId = link.ownerId,
-                    query = null,
-                    folderId = null,
-                    isFavorite = null,
-                    orderKey = null,
-                    order = null,
-                    scrollRequest = ScrollRequest(),
-                    includeTodos = includeTodos,
-                )!!.contents.single()
+                service
+                    .getMemberLinksOrNull(
+                        viewerId = link.ownerId,
+                        query = null,
+                        folderId = null,
+                        isFavorite = null,
+                        orderKey = null,
+                        order = null,
+                        scrollRequest = ScrollRequest(),
+                        includeTodos = includeTodos,
+                    )!!
+                    .contents
+                    .single()
 
             When("includeTodos가 true면") {
                 Then("액션 저장소를 호출하고 저장된 액션 개수를 반환한다") {

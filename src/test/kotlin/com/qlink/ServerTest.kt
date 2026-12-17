@@ -276,11 +276,18 @@ class ServerTest :
                     val withTodos =
                         client.get("$publishedMemberLinksPath&includeTodos=true") { bearerAuth(token(member)) }.readData()
                     withTodos shouldBe publishedMemberLinks
-                    val publishedMemberLink = publishedMemberLinks.getValue("contents").jsonArray.single().jsonObject
+                    val publishedMemberLink =
+                        publishedMemberLinks
+                            .getValue("contents")
+                            .jsonArray
+                            .single()
+                            .jsonObject
                     publishedMemberLink.getValue("todoCounts").jsonObject.getValue("completed") shouldBe JsonPrimitive(1)
-                    val withoutTodos =
-                        client.get("$publishedMemberLinksPath&includeTodos=false") { bearerAuth(token(member)) }.readData()
-                    val linkWithoutTodos = withoutTodos.getValue("contents").jsonArray.single().jsonObject
+                    val linkWithoutTodos =
+                        client
+                            .get("$publishedMemberLinksPath&includeTodos=false") { bearerAuth(token(member)) }
+                            .readContents()
+                            .single()
                     linkWithoutTodos.getValue("todoCounts").jsonObject shouldBe
                         JsonObject(listOf("open", "dueSoon", "overdue", "completed").associateWith { JsonPrimitive(0) })
                     linkWithoutTodos - "todoCounts" shouldBe publishedMemberLink - "todoCounts"
