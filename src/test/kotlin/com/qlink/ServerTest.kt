@@ -267,6 +267,20 @@ class ServerTest :
                     listedLink.getValue("id").jsonPrimitive.long shouldBe publicLink
                     val memberLinks = client.get(linksPath) { bearerAuth(token(member)) }.readData()
                     memberLinks.getValue("hasNext").jsonPrimitive.content shouldBe "true"
+                    val publishedMemberLinksPath = "$linksPath&isPublic=true"
+                    val publishedMemberLinks = client.get(publishedMemberLinksPath) { bearerAuth(token(member)) }.readData()
+                    for (includeTodos in listOf(true, false)) {
+                        client.get("$linksPath&includeTodos=$includeTodos").readData() shouldBe guestLinks
+                    }
+                    client.get("$publishedMemberLinksPath&includeTodos=true") { bearerAuth(token(member)) }.readData() shouldBe
+                        publishedMemberLinks
+                    val publishedMemberLink = publishedMemberLinks.getValue("contents").jsonArray.single().jsonObject
+                    publishedMemberLink.getValue("todoCounts").jsonObject.getValue("completed") shouldBe JsonPrimitive(1)
+                    val withoutTodos = client.get("$publishedMemberLinksPath&includeTodos=false") { bearerAuth(token(member)) }.readData()
+                    val linkWithoutTodos = withoutTodos.getValue("contents").jsonArray.single().jsonObject
+                    linkWithoutTodos.getValue("todoCounts").jsonObject shouldBe
+                        JsonObject(listOf("open", "dueSoon", "overdue", "completed").associateWith { JsonPrimitive(0) })
+                    linkWithoutTodos - "todoCounts" shouldBe publishedMemberLink - "todoCounts"
                     for ((filter, id) in listOf(true to publicLink, false to privateLink)) {
                         val filtered = client.get("$linksPath&isPublic=$filter") { bearerAuth(token(member)) }
                         filtered.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
@@ -310,6 +324,19 @@ class ServerTest :
                         rejected.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                         val expectedCode = if (filter == "isPublic") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
                         apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
+                    }
+                    for (filter in listOf(
+                        "includeTodos=",
+                        "includeTodos=True",
+                        "includeTodos=${RandomFixture.randomId()}",
+                        "includeTodos=true&includeTodos=true",
+                        "includeTodos=true&includeTodos=false",
+                    )) {
+                        for (viewer in listOf<Long?>(null, member)) {
+                            val rejected = client.get("$linksPath&$filter") { viewer?.let { bearerAuth(token(it)) } }
+                            rejected.status shouldBe HttpStatusCode.BadRequest
+                            apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                        }
                     }
                     for (filter in listOf(
                         "isOwner",
