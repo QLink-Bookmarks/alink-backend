@@ -59,6 +59,7 @@ class GetLinksService(
         isForgotten: Boolean? = null,
         status: String? = null,
         isOwner: Boolean? = null,
+        includeTodos: Boolean = true,
     ): ScrollResponse<GetLinksContentResponse>? =
         tx.required {
             val linkStatus = status?.let { LinkStatus.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
@@ -78,6 +79,7 @@ class GetLinksService(
                     isFrequent = isFrequent,
                     isForgotten = isForgotten,
                     listFilters = listFilters,
+                    includeTodos = includeTodos,
                 )
             } else {
                 null
@@ -202,6 +204,7 @@ class GetLinksService(
         isFrequent: Boolean?,
         isForgotten: Boolean?,
         listFilters: LinkListFiltersQuery,
+        includeTodos: Boolean,
     ): ScrollResponse<GetLinksContentResponse> {
         userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
@@ -266,7 +269,12 @@ class GetLinksService(
             )
         val hasNext = queries.size > size
         val contents = queries.take(size)
-        val todosByLinkId = todoRepository.findAllByLinkIds(contents.map { it.id }).groupBy { it.linkId }
+        val todosByLinkId =
+            if (includeTodos) {
+                todoRepository.findAllByLinkIds(contents.map { it.id }).groupBy { it.linkId }
+            } else {
+                emptyMap()
+            }
 
         return ScrollResponse(
             isEmpty = contents.isEmpty(),
