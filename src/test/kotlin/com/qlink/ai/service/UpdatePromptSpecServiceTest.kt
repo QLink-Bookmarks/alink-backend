@@ -213,7 +213,7 @@ class UpdatePromptSpecServiceTest :
                     val history = promptOutputFieldHistory(initial.providerId).drop(initialFieldHistory)
                     history
                         .map { it[PromptSpecOutputFieldsHistory.field] to it[PromptSpecOutputFieldsHistory.description] }
-                        .chunked(8) shouldBe listOf(firstFields, secondFields)
+                        .chunked(firstFields.size) shouldBe listOf(firstFields, secondFields)
                 }
             }
 

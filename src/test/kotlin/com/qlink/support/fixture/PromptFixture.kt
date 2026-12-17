@@ -88,7 +88,7 @@ object PromptFixture {
                 .jsonObject
                 .getValue("properties")
                 .jsonObject
-        return SummaryOutputField.entries.map { field ->
+        return (SummaryOutputField.entries - SummaryOutputField.SOURCE_ACCESS).map { field ->
             val property = (if (field.path.startsWith("todos[].")) todos else root).getValue(field.path.substringAfterLast('.')).jsonObject
             outputField(
                 providerId = providerId,

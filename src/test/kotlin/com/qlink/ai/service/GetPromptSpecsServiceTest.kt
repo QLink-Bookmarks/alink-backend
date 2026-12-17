@@ -74,7 +74,17 @@ class GetPromptSpecsServiceTest :
                             )
                         response.serverVariables.all { it.isRequired } shouldBe true
                         response.outputFields.map { it.path } shouldBe
-                            listOf("id", "title", "summary", "folderId", "tags", "todos", "todos[].title", "todos[].reminderAt")
+                            listOf(
+                                "id",
+                                "title",
+                                "summary",
+                                "folderId",
+                                "tags",
+                                "todos",
+                                "todos[].title",
+                                "todos[].reminderAt",
+                                "sourceAccess",
+                            )
                         response.outputFields.map { it.field } shouldBe SummaryOutputField.entries
                         response.outputFields.map { it.field to it.description } shouldBe
                             outputFields.findByProviderId(response.providerId).map { it.field to it.description }
@@ -110,11 +120,16 @@ class GetPromptSpecsServiceTest :
                                 OutputFieldType.OBJECT_ARRAY,
                                 OutputFieldType.STRING,
                                 OutputFieldType.STRING,
+                                OutputFieldType.STRING,
                             )
                         response.outputFields.filter { it.isNullable }.map { it.field } shouldBe
                             listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
                         val provider = providers.findById(response.providerId)!!
-                        provider.renderOutputSchema(outputFields.findByProviderId(response.providerId)) shouldBe
+                        val fields = outputFields.findByProviderId(response.providerId)
+                        val sourceAccess = fields.single { it.field == SummaryOutputField.SOURCE_ACCESS }
+                        sourceAccess.description.startsWith("access state of the URL contents.") shouldBe true
+                        promptOutputFieldHistory(response.providerId) shouldBe emptyList()
+                        provider.renderOutputSchema(fields - sourceAccess) shouldBe
                             PromptFixture.legacyOutputSchema(response.type).toString()
                     }
                 }
@@ -347,12 +362,20 @@ private suspend fun restoreSeedForRegisteredProviders(types: Collection<AiProvid
             "prompt_specs_history, prompt_variables_history, prompt_spec_output_fields_history",
     )
     executeSqlResource("/db/migration/V20__prompt_specs.sql")
+    executeSqlResource(
+        path = "/db/migration/V22__home_sections.sql",
+        sectionHeading = "-- 출력 필드 SOURCE_ACCESS 설명 (#289)",
+    )
 }
 
-private fun executeSqlResource(path: String) {
+private fun executeSqlResource(
+    path: String,
+    sectionHeading: String? = null,
+) {
     val sql = GetPromptSpecsServiceTest::class.java.getResource(path)!!.readText()
+    val section = sectionHeading?.let { sql.substringAfter("$it\n", "").substringBefore("\n-- ") } ?: sql
     val transaction = TransactionManager.current()
-    sql
+    section
         .lineSequence()
         .filterNot { it.startsWith("--") }
         .joinToString("\n")

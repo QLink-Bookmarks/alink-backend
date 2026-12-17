@@ -62,7 +62,7 @@ internal fun getPromptSpecsDocs(): RouteConfig.() -> Unit =
 internal fun updatePromptSpecDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 제공자 종류별 프롬프트 설정 저장"
-        description = "제공자의 프롬프트, 추가 변수와 출력 필드 설명을 전체 저장합니다. 출력 필드 8개를 한 번씩 보내야 합니다. 변수는 이름순으로 반환합니다."
+        description = "제공자의 프롬프트, 추가 변수와 출력 필드 설명을 전체 저장합니다. 출력 필드 9개를 한 번씩 보내야 합니다. 변수는 이름순으로 반환합니다."
         request {
             pathParameter<Long>("providerId") { description = "제공자 ID" }
             body<UpdatePromptSpecRequest>()

@@ -94,6 +94,7 @@ class AiProvider(
             put("type", fieldType.jsonType)
         }
         field.format?.let { put("format", it) }
+        if (field.allowedValues.isNotEmpty()) putJsonArray("enum") { field.allowedValues.forEach { add(it) } }
         if (outputField.description.isNotEmpty()) put("description", outputField.description)
         when (fieldType) {
             OutputFieldType.STRING_ARRAY -> putJsonObject("items") { put("type", "string") }

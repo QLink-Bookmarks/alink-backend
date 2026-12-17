@@ -5,6 +5,7 @@ enum class SummaryOutputField(
     private val defaultType: OutputFieldType,
     val parent: SummaryOutputField? = null,
     val format: String? = null,
+    val allowedValues: List<String> = emptyList(),
 ) {
     ID(path = "id", defaultType = OutputFieldType.NUMBER),
     TITLE(path = "title", defaultType = OutputFieldType.STRING),
@@ -14,6 +15,11 @@ enum class SummaryOutputField(
     TODOS(path = "todos", defaultType = OutputFieldType.OBJECT_ARRAY),
     TODO_TITLE(path = "todos[].title", defaultType = OutputFieldType.STRING, parent = TODOS),
     TODO_REMINDER_AT(path = "todos[].reminderAt", defaultType = OutputFieldType.STRING, parent = TODOS, format = "date-time"),
+    SOURCE_ACCESS(
+        path = "sourceAccess",
+        defaultType = OutputFieldType.STRING,
+        allowedValues = listOf("OK", "LOGIN_REQUIRED", "BOT_BLOCKED", "PAYWALL", "UNAVAILABLE", "NOT_FOUND", "UNSUPPORTED_CONTENT"),
+    ),
     ;
 
     val propertyName: String

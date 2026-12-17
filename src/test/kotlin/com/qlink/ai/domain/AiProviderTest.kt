@@ -13,6 +13,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -149,6 +150,28 @@ class AiProviderTest :
                     val outputFields = PromptFixture.legacyOutputFields(type)
                     Then("기존 schema와 JSON 문자열이 같다") {
                         provider.renderOutputSchema(outputFields) shouldBe PromptFixture.legacyOutputSchema(type).toString()
+                    }
+                }
+                When("${type.name}에 원문 접근 상태 설명이 있으면") {
+                    val provider = AiFixture.createRandomValidAiProvider(type = type, id = RandomFixture.randomId())
+                    val sourceAccess =
+                        PromptFixture.outputField(
+                            providerId = provider.id!!,
+                            field = SummaryOutputField.SOURCE_ACCESS,
+                            description = RandomFixture.randomSentenceWithMax(100),
+                        )
+                    Then("필수 문자열에 일곱 가지 원문 접근 상태를 선언한다") {
+                        val schema = Json.parseToJsonElement(provider.renderOutputSchema(listOf(sourceAccess))).jsonObject
+                        val field =
+                            schema
+                                .getValue("properties")
+                                .jsonObject
+                                .getValue("sourceAccess")
+                                .jsonObject
+                        field.getValue("type") shouldBe JsonPrimitive("string")
+                        field.getValue("enum").jsonArray.map { it.jsonPrimitive.content } shouldBe
+                            listOf("OK", "LOGIN_REQUIRED", "BOT_BLOCKED", "PAYWALL", "UNAVAILABLE", "NOT_FOUND", "UNSUPPORTED_CONTENT")
+                        schema.getValue("required").jsonArray.map { it.jsonPrimitive.content } shouldBe listOf("sourceAccess")
                     }
                 }
             }
