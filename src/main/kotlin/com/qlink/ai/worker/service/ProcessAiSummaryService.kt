@@ -242,7 +242,9 @@ class ProcessAiSummaryService(
                 AiSummaryCompletion(
                     snapshot = context.snapshot,
                     responseModelId = modelId,
-                    candidateFolderId = context.job.fixedFolderId ?: response.folderId?.takeIf { it in context.selectableFolderIds },
+                    candidateFolderId =
+                        context.job.fixedFolderId
+                            ?: response.folderId?.takeIf { it in context.selectableFolderIds },
                     response = response,
                 ),
         )
@@ -263,7 +265,11 @@ class ProcessAiSummaryService(
             val currentModel =
                 availableModelRepository.findById(model.id!!)
                     ?: return@readOnly AttemptRequest.Rejected(AiFailureDetail.MODEL_INACTIVE)
-            val activeModels = AiModelAvailabilityDomainService.selectableModels(provider = provider, models = listOf(currentModel))
+            val activeModels =
+                AiModelAvailabilityDomainService.selectableModels(
+                    provider = provider,
+                    models = listOf(currentModel),
+                )
             if (activeModels.isEmpty()) return@readOnly AttemptRequest.Rejected(AiFailureDetail.MODEL_INACTIVE)
 
             val job = context.job
@@ -275,8 +281,16 @@ class ProcessAiSummaryService(
 
                     job.systemPrompt == null && job.outputSchema == null -> {
                         val providerId = currentModel.providerId
-                        val systemSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)
-                        val userSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)
+                        val systemSpec =
+                            promptSpecRepository.findByProviderIdAndType(
+                                providerId = providerId,
+                                type = PromptSpecType.SYSTEM,
+                            )
+                        val userSpec =
+                            promptSpecRepository.findByProviderIdAndType(
+                                providerId = providerId,
+                                type = PromptSpecType.USER,
+                            )
                         if (systemSpec == null || userSpec == null) {
                             return@readOnly AttemptRequest.Rejected(AiFailureDetail.APP_CONFIG_MISSING)
                         }
