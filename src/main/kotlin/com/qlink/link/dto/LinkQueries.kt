@@ -15,10 +15,6 @@ import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
-data class LinkTimeWindowsQuery(
-    val recentSince: Instant,
-)
-
 data class LinkChangeAggregateQuery(
     val part: Int,
     val rowCount: Long,

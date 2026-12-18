@@ -12,10 +12,10 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
+import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.domain.MatchedField
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
-import com.qlink.link.domain.service.LinkTimeWindowDomainService
 import com.qlink.link.dto.GetLinksContentResponse
 import com.qlink.link.dto.HighlightRange
 import com.qlink.link.dto.LinkSearchCursor
@@ -169,7 +169,8 @@ class GetLinksService(
         val sort = LinkSort.of(orderKey = orderKey, order = order)
         val keyword = SearchKeyword.of(query).takeUnless { it.isBlank }
         val now = Clock.System.now()
-        val timeWindows = LinkTimeWindowDomainService.query(now)
+        val policy = LinkTimeWindowPolicy(now)
+        val recentSince = if (isRecent == true) policy.recentSince() else null
         val cursor =
             scrollRequest.cursor?.let { encoded ->
                 val decoded = decodeCursor(encoded = encoded, sort = sort, hasKeyword = keyword != null)
@@ -184,10 +185,9 @@ class GetLinksService(
                                 sort = sort,
                                 cursor = null,
                                 size = 1,
-                                timeWindows = timeWindows,
+                                recentSince = recentSince,
                                 isPublic = isPublic,
                                 linkId = decoded.value.id,
-                                isRecent = isRecent == true,
                             ).singleOrNull() ?: throw BusinessException(ErrorCode.COMMON_CURSOR_MALFORMED)
                     decoded.copy(value = decoded.value.copy(createdAt = anchor.createdAt))
                 } else {
@@ -204,9 +204,8 @@ class GetLinksService(
                 sort = sort,
                 cursor = cursor,
                 size = size,
-                timeWindows = timeWindows,
+                recentSince = recentSince,
                 isPublic = isPublic,
-                isRecent = isRecent == true,
             )
         val hasNext = queries.size > size
         val contents = queries.take(size)

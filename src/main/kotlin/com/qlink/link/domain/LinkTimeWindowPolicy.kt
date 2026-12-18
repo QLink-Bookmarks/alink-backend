@@ -4,11 +4,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class LinkTimeWindowPolicy(
-    now: Instant,
+    private val now: Instant,
 ) {
-    val recentSince: Instant = now - RECENT_WINDOW
-
-    private companion object {
-        val RECENT_WINDOW = 96.hours
-    }
+    fun recentSince(): Instant = now - 96.hours
 }

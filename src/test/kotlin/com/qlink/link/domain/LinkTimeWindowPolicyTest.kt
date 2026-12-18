@@ -13,7 +13,7 @@ class LinkTimeWindowPolicyTest :
 
             When("최근 저장 기준 시각을 조회하면") {
                 Then("기준 시각은 96시간 전이다") {
-                    policy.recentSince shouldBe now - 96.hours
+                    policy.recentSince() shouldBe now - 96.hours
                 }
             }
         }

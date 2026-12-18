@@ -7,7 +7,6 @@ import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.dto.LinkChangeAggregateQuery
 import com.qlink.link.dto.LinkDetailQuery
 import com.qlink.link.dto.LinkSearchCursor
-import com.qlink.link.dto.LinkTimeWindowsQuery
 import com.qlink.link.dto.PublicLinkDetailQuery
 import com.qlink.link.dto.PublicLinkQuery
 import com.qlink.link.dto.ReadableLinkCountsQuery
@@ -67,7 +66,7 @@ interface LinkRepository {
 
     suspend fun countReadable(
         userId: Long,
-        timeWindows: LinkTimeWindowsQuery,
+        recentSince: Instant,
     ): ReadableLinkCountsQuery
 
     suspend fun search(
@@ -78,10 +77,9 @@ interface LinkRepository {
         sort: LinkSort,
         cursor: LinkSearchCursor?,
         size: Int,
-        timeWindows: LinkTimeWindowsQuery,
+        recentSince: Instant?,
         isPublic: Boolean? = null,
         linkId: Long? = null,
-        isRecent: Boolean = false,
     ): List<SearchLinksQuery>
 
     suspend fun update(link: Link): Link

@@ -3,7 +3,7 @@ package com.qlink.user.service
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
-import com.qlink.link.domain.service.LinkTimeWindowDomainService
+import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.repository.LinkRepository
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.dto.GetMyHomeResponse
@@ -29,8 +29,8 @@ class GetMyHomeService(
                     .toJavaInstant()
                     .truncatedTo(ChronoUnit.MICROS)
                     .toKotlinInstant()
-            val timeWindows = LinkTimeWindowDomainService.query(now)
-            val links = linkRepository.countReadable(userId = loginId, timeWindows = timeWindows)
+            val policy = LinkTimeWindowPolicy(now)
+            val links = linkRepository.countReadable(userId = loginId, recentSince = policy.recentSince())
 
             GetMyHomeResponse(
                 linkCount = links.linkCount,

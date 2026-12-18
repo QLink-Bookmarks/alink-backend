@@ -25,7 +25,6 @@ import com.qlink.link.domain.Snippet
 import com.qlink.link.domain.SourceType
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
-import com.qlink.link.dto.LinkTimeWindowsQuery
 import com.qlink.link.dto.SearchLinksQuery
 import com.qlink.link.repository.LinkRepository
 import com.qlink.linkcontent.repository.LinkContentRepository
@@ -181,10 +180,9 @@ class GetLinksServiceTest :
                                 sort: LinkSort,
                                 cursor: LinkSearchCursor?,
                                 size: Int,
-                                timeWindows: LinkTimeWindowsQuery,
+                                recentSince: Instant?,
                                 isPublic: Boolean?,
                                 linkId: Long?,
-                                isRecent: Boolean,
                             ): List<SearchLinksQuery> =
                                 linkRepository.search(
                                     ownerId = ownerId,
@@ -194,10 +192,9 @@ class GetLinksServiceTest :
                                     sort = sort,
                                     cursor = cursor,
                                     size = size,
-                                    timeWindows = timeWindows.copy(recentSince = cutoff),
+                                    recentSince = cutoff.takeIf { recentSince != null },
                                     isPublic = isPublic,
                                     linkId = linkId,
-                                    isRecent = isRecent,
                                 )
                         }
                     val fixedTimeApplication =
