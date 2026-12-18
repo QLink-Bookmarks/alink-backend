@@ -7,7 +7,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 class GeminiSummaryFixture(
-    sourceAccess: String,
+    sourceAccess: String?,
 ) {
     val sourceUrl = RandomFixture.randomUrl()
     val summary = RandomFixture.randomSentenceWithMax(200)
@@ -16,7 +16,7 @@ class GeminiSummaryFixture(
         buildJsonObject {
             put("title", RandomFixture.randomSentenceWithMax(50))
             put("summary", summary)
-            put("sourceAccess", sourceAccess)
+            sourceAccess?.let { put("sourceAccess", it) }
         }.toString()
 
     fun envelope(

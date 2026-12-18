@@ -2,6 +2,7 @@ package com.qlink.ai.client
 
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.GeminiContent
@@ -26,31 +27,29 @@ class GeminiCurlClient(
 ) : AiClient {
     override val providerType: AiProviderType = AiProviderType.GEMINI
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
-        request.validatePrompt()
-        val body =
-            executeVendorHttp(summarizing = true) {
-                httpClient
-                    .post("${request.baseUrl}/models/${request.model}:generateContent") {
-                        attributes.put(omitExternalHttpResponseDetails, Unit)
-                        parameter("key", request.apiKey)
-                        contentType(ContentType.Application.Json)
-                        setBody(request.toGeminiRequest())
-                    }.let {
-                        it.verifyVendorStatus { status, body -> geminiHttpError(status = status, body = body, summarizing = true) }
-                        it.bodyAsText()
-                    }
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse =
+        captureSummaryTransport {
+            if (request.prompt.isBlank()) {
+                return@captureSummaryTransport AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
             }
-        return parseGeminiSummary(body = body, requestedUrl = request.requestedUrl)
-    }
+            val response =
+                httpClient.post("${request.baseUrl}/models/${request.model}:generateContent") {
+                    attributes.put(omitExternalHttpResponseDetails, Unit)
+                    parameter("key", request.apiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(request.toGeminiRequest())
+                }
+            response.summaryHttpFailure(::geminiSummaryHttpFailure)
+                ?: parseGeminiSummary(body = response.bodyAsText(), requestedUrl = request.requestedUrl)
+        }
 
     override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
-        executeVendorHttp {
+        executeApiKeyValidation {
             httpClient
                 .get("${request.baseUrl}/models") {
                     attributes.put(omitExternalHttpResponseDetails, Unit)
                     parameter("key", request.apiKey)
-                }.verifyVendorStatus { status, body -> geminiHttpError(status = status, body = body, summarizing = false) }
+                }.verifyApiKeyStatus(::geminiApiKeyError)
         }
     }
 }

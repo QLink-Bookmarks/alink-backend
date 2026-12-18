@@ -8,6 +8,7 @@ import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryTodo
@@ -48,18 +49,21 @@ class FakeAiClient : AiClient {
     var title: String = "AI 제목"
     var tags: List<String> = listOf("AI 태그")
     var usedTokens: Int = 11
-    var sourceAccess: String? = null
     var failuresByModel: Map<String, Throwable> = emptyMap()
+    var failureKindsByModel: Map<String, AiSummaryClientFailureKind> = emptyMap()
+    var answerSummary: ((AiSummaryClientRequest) -> AiSummaryClientResponse?)? = null
     val requestedModels: MutableList<String> = mutableListOf()
     val requestedApiKeys: MutableList<String> = mutableListOf()
     var validationStatusCode: Int? = null
     var beforeSummary: (suspend (AiSummaryClientRequest) -> Unit)? = null
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
         requestedModels.add(request.model)
         requestedApiKeys.add(request.apiKey)
         beforeSummary?.invoke(request)
         failuresByModel[request.model]?.let { throw it }
+        answerSummary?.invoke(request)?.let { return it }
+        failureKindsByModel[request.model]?.let { return AiSummaryClientResponse.Failure(it) }
 
         return AiSummaryClientResponse.Success(
             linkId = linkId,
@@ -70,7 +74,6 @@ class FakeAiClient : AiClient {
             tags = tags,
             todos = listOf(AiSummaryTodo(title = "AI 할 일", reminderAt = null)),
             usedTokens = usedTokens,
-            sourceAccess = sourceAccess,
         )
     }
 
@@ -85,8 +88,9 @@ class FakeAiClient : AiClient {
         title = "AI 제목"
         tags = listOf("AI 태그")
         usedTokens = 11
-        sourceAccess = null
         failuresByModel = emptyMap()
+        failureKindsByModel = emptyMap()
+        answerSummary = null
         requestedModels.clear()
         requestedApiKeys.clear()
         validationStatusCode = null

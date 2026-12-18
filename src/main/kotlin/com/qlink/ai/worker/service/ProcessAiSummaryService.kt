@@ -237,7 +237,7 @@ class ProcessAiSummaryService(
                 }
             }
         val response =
-            when (val summary = aiClientRouter.summarizeJob(request)) {
+            when (val summary = aiClientRouter.summarize(request)) {
                 is AiSummaryClientResponse.Failure -> {
                     return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = summary.kind.reasonDetail)
                 }

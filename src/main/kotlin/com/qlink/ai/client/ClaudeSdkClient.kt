@@ -17,8 +17,10 @@ import com.anthropic.models.models.ModelListParams
 import com.fasterxml.jackson.databind.json.JsonMapper
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
+import com.qlink.ai.dto.AiSummaryClientResponse.Failure
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.config.CLAUDE_API_KEY_HEADER
@@ -48,23 +50,37 @@ class ClaudeSdkClient(
                 .limit(1)
                 .putAdditionalHeader(CLAUDE_API_KEY_HEADER, validClaudeApiKey(request.apiKey))
                 .build()
-        exchange {
-            client
-                .models()
-                .withRawResponse()
-                .list(params)
-                .close()
+        executeApiKeyValidation {
+            try {
+                runInterruptible(dispatcher) {
+                    client
+                        .models()
+                        .withRawResponse()
+                        .list(params)
+                        .close()
+                }
+            } catch (failure: AnthropicServiceException) {
+                currentCoroutineContext().ensureActive()
+                throw BusinessException(apiKeyHttpError(status = failure.statusCode(), quotaExhausted = failure.isQuotaExhausted()))
+            } catch (_: AnthropicIoException) {
+                currentCoroutineContext().ensureActive()
+                throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            } catch (_: AnthropicInvalidDataException) {
+                currentCoroutineContext().ensureActive()
+                throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+            }
         }
     }
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
-        val source = request.claudeSource()
-        validateEndpoint()
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+        val source = request.claudeSource() ?: return Failure(AiSummaryClientFailureKind.SOURCE_URL_INVALID)
+        if (config.sdkEndpoint == null || request.prompt.isBlank()) return Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
         val maxTokens = config.maxOutputTokens
         if (maxTokens == null) {
             log.warn("Claude summary requires a positive integer in ai.claude.maxOutputTokens or AI_CLAUDE_MAX_OUTPUT_TOKENS")
-            throw BusinessException(ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_UNAVAILABLE)
+            return Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
         }
+        if (!isValidClaudeApiKey(request.apiKey)) return Failure(AiSummaryClientFailureKind.PROVIDER_AUTH_FAILED)
 
         val params =
             MessageCreateParams
@@ -72,18 +88,27 @@ class ClaudeSdkClient(
                 .model(request.model)
                 .system(request.systemPrompt)
                 .maxTokens(maxTokens)
-                .putAdditionalHeader(CLAUDE_API_KEY_HEADER, validClaudeApiKey(request.apiKey))
+                .putAdditionalHeader(CLAUDE_API_KEY_HEADER, request.apiKey)
                 .addUserMessage(request.prompt)
                 .addTool(config.webFetch(source.host))
                 .outputConfig(outputConfig(request.outputSchema))
                 .build()
-        val message = exchange(summarizing = true) { client.messages().create(params) }
-
-        val text = readResponse { message.summaryText() }
-        val usedTokens = readResponse(ErrorCode.AI_SUMMARY_USAGE_INVALID) { message.usage().totalTokens() }
-        val summary = parseClaudeSummary(text = text, usedTokens = usedTokens)
-        readResponse { message.validateFetchResults() }
-        return summary
+        return try {
+            val message = runInterruptible(dispatcher) { client.messages().create(params) }
+            message.summaryResponse()
+        } catch (failure: AnthropicServiceException) {
+            currentCoroutineContext().ensureActive()
+            Failure(AiVendorHttpFailure.from(status = failure.statusCode(), quotaExhausted = failure.isQuotaExhausted()).kind)
+        } catch (failure: AnthropicIoException) {
+            currentCoroutineContext().ensureActive()
+            Failure(summaryTransportFailure(failure))
+        } catch (failure: IOException) {
+            currentCoroutineContext().ensureActive()
+            Failure(summaryTransportFailure(failure))
+        } catch (_: AnthropicInvalidDataException) {
+            currentCoroutineContext().ensureActive()
+            Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+        }
     }
 
     private fun outputConfig(outputSchema: String): OutputConfig =
@@ -98,42 +123,12 @@ class ClaudeSdkClient(
         }
     }
 
-    private suspend fun <T> exchange(
-        summarizing: Boolean = false,
-        call: () -> T,
-    ): T =
-        try {
-            runInterruptible(dispatcher, call)
-        } catch (error: AnthropicServiceException) {
-            currentCoroutineContext().ensureActive()
-            log.info("Claude request failed with HTTP status={}", error.statusCode())
-            val quotaExhausted =
-                error.type().getOrNull() == ErrorType.BILLING_ERROR || error.errorCode().getOrNull() in claudeBillingErrorCodes
-            throw BusinessException(
-                aiVendorErrorCode(status = error.statusCode(), quotaExhausted = quotaExhausted, summarizing = summarizing),
-            )
-        } catch (failure: AnthropicIoException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
-        } catch (failure: IOException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
-        } catch (_: AnthropicInvalidDataException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-        }
+    private fun AnthropicServiceException.isQuotaExhausted(): Boolean {
+        log.info("Claude request failed with HTTP status={}", statusCode())
+        return type().getOrNull() == ErrorType.BILLING_ERROR || errorCode().getOrNull() in claudeBillingErrorCodes
+    }
 
-    private fun <T> readResponse(
-        errorCode: ErrorCode = ErrorCode.AI_SUMMARY_RESPONSE_INVALID,
-        read: () -> T,
-    ): T =
-        try {
-            read()
-        } catch (_: AnthropicInvalidDataException) {
-            throw BusinessException(errorCode)
-        }
-
-    private fun Message.summaryText(): String {
+    private fun Message.summaryResponse(): AiSummaryClientResponse {
         val blocks: List<ContentBlock?> = content()
         val invalidBlock =
             blocks.any { block ->
@@ -141,18 +136,28 @@ class ClaudeSdkClient(
                 block == null || (raw != null && raw !is JsonObject)
             }
         if (invalidBlock) {
-            throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+            return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
         }
-        validateClaudeStopReason(stopReason().getOrNull()?.asString())
-        return blocks
-            .lastOrNull { it?.isText() == true }
-            ?.asText()
-            ?.text()
-            ?.takeIf(String::isNotBlank) ?: throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
+        ClaudeStopReason.from(stopReason().getOrNull()?.asString()).kind?.let { return Failure(it) }
+        val text =
+            blocks
+                .lastOrNull { it?.isText() == true }
+                ?.asText()
+                ?.text()
+                ?.takeIf(String::isNotBlank)
+                ?: return Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
+        val usedTokens =
+            try {
+                usage().totalTokens()
+            } catch (_: AnthropicInvalidDataException) {
+                null
+            } ?: return Failure(AiSummaryClientFailureKind.RESPONSE_USAGE_INVALID)
+        fetchFailure()?.let { return Failure(it) }
+        return parseClaudeSummary(text = text, usedTokens = usedTokens)
     }
 
-    private fun Message.validateFetchResults() {
-        var firstError: ErrorCode? = null
+    private fun Message.fetchFailure(): AiSummaryClientFailureKind? {
+        var firstError: ClaudeFetchError? = null
         for (block in content()) {
             val result = block.webFetchToolResult().getOrNull()?._content()
             val known = result?.asKnown()?.getOrNull()
@@ -165,17 +170,17 @@ class ClaudeSdkClient(
                     ?.getOrNull()
             ) {
                 "web_fetch_result" -> {
-                    return
+                    return null
                 }
 
                 "web_fetch_tool_result_error" -> {
-                    firstError = firstError ?: ErrorCode.AI_SUMMARY_INCOMPLETE
+                    firstError = firstError ?: ClaudeFetchError.UNKNOWN
                     continue
                 }
             }
             val failure = known?.webFetchToolResultErrorBlock()?.getOrNull()
             if (failure != null) {
-                firstError = firstError ?: claudeFetchError(
+                firstError = firstError ?: ClaudeFetchError.from(
                     failure
                         ._errorCode()
                         .asKnown()
@@ -187,11 +192,17 @@ class ClaudeSdkClient(
             val raw = known?._json()?.getOrNull() ?: result?.asUnknown()?.getOrNull() ?: block.rawFetchResult()
             val fields = raw?.asObject()?.getOrNull() ?: continue
             when (fields["type"]?.asString()?.getOrNull()) {
-                "web_fetch_result" -> return
-                "web_fetch_tool_result_error" -> firstError = firstError ?: claudeFetchError(fields["error_code"]?.asString()?.getOrNull())
+                "web_fetch_result" -> {
+                    return null
+                }
+
+                "web_fetch_tool_result_error" -> {
+                    firstError =
+                        firstError ?: ClaudeFetchError.from(fields["error_code"]?.asString()?.getOrNull())
+                }
             }
         }
-        firstError?.let { throw BusinessException(it) }
+        return firstError?.kind
     }
 
     private fun ContentBlock.rawFetchResult(): JsonValue? {
@@ -199,6 +210,6 @@ class ClaudeSdkClient(
         return fields["content"].takeIf { fields["type"]?.asString()?.getOrNull() == "web_fetch_tool_result" }
     }
 
-    private fun Usage.totalTokens(): Int =
+    private fun Usage.totalTokens(): Int? =
         claudeTotalTokens(listOf(inputTokens(), outputTokens(), cacheCreationInputTokens().orElse(0), cacheReadInputTokens().orElse(0)))
 }

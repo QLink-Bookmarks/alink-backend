@@ -18,7 +18,9 @@ import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.domain.UsagePeriod
 import com.qlink.ai.domain.UserProvider
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
+import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.PutAiSharedKeyRequest
 import com.qlink.ai.dto.PutAiUserProviderRequest
@@ -74,6 +76,7 @@ import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.config.ApplicationConfig
@@ -796,7 +799,7 @@ class ClaudeAiSummaryServiceTest :
                                 http.releaseResponses()
                             }
                             validate.await()
-                            summarize.await().linkId shouldBe linkId
+                            summarize.await().shouldBeInstanceOf<AiSummaryClientResponse.Success>().linkId shouldBe linkId
                         }
                     }
                 }
@@ -828,7 +831,7 @@ class ClaudeAiSummaryServiceTest :
                                     .summarize(request!!)
                             }
                         Then("외부 요청 없이 원문 주소 오류를 반환한다") {
-                            shouldThrowWithMessage<BusinessException>(ErrorCode.AI_SUMMARY_SOURCE_URL_INVALID.message) { action() }
+                            action() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.SOURCE_URL_INVALID)
                             http.requests shouldBe emptyList()
                         }
                     }
@@ -1395,18 +1398,18 @@ class ClaudeAiSummaryServiceTest :
                     )
 
                 mapOf(
-                    "url_not_accessible" to ErrorCode.AI_SUMMARY_FETCH_FAILED,
-                    "url_too_long" to ErrorCode.AI_SUMMARY_SOURCE_URL_INVALID,
-                    "url_not_allowed" to ErrorCode.AI_SUMMARY_SOURCE_RESTRICTED,
-                    "unsupported_content_type" to ErrorCode.AI_SUMMARY_SOURCE_UNSUPPORTED_TYPE,
-                    "content_too_large" to ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED,
-                    "too_many_requests" to ErrorCode.AI_VENDOR_RATE_LIMITED,
-                    "unavailable" to ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE,
-                    "invalid_tool_input" to ErrorCode.AI_SUMMARY_INCOMPLETE,
-                    "max_uses_exceeded" to ErrorCode.AI_SUMMARY_INCOMPLETE,
-                    "url_not_in_prior_context" to ErrorCode.AI_SUMMARY_INCOMPLETE,
-                    "future_error" to ErrorCode.AI_SUMMARY_INCOMPLETE,
-                    null to ErrorCode.AI_SUMMARY_INCOMPLETE,
+                    "url_not_accessible" to AiSummaryClientFailureKind.SOURCE_FETCH_FAILED,
+                    "url_too_long" to AiSummaryClientFailureKind.SOURCE_URL_INVALID,
+                    "url_not_allowed" to AiSummaryClientFailureKind.SOURCE_RESTRICTED_OTHER,
+                    "unsupported_content_type" to AiSummaryClientFailureKind.SOURCE_UNSUPPORTED_TYPE,
+                    "content_too_large" to AiSummaryClientFailureKind.SOURCE_TOO_LARGE,
+                    "too_many_requests" to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED,
+                    "unavailable" to AiSummaryClientFailureKind.PROVIDER_SERVER_ERROR,
+                    "invalid_tool_input" to AiSummaryClientFailureKind.RESPONSE_INCOMPLETE,
+                    "max_uses_exceeded" to AiSummaryClientFailureKind.RESPONSE_INCOMPLETE,
+                    "url_not_in_prior_context" to AiSummaryClientFailureKind.RESPONSE_INCOMPLETE,
+                    "future_error" to AiSummaryClientFailureKind.RESPONSE_INCOMPLETE,
+                    null to AiSummaryClientFailureKind.RESPONSE_INCOMPLETE,
                 ).forEach { (code, expected) ->
                     When("모델이 OK를 반환했지만 가져오기 오류는 ${code ?: "코드 없음"}이면") {
                         val summarize =
@@ -1425,15 +1428,15 @@ class ClaudeAiSummaryServiceTest :
                                 koinGet<AiClientRouter>(app.koin).summarize(summarizeClaudeRequest())
                             }
                         Then("가져오기 오류에 해당하는 코드로 실패한다") {
-                            shouldThrowWithMessage<BusinessException>(expected.message) { summarize() }
+                            summarize() shouldBe AiSummaryClientResponse.Failure(expected)
                         }
                     }
                 }
 
                 if (useSdk) {
                     mapOf(
-                        SocketTimeoutException() to ErrorCode.AI_VENDOR_TIMEOUT,
-                        ConnectException() to ErrorCode.AI_VENDOR_CONNECTION_FAILED,
+                        SocketTimeoutException() to AiSummaryClientFailureKind.PROVIDER_TIMEOUT,
+                        ConnectException() to AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED,
                     ).forEach { (ioFailure, expected) ->
                         When("Claude SDK 전송이 ${ioFailure.javaClass.simpleName}으로 실패하면") {
                             val summarize =
@@ -1442,7 +1445,7 @@ class ClaudeAiSummaryServiceTest :
                                     koinGet<AiClientRouter>(app.koin).summarize(summarizeClaudeRequest())
                                 }
                             Then("중첩된 전송 실패 원인에 해당하는 코드로 실패한다") {
-                                shouldThrowWithMessage<BusinessException>(expected.message) { summarize() }
+                                summarize() shouldBe AiSummaryClientResponse.Failure(expected)
                             }
                         }
                     }
@@ -1748,7 +1751,7 @@ class ClaudeAiSummaryServiceTest :
                                     }
 
                                     "model_context_window_exceeded" -> {
-                                        ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED
+                                        AiFailureDetail.SOURCE_TOO_LARGE
                                     }
 
                                     "pause_turn", "tool_use 종료" -> {

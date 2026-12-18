@@ -2,6 +2,7 @@ package com.qlink.ai.client
 
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.OpenAiContent
@@ -27,31 +28,28 @@ class OpenAiCurlClient(
 ) : AiClient {
     override val providerType: AiProviderType = AiProviderType.OPENAI
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
-        request.validatePrompt()
-        val body =
-            executeVendorHttp(summarizing = true) {
-                httpClient
-                    .post(request.baseUrl.openAiResponsesUrl()) {
-                        attributes.put(omitExternalHttpResponseDetails, Unit)
-                        bearerAuth(request.apiKey)
-                        contentType(ContentType.Application.Json)
-                        setBody(request.toOpenAiRequest())
-                    }.let {
-                        it.verifyVendorStatus { status, body -> openAiHttpError(status = status, body = body, summarizing = true) }
-                        it.bodyAsText()
-                    }
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse =
+        captureSummaryTransport {
+            if (request.prompt.isBlank()) {
+                return@captureSummaryTransport AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
             }
-        return parseOpenAiSummary(body)
-    }
+            val response =
+                httpClient.post(request.baseUrl.openAiResponsesUrl()) {
+                    attributes.put(omitExternalHttpResponseDetails, Unit)
+                    bearerAuth(request.apiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(request.toOpenAiRequest())
+                }
+            response.summaryHttpFailure(::openAiSummaryHttpFailure) ?: parseOpenAiSummary(response.bodyAsText())
+        }
 
     override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
-        executeVendorHttp {
+        executeApiKeyValidation {
             httpClient
                 .get(request.baseUrl.openAiModelsUrl()) {
                     attributes.put(omitExternalHttpResponseDetails, Unit)
                     bearerAuth(request.apiKey)
-                }.verifyVendorStatus { status, body -> openAiHttpError(status = status, body = body) }
+                }.verifyApiKeyStatus(::openAiApiKeyError)
         }
     }
 }

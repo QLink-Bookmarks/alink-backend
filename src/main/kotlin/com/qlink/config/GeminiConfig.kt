@@ -4,7 +4,10 @@ import com.google.genai.Client
 import com.google.genai.types.ClientOptions
 import com.google.genai.types.HttpOptions
 import com.google.genai.types.HttpRetryOptions
-import com.qlink.ai.client.geminiHttpError
+import com.qlink.ai.client.GeminiSummaryHttpException
+import com.qlink.ai.client.geminiApiKeyError
+import com.qlink.ai.client.geminiSummaryHttpFailure
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import io.ktor.server.config.ApplicationConfig
@@ -46,7 +49,11 @@ internal class GeminiConfig(
                         ?.headers()
                         ?.orElse(emptyMap())
                         ?.get(GEMINI_API_KEY_HEADER)
-                        ?: throw BusinessException(ErrorCode.AI_API_KEY_INVALID)
+                        ?: if (request.method == "POST") {
+                            throw GeminiSummaryHttpException(AiSummaryClientFailureKind.PROVIDER_AUTH_FAILED)
+                        } else {
+                            throw BusinessException(ErrorCode.AI_API_KEY_INVALID)
+                        }
                 val response = chain.proceed(request.newBuilder().header(GEMINI_API_KEY_HEADER, apiKey).build())
                 when {
                     !response.isSuccessful -> {
@@ -57,7 +64,12 @@ internal class GeminiConfig(
                                 } else {
                                     ""
                                 }
-                            throw BusinessException(geminiHttpError(status = it.code, body = body, summarizing = request.method == "POST"))
+                            if (request.method ==
+                                "POST"
+                            ) {
+                                throw GeminiSummaryHttpException(geminiSummaryHttpFailure(status = it.code, body = body))
+                            }
+                            throw BusinessException(geminiApiKeyError(status = it.code, body = body))
                         }
                     }
 

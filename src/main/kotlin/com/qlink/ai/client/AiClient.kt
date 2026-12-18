@@ -2,12 +2,12 @@ package com.qlink.ai.client
 
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryResult
+import com.qlink.ai.dto.AiSummarySourceAccess
 import com.qlink.ai.dto.AiSummaryTodo
-import com.qlink.common.error.BusinessException
-import com.qlink.common.error.ErrorCode
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
@@ -19,23 +19,6 @@ interface AiClient {
     suspend fun validateApiKey(request: AiApiKeyValidationRequest)
 }
 
-internal fun aiVendorErrorCode(
-    status: Int,
-    quotaExhausted: Boolean = false,
-    summarizing: Boolean = false,
-): ErrorCode =
-    when {
-        summarizing && status == 404 -> ErrorCode.AI_VENDOR_MODEL_NOT_FOUND
-        summarizing && status == 413 -> ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED
-        summarizing && (status == 408 || status == 504) -> ErrorCode.AI_VENDOR_TIMEOUT
-        status == 401 -> ErrorCode.AI_API_KEY_INVALID
-        status == 403 -> ErrorCode.AI_VENDOR_PERMISSION_DENIED
-        status == 408 || status in 500..599 -> ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
-        quotaExhausted && status in 400..499 -> ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED
-        status == 429 -> ErrorCode.AI_VENDOR_RATE_LIMITED
-        else -> ErrorCode.AI_VENDOR_REQUEST_REJECTED
-    }
-
 private val summaryJson = Json { ignoreUnknownKeys = true }
 
 internal fun parseSummaryResponse(
@@ -46,19 +29,35 @@ internal fun parseSummaryResponse(
         val normalizedResponse = rawResponse.extractJsonObject()
         val result = summaryJson.decodeFromString<AiSummaryResult>(normalizedResponse)
 
-        AiSummaryClientResponse(
-            linkId = result.linkId ?: result.id,
-            folderId = result.folderId,
-            rawResponse = normalizedResponse,
-            title = result.title,
-            summary = result.summary,
-            tags = result.tags,
-            todos = result.todos.map { AiSummaryTodo(title = it.title, reminderAt = it.reminderAt?.let(Instant::parse)) },
-            usedTokens = usedTokens,
-            sourceAccess = result.sourceAccess,
-        )
+        val todos = result.todos.map { AiSummaryTodo(title = it.title, reminderAt = it.reminderAt?.let(Instant::parse)) }
+        val failure = result.sourceAccess?.summaryFailure()
+        if (failure == null) {
+            AiSummaryClientResponse.Success(
+                linkId = result.linkId ?: result.id,
+                folderId = result.folderId,
+                rawResponse = normalizedResponse,
+                title = result.title,
+                summary = result.summary,
+                tags = result.tags,
+                todos = todos,
+                usedTokens = usedTokens,
+            )
+        } else {
+            AiSummaryClientResponse.Failure(failure)
+        }
     } catch (_: IllegalArgumentException) {
-        throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+        AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+    }
+
+private fun AiSummarySourceAccess.summaryFailure(): AiSummaryClientFailureKind? =
+    when (this) {
+        AiSummarySourceAccess.OK -> null
+        AiSummarySourceAccess.LOGIN_REQUIRED -> AiSummaryClientFailureKind.SOURCE_LOGIN_REQUIRED
+        AiSummarySourceAccess.BOT_BLOCKED -> AiSummaryClientFailureKind.SOURCE_BOT_BLOCKED
+        AiSummarySourceAccess.PAYWALL -> AiSummaryClientFailureKind.SOURCE_PAYWALL
+        AiSummarySourceAccess.UNAVAILABLE -> AiSummaryClientFailureKind.SOURCE_FETCH_FAILED
+        AiSummarySourceAccess.NOT_FOUND -> AiSummaryClientFailureKind.SOURCE_NOT_FOUND
+        AiSummarySourceAccess.UNSUPPORTED_CONTENT -> AiSummaryClientFailureKind.SOURCE_UNSUPPORTED_TYPE
     }
 
 private fun String.extractJsonObject(): String {

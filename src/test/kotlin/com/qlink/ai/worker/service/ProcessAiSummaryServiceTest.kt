@@ -1,5 +1,6 @@
 package com.qlink.ai.worker.service
 
+import com.qlink.ai.client.parseSummaryResponse
 import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
@@ -7,7 +8,9 @@ import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.domain.PromptSpecType
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
+import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryExecutionResult
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
@@ -33,6 +36,7 @@ import com.qlink.support.BaseServiceTest
 import com.qlink.support.FakeAiClient
 import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.FolderFixture
+import com.qlink.support.fixture.GeminiSummaryFixture
 import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.PromptFixture
@@ -120,7 +124,7 @@ class ProcessAiSummaryServiceTest :
 
             When("첫 모델이 요청 빈도 제한으로 실패하고 다음 모델이 성공하면") {
                 Then("첫 모델의 실패 시도만 저장하고 다음 모델로 완료한다") {
-                    aiClient.failuresByModel = mapOf(firstModel.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED))
+                    aiClient.failureKindsByModel = mapOf(firstModel.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                     val outcome = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     completeService.complete(outcome.completion)
 
@@ -140,7 +144,7 @@ class ProcessAiSummaryServiceTest :
             When("두 모델이 제공자 서버 오류로 실패하면") {
                 Then("다섯 바퀴의 모델별 실패를 남기고 마지막 오류를 반환한다") {
                     val models = listOf(firstModel, nextModel)
-                    aiClient.failuresByModel = models.associate { it.model to BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE) }
+                    aiClient.failureKindsByModel = models.associate { it.model to AiSummaryClientFailureKind.PROVIDER_SERVER_ERROR }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.PROVIDER_SERVER_ERROR)
 
@@ -153,15 +157,15 @@ class ProcessAiSummaryServiceTest :
 
             When("첫 호출은 거절되고 그 뒤의 호출은 모두 제공자 서버 오류로 실패하면") {
                 Then("처음과 마지막 시도의 사유를 각각 저장하고 마지막 사유로 실패한다") {
-                    aiClient.beforeSummary = {
+                    aiClient.answerSummary = {
                         val isFirstCall = aiClient.requestedModels.size == 1
-                        val code =
+                        val kind =
                             if (isFirstCall) {
-                                ErrorCode.AI_SUMMARY_REFUSED
+                                AiSummaryClientFailureKind.REFUSED
                             } else {
-                                ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
+                                AiSummaryClientFailureKind.PROVIDER_SERVER_ERROR
                             }
-                        throw BusinessException(code)
+                        AiSummaryClientResponse.Failure(kind)
                     }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.PROVIDER_SERVER_ERROR)
@@ -172,14 +176,15 @@ class ProcessAiSummaryServiceTest :
             }
 
             mapOf(
-                ErrorCode.AI_SUMMARY_FETCH_FAILED to AiFailureDetail.SOURCE_FETCH_FAILED,
-                ErrorCode.AI_API_KEY_INVALID to AiFailureDetail.PROVIDER_AUTH_FAILED,
-                ErrorCode.AI_VENDOR_PERMISSION_DENIED to AiFailureDetail.PROVIDER_PERMISSION_DENIED,
-                ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED to AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED,
+                AiSummaryClientFailureKind.SOURCE_FETCH_FAILED to AiFailureDetail.SOURCE_FETCH_FAILED,
+                AiSummaryClientFailureKind.PROVIDER_AUTH_FAILED to AiFailureDetail.PROVIDER_AUTH_FAILED,
+                AiSummaryClientFailureKind.PROVIDER_PERMISSION_DENIED to AiFailureDetail.PROVIDER_PERMISSION_DENIED,
+                AiSummaryClientFailureKind.PROVIDER_QUOTA_EXHAUSTED to AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED,
+                AiSummaryClientFailureKind.RESPONSE_LINK_MISMATCH to AiFailureDetail.RESPONSE_LINK_MISMATCH,
             ).forEach { (error, detail) ->
                 When("첫 모델이 $error 오류를 반환하면") {
                     Then("다음 모델을 부르지 않고 첫 시도만 기록한다") {
-                        aiClient.failuresByModel = mapOf(firstModel.model to BusinessException(error))
+                        aiClient.failureKindsByModel = mapOf(firstModel.model to error)
 
                         assertFailure(service.proceed(job.id!!), detail)
 
@@ -212,7 +217,9 @@ class ProcessAiSummaryServiceTest :
             ).forEach { (sourceAccess, detail) ->
                 When("첫 모델이 원문 접근 상태 $sourceAccess 를 반환하면") {
                     Then("접근 실패를 기록하고 다음 모델을 호출하지 않는다") {
-                        aiClient.sourceAccess = sourceAccess
+                        val fixture = GeminiSummaryFixture(sourceAccess)
+                        aiClient.answerSummary =
+                            { parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens) }
 
                         assertFailure(service.proceed(job.id!!), detail)
 
@@ -228,7 +235,9 @@ class ProcessAiSummaryServiceTest :
             listOf("OK", null).forEach { sourceAccess ->
                 When("첫 모델이 원문 접근 상태 ${sourceAccess ?: "없음"}을 반환하면") {
                     Then("요약을 반환하고 실패를 기록하지 않는다") {
-                        aiClient.sourceAccess = sourceAccess
+                        val fixture = GeminiSummaryFixture(sourceAccess)
+                        aiClient.answerSummary =
+                            { parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens) }
 
                         service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
@@ -240,8 +249,13 @@ class ProcessAiSummaryServiceTest :
 
             When("첫 모델이 모르는 원문 접근 상태를 반환하면") {
                 Then("응답 형식 오류를 기록하고 다음 모델의 응답을 사용한다") {
-                    aiClient.beforeSummary = { request ->
-                        aiClient.sourceAccess = RandomFixture.randomId().toString().takeIf { request.model == firstModel.model }
+                    val fixture = GeminiSummaryFixture(RandomFixture.randomId().toString())
+                    aiClient.answerSummary = { request ->
+                        if (request.model == firstModel.model) {
+                            parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens)
+                        } else {
+                            null
+                        }
                     }
 
                     service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
@@ -253,10 +267,16 @@ class ProcessAiSummaryServiceTest :
 
             When("첫 호출은 거절되고 그 뒤에 시간 초과가 계속 발생하면") {
                 Then("마지막 시도를 제공자 시간 초과로 분류한다") {
-                    aiClient.beforeSummary = {
-                        val code =
-                            if (aiClient.requestedModels.size == 1) ErrorCode.AI_SUMMARY_REFUSED else ErrorCode.AI_VENDOR_TIMEOUT
-                        throw BusinessException(code)
+                    aiClient.answerSummary = {
+                        val kind =
+                            if (aiClient.requestedModels.size ==
+                                1
+                            ) {
+                                AiSummaryClientFailureKind.REFUSED
+                            } else {
+                                AiSummaryClientFailureKind.PROVIDER_TIMEOUT
+                            }
+                        AiSummaryClientResponse.Failure(kind)
                     }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.PROVIDER_TIMEOUT)

@@ -18,9 +18,12 @@ import com.openai.models.responses.ResponseTextConfig
 import com.openai.models.responses.WebSearchTool
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
+import com.qlink.ai.dto.AiSummaryClientResponse.Failure
 import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
 import com.qlink.config.AiSdkHttpTransport
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -39,8 +42,8 @@ internal class OpenAiSdkClient(
     override val providerType: AiProviderType = AiProviderType.OPENAI
     private val mapper = ObjectMapper()
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
-        request.validatePrompt()
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+        if (request.prompt.isBlank()) return Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
         val input =
             EasyInputMessage
                 .builder()
@@ -60,12 +63,23 @@ internal class OpenAiSdkClient(
                 .text(textConfig(request.outputSchema))
                 .build()
         val body =
-            execute(summarizing = true) {
-                client
-                    .responses()
-                    .withRawResponse()
-                    .create(params)
-                    .use { it.body().bufferedReader(Charsets.UTF_8).readText() }
+            try {
+                transport.execute {
+                    client
+                        .responses()
+                        .withRawResponse()
+                        .create(params)
+                        .use { it.body().bufferedReader(Charsets.UTF_8).readText() }
+                }
+            } catch (failure: OpenAIServiceException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(openAiSummaryHttpFailure(status = failure.statusCode(), diagnostics = diagnostics(failure)))
+            } catch (failure: OpenAIIoException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(summaryTransportFailure(failure))
+            } catch (failure: IOException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(summaryTransportFailure(failure))
             }
         return parseOpenAiSummary(body)
     }
@@ -87,25 +101,16 @@ internal class OpenAiSdkClient(
         }
     }
 
-    private suspend fun <T> execute(
-        summarizing: Boolean = false,
-        block: () -> T,
-    ): T =
-        try {
-            transport.execute(block)
-        } catch (failure: OpenAIServiceException) {
-            val diagnostics =
-                listOfNotNull(
-                    readDiagnostic { failure.code().orElse(null) },
-                    readDiagnostic { failure.type().orElse(null) },
-                )
-            throw BusinessException(openAiHttpError(status = failure.statusCode(), diagnostics = diagnostics, summarizing = summarizing))
-        } catch (failure: OpenAIIoException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
-        } catch (failure: IOException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
+    private suspend fun <T> execute(block: () -> T): T =
+        executeApiKeyValidation {
+            try {
+                transport.execute(block)
+            } catch (failure: OpenAIServiceException) {
+                throw BusinessException(openAiApiKeyError(status = failure.statusCode(), diagnostics = diagnostics(failure)))
+            } catch (_: OpenAIIoException) {
+                currentCoroutineContext().ensureActive()
+                throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            }
         }
 
     private fun textConfig(outputSchema: String): ResponseTextConfig {
@@ -124,6 +129,9 @@ internal class OpenAiSdkClient(
                     .build(),
             ).build()
     }
+
+    private fun diagnostics(failure: OpenAIServiceException): List<String> =
+        listOfNotNull(readDiagnostic { failure.code().orElse(null) }, readDiagnostic { failure.type().orElse(null) })
 
     private fun readDiagnostic(read: () -> String?): String? =
         try {

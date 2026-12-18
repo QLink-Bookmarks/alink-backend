@@ -13,7 +13,9 @@ import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.UserProvider
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
+import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.PutAiUserProviderRequest
 import com.qlink.ai.repository.AiJobRepository
@@ -56,6 +58,7 @@ import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -338,13 +341,8 @@ class AiSdkServiceTest :
                                 AiProviderServer.Reply(status = 307, body = "{}", location = destination.baseUrl)
                             }
                             val router = koinGet<AiClientRouter>(application.koin)
-                            val failure =
-                                runCatching {
-                                    router.summarize(
-                                        summaryRequest(previousKey),
-                                    )
-                                }.exceptionOrNull() as BusinessException
-                            failure.errorCode shouldBe ErrorCode.AI_VENDOR_REQUEST_REJECTED
+                            val failure = router.summarize(summaryRequest(previousKey))
+                            failure shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_REQUEST_REJECTED)
                             server.requests.count { it.method == "POST" } shouldBe 1
                             destination.requests shouldBe emptyList()
                         }
@@ -447,7 +445,6 @@ class AiSdkServiceTest :
                             val saved = linkRepository.findById(link.id!!)!!
                             job.status shouldBe AiJobStatus.F
                             job.response shouldBe null
-                            job.reasonDetail shouldBe AiFailureDetail.from(expectedCode)
                             saved.status shouldBe LinkStatus.F
                             job.reasonDetail shouldBe expectedReason
                             saved.summary shouldBe link.summary
@@ -466,7 +463,7 @@ class AiSdkServiceTest :
                                 koinGet<AiClientRouter>(application.koin).summarize(summaryRequest("test-${RandomFixture.randomId()}"))
                             }
                         Then("요약 입력 차단으로 분류한다") {
-                            shouldThrowWithMessage<BusinessException>(ErrorCode.AI_SUMMARY_PROMPT_BLOCKED.message) { summarize() }
+                            summarize() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROMPT_BLOCKED)
                         }
                     }
                 }
@@ -730,7 +727,10 @@ class AiSdkServiceTest :
                         server.reply = { AiProviderServer.Reply(body = body) }
 
                         val router = koinGet<AiClientRouter>(application.koin)
-                        val result = router.summarize(summaryRequest("test-${RandomFixture.randomId()}"))
+                        val result =
+                            router
+                                .summarize(summaryRequest("test-${RandomFixture.randomId()}"))
+                                .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
 
                         result.rawResponse shouldBe output
                         result.title shouldBe title
@@ -771,7 +771,7 @@ class AiSdkServiceTest :
                             envelope to 0,
                         )) {
                             server.reply = { AiProviderServer.Reply(body = JsonObject(fields).toString()) }
-                            val result = router.summarize(request)
+                            val result = router.summarize(request).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
                             result.usedTokens shouldBe expected
                             result.linkId shouldBe linkId
                             result.rawResponse shouldBe output
@@ -782,14 +782,12 @@ class AiSdkServiceTest :
                             summaryEnvelope(providerType = providerType, text = "  ", tokens = 0, laterText = null),
                         )) {
                             server.reply = { AiProviderServer.Reply(body = body) }
-                            val failure = runCatching { router.summarize(request) }.exceptionOrNull() as BusinessException
-                            failure.errorCode shouldBe ErrorCode.AI_EMPTY_RESPONSE
+                            router.summarize(request) shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
                         }
 
                         server.reply =
                             { AiProviderServer.Reply(body = summaryEnvelope(providerType = providerType, text = "{invalid", tokens = 0)) }
-                        val failure = runCatching { router.summarize(request) }.exceptionOrNull() as BusinessException
-                        failure.errorCode shouldBe ErrorCode.AI_SUMMARY_RESPONSE_INVALID
+                        router.summarize(request) shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
                     }
                 }
 
@@ -816,7 +814,8 @@ class AiSdkServiceTest :
                         coroutineScope {
                             val summaries = listOf(first, second).map { request -> async { router.summarize(request) } }
                             router.validateApiKey(providerType = providerType, baseUrl = provider.baseUrl, apiKey = otherKey)
-                            summaries.awaitAll().map { it.title } shouldBe List(2) { title }
+                            summaries.awaitAll().map { it.shouldBeInstanceOf<AiSummaryClientResponse.Success>().title } shouldBe
+                                List(2) { title }
                         }
                         server.requests.size shouldBe 3
                         assertAuthentication(
@@ -926,7 +925,7 @@ class AiSdkServiceTest :
                                     val apiKey = "test-${RandomFixture.randomId()}"
                                     val router = koinGet<AiClientRouter>(app.koin)
                                     val summarizeBlank = suspend { router.summarize(summaryRequest(apiKey).copy(prompt = "  ")) }
-                                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_SUMMARY_INPUT_EMPTY.message) { summarizeBlank() }
+                                    summarizeBlank() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
                                     server.requests shouldBe emptyList()
                                     val registered =
                                         koinGet<PutAiUserProviderService>(app.koin)
@@ -941,7 +940,12 @@ class AiSdkServiceTest :
                                     val tokens = RandomFixture.randomInt(1, 50)
                                     val success = summaryEnvelope(providerType = providerType, text = output, tokens = tokens)
                                     server.reply = { AiProviderServer.Reply(body = success) }
-                                    router.summarize(summaryRequest(apiKey)).usedTokens shouldBe tokens
+                                    router
+                                        .summarize(
+                                            summaryRequest(apiKey),
+                                        ).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                                        .usedTokens shouldBe
+                                        tokens
                                     val text = JsonPrimitive(output)
                                     val vendorBody =
                                         if (providerType == AiProviderType.OPENAI) {
@@ -958,7 +962,11 @@ class AiSdkServiceTest :
                                             }"""
                                         }
                                     server.reply = { AiProviderServer.Reply(body = vendorBody) }
-                                    val summaryResult = router.summarize(summaryRequest(apiKey))
+                                    val summaryResult =
+                                        router
+                                            .summarize(
+                                                summaryRequest(apiKey),
+                                            ).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
                                     summaryResult.rawResponse shouldBe output
                                     summaryResult.usedTokens shouldBe tokens
 
@@ -1093,7 +1101,7 @@ class AiSdkServiceTest :
                                 val saved = userProviderRepository.findById(result.id)!!
                                 koinGet<ApiKeyCipher>(app.koin).decrypt(saved.apiKey) shouldBe apiKey
                                 val request = summaryRequest(apiKey)
-                                val response = router.summarize(request)
+                                val response = router.summarize(request).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
                                 response.title shouldBe title
                                 response.usedTokens shouldBe tokens
                                 val summaryPath =
@@ -1246,14 +1254,11 @@ class AiSdkServiceTest :
                             try {
                                 withTimeout(20_000) {
                                     val summary =
-                                        async {
-                                            runCatching { koinGet<AiClientRouter>(application.koin).summarize(summaryRequest(key)) }
-                                                .exceptionOrNull() as BusinessException
-                                        }
+                                        async { koinGet<AiClientRouter>(application.koin).summarize(summaryRequest(key)) }
                                     shouldThrowWithMessage<BusinessException>(
                                         ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE.message,
                                     ) { register() }
-                                    summary.await().errorCode shouldBe ErrorCode.AI_VENDOR_TIMEOUT
+                                    summary.await() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_TIMEOUT)
                                 }
                                 server.requests.map { it.method }.sorted() shouldBe listOf("GET", "POST")
                                 userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!) shouldBe null
@@ -1275,7 +1280,7 @@ class AiSdkServiceTest :
                                 }
                             }
                         Then("연결 실패로 분류한다") {
-                            shouldThrowWithMessage<BusinessException>(ErrorCode.AI_VENDOR_CONNECTION_FAILED.message) { summarize() }
+                            summarize() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED)
                         }
                     }
                 }

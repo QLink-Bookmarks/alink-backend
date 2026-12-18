@@ -4,6 +4,7 @@ import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.UserProvider
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
@@ -171,7 +172,7 @@ class AiSummaryWorkerTest :
                             availableModelRepository.insert(
                                 AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
                             )
-                        fakeAiClient.failuresByModel = mapOf(model.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED))
+                        fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                         fakeAiClient.beforeSummary = {
                             if (deactivateProvider) {
                                 val provider = aiProviderRepository.findById(key.providerId)!!
@@ -348,10 +349,10 @@ class AiSummaryWorkerTest :
                                 activeAt = RandomFixture.randomPastInstant(),
                             ),
                         )
-                    fakeAiClient.failuresByModel =
+                    fakeAiClient.failureKindsByModel =
                         mapOf(
-                            model.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED),
-                            fallbackModel.model to BusinessException(ErrorCode.AI_SUMMARY_REFUSED),
+                            model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED,
+                            fallbackModel.model to AiSummaryClientFailureKind.REFUSED,
                         )
                     val request =
                         AiSummaryRequest(

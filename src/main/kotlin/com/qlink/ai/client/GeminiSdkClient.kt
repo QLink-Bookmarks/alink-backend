@@ -13,9 +13,12 @@ import com.google.genai.types.Tool
 import com.google.genai.types.UrlContext
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
+import com.qlink.ai.dto.AiSummaryClientResponse.Failure
 import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
 import com.qlink.config.AiSdkHttpTransport
 import com.qlink.config.GeminiConfig.Companion.GEMINI_API_KEY_HEADER
 import kotlinx.coroutines.currentCoroutineContext
@@ -29,26 +32,42 @@ internal class GeminiSdkClient(
     override val providerType: AiProviderType = AiProviderType.GEMINI
     private val mapper = ObjectMapper()
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
-        request.validatePrompt()
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+        if (request.prompt.isBlank()) return Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
         val body =
-            execute(summarizing = true) {
-                client.models
-                    .generateContent(
-                        request.model,
-                        Content.builder().parts(Part.builder().text(request.prompt)).build(),
-                        summaryConfig(request),
-                    ).sdkHttpResponse()
-                    .flatMap { it.body() }
-                    .orElse("")
+            try {
+                transport.execute {
+                    client.models
+                        .generateContent(
+                            request.model,
+                            Content.builder().parts(Part.builder().text(request.prompt)).build(),
+                            summaryConfig(request),
+                        ).sdkHttpResponse()
+                        .flatMap { it.body() }
+                        .orElse("")
+                }
+            } catch (failure: GeminiSummaryHttpException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(failure.kind)
+            } catch (failure: GenAiIOException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(summaryTransportFailure(failure))
+            } catch (failure: IOException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(summaryTransportFailure(failure))
             }
 
         return parseGeminiSummary(body = body, requestedUrl = request.requestedUrl)
     }
 
     override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
-        execute {
-            client.models.list(ListModelsConfig.builder().httpOptions(keyOptions(request.apiKey)).build())
+        executeApiKeyValidation {
+            try {
+                transport.execute { client.models.list(ListModelsConfig.builder().httpOptions(keyOptions(request.apiKey)).build()) }
+            } catch (_: GenAiIOException) {
+                currentCoroutineContext().ensureActive()
+                throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            }
         }
     }
 
@@ -65,18 +84,4 @@ internal class GeminiSdkClient(
             .build()
 
     private fun keyOptions(apiKey: String): HttpOptions = HttpOptions.builder().headers(mapOf(GEMINI_API_KEY_HEADER to apiKey)).build()
-
-    private suspend fun <T> execute(
-        summarizing: Boolean = false,
-        block: () -> T,
-    ): T =
-        try {
-            transport.execute(block)
-        } catch (failure: GenAiIOException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
-        } catch (failure: IOException) {
-            currentCoroutineContext().ensureActive()
-            throw BusinessException(vendorIoError(failure = failure, summarizing = summarizing))
-        }
 }

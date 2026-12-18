@@ -1,6 +1,7 @@
 package com.qlink.ai.dto
 
 import com.qlink.ai.domain.AiFailureDetail
+import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 sealed interface AiSummaryClientResponse {
@@ -51,6 +52,17 @@ enum class AiSummaryClientFailureKind(
     RESPONSE_USAGE_INVALID(AiFailureDetail.RESPONSE_USAGE_INVALID),
     RESPONSE_LINK_MISMATCH(AiFailureDetail.RESPONSE_LINK_MISMATCH),
     APP_CONFIG_MISSING(AiFailureDetail.APP_CONFIG_MISSING),
+}
+
+@Serializable
+enum class AiSummarySourceAccess {
+    OK,
+    LOGIN_REQUIRED,
+    BOT_BLOCKED,
+    PAYWALL,
+    UNAVAILABLE,
+    NOT_FOUND,
+    UNSUPPORTED_CONTENT,
 }
 
 data class AiSummaryTodo(

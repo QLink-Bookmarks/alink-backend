@@ -8,8 +8,9 @@ import com.openai.errors.OpenAIInvalidDataException
 import com.openai.models.responses.Response
 import com.openai.models.responses.ResponseOutputMessage
 import com.openai.models.responses.ResponseStatus
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientResponse
-import com.qlink.common.error.BusinessException
+import com.qlink.ai.dto.AiSummaryClientResponse.Failure
 import com.qlink.common.error.ErrorCode
 import kotlin.jvm.optionals.getOrNull
 
@@ -18,181 +19,145 @@ private val responseReader =
         .readerFor(Response::class.java)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
 
-internal fun parseOpenAiSummary(body: String): AiSummaryClientResponse.Success {
-    if (body.isBlank()) {
-        throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
-    }
+internal fun parseOpenAiSummary(body: String): AiSummaryClientResponse {
+    if (body.isBlank()) return Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
     return try {
-        val response = responseReader.readValue<Response>(body) ?: throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-        response.verifyCompletion()
-        val messages =
-            if (response._output().isMissing()) {
-                emptyList()
-            } else {
-                response.output().mapNotNull { item ->
-                    item.message().getOrNull() ?: item._json().getOrNull()?.legacyMessage()
+        val response = responseReader.readValue<Response>(body) ?: return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+        response.completionFailure()?.let { return Failure(it) }
+        val messages = mutableListOf<ResponseOutputMessage>()
+        if (!response._output().isMissing()) {
+            for (item in response.output()) {
+                val message = item.message().getOrNull()
+                if (message != null) {
+                    messages.add(message)
+                    continue
+                }
+                val raw = item._json().getOrNull() ?: continue
+                val fields = raw.asObject().getOrNull() ?: return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+                if (fields["type"] == null && "content" in fields) {
+                    val legacyMessage =
+                        raw.convert(ResponseOutputMessage::class.java)
+                            ?: return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+                    messages.add(legacyMessage)
                 }
             }
+        }
         if (messages.any { message -> message.content().any { it.refusal().isPresent } }) {
-            throw BusinessException(ErrorCode.AI_SUMMARY_REFUSED)
+            return Failure(AiSummaryClientFailureKind.REFUSED)
         }
 
-        val text =
-            messages.firstNotNullOfOrNull { message ->
-                message
-                    .content()
-                    .firstNotNullOfOrNull { part ->
-                        val raw = part.outputText().getOrNull()?.text() ?: part._json().getOrNull()?.legacyText()
-                        raw?.trim()?.takeIf(String::isNotBlank)
-                    }?.also {
-                        if (message.isUnfinished()) {
-                            throw BusinessException(ErrorCode.AI_SUMMARY_INCOMPLETE)
-                        }
+        when (val text = firstSummaryText(messages)) {
+            is OpenAiSummaryText.Valid -> {
+                val total =
+                    try {
+                        response.totalTokens()
+                    } catch (_: OpenAIInvalidDataException) {
+                        return Failure(AiSummaryClientFailureKind.RESPONSE_USAGE_INVALID)
                     }
+                parseVendorSummary(rawResponse = text.text, totalTokens = total)
             }
-        if (text == null) {
-            val error =
-                if (messages.any { it.isUnfinished() }) {
-                    ErrorCode.AI_SUMMARY_INCOMPLETE
-                } else {
-                    ErrorCode.AI_EMPTY_RESPONSE
-                }
-            throw BusinessException(error)
-        }
 
-        val total =
-            try {
-                response.usage().getOrNull()?.let { usage ->
-                    if (usage._totalTokens().isMissing()) {
-                        0L
-                    } else {
-                        usage.totalTokens()
-                    }
-                }
-            } catch (_: OpenAIInvalidDataException) {
-                throw BusinessException(ErrorCode.AI_SUMMARY_USAGE_INVALID)
+            is OpenAiSummaryText.Invalid -> {
+                Failure(text.kind)
             }
-        parseVendorSummary(rawResponse = text, totalTokens = total)
+        }
     } catch (_: JsonProcessingException) {
-        throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+        Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
     } catch (_: OpenAIInvalidDataException) {
-        throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+        Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
     } catch (_: IllegalArgumentException) {
-        throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
+        Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
     }
+}
+
+private fun firstSummaryText(messages: List<ResponseOutputMessage>): OpenAiSummaryText {
+    for (message in messages) {
+        for (part in message.content()) {
+            var text = part.outputText().getOrNull()?.text()
+            if (text == null) {
+                val raw = part._json().getOrNull() ?: continue
+                val fields = raw.asObject().getOrNull() ?: return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+                val type = fields["type"]
+                if (type != null && type.asString().getOrNull() != "output_text") continue
+                val field = fields["text"]?.takeUnless(JsonValue::isNull) ?: continue
+                text = field.asString().getOrNull() ?: return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+            }
+            if (text.isBlank()) continue
+            if (message.isUnfinished()) return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_INCOMPLETE)
+            return OpenAiSummaryText.Valid(text.trim())
+        }
+    }
+    val kind =
+        if (messages.any {
+                it.isUnfinished()
+            }
+        ) {
+            AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        } else {
+            AiSummaryClientFailureKind.RESPONSE_EMPTY
+        }
+    return OpenAiSummaryText.Invalid(kind)
 }
 
 private fun ResponseOutputMessage.isUnfinished(): Boolean = !_status().isMissing() && status() != ResponseOutputMessage.Status.COMPLETED
 
-private fun Response.verifyCompletion() {
+private fun Response.totalTokens(): Long? =
+    usage().getOrNull()?.let { usage -> if (usage._totalTokens().isMissing()) 0L else usage.totalTokens() }
+
+private fun Response.completionFailure(): AiSummaryClientFailureKind? {
     val reason = incompleteDetails().getOrNull()?.reason()?.getOrNull()
     val error = error().getOrNull()?.code()?.asString()
-    val code =
-        when {
-            error != null -> openAiDiagnostic(diagnostics = listOf(error), summarizing = true) ?: ErrorCode.AI_SUMMARY_INCOMPLETE
-            reason == Response.IncompleteDetails.Reason.MAX_OUTPUT_TOKENS -> ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_REACHED
-            reason == Response.IncompleteDetails.Reason.CONTENT_FILTER -> ErrorCode.AI_SUMMARY_OUTPUT_BLOCKED
-            reason != null -> ErrorCode.AI_SUMMARY_INCOMPLETE
-            status().getOrNull()?.let { it != ResponseStatus.COMPLETED } == true -> ErrorCode.AI_SUMMARY_INCOMPLETE
-            else -> null
-        }
-    if (code != null) {
-        throw BusinessException(code)
+    return when {
+        error != null -> OpenAiDiagnostic.summaryKind(listOf(error)) ?: AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        reason == Response.IncompleteDetails.Reason.MAX_OUTPUT_TOKENS -> AiSummaryClientFailureKind.RESPONSE_OUTPUT_LIMIT
+        reason == Response.IncompleteDetails.Reason.CONTENT_FILTER -> AiSummaryClientFailureKind.OUTPUT_BLOCKED
+        reason != null -> AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        status().getOrNull()?.let { it != ResponseStatus.COMPLETED } == true -> AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        else -> null
     }
 }
 
-private fun JsonValue.legacyMessage(): ResponseOutputMessage? {
-    val fields = asObject().getOrNull() ?: throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-    if (fields["type"] != null || "content" !in fields) {
-        return null
-    }
-    return convert(ResponseOutputMessage::class.java) ?: throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-}
-
-private fun JsonValue.legacyText(): String? {
-    val fields = asObject().getOrNull() ?: throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-    if (fields["type"] != null && fields["type"]?.asString()?.getOrNull() != "output_text") {
-        return null
-    }
-    val text = fields["text"]?.takeUnless(JsonValue::isNull) ?: return null
-    return text.asString().getOrNull() ?: throw BusinessException(ErrorCode.AI_SUMMARY_RESPONSE_INVALID)
-}
-
-internal fun openAiHttpError(
+internal fun openAiSummaryHttpFailure(
     status: Int,
     body: String,
-    summarizing: Boolean = false,
-): ErrorCode {
-    val failure = vendorErrorObject(body)
-    return openAiHttpError(
-        status = status,
-        diagnostics = listOfNotNull(failure?.errorString("code"), failure?.errorString("type")),
-        summarizing = summarizing,
-    )
-}
+): AiSummaryClientFailureKind = openAiSummaryHttpFailure(status = status, diagnostics = openAiErrorDiagnostics(body))
 
-internal fun openAiHttpError(
+internal fun openAiSummaryHttpFailure(
     status: Int,
     diagnostics: List<String>,
-    summarizing: Boolean,
-): ErrorCode =
-    if (status in 400..499 && status !in setOf(401, 403, 408) && !(summarizing && status in setOf(404, 413))) {
-        openAiDiagnostic(diagnostics = diagnostics, summarizing = summarizing)
-            ?: aiVendorErrorCode(status = status, summarizing = summarizing)
+): AiSummaryClientFailureKind =
+    if (status in 400..499 && status !in setOf(401, 403, 404, 408, 413)) {
+        OpenAiDiagnostic.summaryKind(diagnostics) ?: AiVendorHttpFailure.from(status).kind
     } else {
-        aiVendorErrorCode(status = status, summarizing = summarizing)
+        AiVendorHttpFailure.from(status).kind
     }
 
-private fun openAiDiagnostic(
+internal fun openAiApiKeyError(
+    status: Int,
+    body: String,
+): ErrorCode = openAiApiKeyError(status = status, diagnostics = openAiErrorDiagnostics(body))
+
+internal fun openAiApiKeyError(
+    status: Int,
     diagnostics: List<String>,
-    summarizing: Boolean,
-): ErrorCode? =
-    when {
-        "invalid_api_key" in diagnostics -> {
-            ErrorCode.AI_API_KEY_INVALID
-        }
-
-        diagnostics.any { it in openAiQuotaCodes } -> {
-            ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED
-        }
-
-        summarizing && "context_length_exceeded" in diagnostics -> {
-            ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED
-        }
-
-        "rate_limit_exceeded" in diagnostics -> {
-            ErrorCode.AI_VENDOR_RATE_LIMITED
-        }
-
-        diagnostics.any { it in setOf("server_error", "vector_store_timeout") } -> {
-            ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
-        }
-
-        summarizing && diagnostics.any { it in openAiPolicyCodes } -> {
-            ErrorCode.AI_SUMMARY_PROMPT_BLOCKED
-        }
-
-        diagnostics.any { it in openAiRequestRejectedCodes } -> {
-            ErrorCode.AI_VENDOR_REQUEST_REJECTED
-        }
-
-        else -> {
-            null
-        }
+): ErrorCode =
+    if (status in 400..499 && status !in setOf(401, 403, 408)) {
+        OpenAiDiagnostic.validationError(diagnostics) ?: apiKeyHttpError(status)
+    } else {
+        apiKeyHttpError(status)
     }
 
-private val openAiQuotaCodes = setOf("insufficient_quota", "billing_hard_limit_reached", "billing_not_active")
-
-private val openAiRequestRejectedCodes = setOf("invalid_prompt", "data_residency_mismatch")
-
-private val openAiPolicyCodes = setOf("invalid_prompt", "bio_policy", "misalignment_policy_violation", "content_policy_violation")
+private fun openAiErrorDiagnostics(body: String): List<String> {
+    val failure = vendorErrorObject(body)
+    return listOfNotNull(failure?.errorString("code"), failure?.errorString("type"))
+}
 
 internal fun parseVendorSummary(
     rawResponse: String,
     totalTokens: Long?,
-): AiSummaryClientResponse.Success {
+): AiSummaryClientResponse {
     if (totalTokens != null && totalTokens !in 0..Int.MAX_VALUE.toLong()) {
-        throw BusinessException(ErrorCode.AI_SUMMARY_USAGE_INVALID)
+        return Failure(AiSummaryClientFailureKind.RESPONSE_USAGE_INVALID)
     }
     return parseSummaryResponse(rawResponse = rawResponse, usedTokens = totalTokens?.toInt() ?: rawResponse.length)
 }
