@@ -76,11 +76,15 @@ private fun firstSummaryText(messages: List<ResponseOutputMessage>): OpenAiSumma
             var text = part.outputText().getOrNull()?.text()
             if (text == null) {
                 val raw = part._json().getOrNull() ?: continue
-                val fields = raw.asObject().getOrNull() ?: return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+                val fields =
+                    raw.asObject().getOrNull()
+                        ?: return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
                 val type = fields["type"]
                 if (type != null && type.asString().getOrNull() != "output_text") continue
                 val field = fields["text"]?.takeUnless(JsonValue::isNull) ?: continue
-                text = field.asString().getOrNull() ?: return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+                text =
+                    field.asString().getOrNull()
+                        ?: return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
             }
             if (text.isBlank()) continue
             if (message.isUnfinished()) return OpenAiSummaryText.Invalid(AiSummaryClientFailureKind.RESPONSE_INCOMPLETE)
@@ -102,7 +106,9 @@ private fun firstSummaryText(messages: List<ResponseOutputMessage>): OpenAiSumma
 private fun ResponseOutputMessage.isUnfinished(): Boolean = !_status().isMissing() && status() != ResponseOutputMessage.Status.COMPLETED
 
 private fun Response.totalTokens(): Long? =
-    usage().getOrNull()?.let { usage -> if (usage._totalTokens().isMissing()) 0L else usage.totalTokens() }
+    usage()
+        .getOrNull()
+        ?.let { usage -> if (usage._totalTokens().isMissing()) 0L else usage.totalTokens() }
 
 private fun Response.completionFailure(): AiSummaryClientFailureKind? {
     val reason = incompleteDetails().getOrNull()?.reason()?.getOrNull()

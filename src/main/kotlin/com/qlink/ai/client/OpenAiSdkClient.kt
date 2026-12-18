@@ -73,7 +73,12 @@ internal class OpenAiSdkClient(
                 }
             } catch (failure: OpenAIServiceException) {
                 currentCoroutineContext().ensureActive()
-                return Failure(openAiSummaryHttpFailure(status = failure.statusCode(), diagnostics = diagnostics(failure)))
+                return Failure(
+                    openAiSummaryHttpFailure(
+                        status = failure.statusCode(),
+                        diagnostics = diagnostics(failure),
+                    ),
+                )
             } catch (failure: OpenAIIoException) {
                 currentCoroutineContext().ensureActive()
                 return Failure(summaryTransportFailure(failure))
@@ -106,7 +111,12 @@ internal class OpenAiSdkClient(
             try {
                 transport.execute(block)
             } catch (failure: OpenAIServiceException) {
-                throw BusinessException(openAiApiKeyError(status = failure.statusCode(), diagnostics = diagnostics(failure)))
+                throw BusinessException(
+                    openAiApiKeyError(
+                        status = failure.statusCode(),
+                        diagnostics = diagnostics(failure),
+                    ),
+                )
             } catch (_: OpenAIIoException) {
                 currentCoroutineContext().ensureActive()
                 throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
@@ -131,7 +141,10 @@ internal class OpenAiSdkClient(
     }
 
     private fun diagnostics(failure: OpenAIServiceException): List<String> =
-        listOfNotNull(readDiagnostic { failure.code().orElse(null) }, readDiagnostic { failure.type().orElse(null) })
+        listOfNotNull(
+            readDiagnostic { failure.code().orElse(null) },
+            readDiagnostic { failure.type().orElse(null) },
+        )
 
     private fun readDiagnostic(read: () -> String?): String? =
         try {

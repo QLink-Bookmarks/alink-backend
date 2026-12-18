@@ -45,6 +45,8 @@ internal enum class OpenAiDiagnostic(
             entries.firstOrNull { diagnostic -> diagnostics.any { it in diagnostic.codes } }?.summary
 
         fun validationError(diagnostics: List<String>): ErrorCode? =
-            entries.firstNotNullOfOrNull { diagnostic -> diagnostic.validation?.takeIf { diagnostics.any { it in diagnostic.codes } } }
+            entries.firstNotNullOfOrNull { diagnostic ->
+                diagnostic.validation?.takeIf { diagnostics.any { it in diagnostic.codes } }
+            }
     }
 }

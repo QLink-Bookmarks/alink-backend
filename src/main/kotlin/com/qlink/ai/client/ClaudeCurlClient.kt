@@ -56,7 +56,12 @@ class ClaudeCurlClient(
             ) { response ->
                 if (!response.status.isSuccess()) {
                     val status = response.status.value
-                    throw BusinessException(apiKeyHttpError(status = status, quotaExhausted = response.isQuotaExhausted()))
+                    throw BusinessException(
+                        apiKeyHttpError(
+                            status = status,
+                            quotaExhausted = response.isQuotaExhausted(),
+                        ),
+                    )
                 }
                 response.cancel()
             }
@@ -80,7 +85,10 @@ class ClaudeCurlClient(
                     model = request.model,
                     system = request.systemPrompt,
                     maxTokens = maxTokens,
-                    messages = listOf(ClaudeMessagesRequest.Message(role = "user", content = request.prompt)),
+                    messages =
+                        listOf(
+                            ClaudeMessagesRequest.Message(role = "user", content = request.prompt),
+                        ),
                     tools = listOf(config.curlWebFetch(source.host)),
                     outputConfig =
                         ClaudeMessagesRequest.OutputConfig(
@@ -99,7 +107,13 @@ class ClaudeCurlClient(
             ) { response ->
                 if (!response.status.isSuccess()) {
                     val status = response.status.value
-                    Failure(AiVendorHttpFailure.from(status = status, quotaExhausted = response.isQuotaExhausted()).kind)
+                    Failure(
+                        AiVendorHttpFailure
+                            .from(
+                                status = status,
+                                quotaExhausted = response.isQuotaExhausted(),
+                            ).kind,
+                    )
                 } else {
                     parseMessages(response.bodyAsText())
                 }
@@ -158,8 +172,19 @@ class ClaudeCurlClient(
                 }
             }
         return when (first) {
-            is ExchangeResult.Received -> first.value
-            is ExchangeResult.Redirect -> send(url = first.target, apiKey = apiKey, method = method, body = body, read = read)
+            is ExchangeResult.Received -> {
+                first.value
+            }
+
+            is ExchangeResult.Redirect -> {
+                send(
+                    url = first.target,
+                    apiKey = apiKey,
+                    method = method,
+                    body = body,
+                    read = read,
+                )
+            }
         }
     }
 
@@ -200,7 +225,10 @@ class ClaudeCurlClient(
     }
 
     private fun ClaudeMessagesResponse.fetchFailure(): AiSummaryClientFailureKind? {
-        val results = content.filter { it.type.stringOrNull() == "web_fetch_tool_result" }.mapNotNull { it.content as? JsonObject }
+        val results =
+            content
+                .filter { it.type.stringOrNull() == "web_fetch_tool_result" }
+                .mapNotNull { it.content as? JsonObject }
         if (results.any { it.errorString("type") == "web_fetch_result" }) return null
         val failure = results.firstOrNull { it.errorString("type") == "web_fetch_tool_result_error" } ?: return null
         return ClaudeFetchError.from(failure.errorString("error_code")).kind

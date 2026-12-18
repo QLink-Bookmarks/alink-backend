@@ -61,7 +61,12 @@ class ClaudeSdkClient(
                 }
             } catch (failure: AnthropicServiceException) {
                 currentCoroutineContext().ensureActive()
-                throw BusinessException(apiKeyHttpError(status = failure.statusCode(), quotaExhausted = failure.isQuotaExhausted()))
+                throw BusinessException(
+                    apiKeyHttpError(
+                        status = failure.statusCode(),
+                        quotaExhausted = failure.isQuotaExhausted(),
+                    ),
+                )
             } catch (_: AnthropicIoException) {
                 currentCoroutineContext().ensureActive()
                 throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
@@ -98,7 +103,13 @@ class ClaudeSdkClient(
             message.summaryResponse()
         } catch (failure: AnthropicServiceException) {
             currentCoroutineContext().ensureActive()
-            Failure(AiVendorHttpFailure.from(status = failure.statusCode(), quotaExhausted = failure.isQuotaExhausted()).kind)
+            Failure(
+                AiVendorHttpFailure
+                    .from(
+                        status = failure.statusCode(),
+                        quotaExhausted = failure.isQuotaExhausted(),
+                    ).kind,
+            )
         } catch (failure: AnthropicIoException) {
             currentCoroutineContext().ensureActive()
             Failure(summaryTransportFailure(failure))
@@ -138,7 +149,11 @@ class ClaudeSdkClient(
         if (invalidBlock) {
             return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
         }
-        ClaudeStopReason.from(stopReason().getOrNull()?.asString()).kind?.let { return Failure(it) }
+        ClaudeStopReason
+            .from(
+                stopReason().getOrNull()?.asString(),
+            ).kind
+            ?.let { return Failure(it) }
         val text =
             blocks
                 .lastOrNull { it?.isText() == true }
@@ -189,7 +204,10 @@ class ClaudeSdkClient(
                 )
                 continue
             }
-            val raw = known?._json()?.getOrNull() ?: result?.asUnknown()?.getOrNull() ?: block.rawFetchResult()
+            val raw =
+                known?._json()?.getOrNull()
+                    ?: result?.asUnknown()?.getOrNull()
+                    ?: block.rawFetchResult()
             val fields = raw?.asObject()?.getOrNull() ?: continue
             when (fields["type"]?.asString()?.getOrNull()) {
                 "web_fetch_result" -> {
@@ -207,7 +225,9 @@ class ClaudeSdkClient(
 
     private fun ContentBlock.rawFetchResult(): JsonValue? {
         val fields = _json().getOrNull()?.asObject()?.getOrNull() ?: return null
-        return fields["content"].takeIf { fields["type"]?.asString()?.getOrNull() == "web_fetch_tool_result" }
+        return fields["content"].takeIf {
+            fields["type"]?.asString()?.getOrNull() == "web_fetch_tool_result"
+        }
     }
 
     private fun Usage.totalTokens(): Int? =

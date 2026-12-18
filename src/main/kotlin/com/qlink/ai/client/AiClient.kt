@@ -29,7 +29,13 @@ internal fun parseSummaryResponse(
         val normalizedResponse = rawResponse.extractJsonObject()
         val result = summaryJson.decodeFromString<AiSummaryResult>(normalizedResponse)
 
-        val todos = result.todos.map { AiSummaryTodo(title = it.title, reminderAt = it.reminderAt?.let(Instant::parse)) }
+        val todos =
+            result.todos.map {
+                AiSummaryTodo(
+                    title = it.title,
+                    reminderAt = it.reminderAt?.let(Instant::parse),
+                )
+            }
         val failure = result.sourceAccess?.summaryFailure()
         if (failure == null) {
             AiSummaryClientResponse.Success(

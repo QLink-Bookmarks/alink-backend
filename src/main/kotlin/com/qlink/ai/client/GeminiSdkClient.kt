@@ -40,7 +40,10 @@ internal class GeminiSdkClient(
                     client.models
                         .generateContent(
                             request.model,
-                            Content.builder().parts(Part.builder().text(request.prompt)).build(),
+                            Content
+                                .builder()
+                                .parts(Part.builder().text(request.prompt))
+                                .build(),
                             summaryConfig(request),
                         ).sdkHttpResponse()
                         .flatMap { it.body() }
@@ -63,7 +66,14 @@ internal class GeminiSdkClient(
     override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
         executeApiKeyValidation {
             try {
-                transport.execute { client.models.list(ListModelsConfig.builder().httpOptions(keyOptions(request.apiKey)).build()) }
+                transport.execute {
+                    client.models.list(
+                        ListModelsConfig
+                            .builder()
+                            .httpOptions(keyOptions(request.apiKey))
+                            .build(),
+                    )
+                }
             } catch (_: GenAiIOException) {
                 currentCoroutineContext().ensureActive()
                 throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)

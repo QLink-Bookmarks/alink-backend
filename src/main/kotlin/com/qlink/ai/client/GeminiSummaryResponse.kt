@@ -134,7 +134,10 @@ internal fun geminiApiKeyError(
 
 private fun geminiErrorReasons(body: String): List<GeminiErrorReason> =
     (vendorErrorObject(body)?.get("details") as? JsonArray).orEmpty().mapNotNull { detail ->
-        val info = (detail as? JsonObject)?.takeIf { it.errorString("@type") == "type.googleapis.com/google.rpc.ErrorInfo" }
+        val info =
+            (detail as? JsonObject)?.takeIf {
+                it.errorString("@type") == "type.googleapis.com/google.rpc.ErrorInfo"
+            }
         val reason = info?.errorString("reason")
         GeminiErrorReason.entries.firstOrNull { it.name == reason }
     }
