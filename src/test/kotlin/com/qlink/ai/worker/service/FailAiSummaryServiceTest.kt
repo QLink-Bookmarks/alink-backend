@@ -3,7 +3,6 @@ package com.qlink.ai.worker.service
 import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiFailureReason
 import com.qlink.ai.domain.AiJob
-import com.qlink.ai.domain.AiJobFailure
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
@@ -83,7 +82,7 @@ class FailAiSummaryServiceTest :
             When("실패를 저장하면") {
                 val reason = AiFailureDetail.PROVIDER_RATE_LIMITED
                 val now = Clock.System.now()
-                val fail = suspend { service.fail(jobId = job.id!!, cause = AiJobFailure.cause(reason), now = now) }
+                val fail = suspend { service.fail(jobId = job.id!!, reasonDetail = reason, now = now) }
 
                 Then("작업에 실패 사유를 저장하고 링크의 요약과 주소, 폴더를 유지한다") {
                     shouldNotThrow<BusinessException> { fail() }
@@ -119,7 +118,7 @@ class FailAiSummaryServiceTest :
                     suspend {
                         service.fail(
                             jobId = RandomFixture.randomId(),
-                            cause = AiJobFailure.cause(AiFailureDetail.UNCLASSIFIED),
+                            reasonDetail = AiFailureDetail.UNCLASSIFIED,
                             now = Clock.System.now(),
                         )
                     }
@@ -144,7 +143,7 @@ class FailAiSummaryServiceTest :
 
                 val fail =
                     suspend {
-                        service.fail(jobId = job.id!!, cause = AiJobFailure.cause(AiFailureDetail.UNCLASSIFIED), now = Clock.System.now())
+                        service.fail(jobId = job.id!!, reasonDetail = AiFailureDetail.UNCLASSIFIED, now = Clock.System.now())
                     }
 
                 Then("아무것도 바꾸지 않고 끝난다") {
@@ -202,7 +201,7 @@ class FailAiSummaryServiceTest :
             When("실패를 저장하면") {
                 val fail =
                     suspend {
-                        service.fail(jobId = job.id!!, cause = AiJobFailure.cause(AiFailureDetail.UNCLASSIFIED), now = Clock.System.now())
+                        service.fail(jobId = job.id!!, reasonDetail = AiFailureDetail.UNCLASSIFIED, now = Clock.System.now())
                     }
 
                 Then("링크는 실패 상태가 되고 메모와 입력한 액션, 대기 알림 문구·시각이 그대로다") {

@@ -86,7 +86,7 @@ class ProcessAiSummaryServiceTest :
             outcome: AiSummaryExecutionResult,
             detail: AiFailureDetail,
         ) {
-            outcome.shouldBeInstanceOf<AiSummaryExecutionResult.Failed>().cause.reasonDetail shouldBe detail
+            outcome.shouldBeInstanceOf<AiSummaryExecutionResult.Failed>().reasonDetail shouldBe detail
         }
 
         Given("공용 키와 우선순위가 다른 활성 모델 두 개로 실행할 요약 작업") {
@@ -463,7 +463,7 @@ class ProcessAiSummaryServiceTest :
                 Then("현재 설정으로 보충하지 않고 클라이언트 호출 전에 실패한다") {
                     incompleteJobs.forEach { job ->
                         val result = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
-                        result.cause.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
+                        result.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
                     }
                     requests.size shouldBe 0
                 }
@@ -544,7 +544,7 @@ class ProcessAiSummaryServiceTest :
                         val jobId = legacyJob.id!!
                         val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
 
-                        result.cause.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
+                        result.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
                         aiClient.requestedModels shouldBe emptyList()
                         aiJobRepository.findById(jobId)!!.startedAt shouldNotBe null
                     }

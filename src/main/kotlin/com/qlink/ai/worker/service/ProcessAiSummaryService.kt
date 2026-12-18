@@ -157,7 +157,7 @@ class ProcessAiSummaryService(
         )
 
         return when (val selection = context.modelSelection) {
-            is ModelSelection.Rejected -> failed(jobId = jobId, detail = selection.detail)
+            is ModelSelection.Rejected -> AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = selection.detail)
             is ModelSelection.Available -> summarize(context = context, availableModels = selection.models)
         }
     }
@@ -193,42 +193,53 @@ class ProcessAiSummaryService(
     ): AiSummaryExecutionResult {
         val jobId = context.snapshot.jobId
         val cycles = if (context.userProvider.userRole == Role.SUPER_ADMIN) MAX_MODEL_CYCLES else 1
-        var lastFailure = AiJobFailure.cause(AiFailureDetail.UNCLASSIFIED)
+        var lastFailure = AiFailureDetail.UNCLASSIFIED
 
         for (round in 1..cycles) {
             for (model in availableModels) {
-                log.info("[WORKER] Trial model=${model.model}")
+                val result = summarizeAttempt(context = context, model = model)
+                if (result !is AiSummaryExecutionResult.Failed) return result
 
-                val detail =
-                    when (val attempt = createAttemptRequest(context = context, model = model)) {
-                        is AttemptRequest.Rejected -> {
-                            attempt.detail
-                        }
-
-                        is AttemptRequest.Ready -> {
-                            when (val response = aiClientRouter.summarizeJob(attempt.request)) {
-                                is AiSummaryClientResponse.Failure -> {
-                                    response.kind.reasonDetail
-                                }
-
-                                is AiSummaryClientResponse.Success -> {
-                                    if (response.linkId == null || response.linkId == context.snapshot.linkId) {
-                                        return summarized(context = context, modelId = model.id!!, response = response)
-                                    }
-                                    AiFailureDetail.RESPONSE_LINK_MISMATCH
-                                }
-                            }
-                        }
-                    }
-
-                lastFailure = AiJobFailure.cause(detail)
-                val failure = lastFailure.forAttempt(aiJobId = jobId, modelId = model.id!!, round = round)
+                lastFailure = result.reasonDetail
+                val failure =
+                    AiJobFailure.forAttempt(
+                        aiJobId = jobId,
+                        modelId = model.id!!,
+                        round = round,
+                        reasonDetail = lastFailure,
+                    )
                 tx.required { aiJobFailureRepository.insert(failure) }
-                if (failure.stopsRetry()) return AiSummaryExecutionResult.Failed(jobId = jobId, cause = lastFailure)
+                if (failure.stopsRetry()) return result
             }
         }
 
-        return AiSummaryExecutionResult.Failed(jobId = jobId, cause = lastFailure)
+        return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = lastFailure)
+    }
+
+    private suspend fun summarizeAttempt(
+        context: AiSummaryContext,
+        model: AvailableModel,
+    ): AiSummaryExecutionResult {
+        val jobId = context.snapshot.jobId
+        log.info("[WORKER] Trial model=${model.model}")
+
+        val request =
+            when (val attempt = createAttemptRequest(context = context, model = model)) {
+                is AttemptRequest.Rejected -> return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = attempt.detail)
+                is AttemptRequest.Ready -> attempt.request
+            }
+        val response =
+            when (val summary = aiClientRouter.summarizeJob(request)) {
+                is AiSummaryClientResponse.Failure -> {
+                    return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = summary.kind.reasonDetail)
+                }
+
+                is AiSummaryClientResponse.Success -> summary
+            }
+        if (response.linkId != null && response.linkId != context.snapshot.linkId) {
+            return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = AiFailureDetail.RESPONSE_LINK_MISMATCH)
+        }
+        return summarized(context = context, modelId = model.id!!, response = response)
     }
 
     private fun summarized(
@@ -247,15 +258,6 @@ class ProcessAiSummaryService(
                             ?: response.folderId?.takeIf { it in context.selectableFolderIds },
                     response = response,
                 ),
-        )
-
-    private fun failed(
-        jobId: Long,
-        detail: AiFailureDetail,
-    ): AiSummaryExecutionResult.Failed =
-        AiSummaryExecutionResult.Failed(
-            jobId = jobId,
-            cause = AiJobFailure.cause(detail),
         )
 
     private suspend fun createAttemptRequest(
@@ -277,38 +279,13 @@ class ProcessAiSummaryService(
             if (activeModels.isEmpty()) return@readOnly AttemptRequest.Rejected(AiFailureDetail.MODEL_INACTIVE)
 
             val job = context.job
-            val (systemPrompt, outputSchema) =
+            val resolvedPrompt =
                 when {
-                    job.systemPrompt != null && job.outputSchema != null -> {
-                        job.systemPrompt to job.outputSchema
-                    }
-
-                    job.systemPrompt == null && job.outputSchema == null -> {
-                        val providerId = currentModel.providerId
-                        val systemSpec =
-                            promptSpecRepository.findByProviderIdAndType(
-                                providerId = providerId,
-                                type = PromptSpecType.SYSTEM,
-                            )
-                        val userSpec =
-                            promptSpecRepository.findByProviderIdAndType(
-                                providerId = providerId,
-                                type = PromptSpecType.USER,
-                            )
-                        if (systemSpec == null || userSpec == null) {
-                            return@readOnly AttemptRequest.Rejected(AiFailureDetail.APP_CONFIG_MISSING)
-                        }
-                        val variables = promptVariableRepository.findByProviderId(providerId)
-                        val commonVariables = promptVariableRepository.findCommonVariables()
-                        val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
-                        systemSpec.render(variables = variables, commonVariables = commonVariables) to
-                            provider.renderOutputSchema(outputFields)
-                    }
-
-                    else -> {
-                        return@readOnly AttemptRequest.Rejected(AiFailureDetail.APP_CONFIG_MISSING)
-                    }
+                    job.systemPrompt != null && job.outputSchema != null -> job.systemPrompt to job.outputSchema
+                    job.systemPrompt == null && job.outputSchema == null -> loadPrompt(provider = provider, providerId = currentModel.providerId)
+                    else -> null
                 }
+            val (systemPrompt, outputSchema) = resolvedPrompt ?: return@readOnly AttemptRequest.Rejected(AiFailureDetail.APP_CONFIG_MISSING)
 
             val request =
                 AiSummaryClientRequest(
@@ -323,6 +300,20 @@ class ProcessAiSummaryService(
                 )
             AttemptRequest.Ready(request)
         }
+
+    private suspend fun loadPrompt(
+        provider: AiProvider,
+        providerId: Long,
+    ): Pair<String, String>? {
+        val systemSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)
+        val userSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)
+        if (systemSpec == null || userSpec == null) return null
+
+        val variables = promptVariableRepository.findByProviderId(providerId)
+        val commonVariables = promptVariableRepository.findCommonVariables()
+        val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
+        return systemSpec.render(variables = variables, commonVariables = commonVariables) to provider.renderOutputSchema(outputFields)
+    }
 
     private data class AiSummaryContext(
         val job: AiJob,

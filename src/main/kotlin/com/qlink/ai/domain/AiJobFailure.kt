@@ -12,17 +12,12 @@ class AiJobFailure(
 ) {
     fun stopsRetry(): Boolean = reasonDetail.stopsRetry
 
-    class Cause internal constructor(
-        val reasonDetail: AiFailureDetail,
-    ) {
+    companion object {
         fun forAttempt(
             aiJobId: Long,
             modelId: Long,
             round: Int,
+            reasonDetail: AiFailureDetail,
         ): AiJobFailure = AiJobFailure(aiJobId = aiJobId, modelId = modelId, round = round, reasonDetail = reasonDetail)
-    }
-
-    companion object {
-        fun cause(reasonDetail: AiFailureDetail): Cause = Cause(reasonDetail)
     }
 }

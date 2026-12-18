@@ -1,6 +1,6 @@
 package com.qlink.ai.worker.service
 
-import com.qlink.ai.domain.AiJobFailure
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.image.service.PreviewImageUrlResolver
@@ -17,7 +17,7 @@ class FailAiSummaryService(
 ) {
     suspend fun fail(
         jobId: Long,
-        cause: AiJobFailure.Cause,
+        reasonDetail: AiFailureDetail,
         now: Instant,
     ) {
         tx.required {
@@ -39,7 +39,7 @@ class FailAiSummaryService(
                         previewEnvironment = urlResolver.environment,
                     ).copyAiStatus(status = LinkStatus.F, workModelId = link.workModelId)
 
-            aiJobRepository.update(job.fail(completedAt = now, reasonDetail = cause.reasonDetail))
+            aiJobRepository.update(job.fail(completedAt = now, reasonDetail = reasonDetail))
             linkRepository.updateAiFailure(
                 linkId = link.id!!,
                 title = failedLink.title,

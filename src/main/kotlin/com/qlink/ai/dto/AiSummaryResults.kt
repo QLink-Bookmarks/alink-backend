@@ -1,7 +1,7 @@
 package com.qlink.ai.dto
 
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJob
-import com.qlink.ai.domain.AiJobFailure
 
 // Captured from the repository-returned link before the external AI request.
 data class AiSummarySnapshot(
@@ -34,7 +34,7 @@ sealed interface AiSummaryExecutionResult {
 
     data class Failed(
         val jobId: Long,
-        val cause: AiJobFailure.Cause,
+        val reasonDetail: AiFailureDetail,
     ) : AiSummaryExecutionResult
 }
 
