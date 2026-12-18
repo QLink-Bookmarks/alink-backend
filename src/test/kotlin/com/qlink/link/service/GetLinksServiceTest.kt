@@ -334,7 +334,7 @@ class GetLinksServiceTest :
                 orderKey = null,
                 order = null,
                 scrollRequest = scrollRequest,
-                status = status,
+                status = status?.name,
                 isOwner = isOwner,
             )!!
 
@@ -416,7 +416,7 @@ class GetLinksServiceTest :
                 orderKey = null,
                 order = null,
                 scrollRequest = ScrollRequest(),
-                status = status,
+                status = status?.name,
                 isOwner = isOwner,
                 viewerId = viewerId,
             )

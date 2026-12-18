@@ -8,7 +8,6 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.http.validateBooleanQueryParameter
 import com.qlink.common.response.respondSuccess
 import com.qlink.common.scroll.ScrollRequest
-import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.CopyLinkRequest
 import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.PatchLinkRequest
@@ -114,15 +113,10 @@ fun Route.linkRoutes() {
                     name = "isOwner",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
-            val status =
-                resource.status?.let {
-                    val value =
-                        call.request.queryParameters
-                            .getAll("status")
-                            ?.singleOrNull()
-                    LinkStatus.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
-                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
-                }
+            val status = resource.status
+            if (status != null && call.request.queryParameters.getAll("status")?.size != 1) {
+                throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+            }
             val scrollRequest = ScrollRequest(cursor = resource.cursor, size = resource.size)
             val member =
                 viewerId?.let {

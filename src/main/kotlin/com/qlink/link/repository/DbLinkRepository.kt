@@ -490,8 +490,10 @@ class DbLinkRepository : LinkRepository {
                     .where { isForgotten },
             ).castTo(LongColumnType())
                 .alias("forgotten_link_count")
+        val isOwnedAndFailed = (Links.ownerId eq userId) and (Links.status eq LinkStatus.F)
+        val failedLinksQuery = Links.select(countAll()).where { isOwnedAndFailed }
         val failedLinkCount =
-            wrapAsExpression<Long>(Links.select(countAll()).where { (Links.ownerId eq userId) and (Links.status eq LinkStatus.F) })
+            wrapAsExpression<Long>(failedLinksQuery)
                 .castTo(LongColumnType())
                 .alias("failed_link_count")
 
