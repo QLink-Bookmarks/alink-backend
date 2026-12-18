@@ -499,14 +499,8 @@ class DbLinkRepository : LinkRepository {
                 .alias("failed_link_count")
 
         return accessibleLinks(userId)
-            .select(
-                linkCount,
-                favoriteCount,
-                recentLinkCount,
-                frequentLinkCount,
-                forgottenLinkCount,
-                failedLinkCount,
-            ).where { readableBy(userId) }
+            .select(linkCount, favoriteCount, recentLinkCount, frequentLinkCount, forgottenLinkCount, failedLinkCount)
+            .where { readableBy(userId) }
             .single()
             .toReadableLinkCountsQuery(
                 linkCount = linkCount,
