@@ -27,10 +27,11 @@ class SetLinkForgottenExclusionService(
             link
                 .changeForgottenExclusion(isExcluded = isExcluded, now = Clock.System.now())
                 ?.let {
-                    linkRepository.updateForgottenExclusion(
-                        linkId = linkId,
-                        forgottenExcludedAt = it.forgottenExcludedAt,
-                    )
+                    linkRepository
+                        .updateForgottenExclusion(
+                            linkId = linkId,
+                            forgottenExcludedAt = it.forgottenExcludedAt,
+                        )
                 }
         }
     }
