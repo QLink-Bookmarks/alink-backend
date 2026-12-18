@@ -4,6 +4,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.link.domain.LinkTimeWindowPolicy
+import com.qlink.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.qlink.link.repository.LinkRepository
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.dto.GetMyHomeResponse
@@ -35,7 +36,7 @@ class GetMyHomeService(
                     userId = loginId,
                     recentSince = policy.recentSince(),
                     frequentViewSince = policy.frequentViewSince(),
-                    minFrequentViewCount = policy.minFrequentViewCount(),
+                    minFrequentViewCount = MIN_FREQUENT_VIEW_COUNT,
                     forgottenSavedAtOrBefore = policy.forgottenSavedAtOrBefore(),
                     forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
                 )

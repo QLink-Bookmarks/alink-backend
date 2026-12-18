@@ -11,6 +11,7 @@ import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkTimeWindowPolicy
+import com.qlink.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
@@ -78,7 +79,7 @@ class GetLinksServiceViewHistoryTest :
                         size = size,
                         recentSince = fixedPolicy.recentSince().takeIf { recentSince != null },
                         frequentViewSince = fixedPolicy.frequentViewSince(),
-                        minFrequentViewCount = fixedPolicy.minFrequentViewCount(),
+                        minFrequentViewCount = MIN_FREQUENT_VIEW_COUNT,
                         forgottenSavedAtOrBefore = fixedPolicy.forgottenSavedAtOrBefore(),
                         forgottenViewedAtOrBefore = fixedPolicy.forgottenViewedAtOrBefore(),
                         viewFilters = viewFilters,

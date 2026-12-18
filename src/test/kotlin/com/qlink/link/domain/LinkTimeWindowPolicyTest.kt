@@ -34,7 +34,7 @@ class LinkTimeWindowPolicyTest :
             When("자주 찾는 링크의 기준을 조회하면") {
                 Then("기준 시각은 14일 전이고 최소 열람 수는 3회다") {
                     policy.frequentViewSince() shouldBe now - 14.days
-                    policy.minFrequentViewCount() shouldBe 3L
+                    MIN_FREQUENT_VIEW_COUNT shouldBe 3L
                 }
             }
 

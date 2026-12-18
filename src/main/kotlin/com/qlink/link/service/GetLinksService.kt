@@ -13,6 +13,7 @@ import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkTimeWindowPolicy
+import com.qlink.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.qlink.link.domain.MatchedField
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
@@ -206,7 +207,7 @@ class GetLinksService(
                                 size = 1,
                                 recentSince = recentSince,
                                 frequentViewSince = policy.frequentViewSince(),
-                                minFrequentViewCount = policy.minFrequentViewCount(),
+                                minFrequentViewCount = MIN_FREQUENT_VIEW_COUNT,
                                 forgottenSavedAtOrBefore = policy.forgottenSavedAtOrBefore(),
                                 forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
                                 viewFilters = viewFilters,
@@ -230,7 +231,7 @@ class GetLinksService(
                 size = size,
                 recentSince = recentSince,
                 frequentViewSince = policy.frequentViewSince(),
-                minFrequentViewCount = policy.minFrequentViewCount(),
+                minFrequentViewCount = MIN_FREQUENT_VIEW_COUNT,
                 forgottenSavedAtOrBefore = policy.forgottenSavedAtOrBefore(),
                 forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
                 viewFilters = viewFilters,
