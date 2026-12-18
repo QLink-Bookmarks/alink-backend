@@ -418,7 +418,11 @@ class DbLinkRepository : LinkRepository {
     ): ReadableLinkCountsQuery {
         val linkCount = countAll()
         val favoriteCount = Links.favoriteAt.count()
-        val recentLinkCount = Case().When(createdAtSince(recentSince), Links.id).Else(Op.nullOp()).count()
+        val recentLinkCount =
+            Case()
+                .When(createdAtSince(recentSince), Links.id)
+                .Else(Op.nullOp())
+                .count()
 
         return accessibleLinks(userId)
             .select(linkCount, favoriteCount, recentLinkCount)
