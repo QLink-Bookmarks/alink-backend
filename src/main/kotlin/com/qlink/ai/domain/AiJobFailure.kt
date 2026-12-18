@@ -10,8 +10,6 @@ class AiJobFailure(
     val reasonDetail: AiFailureDetail,
     val createdAt: Instant? = null,
 ) {
-    val reason: AiFailureReason get() = reasonDetail.reason
-
     fun stopsRetry(): Boolean = reasonDetail.stopsRetry
 
     class Cause internal constructor(

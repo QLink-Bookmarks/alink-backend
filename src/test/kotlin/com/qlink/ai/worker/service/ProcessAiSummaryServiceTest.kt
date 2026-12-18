@@ -126,6 +126,8 @@ class ProcessAiSummaryServiceTest :
 
                     aiClient.requestedModels shouldBe listOf(firstModel.model, nextModel.model)
                     val failure = failures(job.id!!).single()
+                    failure.id shouldNotBe null
+                    failure.createdAt shouldNotBe null
                     failure.modelId shouldBe firstModel.id
                     failure.round shouldBe 1
                     failure.reasonDetail shouldBe AiFailureDetail.PROVIDER_RATE_LIMITED
@@ -213,6 +215,40 @@ class ProcessAiSummaryServiceTest :
                     failure.modelId shouldBe firstModel.id
                     failure.round shouldBe 1
                     failure.reasonDetail shouldBe AiFailureDetail.RESPONSE_LINK_MISMATCH
+                }
+            }
+
+            When("선택된 두 모델 중 첫 모델만 하루 사용 한도에 도달하면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    dailyUsageRepository.insert(
+                        AiFixture.createDailyUsageOf(
+                            userProviderId = job.userProviderId,
+                            modelId = firstModel.id!!,
+                            usageDate = LocalDate.now(ZoneOffset.UTC),
+                            requests = firstModel.rpdLimit!!,
+                        ),
+                    )
+                    dailyUsageRepository.insert(
+                        AiFixture.createDailyUsageOf(
+                            userProviderId = job.userProviderId,
+                            modelId = nextModel.id!!,
+                            usageDate = LocalDate.now(ZoneOffset.UTC),
+                            requests = 0,
+                        ),
+                    )
+                    aiClient.linkId = job.linkId
+                }
+
+                Then("한도가 남은 모델이 대상 링크의 요약을 완료하고 실패 시도를 남기지 않는다") {
+                    val result = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    completeService.complete(result.completion)
+
+                    aiClient.requestedModels shouldBe listOf(nextModel.model)
+                    val saved = aiJobRepository.findById(job.id!!)!!
+                    saved.responseModelId shouldBe nextModel.id
+                    saved.status shouldBe AiJobStatus.C
+                    failures(job.id!!) shouldBe emptyList()
                 }
             }
 

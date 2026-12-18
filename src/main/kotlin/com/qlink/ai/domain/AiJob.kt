@@ -66,7 +66,7 @@ class AiJob(
         response: String? = this.response,
         status: AiJobStatus = this.status,
         completedAt: Instant? = this.completedAt,
-        reasonDetail: AiFailureDetail? = this.reasonDetail,
+        reasonDetail: AiFailureDetail?,
     ): AiJob =
         AiJob(
             id = id,
