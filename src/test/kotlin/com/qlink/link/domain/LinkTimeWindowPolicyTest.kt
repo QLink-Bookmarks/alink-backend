@@ -16,5 +16,18 @@ class LinkTimeWindowPolicyTest :
                     policy.recentSince() shouldBe now - 96.hours
                 }
             }
+
+            When("최근 저장 필터를 켜면") {
+                Then("기준 시각은 96시간 전이다") {
+                    policy.recentSince(isRecent = true) shouldBe now - 96.hours
+                }
+            }
+
+            When("최근 저장 필터를 끄거나 생략하면") {
+                Then("기준 시각을 적용하지 않는다") {
+                    policy.recentSince(isRecent = false) shouldBe null
+                    policy.recentSince(isRecent = null) shouldBe null
+                }
+            }
         }
     })

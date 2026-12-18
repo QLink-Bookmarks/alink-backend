@@ -170,7 +170,7 @@ class GetLinksService(
         val keyword = SearchKeyword.of(query).takeUnless { it.isBlank }
         val now = Clock.System.now()
         val policy = LinkTimeWindowPolicy(now)
-        val recentSince = if (isRecent == true) policy.recentSince() else null
+        val recentSince = policy.recentSince(isRecent)
         val cursor =
             scrollRequest.cursor?.let { encoded ->
                 val decoded = decodeCursor(encoded = encoded, sort = sort, hasKeyword = keyword != null)
