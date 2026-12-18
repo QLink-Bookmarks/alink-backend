@@ -252,7 +252,11 @@ class ProcessAiSummaryService(
     private fun failed(
         jobId: Long,
         detail: AiFailureDetail,
-    ): AiSummaryExecutionResult.Failed = AiSummaryExecutionResult.Failed(jobId = jobId, cause = AiJobFailure.cause(detail))
+    ): AiSummaryExecutionResult.Failed =
+        AiSummaryExecutionResult.Failed(
+            jobId = jobId,
+            cause = AiJobFailure.cause(detail),
+        )
 
     private suspend fun createAttemptRequest(
         context: AiSummaryContext,
