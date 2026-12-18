@@ -15,15 +15,21 @@ import java.io.InterruptedIOException
 internal suspend fun captureSummaryTransport(request: suspend () -> AiSummaryClientResponse): AiSummaryClientResponse =
     try {
         request()
-    } catch (failure: IOException) {
-        currentCoroutineContext().ensureActive()
-        AiSummaryClientResponse.Failure(summaryTransportFailure(failure))
-    } catch (_: JsonConvertException) {
-        AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
-    } catch (_: NoTransformationFoundException) {
-        AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
-    } catch (_: SerializationException) {
-        AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+    } catch (failure: Exception) {
+        val kind =
+            when (failure) {
+                is IOException -> {
+                    currentCoroutineContext().ensureActive()
+                    summaryTransportFailure(failure)
+                }
+
+                is JsonConvertException, is NoTransformationFoundException, is SerializationException -> {
+                    AiSummaryClientFailureKind.RESPONSE_MALFORMED
+                }
+
+                else -> throw failure
+            }
+        AiSummaryClientResponse.Failure(kind)
     }
 
 internal fun summaryTransportFailure(failure: Throwable): AiSummaryClientFailureKind {
