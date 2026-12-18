@@ -34,6 +34,7 @@ import com.qlink.link.dto.LinkDetailQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkSnippetQuery
+import com.qlink.link.dto.LinkTimeWindowsQuery
 import com.qlink.link.dto.PublicLinkDetailQuery
 import com.qlink.link.dto.PublicLinkQuery
 import com.qlink.link.dto.ReadableLinkCountsQuery
@@ -414,11 +415,11 @@ class DbLinkRepository : LinkRepository {
 
     override suspend fun countReadable(
         userId: Long,
-        recentSince: Instant,
+        timeWindows: LinkTimeWindowsQuery,
     ): ReadableLinkCountsQuery {
         val linkCount = countAll()
         val favoriteCount = Links.favoriteAt.count()
-        val recentLinkCount = Case().When(createdAtSince(recentSince), Links.id).Else(Op.nullOp()).count()
+        val recentLinkCount = Case().When(createdAtSince(timeWindows.recentSince), Links.id).Else(Op.nullOp()).count()
 
         return accessibleLinks(userId)
             .select(linkCount, favoriteCount, recentLinkCount)
@@ -439,10 +440,12 @@ class DbLinkRepository : LinkRepository {
         sort: LinkSort,
         cursor: LinkSearchCursor?,
         size: Int,
+        timeWindows: LinkTimeWindowsQuery,
         isPublic: Boolean?,
         linkId: Long?,
-        recentSince: Instant?,
+        isRecent: Boolean,
     ): List<SearchLinksQuery> {
+        val recentSince = timeWindows.recentSince.takeIf { isRecent }
         if (keyword == null) {
             return searchAll(
                 ownerId = ownerId,

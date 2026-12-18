@@ -12,11 +12,12 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ResultRow
 import java.math.BigDecimal
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
-internal val RECENT_WINDOW = 96.hours
+data class LinkTimeWindowsQuery(
+    val recentSince: Instant,
+)
 
 data class LinkChangeAggregateQuery(
     val part: Int,

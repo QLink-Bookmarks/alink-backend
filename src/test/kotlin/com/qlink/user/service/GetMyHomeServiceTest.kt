@@ -5,6 +5,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
+import com.qlink.link.dto.LinkTimeWindowsQuery
 import com.qlink.link.dto.ReadableLinkCountsQuery
 import com.qlink.link.repository.LinkRepository
 import com.qlink.support.BaseServiceTest
@@ -74,8 +75,9 @@ class GetMyHomeServiceTest :
                 object : LinkRepository by linkRepository {
                     override suspend fun countReadable(
                         userId: Long,
-                        recentSince: Instant,
-                    ): ReadableLinkCountsQuery = linkRepository.countReadable(userId = userId, recentSince = fixedNow - 96.hours)
+                        timeWindows: LinkTimeWindowsQuery,
+                    ): ReadableLinkCountsQuery =
+                        linkRepository.countReadable(userId = userId, timeWindows = timeWindows.copy(recentSince = fixedNow - 96.hours))
                 }
             val fixedTimeTodoRepository =
                 object : TodoRepository by todoRepository {
