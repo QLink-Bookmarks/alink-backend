@@ -86,8 +86,7 @@ class ProcessAiSummaryServiceTest :
             outcome: AiSummaryExecutionResult,
             detail: AiFailureDetail,
         ) {
-            val error = outcome.shouldBeInstanceOf<AiSummaryExecutionResult.Failed>().error.shouldBeInstanceOf<BusinessException>()
-            AiFailureDetail.from(error.errorCode) shouldBe detail
+            outcome.shouldBeInstanceOf<AiSummaryExecutionResult.Failed>().cause.reasonDetail shouldBe detail
         }
 
         Given("공용 키와 우선순위가 다른 활성 모델 두 개로 실행할 요약 작업") {
@@ -123,7 +122,7 @@ class ProcessAiSummaryServiceTest :
                 Then("첫 모델의 실패 시도만 저장하고 다음 모델로 완료한다") {
                     aiClient.failuresByModel = mapOf(firstModel.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED))
                     val outcome = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
-                    completeService.complete(outcome.completion.getOrThrow())
+                    completeService.complete(outcome.completion)
 
                     aiClient.requestedModels shouldBe listOf(firstModel.model, nextModel.model)
                     val failure = failures(job.id!!).single()
@@ -428,7 +427,7 @@ class ProcessAiSummaryServiceTest :
                 Then("현재 설정으로 보충하지 않고 클라이언트 호출 전에 실패한다") {
                     incompleteJobs.forEach { job ->
                         val result = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
-                        result.error.shouldBeInstanceOf<BusinessException>().errorCode shouldBe ErrorCode.COMMON_INTERNAL_SERVER_ERROR
+                        result.cause.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
                     }
                     requests.size shouldBe 0
                 }
@@ -439,7 +438,7 @@ class ProcessAiSummaryServiceTest :
                     val jobId = requestJob()
 
                     val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
-                    val completion = result.completion.getOrThrow()
+                    val completion = result.completion
                     completion.candidateFolderId shouldBe fixedFolder.id
                     completeService.complete(completion)
 
@@ -457,7 +456,7 @@ class ProcessAiSummaryServiceTest :
                     folderRepository.deleteById(fixedFolder.id!!)
 
                     val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
-                    completeService.complete(result.completion.getOrThrow())
+                    completeService.complete(result.completion)
 
                     val job = aiJobRepository.findById(jobId)!!
                     job.fixedFolderId shouldBe null
@@ -509,7 +508,7 @@ class ProcessAiSummaryServiceTest :
                         val jobId = legacyJob.id!!
                         val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
 
-                        result.error.shouldBeInstanceOf<BusinessException>().errorCode shouldBe ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED
+                        result.cause.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
                         aiClient.requestedModels shouldBe emptyList()
                         aiJobRepository.findById(jobId)!!.startedAt shouldNotBe null
                     }
@@ -586,7 +585,7 @@ class ProcessAiSummaryServiceTest :
                         .forEach { transaction.exec(it) }
 
                     val result = service.proceed(fixedJobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
-                    val completion = result.completion.getOrThrow()
+                    val completion = result.completion
                     completion.candidateFolderId shouldBe fixedFolderId
                     completeService.complete(completion)
 

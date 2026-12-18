@@ -7,6 +7,7 @@ import com.qlink.ai.client.GeminiCurlClient
 import com.qlink.ai.client.GeminiSdkClient
 import com.qlink.ai.client.OpenAiCurlClient
 import com.qlink.ai.client.OpenAiSdkClient
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
@@ -365,14 +366,14 @@ class AiSdkServiceTest :
                     )
                 for ((status, validJson) in errorResponses) {
                     val retryAfter = "3600".takeIf { status == 429 && !validJson }
-                    val expectedCode =
+                    val expectedReason =
                         when (status) {
-                            200 -> ErrorCode.AI_SUMMARY_RESPONSE_INVALID
-                            401 -> ErrorCode.AI_API_KEY_INVALID
-                            403 -> ErrorCode.AI_VENDOR_PERMISSION_DENIED
-                            429 -> ErrorCode.AI_VENDOR_RATE_LIMITED
-                            503 -> ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE
-                            else -> ErrorCode.AI_VENDOR_REQUEST_REJECTED
+                            200 -> AiFailureDetail.RESPONSE_MALFORMED
+                            401 -> AiFailureDetail.PROVIDER_AUTH_FAILED
+                            403 -> AiFailureDetail.PROVIDER_PERMISSION_DENIED
+                            429 -> AiFailureDetail.PROVIDER_RATE_LIMITED
+                            503 -> AiFailureDetail.PROVIDER_SERVER_ERROR
+                            else -> AiFailureDetail.PROVIDER_REQUEST_REJECTED
                         }
                     val responseType =
                         when {
@@ -440,7 +441,8 @@ class AiSdkServiceTest :
                             job.status shouldBe AiJobStatus.F
                             job.response shouldBe null
                             saved.status shouldBe LinkStatus.F
-                            saved.summary shouldBe expectedCode.message
+                            job.reasonDetail shouldBe expectedReason
+                            saved.summary shouldBe link.summary
                             val captured = server.requests.single()
                             captured.method shouldBe "POST"
                             assertAuthentication(request = captured, providerType = providerType, key = apiKey)
@@ -967,7 +969,8 @@ class AiSdkServiceTest :
                                         job.response shouldBe null
                                         val savedLink = linkRepository.findById(linkId)!!
                                         savedLink.status shouldBe LinkStatus.F
-                                        savedLink.summary shouldBe expected.message
+                                        job.reasonDetail shouldBe expected
+                                        savedLink.summary shouldBe link.summary
                                         todoRepository.findAllByLinkId(linkId) shouldBe emptyList()
                                     }
                                     usageRepository.findByUserIdAndProviderIdAndUsageDate(
@@ -1361,7 +1364,7 @@ private fun vendorSummaryFailures(
     success: String,
     summaryText: String,
     echoedKey: String,
-): List<Pair<AiProviderServer.Reply, ErrorCode>> {
+): List<Pair<AiProviderServer.Reply, AiFailureDetail>> {
     val envelope = Json.parseToJsonElement(success).jsonObject
     val openAi = providerType == AiProviderType.OPENAI
     val usageField =
@@ -1387,14 +1390,14 @@ private fun vendorSummaryFailures(
         listOf(JsonPrimitive(-1), JsonPrimitive(2147483648L), JsonPrimitive("bad $echoedKey")).map { invalid ->
             val usage = buildJsonObject { put(totalField, invalid) }
             val body = JsonObject(envelope + (usageField to usage)).toString()
-            body to ErrorCode.AI_SUMMARY_USAGE_INVALID
+            body to AiFailureDetail.RESPONSE_USAGE_INVALID
         }
     val common =
         listOf(
-            "" to ErrorCode.AI_EMPTY_RESPONSE,
-            "broken $echoedKey" to ErrorCode.AI_SUMMARY_RESPONSE_INVALID,
-            invalidSummary to ErrorCode.AI_SUMMARY_RESPONSE_INVALID,
-            invalidTime to ErrorCode.AI_SUMMARY_RESPONSE_INVALID,
+            "" to AiFailureDetail.RESPONSE_EMPTY,
+            "broken $echoedKey" to AiFailureDetail.RESPONSE_MALFORMED,
+            invalidSummary to AiFailureDetail.RESPONSE_MALFORMED,
+            invalidTime to AiFailureDetail.RESPONSE_MALFORMED,
         ) + invalidUsage
     val diagnostics =
         if (openAi) {
@@ -1411,16 +1414,16 @@ private fun vendorSummaryFailures(
                 listOf("incomplete", "in_progress").map { status ->
                     val text = JsonPrimitive(summaryText)
                     val body = """{"output":[{"status":"$status","content":[{"text":$text}]}]}"""
-                    body to ErrorCode.AI_SUMMARY_INCOMPLETE
+                    body to AiFailureDetail.RESPONSE_INCOMPLETE
                 }
             listOf(
-                refusal to ErrorCode.AI_SUMMARY_REFUSED,
-                incomplete to ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_REACHED,
-                filtered to ErrorCode.AI_SUMMARY_OUTPUT_BLOCKED,
-                """{"status":"cancelled","output":[]}""" to ErrorCode.AI_SUMMARY_INCOMPLETE,
-                serverFailure to ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE,
-                wrongRegion to ErrorCode.AI_VENDOR_REQUEST_REJECTED,
-                partial to ErrorCode.AI_SUMMARY_INCOMPLETE,
+                refusal to AiFailureDetail.REFUSED,
+                incomplete to AiFailureDetail.RESPONSE_OUTPUT_LIMIT,
+                filtered to AiFailureDetail.OUTPUT_BLOCKED,
+                """{"status":"cancelled","output":[]}""" to AiFailureDetail.RESPONSE_INCOMPLETE,
+                serverFailure to AiFailureDetail.PROVIDER_SERVER_ERROR,
+                wrongRegion to AiFailureDetail.PROVIDER_REQUEST_REJECTED,
+                partial to AiFailureDetail.RESPONSE_INCOMPLETE,
             ) + unfinishedLegacy
         } else {
             val candidate =
@@ -1432,12 +1435,12 @@ private fun vendorSummaryFailures(
             val blocked = """{"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"$echoedKey"}}"""
             val unexpectedError = """{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"$echoedKey"}}"""
             listOf(
-                blocked to ErrorCode.AI_SUMMARY_PROMPT_BLOCKED,
-                unexpectedError to ErrorCode.AI_SUMMARY_RESPONSE_INVALID,
-                """{"candidates":[]}""" to ErrorCode.AI_EMPTY_RESPONSE,
-                """{"candidates":[{"finishReason":"RECITATION"}]}""" to ErrorCode.AI_SUMMARY_OUTPUT_BLOCKED,
-                """{"candidates":[{"finishReason":"OTHER"}]}""" to ErrorCode.AI_SUMMARY_INCOMPLETE,
-                """{"candidates":[{"finishReason":"MALFORMED_RESPONSE"}]}""" to ErrorCode.AI_SUMMARY_RESPONSE_INVALID,
+                blocked to AiFailureDetail.PROMPT_BLOCKED,
+                unexpectedError to AiFailureDetail.RESPONSE_MALFORMED,
+                """{"candidates":[]}""" to AiFailureDetail.RESPONSE_EMPTY,
+                """{"candidates":[{"finishReason":"RECITATION"}]}""" to AiFailureDetail.OUTPUT_BLOCKED,
+                """{"candidates":[{"finishReason":"OTHER"}]}""" to AiFailureDetail.RESPONSE_INCOMPLETE,
+                """{"candidates":[{"finishReason":"MALFORMED_RESPONSE"}]}""" to AiFailureDetail.RESPONSE_MALFORMED,
                 JsonObject(
                     envelope + (
                         "candidates" to
@@ -1445,14 +1448,14 @@ private fun vendorSummaryFailures(
                                 add(JsonObject(candidate + ("finishReason" to JsonPrimitive("MAX_TOKENS"))))
                             }
                     ),
-                ).toString() to ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_REACHED,
+                ).toString() to AiFailureDetail.RESPONSE_OUTPUT_LIMIT,
             )
         }
     val replies = (common + diagnostics).map { (body, code) -> AiProviderServer.Reply(body = body) to code }
     return if (openAi) {
         replies + (
             AiProviderServer.Reply(status = 400, body = """{"error":{"code":"context_length_exceeded"}}""") to
-                ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED
+                AiFailureDetail.SOURCE_TOO_LARGE
         )
     } else {
         replies

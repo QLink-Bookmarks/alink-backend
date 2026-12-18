@@ -132,7 +132,7 @@ object AiFixture {
             responseModelId = job.requestModelId,
             candidateFolderId = candidateFolderId,
             response =
-                AiSummaryClientResponse(
+                AiSummaryClientResponse.Success(
                     linkId = link.id,
                     folderId = candidateFolderId,
                     rawResponse = RandomFixture.randomSentenceWithMax(1000),

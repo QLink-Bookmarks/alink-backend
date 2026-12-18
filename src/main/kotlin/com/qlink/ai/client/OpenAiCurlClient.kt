@@ -27,7 +27,7 @@ class OpenAiCurlClient(
 ) : AiClient {
     override val providerType: AiProviderType = AiProviderType.OPENAI
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         request.validatePrompt()
         val body =
             executeVendorHttp {

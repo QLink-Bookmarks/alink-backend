@@ -13,7 +13,7 @@ import kotlin.time.Instant
 interface AiClient {
     val providerType: AiProviderType
 
-    suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse
+    suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success
 
     suspend fun validateApiKey(request: AiApiKeyValidationRequest)
 }
@@ -36,11 +36,11 @@ private val summaryJson = Json { ignoreUnknownKeys = true }
 internal fun parseSummaryResponse(
     rawResponse: String,
     usedTokens: Int,
-): AiSummaryClientResponse {
+): AiSummaryClientResponse.Success {
     val normalizedResponse = rawResponse.extractJsonObject()
     val result = summaryJson.decodeFromString<AiSummaryResult>(normalizedResponse)
 
-    return AiSummaryClientResponse(
+    return AiSummaryClientResponse.Success(
         linkId = result.linkId ?: result.id,
         folderId = result.folderId,
         rawResponse = normalizedResponse,

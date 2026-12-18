@@ -54,7 +54,7 @@ class ClaudeCurlClient(
         ) { it.cancel() }
     }
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         val source = request.claudeSource()
         val url = endpoint(baseUrl = request.baseUrl, operation = "messages")
         val maxTokens = config.maxOutputTokens ?: throw BusinessException(ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_UNAVAILABLE)

@@ -636,19 +636,17 @@ class DbLinkRepository : LinkRepository {
     override suspend fun updateAiFailure(
         linkId: Long,
         title: String,
-        summary: String?,
         status: LinkStatus,
     ) {
         Links.update(where = { Links.id eq linkId }) {
             it[Links.title] = title
-            it[Links.summary] = summary
             it[Links.status] = status
             it[Links.searchText] =
                 searchTextExpression(
                     title = textLiteral(title),
                     url = Links.url,
                     tags = arrayToString(Links.tags, " "),
-                    summary = textLiteral(summary.orEmpty()),
+                    summary = coalesceText(Links.summary),
                     memo = coalesceText(Links.memo),
                 )
             it.refreshUpdatedAt()

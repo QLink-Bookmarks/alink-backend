@@ -54,13 +54,13 @@ class FakeAiClient : AiClient {
     var validationStatusCode: Int? = null
     var beforeSummary: (suspend (AiSummaryClientRequest) -> Unit)? = null
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         requestedModels.add(request.model)
         requestedApiKeys.add(request.apiKey)
         beforeSummary?.invoke(request)
         failuresByModel[request.model]?.let { throw it }
 
-        return AiSummaryClientResponse(
+        return AiSummaryClientResponse.Success(
             linkId = linkId,
             folderId = folderId,
             rawResponse = """{"id":1,"title":"AI 제목","summary":"AI 요약","todos":[{"title":"AI 할 일","reminderAt":null}]}""",

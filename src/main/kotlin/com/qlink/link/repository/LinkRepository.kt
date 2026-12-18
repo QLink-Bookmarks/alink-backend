@@ -132,7 +132,6 @@ interface LinkRepository {
     suspend fun updateAiFailure(
         linkId: Long,
         title: String,
-        summary: String?,
         status: LinkStatus,
     )
 

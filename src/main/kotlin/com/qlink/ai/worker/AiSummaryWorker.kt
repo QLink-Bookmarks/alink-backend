@@ -1,7 +1,7 @@
 package com.qlink.ai.worker
 
 import com.qlink.ai.domain.AiFailureDetail
-import com.qlink.ai.domain.AiJob.Companion.DEFAULT_FAILURE_MESSAGE
+import com.qlink.ai.domain.AiJobFailure
 import com.qlink.ai.dto.AiSummaryExecutionResult
 import com.qlink.ai.worker.service.CompleteAiSummaryService
 import com.qlink.ai.worker.service.CountPendingAiSummaryJobsService
@@ -9,8 +9,6 @@ import com.qlink.ai.worker.service.FailAiSummaryService
 import com.qlink.ai.worker.service.ProcessAiSummaryService
 import com.qlink.ai.worker.service.RecoverAiSummaryJobsService
 import com.qlink.common.coroutines.catchingFailure
-import com.qlink.common.error.BusinessException
-import com.qlink.common.error.messageOrFallback
 import com.qlink.common.logging.traceContext
 import com.qlink.config.WorkerConfig
 import io.micrometer.core.instrument.Counter
@@ -60,7 +58,8 @@ class AiSummaryWorker(
                         catchingFailure { proceed(jobId) }
                             .onFailure { error ->
                                 log.warn("[WORKER] Failed to process AI summary. jobId=$jobId", error)
-                                catchingFailure { fail(jobId = jobId, reason = AiFailureDetail.UNCLASSIFIED, error = error) }
+                                val cause = AiJobFailure.cause(AiFailureDetail.UNCLASSIFIED)
+                                catchingFailure { fail(jobId = jobId, cause = cause) }
                                     .onFailure { log.warn("[WORKER] Failed to mark AI summary failed. jobId=$jobId", it) }
                             }
                     } finally {
@@ -90,7 +89,8 @@ class AiSummaryWorker(
     suspend fun recover() {
         val jobs = recoverAiSummaryJobsService.recover()
         jobs.expiredJobs.forEach { job ->
-            failAiSummaryService.fail(jobId = job.id!!, reason = AiFailureDetail.JOB_EXPIRED, now = Clock.System.now())
+            val cause = AiJobFailure.cause(AiFailureDetail.JOB_EXPIRED)
+            failAiSummaryService.fail(jobId = job.id!!, cause = cause, now = Clock.System.now())
             log.info("[WORKER] Stale job has been failed. jobId=${job.id}")
             countResult(RESULT_EXPIRED)
         }
@@ -105,13 +105,14 @@ class AiSummaryWorker(
             }
 
             AiSummaryExecutionResult.Aborted -> {
-                failAiSummaryService.fail(jobId = jobId, reason = AiFailureDetail.JOB_CONTEXT_LOST, now = Clock.System.now())
+                val cause = AiJobFailure.cause(AiFailureDetail.JOB_CONTEXT_LOST)
+                failAiSummaryService.fail(jobId = jobId, cause = cause, now = Clock.System.now())
                 countResult(RESULT_ABORTED)
             }
 
             is AiSummaryExecutionResult.Summarized -> {
                 catchingFailure {
-                    completeAiSummaryService.complete(result.completion.getOrThrow())
+                    completeAiSummaryService.complete(result.completion)
                 }.onSuccess { completionResult ->
                     log.info(
                         "[WORKER] Job has been successful for job=$jobId, link=${result.linkId}, folderKeptAfterMove=${completionResult.folderKeptAfterMove}",
@@ -119,28 +120,25 @@ class AiSummaryWorker(
                     countResult(if (completionResult.schedulingFailed) RESULT_ERROR else RESULT_COMPLETED)
                 }.onFailure {
                     log.warn("[WORKER] AI summary completion failed. jobId=$jobId", it)
-                    fail(jobId = jobId, reason = AiFailureDetail.SAVE_FAILED, error = it)
+                    fail(jobId = jobId, cause = AiJobFailure.cause(AiFailureDetail.SAVE_FAILED))
                 }
             }
 
             is AiSummaryExecutionResult.Failed -> {
-                log.warn("AI summary failed. jobId={}", result.jobId, result.error)
-                val reason = AiFailureDetail.from((result.error as? BusinessException)?.errorCode)
-                fail(jobId = jobId, reason = reason, error = result.error)
+                log.warn("AI summary failed. jobId={}, reason={}", result.jobId, result.cause.reasonDetail)
+                fail(jobId = result.jobId, cause = result.cause)
             }
         }
     }
 
     private suspend fun fail(
         jobId: Long,
-        reason: AiFailureDetail,
-        error: Throwable,
+        cause: AiJobFailure.Cause,
     ) {
         failAiSummaryService.fail(
             jobId = jobId,
-            reason = reason,
+            cause = cause,
             now = Clock.System.now(),
-            failureMessage = error.messageOrFallback(DEFAULT_FAILURE_MESSAGE),
         )
         countResult(RESULT_FAILED)
     }

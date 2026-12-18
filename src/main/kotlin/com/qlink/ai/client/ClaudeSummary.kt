@@ -54,7 +54,7 @@ internal fun claudeTotalTokens(counts: List<Long>): Int {
 internal fun parseClaudeSummary(
     text: String,
     usedTokens: Int,
-): AiSummaryClientResponse {
+): AiSummaryClientResponse.Success {
     val summary =
         try {
             parseSummaryResponse(rawResponse = text, usedTokens = usedTokens)

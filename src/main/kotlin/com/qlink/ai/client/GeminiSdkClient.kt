@@ -28,7 +28,7 @@ internal class GeminiSdkClient(
     override val providerType: AiProviderType = AiProviderType.GEMINI
     private val mapper = ObjectMapper()
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         request.validatePrompt()
         val body =
             execute {

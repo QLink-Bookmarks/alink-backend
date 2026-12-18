@@ -8,6 +8,7 @@ import com.qlink.ai.client.AiClient
 import com.qlink.ai.client.AiClientRouter
 import com.qlink.ai.client.ClaudeCurlClient
 import com.qlink.ai.client.ClaudeSdkClient
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProvider
@@ -531,7 +532,8 @@ class ClaudeAiSummaryServiceTest :
                     Then("설정한 HTTPS 출처에만 키를 전송하고 기존 키를 보존한다") {
                         shouldThrowWithMessage<BusinessException>(ErrorCode.AI_VENDOR_REQUEST_REJECTED.message) { checkKey() }
                         shouldNotThrow<BusinessException> { summarize() }
-                        links.findById(job.linkId)!!.summary shouldBe ErrorCode.AI_VENDOR_REQUEST_REJECTED.message
+                        jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.PROVIDER_REQUEST_REJECTED
+                        links.findById(job.linkId)!!.summary shouldBe null
                         http.requests.map { it.method to it.url.toString() } shouldBe
                             listOf("GET" to "$baseUrl/v1/models?limit=1", "POST" to "$baseUrl/v1/messages")
                         keys.findAllByUserId(owner.id!!).single().id shouldBe job.userProviderId
@@ -629,7 +631,8 @@ class ClaudeAiSummaryServiceTest :
                             }
                             shouldNotThrow<BusinessException> { action() }
                             http.requests shouldBe emptyList()
-                            links.findById(job.linkId)!!.summary shouldBe ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_UNAVAILABLE.message
+                            jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
+                            links.findById(job.linkId)!!.summary shouldBe null
                             shouldNotThrow<BusinessException> { register() }
                             http.requests.single().method shouldBe "GET"
                         }
@@ -858,7 +861,8 @@ class ClaudeAiSummaryServiceTest :
                             .map { it.formattedMessage } shouldBe listOf("[WORKER] Trial model=${model.model}")
                         http.requests shouldBe emptyList()
                         jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
-                        links.findById(job.linkId)!!.summary shouldBe ErrorCode.AI_SUMMARY_SOURCE_URL_INVALID.message
+                        jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.SOURCE_URL_INVALID
+                        links.findById(job.linkId)!!.summary shouldBe null
                     }
                 }
 
@@ -1096,10 +1100,10 @@ class ClaudeAiSummaryServiceTest :
                             ).any { it.formattedMessage.startsWith("UPDATE ai_jobs") } shouldBe
                             true
                         jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
+                        jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.JOB_EXPIRED
                         links.findById(job.linkId)!!.let {
                             it.status shouldBe LinkStatus.F
-                            it.summary shouldBe AiJob.DEFAULT_FAILURE_MESSAGE
-                            assertProviderPayloadAbsent(it.summary!!)
+                            it.summary shouldBe null
                         }
                         http.requests
                             .single()
@@ -1241,11 +1245,11 @@ class ClaudeAiSummaryServiceTest :
                 }
 
                 listOf(
-                    HttpStatusCode.Unauthorized to ErrorCode.AI_API_KEY_INVALID,
-                    HttpStatusCode.Forbidden to ErrorCode.AI_VENDOR_PERMISSION_DENIED,
-                    HttpStatusCode.NotFound to ErrorCode.AI_VENDOR_REQUEST_REJECTED,
-                    HttpStatusCode.TooManyRequests to ErrorCode.AI_VENDOR_RATE_LIMITED,
-                    HttpStatusCode.PaymentRequired to ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED,
+                    HttpStatusCode.Unauthorized to AiFailureDetail.PROVIDER_AUTH_FAILED,
+                    HttpStatusCode.Forbidden to AiFailureDetail.PROVIDER_PERMISSION_DENIED,
+                    HttpStatusCode.NotFound to AiFailureDetail.PROVIDER_REQUEST_REJECTED,
+                    HttpStatusCode.TooManyRequests to AiFailureDetail.PROVIDER_RATE_LIMITED,
+                    HttpStatusCode.PaymentRequired to AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED,
                 ).forEach { (status, error) ->
                     When("기본 Claude 모델이 ${status.value} 오류를 반환하면") {
                         lateinit var job: AiJob
@@ -1260,7 +1264,7 @@ class ClaudeAiSummaryServiceTest :
                                     AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority + 1),
                                 )
                             http.messagesStatus = status
-                            if (error == ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED) {
+                            if (error == AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED) {
                                 http.errorBody =
                                     """{"error":{"type":"billing_error","message":"${ClaudeHttpFixture.ERROR_MARKER}"}}"""
                             }
@@ -1270,16 +1274,17 @@ class ClaudeAiSummaryServiceTest :
                             shouldNotThrow<BusinessException> { action() }
                             val expectedModels =
                                 when (error) {
-                                    ErrorCode.AI_API_KEY_INVALID,
-                                    ErrorCode.AI_VENDOR_PERMISSION_DENIED,
-                                    ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED,
+                                    AiFailureDetail.PROVIDER_AUTH_FAILED,
+                                    AiFailureDetail.PROVIDER_PERMISSION_DENIED,
+                                    AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED,
                                     -> listOf(model.model)
 
                                     else -> List(5) { listOf(model.model, fallback.model) }.flatten()
                                 }
                             http.requests.filter { it.method == "POST" }.map { summaryModel(it) } shouldBe expectedModels
                             jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
-                            links.findById(job.linkId)!!.summary shouldBe error.message
+                            jobs.findById(job.id!!)!!.reasonDetail shouldBe error
+                            links.findById(job.linkId)!!.summary shouldBe null
                             recordedUsage(job) shouldBe null
                             todos.findAllByLinkId(job.linkId) shouldBe emptyList()
                         }
@@ -1664,19 +1669,19 @@ class ClaudeAiSummaryServiceTest :
                                     "도구 블록만 있는 응답",
                                     "내용 블록이 빈 응답",
                                     -> {
-                                        ErrorCode.AI_EMPTY_RESPONSE
+                                        AiFailureDetail.RESPONSE_EMPTY
                                     }
 
                                     "refusal", "최종 텍스트와 사용량이 잘못된 refusal" -> {
-                                        ErrorCode.AI_SUMMARY_REFUSED
+                                        AiFailureDetail.REFUSED
                                     }
 
                                     "max_tokens" -> {
-                                        ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_REACHED
+                                        AiFailureDetail.RESPONSE_OUTPUT_LIMIT
                                     }
 
                                     "pause_turn", "tool_use 종료" -> {
-                                        ErrorCode.AI_SUMMARY_INCOMPLETE
+                                        AiFailureDetail.RESPONSE_INCOMPLETE
                                     }
 
                                     "깨진 JSON",
@@ -1688,7 +1693,7 @@ class ClaudeAiSummaryServiceTest :
                                     "내용 블록 배열의 숫자 항목",
                                     "내용 블록 배열의 배열 항목",
                                     -> {
-                                        ErrorCode.AI_SUMMARY_RESPONSE_INVALID
+                                        AiFailureDetail.RESPONSE_MALFORMED
                                     }
 
                                     "잘못된 토큰 사용량",
@@ -1698,22 +1703,22 @@ class ClaudeAiSummaryServiceTest :
                                     "null 사용량",
                                     "깨진 최종 JSON과 누락된 사용량",
                                     -> {
-                                        ErrorCode.AI_SUMMARY_USAGE_INVALID
+                                        AiFailureDetail.RESPONSE_USAGE_INVALID
                                     }
 
                                     else -> {
-                                        ErrorCode.AI_SUMMARY_LINK_MISMATCH
+                                        AiFailureDetail.RESPONSE_LINK_MISMATCH
                                     }
                                 }
                             jobs.findById(job.id!!)!!.let {
                                 it.status shouldBe AiJobStatus.F
                                 it.response shouldBe null
                                 it.responseModelId shouldBe null
+                                it.reasonDetail shouldBe error
                             }
                             links.findById(job.linkId)!!.let {
                                 it.status shouldBe LinkStatus.F
-                                it.summary shouldBe error.message
-                                assertProviderPayloadAbsent(it.summary!!)
+                                it.summary shouldBe null
                             }
                             recordedUsage(job) shouldBe null
                             todos.findAllByLinkId(job.linkId) shouldBe emptyList()

@@ -15,7 +15,7 @@ import kotlinx.serialization.json.longOrNull
 
 private val geminiResponseJson = Json { ignoreUnknownKeys = true }
 
-internal fun parseGeminiSummary(body: String): AiSummaryClientResponse =
+internal fun parseGeminiSummary(body: String): AiSummaryClientResponse.Success =
     try {
         if (body.isBlank()) {
             throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)

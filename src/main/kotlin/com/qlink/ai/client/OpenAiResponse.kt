@@ -18,7 +18,7 @@ private val responseReader =
         .readerFor(Response::class.java)
         .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
 
-internal fun parseOpenAiSummary(body: String): AiSummaryClientResponse {
+internal fun parseOpenAiSummary(body: String): AiSummaryClientResponse.Success {
     if (body.isBlank()) {
         throw BusinessException(ErrorCode.AI_EMPTY_RESPONSE)
     }
@@ -189,7 +189,7 @@ private val openAiPolicyCodes = setOf("bio_policy", "misalignment_policy_violati
 internal fun parseVendorSummary(
     rawResponse: String,
     totalTokens: Long?,
-): AiSummaryClientResponse {
+): AiSummaryClientResponse.Success {
     if (totalTokens != null && totalTokens !in 0..Int.MAX_VALUE.toLong()) {
         throw BusinessException(ErrorCode.AI_SUMMARY_USAGE_INVALID)
     }

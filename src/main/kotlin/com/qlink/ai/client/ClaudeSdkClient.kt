@@ -55,7 +55,7 @@ class ClaudeSdkClient(
         }
     }
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
         val source = request.claudeSource()
         validateEndpoint()
         val maxTokens = config.maxOutputTokens
