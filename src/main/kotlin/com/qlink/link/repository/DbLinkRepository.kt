@@ -444,7 +444,12 @@ class DbLinkRepository : LinkRepository {
         val linkCount = countAll()
         val favoriteCount = Links.favoriteAt.count()
         val isRecent = createdAtSince(recentSince)
-        val isFrequent = frequentLinks(userId = userId, frequentViewSince = frequentViewSince, minFrequentViewCount = minFrequentViewCount)
+        val isFrequent =
+            frequentLinks(
+                userId = userId,
+                frequentViewSince = frequentViewSince,
+                minFrequentViewCount = minFrequentViewCount,
+            )
         val isForgotten =
             forgottenLinks(
                 userId = userId,
@@ -461,10 +466,12 @@ class DbLinkRepository : LinkRepository {
                 .When(isFrequent, Links.id)
                 .Else(Op.nullOp())
                 .count()
-        val forgottenLinksQuery = Links.select(countAll()).where { isForgotten }
         val forgottenLinkCount =
-            wrapAsExpression<Long>(forgottenLinksQuery)
-                .castTo(LongColumnType())
+            wrapAsExpression<Long>(
+                Links
+                    .select(countAll())
+                    .where { isForgotten },
+            ).castTo(LongColumnType())
                 .alias("forgotten_link_count")
 
         return accessibleLinks(userId)
@@ -707,7 +714,13 @@ class DbLinkRepository : LinkRepository {
             columns = columns,
             viewColumns = viewColumns,
             condition = accessible,
-            sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = false, viewColumns = viewColumns),
+            sortKeys =
+                sortKeys(
+                    sort = sort,
+                    columns = columns,
+                    hasKeyword = false,
+                    viewColumns = viewColumns,
+                ),
             cursor = cursor,
             size = size,
         )
@@ -786,7 +799,13 @@ class DbLinkRepository : LinkRepository {
             columns = columns,
             viewColumns = viewColumns,
             condition = Op.TRUE,
-            sortKeys = sortKeys(sort = sort, columns = columns, hasKeyword = true, viewColumns = viewColumns),
+            sortKeys =
+                sortKeys(
+                    sort = sort,
+                    columns = columns,
+                    hasKeyword = true,
+                    viewColumns = viewColumns,
+                ),
             cursor = cursor,
             size = size,
         )
@@ -953,7 +972,11 @@ class DbLinkRepository : LinkRepository {
             recentSince?.let { createdAtSince(it) },
             viewFilters.isFrequent?.let { matches ->
                 val frequent =
-                    frequentLinks(userId = ownerId, frequentViewSince = frequentViewSince, minFrequentViewCount = minFrequentViewCount)
+                    frequentLinks(
+                        userId = ownerId,
+                        frequentViewSince = frequentViewSince,
+                        minFrequentViewCount = minFrequentViewCount,
+                    )
                 if (matches) frequent else not(frequent)
             },
             viewFilters.isForgotten?.let { matches ->
@@ -1003,11 +1026,13 @@ class DbLinkRepository : LinkRepository {
             (Links.createdAt lessEq forgottenSavedAtOrBefore.toJavaInstant()) and
             Links.forgottenExcludedAt.isNull() and
             notExists(
-                LinkViews.select(LinkViews.linkId).where {
-                    (LinkViews.userId eq userId) and
-                        (LinkViews.viewedAt greater forgottenViewedAtOrBefore.toJavaInstant()) and
-                        (LinkViews.linkId eq Links.id)
-                },
+                LinkViews
+                    .select(LinkViews.linkId)
+                    .where {
+                        (LinkViews.userId eq userId) and
+                            (LinkViews.viewedAt greater forgottenViewedAtOrBefore.toJavaInstant()) and
+                            (LinkViews.linkId eq Links.id)
+                    },
             )
 
     private fun recentViews(
@@ -1021,9 +1046,8 @@ class DbLinkRepository : LinkRepository {
     ): ViewColumns {
         val recentViewCount =
             LinkViews
-                .select(
-                    countAll(),
-                ).where { recentViews(userId = userId, since = frequentViewSince) and (LinkViews.linkId eq Links.id) }
+                .select(countAll())
+                .where { recentViews(userId = userId, since = frequentViewSince) and (LinkViews.linkId eq Links.id) }
         val lastViewedAt =
             LinkViews
                 .select(LinkViews.viewedAt)
