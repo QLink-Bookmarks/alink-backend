@@ -225,8 +225,16 @@ class ProcessAiSummaryService(
 
         val request =
             when (val attempt = createAttemptRequest(context = context, model = model)) {
-                is AttemptRequest.Rejected -> return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = attempt.detail)
-                is AttemptRequest.Ready -> attempt.request
+                is AttemptRequest.Rejected -> {
+                    return AiSummaryExecutionResult.Failed(
+                        jobId = jobId,
+                        reasonDetail = attempt.detail,
+                    )
+                }
+
+                is AttemptRequest.Ready -> {
+                    attempt.request
+                }
             }
         val response =
             when (val summary = aiClientRouter.summarizeJob(request)) {
@@ -282,7 +290,9 @@ class ProcessAiSummaryService(
 
             val job = context.job
             val resolvedPrompt = resolvePrompt(job = job, provider = provider, providerId = currentModel.providerId)
-            val (systemPrompt, outputSchema) = resolvedPrompt ?: return@readOnly AttemptRequest.Rejected(AiFailureDetail.APP_CONFIG_MISSING)
+            val (systemPrompt, outputSchema) =
+                resolvedPrompt
+                    ?: return@readOnly AttemptRequest.Rejected(AiFailureDetail.APP_CONFIG_MISSING)
 
             val request =
                 AiSummaryClientRequest(
@@ -308,14 +318,23 @@ class ProcessAiSummaryService(
         if (systemPrompt != null && outputSchema != null) return systemPrompt to outputSchema
         if (systemPrompt != null || outputSchema != null) return null
 
-        val systemSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)
-        val userSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)
+        val systemSpec =
+            promptSpecRepository.findByProviderIdAndType(
+                providerId = providerId,
+                type = PromptSpecType.SYSTEM,
+            )
+        val userSpec =
+            promptSpecRepository.findByProviderIdAndType(
+                providerId = providerId,
+                type = PromptSpecType.USER,
+            )
         if (systemSpec == null || userSpec == null) return null
 
         val variables = promptVariableRepository.findByProviderId(providerId)
         val commonVariables = promptVariableRepository.findCommonVariables()
         val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
-        return systemSpec.render(variables = variables, commonVariables = commonVariables) to provider.renderOutputSchema(outputFields)
+        return systemSpec.render(variables = variables, commonVariables = commonVariables) to
+            provider.renderOutputSchema(outputFields)
     }
 
     private data class AiSummaryContext(

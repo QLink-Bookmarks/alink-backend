@@ -87,7 +87,11 @@ class AiSummaryWorker(
     suspend fun recover() {
         val jobs = recoverAiSummaryJobsService.recover()
         jobs.expiredJobs.forEach { job ->
-            failAiSummaryService.fail(jobId = job.id!!, reasonDetail = AiFailureDetail.JOB_EXPIRED, now = Clock.System.now())
+            failAiSummaryService.fail(
+                jobId = job.id!!,
+                reasonDetail = AiFailureDetail.JOB_EXPIRED,
+                now = Clock.System.now(),
+            )
             log.info("[WORKER] Stale job has been failed. jobId=${job.id}")
             countResult(RESULT_EXPIRED)
         }
@@ -102,7 +106,11 @@ class AiSummaryWorker(
             }
 
             AiSummaryExecutionResult.Aborted -> {
-                failAiSummaryService.fail(jobId = jobId, reasonDetail = AiFailureDetail.JOB_CONTEXT_LOST, now = Clock.System.now())
+                failAiSummaryService.fail(
+                    jobId = jobId,
+                    reasonDetail = AiFailureDetail.JOB_CONTEXT_LOST,
+                    now = Clock.System.now(),
+                )
                 countResult(RESULT_ABORTED)
             }
 
