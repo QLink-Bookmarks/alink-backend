@@ -876,9 +876,15 @@ class DbLinkRepository : LinkRepository {
             .join(
                 otherTable = AvailableModels,
                 joinType = JoinType.INNER,
-                additionalConstraint = { AvailableModels.id eq Coalesce(AiJobs.responseModelId, AiJobs.requestModelId) },
-            ).select(AiJobs.id, AiJobs.userProviderId, AiJobs.reason, AvailableModels.model)
-            .alias("last_ai_jobs")
+                additionalConstraint = {
+                    AvailableModels.id eq Coalesce(AiJobs.responseModelId, AiJobs.requestModelId)
+                },
+            ).select(
+                AiJobs.id,
+                AiJobs.userProviderId,
+                AiJobs.reason,
+                AvailableModels.model,
+            ).alias("last_ai_jobs")
 
     private fun selectPage(
         joined: ColumnSet,

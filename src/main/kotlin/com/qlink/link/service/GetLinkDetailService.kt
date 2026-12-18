@@ -75,7 +75,10 @@ class GetLinkDetailService(
             workModel = workModel,
             aiFailure =
                 if (status == LinkStatus.F) {
-                    AiFailureResponse(reason = aiFailureReason ?: AiFailureReason.LEGACY, providerId = aiFailureProviderId)
+                    AiFailureResponse(
+                        reason = aiFailureReason ?: AiFailureReason.LEGACY,
+                        providerId = aiFailureProviderId,
+                    )
                 } else {
                     null
                 },
