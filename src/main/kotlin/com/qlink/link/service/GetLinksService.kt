@@ -61,7 +61,8 @@ class GetLinksService(
         isOwner: Boolean? = null,
     ): ScrollResponse<GetLinksContentResponse>? =
         tx.required {
-            val listFilters = LinkListFiltersQuery(status = parseStatus(status), isOwner = isOwner)
+            val linkStatus = status?.let { LinkStatus.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
+            val listFilters = LinkListFiltersQuery(status = linkStatus, isOwner = isOwner)
             val folder = folderId?.takeUnless { it == 0L }?.let { folderAccessValidator.lockForRead(it) }
             if (folder == null || folderAccessValidator.canReadAsMember(folder, viewerId)) {
                 readMemberLinks(
@@ -99,7 +100,8 @@ class GetLinksService(
         viewerId: Long? = null,
     ): ScrollResponse<PublicFolderLinkResponse> =
         tx.required {
-            val listFilters = LinkListFiltersQuery(status = parseStatus(status), isOwner = isOwner)
+            val linkStatus = status?.let { LinkStatus.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
+            val listFilters = LinkListFiltersQuery(status = linkStatus, isOwner = isOwner)
             folderAccessValidator.lockForRead(folderId).isPublished.requireTrue(ErrorCode.FOLDER_NOT_FOUND)
             (query == null && isFavorite == null && isRecent != true && isFrequent == null && isForgotten == null)
                 .requireTrue(ErrorCode.COMMON_INVALID_FILTER)
@@ -113,12 +115,6 @@ class GetLinksService(
                 listFilters = listFilters,
             )
         }
-
-    private fun parseStatus(status: String?): LinkStatus? {
-        if (status == null) return null
-        return LinkStatus.entries.firstOrNull { it.name.equals(status, ignoreCase = true) }
-            ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
-    }
 
     private suspend fun readPublicLinks(
         folderId: Long,
