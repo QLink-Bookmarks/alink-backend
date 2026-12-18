@@ -37,6 +37,7 @@ import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
+import com.qlink.support.fixture.withPublication
 import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getMemberLinks
 import com.qlink.support.koinGet
@@ -74,6 +75,34 @@ class GetLinksServiceTest :
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val linkContentRepository = koinGet<LinkContentRepository>()
         val getLinkDetailService = koinGet<GetLinkDetailService>()
+
+        Given("공개 폴더를 읽는 비회원") {
+            var folderId = 0L
+
+            beforeTest {
+                val owner = userRepository.insert(UserFixture.createRandomValidUser())
+                folderId = folderRepository.insert(FolderFixture.createValidUnsharedFolder(owner.id!!).withPublication()).id!!
+            }
+
+            When("최근 링크 필터를 지정하면") {
+                val get =
+                    suspend {
+                        getLinksService.getPublicLinks(
+                            folderId = folderId,
+                            query = null,
+                            isFavorite = null,
+                            orderKey = null,
+                            order = null,
+                            scrollRequest = ScrollRequest(),
+                            isRecent = true,
+                        )
+                    }
+
+                Then("잘못된 필터 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
+                }
+            }
+        }
 
         Given("최근 링크 두 개와 오래된 링크, 원래 저장일이 오래된 가져온 북마크가 있는 사용자") {
             lateinit var now: Instant
