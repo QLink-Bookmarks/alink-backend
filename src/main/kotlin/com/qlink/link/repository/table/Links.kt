@@ -1,5 +1,6 @@
 package com.qlink.link.repository.table
 
+import com.qlink.ai.repository.table.AiJobs
 import com.qlink.folder.repository.table.Folders
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
@@ -34,7 +35,7 @@ object Links : Table("links") {
     val isVideo = bool("is_video").default(false)
     val sourceType = enumerationByName<SourceType>("source_type", 30)
     val status = enumerationByName<LinkStatus>("status", 1).default(LinkStatus.C)
-    val lastAiJobId = long("last_ai_job_id").nullable()
+    val lastAiJobId = reference("last_ai_job_id", AiJobs.id, onDelete = ReferenceOption.SET_NULL).nullable()
     val favoriteAt = timestamp("favorite_at").nullable()
     val forgottenExcludedAt = timestamp("forgotten_excluded_at").nullable()
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
