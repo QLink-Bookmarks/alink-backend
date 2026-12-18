@@ -114,7 +114,8 @@ fun Route.linkRoutes() {
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
             val status = resource.status
-            if (status != null && call.request.queryParameters.getAll("status")?.size != 1) {
+            val statusValues = call.request.queryParameters.getAll("status")
+            if (status != null && statusValues?.size != 1) {
                 throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
             }
             val scrollRequest = ScrollRequest(cursor = resource.cursor, size = resource.size)
