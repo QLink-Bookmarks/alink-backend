@@ -27,7 +27,9 @@ internal suspend fun captureSummaryTransport(request: suspend () -> AiSummaryCli
                     AiSummaryClientFailureKind.RESPONSE_MALFORMED
                 }
 
-                else -> throw failure
+                else -> {
+                    throw failure
+                }
             }
         AiSummaryClientResponse.Failure(kind)
     }

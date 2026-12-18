@@ -234,7 +234,9 @@ class ProcessAiSummaryService(
                     return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = summary.kind.reasonDetail)
                 }
 
-                is AiSummaryClientResponse.Success -> summary
+                is AiSummaryClientResponse.Success -> {
+                    summary
+                }
             }
         if (response.linkId != null && response.linkId != context.snapshot.linkId) {
             return AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = AiFailureDetail.RESPONSE_LINK_MISMATCH)
@@ -279,12 +281,7 @@ class ProcessAiSummaryService(
             if (activeModels.isEmpty()) return@readOnly AttemptRequest.Rejected(AiFailureDetail.MODEL_INACTIVE)
 
             val job = context.job
-            val resolvedPrompt =
-                when {
-                    job.systemPrompt != null && job.outputSchema != null -> job.systemPrompt to job.outputSchema
-                    job.systemPrompt == null && job.outputSchema == null -> loadPrompt(provider = provider, providerId = currentModel.providerId)
-                    else -> null
-                }
+            val resolvedPrompt = resolvePrompt(job = job, provider = provider, providerId = currentModel.providerId)
             val (systemPrompt, outputSchema) = resolvedPrompt ?: return@readOnly AttemptRequest.Rejected(AiFailureDetail.APP_CONFIG_MISSING)
 
             val request =
@@ -301,10 +298,16 @@ class ProcessAiSummaryService(
             AttemptRequest.Ready(request)
         }
 
-    private suspend fun loadPrompt(
+    private suspend fun resolvePrompt(
+        job: AiJob,
         provider: AiProvider,
         providerId: Long,
     ): Pair<String, String>? {
+        val systemPrompt = job.systemPrompt
+        val outputSchema = job.outputSchema
+        if (systemPrompt != null && outputSchema != null) return systemPrompt to outputSchema
+        if (systemPrompt != null || outputSchema != null) return null
+
         val systemSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.SYSTEM)
         val userSpec = promptSpecRepository.findByProviderIdAndType(providerId = providerId, type = PromptSpecType.USER)
         if (systemSpec == null || userSpec == null) return null
