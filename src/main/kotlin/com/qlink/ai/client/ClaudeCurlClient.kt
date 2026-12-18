@@ -109,10 +109,8 @@ class ClaudeCurlClient(
                     val status = response.status.value
                     Failure(
                         AiVendorHttpFailure
-                            .from(
-                                status = status,
-                                quotaExhausted = response.isQuotaExhausted(),
-                            ).kind,
+                            .from(status = status, quotaExhausted = response.isQuotaExhausted())
+                            .kind,
                     )
                 } else {
                     parseMessages(response.bodyAsText())

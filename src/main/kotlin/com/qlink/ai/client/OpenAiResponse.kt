@@ -126,7 +126,11 @@ private fun Response.completionFailure(): AiSummaryClientFailureKind? {
 internal fun openAiSummaryHttpFailure(
     status: Int,
     body: String,
-): AiSummaryClientFailureKind = openAiSummaryHttpFailure(status = status, diagnostics = openAiErrorDiagnostics(body))
+): AiSummaryClientFailureKind =
+    openAiSummaryHttpFailure(
+        status = status,
+        diagnostics = openAiErrorDiagnostics(body),
+    )
 
 internal fun openAiSummaryHttpFailure(
     status: Int,
@@ -141,7 +145,11 @@ internal fun openAiSummaryHttpFailure(
 internal fun openAiApiKeyError(
     status: Int,
     body: String,
-): ErrorCode = openAiApiKeyError(status = status, diagnostics = openAiErrorDiagnostics(body))
+): ErrorCode =
+    openAiApiKeyError(
+        status = status,
+        diagnostics = openAiErrorDiagnostics(body),
+    )
 
 internal fun openAiApiKeyError(
     status: Int,

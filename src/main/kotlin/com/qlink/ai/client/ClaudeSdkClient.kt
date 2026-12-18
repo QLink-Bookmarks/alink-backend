@@ -105,10 +105,8 @@ class ClaudeSdkClient(
             currentCoroutineContext().ensureActive()
             Failure(
                 AiVendorHttpFailure
-                    .from(
-                        status = failure.statusCode(),
-                        quotaExhausted = failure.isQuotaExhausted(),
-                    ).kind,
+                    .from(status = failure.statusCode(), quotaExhausted = failure.isQuotaExhausted())
+                    .kind,
             )
         } catch (failure: AnthropicIoException) {
             currentCoroutineContext().ensureActive()
@@ -150,9 +148,8 @@ class ClaudeSdkClient(
             return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
         }
         ClaudeStopReason
-            .from(
-                stopReason().getOrNull()?.asString(),
-            ).kind
+            .from(stopReason().getOrNull()?.asString())
+            .kind
             ?.let { return Failure(it) }
         val text =
             blocks
@@ -216,7 +213,11 @@ class ClaudeSdkClient(
 
                 "web_fetch_tool_result_error" -> {
                     firstError =
-                        firstError ?: ClaudeFetchError.from(fields["error_code"]?.asString()?.getOrNull())
+                        firstError ?: ClaudeFetchError.from(
+                            fields["error_code"]
+                                ?.asString()
+                                ?.getOrNull(),
+                        )
                 }
             }
         }
