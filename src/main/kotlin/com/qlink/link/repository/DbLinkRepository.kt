@@ -445,7 +445,12 @@ class DbLinkRepository : LinkRepository {
         val favoriteCount = Links.favoriteAt.count()
         val isRecent = createdAtSince(recentSince)
         val isFrequent = frequentLinks(userId = userId, frequentViewSince = frequentViewSince, minFrequentViewCount = minFrequentViewCount)
-        val isForgotten = forgottenLinks(userId = userId, forgottenSavedAtOrBefore = forgottenSavedAtOrBefore, forgottenViewedAtOrBefore = forgottenViewedAtOrBefore)
+        val isForgotten =
+            forgottenLinks(
+                userId = userId,
+                forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
+                forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
+            )
         val recentLinkCount =
             Case()
                 .When(isRecent, Links.id)
@@ -947,11 +952,17 @@ class DbLinkRepository : LinkRepository {
             linkId?.let { Links.id eq it },
             recentSince?.let { createdAtSince(it) },
             viewFilters.isFrequent?.let { matches ->
-                val frequent = frequentLinks(userId = ownerId, frequentViewSince = frequentViewSince, minFrequentViewCount = minFrequentViewCount)
+                val frequent =
+                    frequentLinks(userId = ownerId, frequentViewSince = frequentViewSince, minFrequentViewCount = minFrequentViewCount)
                 if (matches) frequent else not(frequent)
             },
             viewFilters.isForgotten?.let { matches ->
-                val forgotten = forgottenLinks(userId = ownerId, forgottenSavedAtOrBefore = forgottenSavedAtOrBefore, forgottenViewedAtOrBefore = forgottenViewedAtOrBefore)
+                val forgotten =
+                    forgottenLinks(
+                        userId = ownerId,
+                        forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
+                        forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
+                    )
                 if (matches) forgotten else not(forgotten)
             },
             isPublic?.let { published ->

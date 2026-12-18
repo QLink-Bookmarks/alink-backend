@@ -12,10 +12,10 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
+import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.domain.MatchedField
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
-import com.qlink.link.domain.LinkTimeWindowPolicy
 import com.qlink.link.dto.GetLinksContentResponse
 import com.qlink.link.dto.HighlightRange
 import com.qlink.link.dto.LinkSearchCursor

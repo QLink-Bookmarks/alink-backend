@@ -2,14 +2,18 @@ package com.qlink.link.service
 
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
+import com.qlink.common.scroll.Base64CursorCodec
 import com.qlink.common.scroll.ScrollRequest
+import com.qlink.common.search.SortDirection
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
+import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkSort
-import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.LinkTimeWindowPolicy
+import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.dto.LinkSearchCursor
+import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkViewFiltersQuery
 import com.qlink.link.dto.SearchLinksQuery
 import com.qlink.link.repository.LinkRepository
@@ -19,6 +23,7 @@ import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.LinkViewFixture
+import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.fixture.withPublication
 import com.qlink.support.koinGet
@@ -234,6 +239,32 @@ class GetLinksServiceViewHistoryTest :
                         }
                     ids shouldBe listOf(fourViews.id, threeViews.id, twoViews.id, noViews.id, oldViews.id)
                     cursor shouldBe null
+                }
+            }
+
+            val cursorValue =
+                LinkSearchCursorValue(
+                    id = RandomFixture.randomId(),
+                    recentViewCount = RandomFixture.randomInt(0, 10),
+                    lastViewedAt = RandomFixture.randomPastInstant(),
+                )
+            listOf(
+                Triple(LinkOrderKey.RECENT_VIEW_COUNT, "recent_view_count", cursorValue.copy(recentViewCount = null)),
+                Triple(LinkOrderKey.RECENT_VIEW_COUNT, "recent_view_count", cursorValue.copy(id = null)),
+                Triple(LinkOrderKey.LAST_VIEWED_AT, "last_viewed_at", cursorValue.copy(lastViewedAt = null)),
+                Triple(LinkOrderKey.LAST_VIEWED_AT, "last_viewed_at", cursorValue.copy(id = null)),
+            ).forEach { (key, orderKey, value) ->
+                val field = if (value.id == null) "id" else "정렬 값"
+                When("$orderKey 커서에 ${field}이 없으면") {
+                    val cursor =
+                        Base64CursorCodec.encode(
+                            LinkSearchCursor(orderKey = key, direction = SortDirection.DESC, value = value),
+                        )
+                    val get = suspend { listLinks(owner, orderKey = orderKey, order = "desc", cursor = cursor) }
+
+                    Then("커서 필드 누락 오류를 반환한다") {
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_FIELD_MISSING.message) { get() }
+                    }
                 }
             }
 
