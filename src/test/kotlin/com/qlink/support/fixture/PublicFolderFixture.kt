@@ -8,8 +8,18 @@ object PublicFolderFixture {
         ownerId: Long,
     ): List<Long> {
         val private = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId))
-        val revoked = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
-        val deleted = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
+        val revoked =
+            folders.insert(
+                FolderFixture
+                    .createValidUnsharedFolder(ownerId)
+                    .withPublication(),
+            )
+        val deleted =
+            folders.insert(
+                FolderFixture
+                    .createValidUnsharedFolder(ownerId)
+                    .withPublication(),
+            )
         folders.update(revoked.withPublication(false))
         folders.deleteById(deleted.id!!)
 

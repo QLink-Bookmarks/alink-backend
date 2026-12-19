@@ -22,14 +22,25 @@ class AiClientRouter(
 
     suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
         val client = clientsByProvider[request.providerType]
-        if (client == null || request.prompt.isBlank()) {
+        if (client == null ||
+            request.prompt
+                .isBlank()
+        ) {
             return AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
         }
 
         val summary =
             when (val reply = client.send(request)) {
-                is AiClientReply.Failure -> return AiSummaryClientResponse.Failure(reply.kind)
-                is AiClientReply.Success -> parseSummaryResponse(rawResponse = reply.text, usedTokens = reply.usedTokens)
+                is AiClientReply.Failure -> {
+                    return AiSummaryClientResponse.Failure(reply.kind)
+                }
+
+                is AiClientReply.Success -> {
+                    parseSummaryResponse(
+                        rawResponse = reply.text,
+                        usedTokens = reply.usedTokens,
+                    )
+                }
             }
         if (request.providerType == AiProviderType.CLAUDE &&
             summary is AiSummaryClientResponse.Success &&
@@ -62,10 +73,14 @@ internal fun parseSummaryResponse(
             result.todos.map {
                 AiSummaryTodo(
                     title = it.title,
-                    reminderAt = it.reminderAt?.let(Instant::parse),
+                    reminderAt =
+                        it.reminderAt
+                            ?.let(Instant::parse),
                 )
             }
-        val failure = result.sourceAccess?.summaryFailure()
+        val failure =
+            result.sourceAccess
+                ?.summaryFailure()
         if (failure == null) {
             AiSummaryClientResponse.Success(
                 linkId = result.linkId ?: result.id,
@@ -96,7 +111,10 @@ private fun AiSummarySourceAccess.summaryFailure(): AiSummaryClientFailureKind? 
     }
 
 private fun String.extractJsonObject(): String {
-    val text = trim().removeMarkdownJsonFence().trim()
+    val text =
+        trim()
+            .removeMarkdownJsonFence()
+            .trim()
     val start = text.indexOf('{')
     val end = text.lastIndexOf('}')
 

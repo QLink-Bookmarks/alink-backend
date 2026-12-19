@@ -77,7 +77,9 @@ class AvailableModel(
         ): AvailableModel {
             model.requireNotBlank(ErrorCode.AI_MODEL_NAME_BLANK)
             model.requireNotOver(100, ErrorCode.AI_MODEL_NAME_OVER_MAX)
-            model.matches(Regex("[A-Za-z0-9._-]+")).requireTrue(ErrorCode.AI_MODEL_NAME_INVALID)
+            model
+                .matches(Regex("[A-Za-z0-9._-]+"))
+                .requireTrue(ErrorCode.AI_MODEL_NAME_INVALID)
             validateLimits(priority = priority, rpdLimit = rpdLimit, tpdLimit = tpdLimit)
             return AvailableModel(
                 providerId = providerId,

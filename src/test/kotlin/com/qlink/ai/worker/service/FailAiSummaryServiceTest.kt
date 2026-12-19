@@ -74,13 +74,19 @@ class FailAiSummaryServiceTest :
                     )
                 job =
                     jobRepository.insert(
-                        AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!),
+                        AiFixture.createPendingAiJobOf(
+                            link = link,
+                            userProviderId = provider.id!!,
+                            modelId = model.id!!,
+                        ),
                     )
             }
 
             When("실패를 저장하면") {
                 val reason = AiFailureDetail.PROVIDER_RATE_LIMITED
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val fail = suspend { service.fail(jobId = job.id!!, reasonDetail = reason, now = now) }
 
                 Then("작업에 실패 사유를 저장하고 링크의 요약과 주소, 폴더를 유지한다") {
@@ -89,9 +95,13 @@ class FailAiSummaryServiceTest :
                     val actual = linkRepository.findById(link.id!!)!!
 
                     actualJob.status shouldBe AiJobStatus.F
-                    actualJob.completedAt.truncatedToSecond() shouldBe now.truncatedToSecond()
+                    actualJob.completedAt
+                        .truncatedToSecond() shouldBe now.truncatedToSecond()
                     actualJob.reasonDetail shouldBe reason
-                    AiJobs.select(AiJobs.reason).where { AiJobs.id eq job.id!! }.single()[AiJobs.reason] shouldBe
+                    AiJobs
+                        .select(AiJobs.reason)
+                        .where { AiJobs.id eq job.id!! }
+                        .single()[AiJobs.reason] shouldBe
                         AiFailureReason.REQUEST_REJECTED
                     actual.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
                     actual.summary shouldBe link.summary
@@ -105,9 +115,12 @@ class FailAiSummaryServiceTest :
                         listOf(
                             actual.title,
                             link.url,
-                            link.tags.joinToString(" "),
-                            link.summary.orEmpty(),
-                            link.memo.orEmpty(),
+                            link.tags
+                                .joinToString(" "),
+                            link.summary
+                                .orEmpty(),
+                            link.memo
+                                .orEmpty(),
                         ).joinToString(" ")
                 }
             }
@@ -118,7 +131,9 @@ class FailAiSummaryServiceTest :
                         service.fail(
                             jobId = RandomFixture.randomId(),
                             reasonDetail = AiFailureDetail.UNCLASSIFIED,
-                            now = Clock.System.now(),
+                            now =
+                                Clock.System
+                                    .now(),
                         )
                     }
 
@@ -142,7 +157,13 @@ class FailAiSummaryServiceTest :
 
                 val fail =
                     suspend {
-                        service.fail(jobId = job.id!!, reasonDetail = AiFailureDetail.UNCLASSIFIED, now = Clock.System.now())
+                        service.fail(
+                            jobId = job.id!!,
+                            reasonDetail = AiFailureDetail.UNCLASSIFIED,
+                            now =
+                                Clock.System
+                                    .now(),
+                        )
                     }
 
                 Then("아무것도 바꾸지 않고 끝난다") {
@@ -193,21 +214,38 @@ class FailAiSummaryServiceTest :
                     )
                 job =
                     jobRepository.insert(
-                        AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!),
+                        AiFixture.createPendingAiJobOf(
+                            link = link,
+                            userProviderId = provider.id!!,
+                            modelId = model.id!!,
+                        ),
                     )
             }
 
             When("실패를 저장하면") {
                 val fail =
                     suspend {
-                        service.fail(jobId = job.id!!, reasonDetail = AiFailureDetail.UNCLASSIFIED, now = Clock.System.now())
+                        service.fail(
+                            jobId = job.id!!,
+                            reasonDetail = AiFailureDetail.UNCLASSIFIED,
+                            now =
+                                Clock.System
+                                    .now(),
+                        )
                     }
 
                 Then("링크는 실패 상태가 되고 메모와 입력한 액션, 대기 알림 문구·시각이 그대로다") {
                     fail()
                     val actual = linkRepository.findById(link.id!!)!!
-                    val actualTodo = todoRepository.findAllByLinkId(link.id!!).single()
-                    val pending = notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!)
+                    val actualTodo =
+                        todoRepository
+                            .findAllByLinkId(link.id!!)
+                            .single()
+                    val pending =
+                        notificationRepository.findPendingByContext(
+                            context = NotificationContext.TODO,
+                            contextId = todo.id!!,
+                        )
 
                     actual.status shouldBe LinkStatus.F
                     actual.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
@@ -217,8 +255,12 @@ class FailAiSummaryServiceTest :
                     actualTodo.title shouldBe todo.title
                     actualTodo.reminderAt shouldBe todo.reminderAt
                     pending.map { it.id } shouldBe listOf(notification.id)
-                    pending.single().message shouldBe notification.message
-                    pending.single().willFireAt shouldBe notification.willFireAt
+                    pending
+                        .single()
+                        .message shouldBe notification.message
+                    pending
+                        .single()
+                        .willFireAt shouldBe notification.willFireAt
                 }
             }
         }

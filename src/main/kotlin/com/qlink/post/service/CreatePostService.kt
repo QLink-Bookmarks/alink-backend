@@ -41,8 +41,14 @@ class CreatePostService(
                         ),
                     )
 
-                if (type.hasImage && request.imageUrls.isNotEmpty()) {
-                    postRepository.insertImages(request.imageUrls.map { PostImage(postId = saved.id!!, url = it) })
+                if (type.hasImage &&
+                    request.imageUrls
+                        .isNotEmpty()
+                ) {
+                    postRepository.insertImages(
+                        request.imageUrls
+                            .map { PostImage(postId = saved.id!!, url = it) },
+                    )
                 }
 
                 saved

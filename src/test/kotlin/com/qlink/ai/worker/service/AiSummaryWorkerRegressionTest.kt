@@ -93,7 +93,13 @@ class AiSummaryWorkerRegressionTest :
                 model = context.second
                 service.updateLinkAiSummary(
                     loginId = user.id,
-                    request = AiSummaryRequest(id = link.id!!, userProviderId = key.id!!, modelId = model.id!!, url = link.url),
+                    request =
+                        AiSummaryRequest(
+                            id = link.id!!,
+                            userProviderId = key.id!!,
+                            modelId = model.id!!,
+                            url = link.url,
+                        ),
                 )
                 jobId = withTimeout(1_000) { commandChannel.receive() }
             }
@@ -127,8 +133,12 @@ class AiSummaryWorkerRegressionTest :
                     }
 
                     fakeAiClient.requestedModels shouldBe listOf(model.model)
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.C
-                    linkRepository.findById(link.id!!)!!.summary shouldBe "AI 요약"
+                    aiJobRepository
+                        .findById(jobId)!!
+                        .status shouldBe AiJobStatus.C
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .summary shouldBe "AI 요약"
                 }
             }
 
@@ -157,7 +167,9 @@ class AiSummaryWorkerRegressionTest :
                     (saved.completedAt != null) shouldBe true
                     saved.status shouldBe AiJobStatus.F
                     saved.reasonDetail shouldBe AiFailureDetail.JOB_CONTEXT_LOST
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.F
                     fakeAiClient.requestedModels shouldBe emptyList()
                 }
             }
@@ -166,8 +178,11 @@ class AiSummaryWorkerRegressionTest :
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue()
-                    availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
+                    availableModelRepository.insert(
+                        AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
+                    )
+                    fakeAiClient.failureKindsByModel =
+                        mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                 }
 
                 val action = suspend { worker.proceed(jobId) }
@@ -179,7 +194,9 @@ class AiSummaryWorkerRegressionTest :
                     val saved = aiJobRepository.findById(jobId)!!
                     saved.status shouldBe AiJobStatus.F
                     saved.reasonDetail shouldBe AiFailureDetail.PROVIDER_RATE_LIMITED
-                    linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .summary shouldBe link.summary
                 }
             }
 
@@ -199,7 +216,9 @@ class AiSummaryWorkerRegressionTest :
                     val saved = aiJobRepository.findById(jobId)!!
                     saved.status shouldBe AiJobStatus.F
                     saved.reasonDetail shouldBe AiFailureDetail.SAVE_FAILED
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.F
                 }
             }
 
@@ -225,7 +244,9 @@ class AiSummaryWorkerRegressionTest :
                         val saved = aiJobRepository.findById(jobId)!!
                         saved.status shouldBe AiJobStatus.F
                         saved.reasonDetail shouldBe error
-                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .summary shouldBe link.summary
                     }
                 }
             }
@@ -240,7 +261,9 @@ class AiSummaryWorkerRegressionTest :
                     }
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
-                        availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
+                        availableModelRepository.insert(
+                            AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
+                        )
                     fakeAiClient.answerSummary = {
                         AiClientReply.Success(
                             text = """{"title":"$rawMarker","summary":}""",
@@ -261,8 +284,15 @@ class AiSummaryWorkerRegressionTest :
                         val saved = aiJobRepository.findById(jobId)!!
                         saved.status shouldBe AiJobStatus.F
                         saved.reasonDetail shouldBe AiFailureDetail.RESPONSE_MALFORMED
-                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
-                        val failure = appender.list.single { it.formattedMessage.startsWith("AI summary failed. jobId=$jobId,") }
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .summary shouldBe link.summary
+                        val failure =
+                            appender.list.single {
+                                it.formattedMessage.startsWith(
+                                    "AI summary failed. jobId=$jobId,",
+                                )
+                            }
                         failure.formattedMessage shouldContain AiFailureDetail.RESPONSE_MALFORMED.name
                         failure.formattedMessage shouldNotContain rawMarker
                         failure.throwableProxy shouldBe null
@@ -280,8 +310,11 @@ class AiSummaryWorkerRegressionTest :
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
-                        availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
+                        availableModelRepository.insert(
+                            AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
+                        )
+                    fakeAiClient.failureKindsByModel =
+                        mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                 }
 
                 val action = suspend { worker.proceed(jobId) }
@@ -293,7 +326,9 @@ class AiSummaryWorkerRegressionTest :
                     val saved = aiJobRepository.findById(jobId)!!
                     saved.status shouldBe AiJobStatus.C
                     saved.responseModelId shouldBe fallback.id
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.A
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.A
                 }
             }
 
@@ -317,8 +352,12 @@ class AiSummaryWorkerRegressionTest :
                     shouldNotThrow<BusinessException> { action() }
 
                     fakeAiClient.requestedModels shouldBe emptyList()
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
+                    aiJobRepository
+                        .findById(jobId)!!
+                        .status shouldBe AiJobStatus.F
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.F
                 }
             }
 
@@ -329,7 +368,9 @@ class AiSummaryWorkerRegressionTest :
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
-                        availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
+                        availableModelRepository.insert(
+                            AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
+                        )
                     fakeAiClient.failureKindsByModel =
                         mapOf(
                             model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED,
@@ -346,7 +387,9 @@ class AiSummaryWorkerRegressionTest :
                     val saved = aiJobRepository.findById(jobId)!!
                     saved.status shouldBe AiJobStatus.F
                     saved.reasonDetail shouldBe AiFailureDetail.REFUSED
-                    linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .summary shouldBe link.summary
                 }
             }
 
@@ -354,9 +397,12 @@ class AiSummaryWorkerRegressionTest :
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue(Role.SUPER_ADMIN)
-                    availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
+                    availableModelRepository.insert(
+                        AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
+                    )
                     val provider = aiProviderRepository.findById(key.providerId)!!
-                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
+                    fakeAiClient.failureKindsByModel =
+                        mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                     fakeAiClient.beforeSummary = {
                         aiProviderRepository.update(provider.copyForTestActive(isActive = false))
                     }
@@ -368,8 +414,12 @@ class AiSummaryWorkerRegressionTest :
                     shouldNotThrow<BusinessException> { action() }
 
                     fakeAiClient.requestedModels shouldBe listOf(model.model)
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
+                    aiJobRepository
+                        .findById(jobId)!!
+                        .status shouldBe AiJobStatus.F
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.F
                 }
             }
 
@@ -391,7 +441,9 @@ class AiSummaryWorkerRegressionTest :
                     val failedJob = aiJobRepository.findById(jobId)!!
                     failedJob.status shouldBe AiJobStatus.F
                     failedJob.reasonDetail shouldBe AiFailureDetail.RESPONSE_LINK_MISMATCH
-                    linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .summary shouldBe link.summary
                     val saved = linkRepository.findById(otherLink.id!!)!!
                     saved.status shouldBe otherLink.status
                     saved.summary shouldBe otherLink.summary
@@ -487,7 +539,9 @@ class AiSummaryWorkerRegressionTest :
                         (saved.completedAt != null) shouldBe true
                         saved.status shouldBe AiJobStatus.F
                         saved.reasonDetail shouldBe AiFailureDetail.JOB_CONTEXT_LOST
-                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .status shouldBe LinkStatus.F
                     }
                 }
 
@@ -500,7 +554,10 @@ class AiSummaryWorkerRegressionTest :
                     val action =
                         suspend {
                             var usageLoaded = false
-                            workerWithMissingContextRow(errorCode = errorCode, afterUsageLoaded = { usageLoaded = true }) {
+                            workerWithMissingContextRow(
+                                errorCode = errorCode,
+                                afterUsageLoaded = { usageLoaded = true },
+                            ) {
                                 usageLoaded
                             }.proceed(jobId)
                         }
@@ -512,7 +569,9 @@ class AiSummaryWorkerRegressionTest :
                         val saved = aiJobRepository.findById(jobId)!!
                         saved.status shouldBe AiJobStatus.F
                         saved.reasonDetail shouldBe AiFailureDetail.MODEL_INACTIVE
-                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .summary shouldBe link.summary
                     }
                 }
 
@@ -523,7 +582,8 @@ class AiSummaryWorkerRegressionTest :
                         if (it.type != TestType.Test) return@beforeTest
                         enqueue(Role.SUPER_ADMIN)
                         firstCallStarted = false
-                        fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
+                        fakeAiClient.failureKindsByModel =
+                            mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                         fakeAiClient.beforeSummary = { firstCallStarted = true }
                     }
 
@@ -536,7 +596,9 @@ class AiSummaryWorkerRegressionTest :
                         val saved = aiJobRepository.findById(jobId)!!
                         saved.status shouldBe AiJobStatus.F
                         saved.reasonDetail shouldBe AiFailureDetail.MODEL_INACTIVE
-                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .summary shouldBe link.summary
                     }
                 }
             }
@@ -548,7 +610,9 @@ class AiSummaryWorkerRegressionTest :
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
-                        availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
+                        availableModelRepository.insert(
+                            AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
+                        )
                 }
 
                 val action =
@@ -577,7 +641,9 @@ class AiSummaryWorkerRegressionTest :
                     val saved = aiJobRepository.findById(jobId)!!
                     saved.status shouldBe AiJobStatus.C
                     saved.responseModelId shouldBe fallback.id
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.A
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.A
                 }
             }
 
@@ -608,7 +674,9 @@ class AiSummaryWorkerRegressionTest :
                     (saved.startedAt != null) shouldBe true
                     saved.completedAt shouldBe null
                     saved.status shouldBe AiJobStatus.P
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.G
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.G
                 }
             }
         }

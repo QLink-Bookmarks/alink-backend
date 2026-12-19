@@ -13,7 +13,11 @@ class PostTest :
     BehaviorSpec({
         Given("저장된 공지") {
             When("제목과 본문 변경은 원본 식별자와 작성자·타입 유지") {
-                val original = PostFixture.createRandomPostOf(authorId = RandomFixture.randomId(), id = RandomFixture.randomId())
+                val original =
+                    PostFixture.createRandomPostOf(
+                        authorId = RandomFixture.randomId(),
+                        id = RandomFixture.randomId(),
+                    )
                 val title = RandomFixture.randomSentenceWithMax(100)
                 val contents = RandomFixture.randomSentenceWithMax(200)
                 val now = RandomFixture.randomFutureInstantAfterTomorrow()
@@ -68,13 +72,19 @@ class PostTest :
                 }
             }
             When("피드백 편집 거절") {
-                val action = { PostType.FEEDBACK.validateEditable() }
+                val action = {
+                    PostType.FEEDBACK
+                        .validateEditable()
+                }
                 Then("규칙에 맞게 처리한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_FEEDBACK_NOT_EDITABLE.message) { action() }
                 }
             }
             When("공지 편집 허용") {
-                val action = { PostType.ANNOUNCEMENT.validateEditable() }
+                val action = {
+                    PostType.ANNOUNCEMENT
+                        .validateEditable()
+                }
                 Then("규칙에 맞게 처리한다") {
                     shouldNotThrowAny { action() }
                 }

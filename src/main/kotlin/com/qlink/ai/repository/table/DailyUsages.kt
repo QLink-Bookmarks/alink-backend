@@ -51,5 +51,8 @@ fun UpdateBuilder<*>.fromDomain(dailyUsage: DailyUsage) {
 }
 
 fun UpdateBuilder<*>.refreshDailyUsageUpdatedAt() {
-    this[DailyUsages.updatedAt] = Clock.System.now().toJavaInstant()
+    this[DailyUsages.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

@@ -10,7 +10,9 @@ data class LinkPreviewConfig(
     val endpoint: String?,
 ) {
     init {
-        functionName.isNotBlank().requireTrue(ErrorCode.CONFIG_LINK_PREVIEW_FUNCTION_REQUIRED)
+        functionName
+            .isNotBlank()
+            .requireTrue(ErrorCode.CONFIG_LINK_PREVIEW_FUNCTION_REQUIRED)
     }
 
     companion object {
@@ -25,7 +27,9 @@ data class LinkPreviewConfig(
                     if (env.containsKey("LINK_PREVIEW_LAMBDA_ENDPOINT")) {
                         env["LINK_PREVIEW_LAMBDA_ENDPOINT"]?.takeIf(String::isNotBlank)
                     } else {
-                        config.optionalString("linkPreview.lambdaEndpoint")?.takeIf(String::isNotBlank)
+                        config
+                            .optionalString("linkPreview.lambdaEndpoint")
+                            ?.takeIf(String::isNotBlank)
                     },
             )
     }

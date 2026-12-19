@@ -47,8 +47,10 @@ fun Route.authRoutes() {
     post<AuthResources.Sign>(signInDocs()) {
         val result = signInService.signIn(call.receive<SignInRequest>())
 
-        result.cookie?.let { call.appendRefreshTokenCookie(refreshToken = it.token, maxAge = it.maxAge) }
-        call.response.header(HttpHeaders.CacheControl, "no-store")
+        result.cookie
+            ?.let { call.appendRefreshTokenCookie(refreshToken = it.token, maxAge = it.maxAge) }
+        call.response
+            .header(HttpHeaders.CacheControl, "no-store")
         call.respondSuccess(HttpStatusCode.Created, result.response)
     }
 
@@ -58,7 +60,8 @@ fun Route.authRoutes() {
         val request = call.receive<NativeRefreshTokenRequest>()
         val response = refreshNativeAuthTokenService.refresh(request.requireRefreshToken())
 
-        call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.response
+            .header(HttpHeaders.CacheControl, "no-store")
         call.respondSuccess(HttpStatusCode.Created, response)
     }
 
@@ -95,7 +98,8 @@ private fun Route.signOutRoute(signOutService: SignOutService) {
 }
 
 private suspend fun ApplicationCall.resolveSignOutRefreshToken(): String? =
-    request.cookies[REFRESH_TOKEN_COOKIE_NAME]?.takeIf { it.isNotBlank() }
+    request.cookies[REFRESH_TOKEN_COOKIE_NAME]
+        ?.takeIf { it.isNotBlank() }
         ?: runCatching { receiveNullable<SignOutRequest>()?.refreshToken }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
@@ -106,13 +110,16 @@ private fun Route.webRefreshRoute(refreshWebAuthTokenService: RefreshWebAuthToke
 
         postWithoutResource(webRefreshAuthTokenDocs()) {
             val refreshToken =
-                call.request.cookies[REFRESH_TOKEN_COOKIE_NAME]?.takeIf { it.isNotBlank() }
-                    ?: call.request.headers[REFRESH_TOKEN_HEADER_NAME]?.takeIf { it.isNotBlank() }
+                call.request.cookies[REFRESH_TOKEN_COOKIE_NAME]
+                    ?.takeIf { it.isNotBlank() }
+                    ?: call.request.headers[REFRESH_TOKEN_HEADER_NAME]
+                        ?.takeIf { it.isNotBlank() }
                     ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_MISSING)
             val result = refreshWebAuthTokenService.refresh(refreshToken)
 
             call.appendRefreshTokenCookie(refreshToken = result.cookie.token, maxAge = result.cookie.maxAge)
-            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.response
+                .header(HttpHeaders.CacheControl, "no-store")
             call.respondSuccess(HttpStatusCode.Created, result.response)
         }
     }

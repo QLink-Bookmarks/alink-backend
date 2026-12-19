@@ -114,8 +114,17 @@ import java.time.Instant as JavaInstant
 
 class DbLinkRepository : LinkRepository {
     private val ownLinksPart = intLiteral(1)
-    private val ownLinkIdSum = Links.id.sumOrZero()
-    private val ownLinkUpdatedAtSum = (Links.updatedAt.epochMicros() + Folders.updatedAt.epochMicros().coalesceLong()).sumOrZero()
+    private val ownLinkIdSum =
+        Links.id
+            .sumOrZero()
+    private val ownLinkUpdatedAtSum =
+        (
+            Links.updatedAt
+                .epochMicros() +
+                Folders.updatedAt
+                    .epochMicros()
+                    .coalesceLong()
+        ).sumOrZero()
 
     override suspend fun findChangeAggregates(userId: Long): List<LinkChangeAggregateQuery> =
         ownLinksAggregate(userId)
@@ -136,64 +145,123 @@ class DbLinkRepository : LinkRepository {
 
     private fun ownLinksAggregate(userId: Long): Query =
         Links
-            .join(otherTable = Folders, joinType = JoinType.LEFT, additionalConstraint = { Links.folderId eq Folders.id })
-            .select(ownLinksPart, countAll(), ownLinkIdSum, ownLinkUpdatedAtSum)
+            .join(
+                otherTable = Folders,
+                joinType = JoinType.LEFT,
+                additionalConstraint = { Links.folderId eq Folders.id },
+            ).select(ownLinksPart, countAll(), ownLinkIdSum, ownLinkUpdatedAtSum)
             .where { Links.ownerId eq userId }
 
     private fun otherSharedLinksAggregate(userId: Long): Query =
         FolderMembers
             .innerJoin(Folders)
-            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
-            .select(intLiteral(2), countAll(), Links.id.sumOrZero(), Links.updatedAt.epochMicros().sumOrZero())
-            .where {
+            .join(
+                otherTable = Links,
+                joinType = JoinType.INNER,
+                additionalConstraint = { Folders.id eq Links.folderId },
+            ).select(
+                intLiteral(2),
+                countAll(),
+                Links.id
+                    .sumOrZero(),
+                Links.updatedAt
+                    .epochMicros()
+                    .sumOrZero(),
+            ).where {
                 (FolderMembers.userId eq userId) and
-                    Folders.sharedAt.isNotNull() and
+                    Folders.sharedAt
+                        .isNotNull() and
                     (Links.ownerId neq userId)
             }
 
     private fun ownFoldersAggregate(userId: Long): Query =
         Folders
-            .select(intLiteral(3), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
-            .where { Folders.ownerId eq userId }
+            .select(
+                intLiteral(3),
+                countAll(),
+                Folders.id
+                    .sumOrZero(),
+                Folders.updatedAt
+                    .epochMicros()
+                    .sumOrZero(),
+            ).where { Folders.ownerId eq userId }
 
     private fun otherSharedFoldersAggregate(userId: Long): Query =
         FolderMembers
             .innerJoin(Folders)
-            .select(intLiteral(4), countAll(), Folders.id.sumOrZero(), Folders.updatedAt.epochMicros().sumOrZero())
-            .where {
+            .select(
+                intLiteral(4),
+                countAll(),
+                Folders.id
+                    .sumOrZero(),
+                Folders.updatedAt
+                    .epochMicros()
+                    .sumOrZero(),
+            ).where {
                 (FolderMembers.userId eq userId) and
-                    Folders.sharedAt.isNotNull() and
+                    Folders.sharedAt
+                        .isNotNull() and
                     (Folders.ownerId neq userId)
             }
 
     private fun ownMembershipsAggregate(userId: Long): Query =
         FolderMembers
-            .select(intLiteral(5), countAll(), FolderMembers.folderId.sumOrZero(), FolderMembers.updatedAt.epochMicros().sumOrZero())
-            .where { FolderMembers.userId eq userId }
+            .select(
+                intLiteral(5),
+                countAll(),
+                FolderMembers.folderId
+                    .sumOrZero(),
+                FolderMembers.updatedAt
+                    .epochMicros()
+                    .sumOrZero(),
+            ).where { FolderMembers.userId eq userId }
 
     private fun ownLinkTodosAggregate(userId: Long): Query =
         Links
             .innerJoin(Todos)
-            .select(intLiteral(6), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
-            .where { Links.ownerId eq userId }
+            .select(
+                intLiteral(6),
+                countAll(),
+                Todos.id
+                    .sumOrZero(),
+                Todos.updatedAt
+                    .epochMicros()
+                    .sumOrZero(),
+            ).where { Links.ownerId eq userId }
 
     private fun otherSharedLinkTodosAggregate(userId: Long): Query =
         FolderMembers
             .innerJoin(Folders)
-            .join(otherTable = Links, joinType = JoinType.INNER, additionalConstraint = { Folders.id eq Links.folderId })
-            .innerJoin(Todos)
-            .select(intLiteral(7), countAll(), Todos.id.sumOrZero(), Todos.updatedAt.epochMicros().sumOrZero())
-            .where {
+            .join(
+                otherTable = Links,
+                joinType = JoinType.INNER,
+                additionalConstraint = { Folders.id eq Links.folderId },
+            ).innerJoin(Todos)
+            .select(
+                intLiteral(7),
+                countAll(),
+                Todos.id
+                    .sumOrZero(),
+                Todos.updatedAt
+                    .epochMicros()
+                    .sumOrZero(),
+            ).where {
                 (FolderMembers.userId eq userId) and
-                    Folders.sharedAt.isNotNull() and
+                    Folders.sharedAt
+                        .isNotNull() and
                     (Links.ownerId neq userId)
             }
 
     override suspend fun findPublicDetailById(linkId: Long): PublicLinkDetailQuery? {
-        val folderName = Folders.name.alias("folder_name")
+        val folderName =
+            Folders.name
+                .alias("folder_name")
         val row =
             Links
-                .join(otherTable = Folders, joinType = JoinType.INNER, additionalConstraint = { Links.folderId eq Folders.id })
+                .join(otherTable = Folders, joinType = JoinType.INNER, additionalConstraint = {
+                    Links.folderId eq
+                        Folders.id
+                })
                 .joinCollectedContent()
                 .select(
                     Links.id,
@@ -206,8 +274,13 @@ class DbLinkRepository : LinkRepository {
                     Links.faviconUrl,
                     Links.isVideo,
                     LinkContents.excerpt,
-                ).where { (Links.id eq linkId) and Folders.turnsPublicAt.isNotNull() and Links.turnsPublicAt.isNotNull() }
-                .singleOrNull() ?: return null
+                ).where {
+                    (Links.id eq linkId) and
+                        Folders.turnsPublicAt
+                            .isNotNull() and
+                        Links.turnsPublicAt
+                            .isNotNull()
+                }.singleOrNull() ?: return null
         return PublicLinkDetailQuery(
             id = row[Links.id],
             folderId = row[Folders.id],
@@ -232,8 +305,11 @@ class DbLinkRepository : LinkRepository {
     ): List<PublicLinkQuery> {
         val sortKeys = sortKeys(sort = sort, columns = SearchColumns.withoutKeyword(), hasKeyword = false)
         return Links
-            .join(otherTable = Folders, joinType = JoinType.INNER, additionalConstraint = { Links.folderId eq Folders.id })
-            .joinCollectedContent()
+            .join(
+                otherTable = Folders,
+                joinType = JoinType.INNER,
+                additionalConstraint = { Links.folderId eq Folders.id },
+            ).joinCollectedContent()
             .select(
                 Links.id,
                 Links.createdAt,
@@ -245,13 +321,28 @@ class DbLinkRepository : LinkRepository {
                 LinkContents.excerpt,
             ).where {
                 (Folders.id eq folderId) and
-                    Folders.turnsPublicAt.isNotNull() and
-                    Links.turnsPublicAt.isNotNull() and
-                    (listFilters.status?.let { Links.status eq it } ?: Op.TRUE) and
-                    (listFilters.isOwner?.let { ownerMatches(viewerId = viewerId, isOwner = it) } ?: Op.TRUE) and
-                    (cursor?.value?.let { keysetAfter(sortKeys, it) } ?: Op.TRUE)
-            }.orderBy(*sortKeys.map { it.expression to it.sortOrder }.toTypedArray())
-            .limit(limit)
+                    Folders.turnsPublicAt
+                        .isNotNull() and
+                    Links.turnsPublicAt
+                        .isNotNull() and
+                    (
+                        listFilters.status
+                            ?.let { Links.status eq it } ?: Op.TRUE
+                    ) and
+                    (
+                        listFilters.isOwner
+                            ?.let { ownerMatches(viewerId = viewerId, isOwner = it) } ?: Op.TRUE
+                    ) and
+                    (
+                        cursor
+                            ?.value
+                            ?.let { keysetAfter(sortKeys, it) } ?: Op.TRUE
+                    )
+            }.orderBy(
+                *sortKeys
+                    .map { it.expression to it.sortOrder }
+                    .toTypedArray(),
+            ).limit(limit)
             .map { it.toPublicLinkQuery() }
     }
 
@@ -326,8 +417,12 @@ class DbLinkRepository : LinkRepository {
     override suspend fun findAllByIdsForUpdate(linkIds: List<Long>): List<Link> =
         Links
             .selectAll()
-            .where { Links.id inList linkIds.distinct().sorted() }
-            .orderBy(Links.id to SortOrder.ASC)
+            .where {
+                Links.id inList
+                    linkIds
+                        .distinct()
+                        .sorted()
+            }.orderBy(Links.id to SortOrder.ASC)
             .forUpdate()
             .map { it.toLinkDomain() }
 
@@ -396,11 +491,19 @@ class DbLinkRepository : LinkRepository {
                     joinType = JoinType.LEFT,
                     additionalConstraint = { LinkContents.linkId eq Links.id },
                 )
-        val folderName = Folders.name.alias("folder_name")
-        val folderEmoji = Folders.emoji.alias("folder_emoji")
+        val folderName =
+            Folders.name
+                .alias("folder_name")
+        val folderEmoji =
+            Folders.emoji
+                .alias("folder_emoji")
         val workModel = lastAiJobs[AvailableModels.model].alias("work_model")
         val failureReason = lastAiJobs[AiJobs.reason]
-        val hasContent = boolOf(LinkContents.id.isNotNull()).alias("has_content")
+        val hasContent =
+            boolOf(
+                LinkContents.id
+                    .isNotNull(),
+            ).alias("has_content")
         val contentExcerpt =
             Case()
                 .When(LinkContents.isCollected(), LinkContents.excerpt)
@@ -459,7 +562,9 @@ class DbLinkRepository : LinkRepository {
         forgottenViewedAtOrBefore: Instant,
     ): ReadableLinkCountsQuery {
         val linkCount = countAll()
-        val favoriteCount = Links.favoriteAt.count()
+        val favoriteCount =
+            Links.favoriteAt
+                .count()
         val isRecent = createdAtSince(recentSince)
         val isFrequent =
             frequentLinks(
@@ -569,7 +674,10 @@ class DbLinkRepository : LinkRepository {
             )
         val snippets =
             findSnippets(
-                linkIds = page.filter { it.contentMatched }.map { it.id },
+                linkIds =
+                    page
+                        .filter { it.contentMatched }
+                        .map { it.id },
                 keyword = keyword.value,
             )
 
@@ -696,7 +804,13 @@ class DbLinkRepository : LinkRepository {
 
     override suspend fun updatePreview(link: Link): Boolean =
         Links.update(
-            where = { (Links.id eq link.id!!) and Links.thumbnailUrl.isNull() and Links.faviconUrl.isNull() },
+            where = {
+                (Links.id eq link.id!!) and
+                    Links.thumbnailUrl
+                        .isNull() and
+                    Links.faviconUrl
+                        .isNull()
+            },
         ) {
             it[Links.thumbnailUrl] = link.thumbnailUrl
             it[Links.faviconUrl] = link.faviconUrl
@@ -777,7 +891,9 @@ class DbLinkRepository : LinkRepository {
         size: Int,
     ): List<SearchLinksQuery> {
         val pattern = likeQuery(keyword.value)
-        val candidateLinkId = Links.id.alias("link_id")
+        val candidateLinkId =
+            Links.id
+                .alias("link_id")
         val candidateMetaHit = booleanLiteral(true).alias("meta_hit")
         val candidateContentHit = booleanLiteral(false).alias("content_hit")
         val metadataCandidates =
@@ -786,11 +902,15 @@ class DbLinkRepository : LinkRepository {
                 .where {
                     accessible and
                         (lowerText(Links.searchText) like pattern) and
-                        METADATA_FIELDS.map { matches(it, pattern) }.reduce { left, right -> left or right }
+                        METADATA_FIELDS
+                            .map { matches(it, pattern) }
+                            .reduce { left, right -> left or right }
                 }
         val candidates =
             if (keyword.includesBody) {
-                metadataCandidates.unionAll(contentCandidates(ownerId = ownerId, accessible = accessible, pattern = pattern))
+                metadataCandidates.unionAll(
+                    contentCandidates(ownerId = ownerId, accessible = accessible, pattern = pattern),
+                )
             } else {
                 metadataCandidates
             }.alias("candidates")
@@ -877,7 +997,8 @@ class DbLinkRepository : LinkRepository {
                         (FolderMembers.userId eq ownerId)
                 },
             ).select(
-                LinkContents.linkId.alias("link_id"),
+                LinkContents.linkId
+                    .alias("link_id"),
                 booleanLiteral(false).alias("meta_hit"),
                 booleanLiteral(true).alias("content_hit"),
             ).where {
@@ -907,8 +1028,12 @@ class DbLinkRepository : LinkRepository {
         cursor: LinkSearchCursor?,
         size: Int,
     ): List<SearchLinksQuery> {
-        val folderName = Folders.name.alias("folder_name")
-        val folderEmoji = Folders.emoji.alias("folder_emoji")
+        val folderName =
+            Folders.name
+                .alias("folder_name")
+        val folderEmoji =
+            Folders.emoji
+                .alias("folder_emoji")
 
         return joined
             .select(
@@ -934,10 +1059,22 @@ class DbLinkRepository : LinkRepository {
                     viewColumns.lastViewedAtAlias,
                 ) + columns.aliases,
             ).where {
-                condition and (cursor?.value?.let { keysetAfter(sortKeys, it) } ?: Op.TRUE)
-            }.orderBy(*sortKeys.map { it.expression to it.sortOrder }.toTypedArray())
-            .limit((size.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            .map { row ->
+                condition and (
+                    cursor
+                        ?.value
+                        ?.let { keysetAfter(sortKeys, it) } ?: Op.TRUE
+                )
+            }.orderBy(
+                *sortKeys
+                    .map { it.expression to it.sortOrder }
+                    .toTypedArray(),
+            ).limit(
+                (size.toLong() + 1)
+                    .coerceAtMost(
+                        Int.MAX_VALUE
+                            .toLong(),
+                    ).toInt(),
+            ).map { row ->
                 row.toSearchLinksQuery(
                     folderName = folderName,
                     folderEmoji = folderEmoji,
@@ -958,11 +1095,21 @@ class DbLinkRepository : LinkRepository {
 
         val position = textPosition(lowerText(LinkContents.contentText), keyword)
         val start = greatestInt(position.minus(Snippet.CONTEXT_BEFORE), intLiteral(1))
-        val source = Substring(LinkContents.contentText, start, intLiteral(Snippet.SOURCE_MAX_CODE_POINTS)).alias("snippet_source")
+        val source =
+            Substring(
+                LinkContents.contentText,
+                start,
+                intLiteral(Snippet.SOURCE_MAX_CODE_POINTS),
+            ).alias("snippet_source")
         val headCut = boolOf(GreaterOp(start, intLiteral(1))).alias("snippet_head_cut")
         val tailCut =
-            boolOf(LessOp(start.plus(Snippet.SOURCE_MAX_CODE_POINTS - 1), LinkContents.contentText.charLength()))
-                .alias("snippet_tail_cut")
+            boolOf(
+                LessOp(
+                    start.plus(Snippet.SOURCE_MAX_CODE_POINTS - 1),
+                    LinkContents.contentText
+                        .charLength(),
+                ),
+            ).alias("snippet_tail_cut")
 
         return LinkContents
             .select(LinkContents.linkId, LinkContents.contentLength, source, headCut, tailCut)
@@ -999,7 +1146,11 @@ class DbLinkRepository : LinkRepository {
             )
 
     private fun readableBy(userId: Long): Op<Boolean> =
-        (Links.ownerId eq userId) or ((FolderMembers.userId eq userId) and Folders.sharedAt.isNotNull())
+        (Links.ownerId eq userId) or (
+            (FolderMembers.userId eq userId) and
+                Folders.sharedAt
+                    .isNotNull()
+        )
 
     private fun accessibleWith(
         ownerId: Long,
@@ -1019,14 +1170,22 @@ class DbLinkRepository : LinkRepository {
             readableBy(ownerId),
             folderId?.let { requestedFolderId ->
                 when (requestedFolderId) {
-                    0L -> Links.folderId.isNull()
-                    else -> Links.folderId eq requestedFolderId
+                    0L -> {
+                        Links.folderId
+                            .isNull()
+                    }
+
+                    else -> {
+                        Links.folderId eq requestedFolderId
+                    }
                 }
             },
             linkId?.let { Links.id eq it },
             recentSince?.let { createdAtSince(it) },
-            listFilters.status?.let { Links.status eq it },
-            listFilters.isOwner?.let { ownerMatches(viewerId = ownerId, isOwner = it) },
+            listFilters.status
+                ?.let { Links.status eq it },
+            listFilters.isOwner
+                ?.let { ownerMatches(viewerId = ownerId, isOwner = it) },
             viewFilters.isFrequent?.let { matches ->
                 val frequent =
                     frequentLinks(
@@ -1047,15 +1206,28 @@ class DbLinkRepository : LinkRepository {
             },
             isPublic?.let { published ->
                 if (published) {
-                    Folders.turnsPublicAt.isNotNull() and Links.turnsPublicAt.isNotNull()
+                    Folders.turnsPublicAt
+                        .isNotNull() and
+                        Links.turnsPublicAt
+                            .isNotNull()
                 } else {
-                    Folders.turnsPublicAt.isNull() or Links.turnsPublicAt.isNull()
+                    Folders.turnsPublicAt
+                        .isNull() or
+                        Links.turnsPublicAt
+                            .isNull()
                 }
             },
             isFavorite?.let { favorite ->
                 when (favorite) {
-                    true -> Links.favoriteAt.isNotNull()
-                    false -> Links.favoriteAt.isNull()
+                    true -> {
+                        Links.favoriteAt
+                            .isNotNull()
+                    }
+
+                    false -> {
+                        Links.favoriteAt
+                            .isNull()
+                    }
                 }
             },
         ).reduce { left, right -> left and right }
@@ -1080,7 +1252,10 @@ class DbLinkRepository : LinkRepository {
                 .select(LinkViews.linkId)
                 .where { recentViews(userId = userId, since = frequentViewSince) }
                 .groupBy(LinkViews.linkId)
-                .having { LinkViews.linkId.count() greaterEq minFrequentViewCount }
+                .having {
+                    LinkViews.linkId
+                        .count() greaterEq minFrequentViewCount
+                }
 
     private fun forgottenLinks(
         userId: Long,
@@ -1089,7 +1264,8 @@ class DbLinkRepository : LinkRepository {
     ): Op<Boolean> =
         (Links.ownerId eq userId) and
             (Links.createdAt lessEq forgottenSavedAtOrBefore.toJavaInstant()) and
-            Links.forgottenExcludedAt.isNull() and
+            Links.forgottenExcludedAt
+                .isNull() and
             notExists(
                 LinkViews
                     .select(LinkViews.linkId)
@@ -1143,8 +1319,20 @@ class DbLinkRepository : LinkRepository {
         viewColumns: ViewColumns? = null,
     ): List<SortKey> {
         val metadataKey =
-            SortKey(boolToInt(columns.isMetadataMatched), SortOrder.DESC) { intLiteral(if (it.isMetadataMatched == true) 1 else 0) }
-        val sortOrder = sort.direction.sortOrder()
+            SortKey(boolToInt(columns.isMetadataMatched), SortOrder.DESC) {
+                intLiteral(
+                    if (it.isMetadataMatched ==
+                        true
+                    ) {
+                        1
+                    } else {
+                        0
+                    },
+                )
+            }
+        val sortOrder =
+            sort.direction
+                .sortOrder()
         val orderKeys =
             when (sort.orderKey) {
                 LinkOrderKey.CREATED_AT -> {
@@ -1153,7 +1341,10 @@ class DbLinkRepository : LinkRepository {
 
                 LinkOrderKey.TITLE -> {
                     listOf(
-                        SortKey(SortCollated(Links.title), sortOrder) { QueryParameter(it.title ?: "", Links.title.columnType) },
+                        SortKey(
+                            SortCollated(Links.title),
+                            sortOrder,
+                        ) { QueryParameter(it.title ?: "", Links.title.columnType) },
                         SortKey(Links.id, sortOrder) { longLiteral(it.id!!) },
                     )
                 }
@@ -1161,13 +1352,20 @@ class DbLinkRepository : LinkRepository {
                 LinkOrderKey.SIMILARITY -> {
                     listOfNotNull(
                         SortKey(columns.score, SortOrder.DESC) { doubleLiteral(it.score ?: Double.MIN_VALUE) },
-                        SortKey(columns.titleScore, SortOrder.DESC) { doubleLiteral(it.titleScore ?: Double.MAX_VALUE) },
+                        SortKey(
+                            columns.titleScore,
+                            SortOrder.DESC,
+                        ) { doubleLiteral(it.titleScore ?: Double.MAX_VALUE) },
                         SortKey(columns.urlScore, SortOrder.DESC) { doubleLiteral(it.urlScore ?: Double.MAX_VALUE) },
                         SortKey(columns.tagsScore, SortOrder.DESC) { doubleLiteral(it.tagsScore ?: Double.MAX_VALUE) },
-                        SortKey(columns.summaryScore, SortOrder.DESC) { doubleLiteral(it.summaryScore ?: Double.MAX_VALUE) },
+                        SortKey(columns.summaryScore, SortOrder.DESC) {
+                            doubleLiteral(it.summaryScore ?: Double.MAX_VALUE)
+                        },
                         SortKey(columns.memoScore, SortOrder.DESC) { doubleLiteral(it.memoScore ?: Double.MAX_VALUE) },
                         if (hasKeyword) {
-                            SortKey(columns.contentScore, SortOrder.DESC) { doubleLiteral(it.contentScore ?: Double.MAX_VALUE) }
+                            SortKey(columns.contentScore, SortOrder.DESC) {
+                                doubleLiteral(it.contentScore ?: Double.MAX_VALUE)
+                            }
                         } else {
                             null
                         },
@@ -1185,7 +1383,11 @@ class DbLinkRepository : LinkRepository {
                 LinkOrderKey.LAST_VIEWED_AT -> {
                     return listOf(
                         SortKey(viewColumns!!.lastActivityAt, sortOrder) {
-                            QueryParameter(it.lastViewedAt!!.toJavaInstant(), Links.createdAt.columnType)
+                            QueryParameter(
+                                it.lastViewedAt!!
+                                    .toJavaInstant(),
+                                Links.createdAt.columnType,
+                            )
                         },
                         SortKey(Links.id, sortOrder) { longLiteral(it.id!!) },
                     )
@@ -1197,7 +1399,16 @@ class DbLinkRepository : LinkRepository {
 
     private fun createdAtSortKeys(sortOrder: SortOrder): List<SortKey> =
         listOf(
-            SortKey(Links.createdAt, sortOrder) { QueryParameter(it.createdAt!!.toJavaInstant(), Links.createdAt.columnType) },
+            SortKey(
+                Links.createdAt,
+                sortOrder,
+            ) {
+                QueryParameter(
+                    it.createdAt!!
+                        .toJavaInstant(),
+                    Links.createdAt.columnType,
+                )
+            },
             SortKey(Links.id, sortOrder) { longLiteral(it.id!!) },
         )
 
@@ -1211,7 +1422,11 @@ class DbLinkRepository : LinkRepository {
         keys: List<SortKey>,
         cursorValue: LinkSearchCursorValue,
     ): Op<Boolean> =
-        keys.dropLast(1).foldRight(keys.last().beyond(cursorValue)) { key, rest ->
+        keys.dropLast(1).foldRight(
+            keys
+                .last()
+                .beyond(cursorValue),
+        ) { key, rest ->
             key.beyond(cursorValue) or (EqOp(key.expression, key.cursorValueOf(cursorValue)) and rest)
         }
 
@@ -1416,7 +1631,9 @@ class DbLinkRepository : LinkRepository {
         )
 
     private fun ResultRow.effectivePublicationAt(): Instant? =
-        this[Links.turnsPublicAt]?.takeIf { this.getOrNull(Folders.turnsPublicAt) != null }?.toKotlinInstant()
+        this[Links.turnsPublicAt]
+            ?.takeIf { this.getOrNull(Folders.turnsPublicAt) != null }
+            ?.toKotlinInstant()
 }
 
 private val TAGS_TEXT = arrayToString(Links.tags, " ")

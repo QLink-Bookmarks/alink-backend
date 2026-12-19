@@ -36,7 +36,9 @@ class AuthTokenServiceTest :
 
                 Then("사용자와 role claim이 포함된다") {
                     decoded.subject shouldBe userId.toString()
-                    decoded.getClaim("role").asString() shouldBe Role.NORMAL.name
+                    decoded
+                        .getClaim("role")
+                        .asString() shouldBe Role.NORMAL.name
                 }
             }
 
@@ -51,7 +53,8 @@ class AuthTokenServiceTest :
                 val claims = service.verifyRefreshToken(refreshToken)
 
                 Then("사용자와 family id를 복원한다") {
-                    claims shouldBe RefreshTokenClaims(userId = userId, familyId = familyId, scope = AuthSessionScope.CHANNEL)
+                    claims shouldBe
+                        RefreshTokenClaims(userId = userId, familyId = familyId, scope = AuthSessionScope.CHANNEL)
                 }
             }
 
@@ -100,8 +103,11 @@ class AuthTokenServiceTest :
                 val token =
                     JWT
                         .create()
-                        .withSubject(RandomFixture.randomId().toString())
-                        .sign(algorithm)
+                        .withSubject(
+                            RandomFixture
+                                .randomId()
+                                .toString(),
+                        ).sign(algorithm)
                         .toRefreshToken()
                 val verify = {
                     service.verifyRefreshToken(token)
@@ -116,4 +122,8 @@ class AuthTokenServiceTest :
         }
     })
 
-private fun String.toRefreshToken(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(toByteArray(Charsets.UTF_8))
+private fun String.toRefreshToken(): String =
+    Base64
+        .getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(toByteArray(Charsets.UTF_8))

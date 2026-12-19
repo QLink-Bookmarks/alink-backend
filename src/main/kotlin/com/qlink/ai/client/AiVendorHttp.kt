@@ -29,4 +29,8 @@ internal fun vendorErrorObject(body: String): JsonObject? {
     }
 }
 
-internal fun JsonObject.errorString(field: String): String? = (get(field) as? JsonPrimitive)?.takeIf { it.isString }?.content
+internal fun JsonObject.errorString(field: String): String? =
+    (get(field) as? JsonPrimitive)
+        ?.takeIf {
+            it.isString
+        }?.content

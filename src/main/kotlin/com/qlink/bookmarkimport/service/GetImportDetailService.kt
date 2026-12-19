@@ -32,22 +32,43 @@ class GetImportDetailService(
         importId: Long,
     ): GetImportDetailResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
 
-            val bookmarkImport = bookmarkImportRepository.findById(importId) ?: throw BusinessException(ErrorCode.IMPORT_NOT_FOUND)
+            val bookmarkImport =
+                bookmarkImportRepository.findById(importId) ?: throw BusinessException(ErrorCode.IMPORT_NOT_FOUND)
             bookmarkImport.validateOwner(loginId)
 
             val folders = bookmarkImportRepository.findFoldersByImportId(importId)
-            val currentFolderById = folderRepository.findAllByIds(folders.map { it.folderId }).associateBy { it.id }
-            val linksByImportFolderId = bookmarkImportRepository.findLinksByImportId(importId).groupBy { it.importFolderId }
-            val counts = bookmarkImportRepository.countItems(listOf(importId)).single()
+            val currentFolderById =
+                folderRepository
+                    .findAllByIds(folders.map { it.folderId })
+                    .associateBy { it.id }
+            val linksByImportFolderId =
+                bookmarkImportRepository
+                    .findLinksByImportId(
+                        importId,
+                    ).groupBy { it.importFolderId }
+            val counts =
+                bookmarkImportRepository
+                    .countItems(listOf(importId))
+                    .single()
 
             GetImportDetailResponse.of(
                 summary = bookmarkImport.toSummary(counts),
                 folders =
-                    folders.map { it.toResponse(currentFolderById[it.folderId], linksByImportFolderId[it.id].orEmpty()) } +
+                    folders.map {
+                        it.toResponse(
+                            currentFolderById[it.folderId],
+                            linksByImportFolderId[it.id].orEmpty(),
+                        )
+                    } +
                         listOfNotNull(linksByImportFolderId[null]?.let(::unfiledResponse)),
-                failures = bookmarkImportRepository.findFailuresByImportId(importId).map { it.toResponse() },
+                failures =
+                    bookmarkImportRepository
+                        .findFailuresByImportId(importId)
+                        .map { it.toResponse() },
             )
         }
 

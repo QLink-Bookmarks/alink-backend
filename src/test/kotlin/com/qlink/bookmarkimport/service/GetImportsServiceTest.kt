@@ -47,13 +47,20 @@ class GetImportsServiceTest :
 
         suspend fun insertImportOf(
             ownerId: Long,
-            createdAt: Instant = Clock.System.now(),
+            createdAt: Instant =
+                Clock.System
+                    .now(),
             linkCount: Int = RandomFixture.randomInt(1, 100),
             reversedAt: Instant? = null,
         ): BookmarkImport =
             bookmarkImportRepository
-                .insert(ImportFixture.createBookmarkImportOf(ownerId = ownerId, linkCount = linkCount, reversedAt = reversedAt))
-                .also { saved ->
+                .insert(
+                    ImportFixture.createBookmarkImportOf(
+                        ownerId = ownerId,
+                        linkCount = linkCount,
+                        reversedAt = reversedAt,
+                    ),
+                ).also { saved ->
                     tx.required {
                         BookmarkImports.update(where = { BookmarkImports.id eq saved.id!! }) {
                             it[BookmarkImports.createdAt] = createdAt.toJavaInstant()
@@ -65,7 +72,12 @@ class GetImportsServiceTest :
             ownerId: Long,
             count: Int,
         ): List<BookmarkImport> {
-            val tie = Clock.System.now() - RandomFixture.randomInt(1, 1000).hours
+            val tie =
+                Clock.System
+                    .now() -
+                    RandomFixture
+                        .randomInt(1, 1000)
+                        .hours
 
             return List(count) { index ->
                 insertImportOf(
@@ -76,7 +88,10 @@ class GetImportsServiceTest :
                         ) {
                             tie
                         } else {
-                            tie - (index * 7).hours + RandomFixture.randomInt(0, 6).hours
+                            tie - (index * 7).hours +
+                                RandomFixture
+                                    .randomInt(0, 6)
+                                    .hours
                         },
                 )
             }
@@ -110,7 +125,11 @@ class GetImportsServiceTest :
                 Then("내 기록만 createdAt 내림차순(같으면 id)으로, 기본 15개다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldContainExactly mine.inListOrder().take(15)
+                    response.contents
+                        .map { it.id } shouldContainExactly
+                        mine
+                            .inListOrder()
+                            .take(15)
                     response.hasNext shouldBe true
                 }
             }
@@ -125,7 +144,11 @@ class GetImportsServiceTest :
                 val readAll =
                     suspend {
                         buildList {
-                            var page = getImportsService.getImports(loginId = user.id!!, scrollRequest = ScrollRequest(size = 2))
+                            var page =
+                                getImportsService.getImports(
+                                    loginId = user.id!!,
+                                    scrollRequest = ScrollRequest(size = 2),
+                                )
                             add(page)
                             while (page.hasNext) {
                                 page =
@@ -141,7 +164,10 @@ class GetImportsServiceTest :
                 Then("빠짐·중복 없이 이어지고 마지막 페이지는 hasNext=false다") {
                     val pages = readAll()
 
-                    pages.flatMap { page -> page.contents.map { it.id } } shouldContainExactly mine.inListOrder()
+                    pages.flatMap { page ->
+                        page.contents
+                            .map { it.id }
+                    } shouldContainExactly mine.inListOrder()
                     pages.map { it.hasNext } shouldContainExactly listOf(true, true, false)
                 }
             }
@@ -150,8 +176,17 @@ class GetImportsServiceTest :
                 beforeTest {
                     val saved = insertImportOf(ownerId = user.id!!, linkCount = 4)
                     bookmarkImportRepository.insertLinks(
-                        listOf(ThumbnailStatus.DONE, ThumbnailStatus.FAILED, ThumbnailStatus.STOPPED, ThumbnailStatus.PENDING).map {
-                            ImportFixture.createImportLinkOf(importId = saved.id!!, linkId = RandomFixture.randomId(), thumbnailStatus = it)
+                        listOf(
+                            ThumbnailStatus.DONE,
+                            ThumbnailStatus.FAILED,
+                            ThumbnailStatus.STOPPED,
+                            ThumbnailStatus.PENDING,
+                        ).map {
+                            ImportFixture.createImportLinkOf(
+                                importId = saved.id!!,
+                                linkId = RandomFixture.randomId(),
+                                thumbnailStatus = it,
+                            )
                         },
                     )
                 }
@@ -162,18 +197,28 @@ class GetImportsServiceTest :
                     }
 
                 Then("progress는 끝난 행 ÷ link_count다") {
-                    get().contents.single().progress shouldBe 0.75
+                    get()
+                        .contents
+                        .single()
+                        .progress shouldBe 0.75
                 }
             }
 
             When("사용자가 가져온 링크와 NEW 폴더를 모두 지웠으면") {
                 beforeTest {
                     val folder = folderRepository.insert(FolderFixture.createImportedFolderOf(ownerId = user.id!!))
-                    val link = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = folder.id))
+                    val link =
+                        linkRepository.insert(
+                            LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = folder.id),
+                        )
                     val saved = insertImportOf(ownerId = user.id!!, linkCount = 1)
                     bookmarkImportRepository.insertFolders(
                         listOf(
-                            ImportFixture.createImportFolderOf(importId = saved.id!!, folderId = folder.id!!, kind = ImportFolderKind.NEW),
+                            ImportFixture.createImportFolderOf(
+                                importId = saved.id!!,
+                                folderId = folder.id!!,
+                                kind = ImportFolderKind.NEW,
+                            ),
                         ),
                     )
                     bookmarkImportRepository.insertLinks(
@@ -189,18 +234,28 @@ class GetImportsServiceTest :
                     }
 
                 Then("isReversible=false") {
-                    get().contents.single().isReversible shouldBe false
+                    get()
+                        .contents
+                        .single()
+                        .isReversible shouldBe false
                 }
             }
 
             When("남은 NEW 폴더가 공유되었고 가져온 링크가 모두 지워졌으면") {
                 beforeTest {
                     val folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId = user.id!!))
-                    val link = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = folder.id))
+                    val link =
+                        linkRepository.insert(
+                            LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = folder.id),
+                        )
                     val saved = insertImportOf(ownerId = user.id!!, linkCount = 1)
                     bookmarkImportRepository.insertFolders(
                         listOf(
-                            ImportFixture.createImportFolderOf(importId = saved.id!!, folderId = folder.id!!, kind = ImportFolderKind.NEW),
+                            ImportFixture.createImportFolderOf(
+                                importId = saved.id!!,
+                                folderId = folder.id!!,
+                                kind = ImportFolderKind.NEW,
+                            ),
                         ),
                     )
                     bookmarkImportRepository.insertLinks(
@@ -215,7 +270,10 @@ class GetImportsServiceTest :
                     }
 
                 Then("isReversible=false") {
-                    get().contents.single().isReversible shouldBe false
+                    get()
+                        .contents
+                        .single()
+                        .isReversible shouldBe false
                 }
             }
 
@@ -241,7 +299,10 @@ class GetImportsServiceTest :
                     }
 
                 Then("isReversible=true") {
-                    get().contents.single().isReversible shouldBe true
+                    get()
+                        .contents
+                        .single()
+                        .isReversible shouldBe true
                 }
             }
 
@@ -253,7 +314,11 @@ class GetImportsServiceTest :
                     val saved = insertImportOf(ownerId = user.id!!, linkCount = 2, reversedAt = reversedAt)
                     bookmarkImportRepository.insertLinks(
                         listOf(
-                            ImportFixture.createImportLinkOf(importId = saved.id!!, linkId = reversedLink.id!!, reversedAt = reversedAt),
+                            ImportFixture.createImportLinkOf(
+                                importId = saved.id!!,
+                                linkId = reversedLink.id!!,
+                                reversedAt = reversedAt,
+                            ),
                             ImportFixture.createImportLinkOf(importId = saved.id, linkId = remainingLink.id!!),
                         ),
                     )
@@ -265,14 +330,20 @@ class GetImportsServiceTest :
                     }
 
                 Then("PARTIALLY_UNDONE") {
-                    get().contents.single().status shouldBe ImportStatus.PARTIALLY_UNDONE
+                    get()
+                        .contents
+                        .single()
+                        .status shouldBe ImportStatus.PARTIALLY_UNDONE
                 }
             }
 
             When("해석할 수 없는 커서면") {
                 val get =
                     suspend {
-                        getImportsService.getImports(loginId = user.id!!, scrollRequest = ScrollRequest(cursor = "not-a-cursor!"))
+                        getImportsService.getImports(
+                            loginId = user.id!!,
+                            scrollRequest = ScrollRequest(cursor = "not-a-cursor!"),
+                        )
                     }
 
                 Then("예외를 반환한다") {
@@ -308,7 +379,14 @@ class GetImportsServiceTest :
                             loginId = user.id!!,
                             scrollRequest =
                                 ScrollRequest(
-                                    cursor = Base64CursorCodec.encode(ImportCursorValue(createdAt = Clock.System.now())),
+                                    cursor =
+                                        Base64CursorCodec.encode(
+                                            ImportCursorValue(
+                                                createdAt =
+                                                    Clock.System
+                                                        .now(),
+                                            ),
+                                        ),
                                 ),
                         )
                     }
@@ -325,7 +403,10 @@ class GetImportsServiceTest :
             When("목록을 조회하면") {
                 val get =
                     suspend {
-                        getImportsService.getImports(loginId = RandomFixture.randomId(), scrollRequest = ScrollRequest())
+                        getImportsService.getImports(
+                            loginId = RandomFixture.randomId(),
+                            scrollRequest = ScrollRequest(),
+                        )
                     }
 
                 Then("예외를 반환한다") {

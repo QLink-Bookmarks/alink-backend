@@ -97,7 +97,9 @@ class Link(
         favoriteAt: Instant? = this.favoriteAt,
         faviconUrl: String? = this.faviconUrl,
         isVideo: Boolean = this.isVideo,
-        turnsPublicAt: Instant? = this.turnsPublicAt.takeIf { folderId == this.folderId },
+        turnsPublicAt: Instant? =
+            this.turnsPublicAt
+                .takeIf { folderId == this.folderId },
     ): Link {
         if (thumbnailUrl != this.thumbnailUrl && thumbnailUrl != null) {
             validatePreviewUrl(
@@ -200,7 +202,9 @@ class Link(
 
     fun changeFavorite(
         isFavorite: Boolean?,
-        now: Instant = Clock.System.now(),
+        now: Instant =
+            Clock.System
+                .now(),
     ): Link? =
         when (isFavorite) {
             null -> {
@@ -339,7 +343,9 @@ class Link(
         }
 
     private fun validateUrl(url: String) {
-        url.isNotBlank().requireTrue(ErrorCode.LINK_URL_BLANK)
+        url
+            .isNotBlank()
+            .requireTrue(ErrorCode.LINK_URL_BLANK)
 
         val uri =
             runCatching { URI(url.trim()) }.getOrElse { e ->
@@ -349,12 +355,18 @@ class Link(
                 )
             }
 
-        uri.host.isNullOrBlank().requireFalse(ErrorCode.LINK_URL_WRONG_HOST)
-        uri.hasSchemeIn(WEB_PROTOCOL).requireTrue(ErrorCode.LINK_URL_NOT_HTTP)
+        uri.host
+            .isNullOrBlank()
+            .requireFalse(ErrorCode.LINK_URL_WRONG_HOST)
+        uri
+            .hasSchemeIn(WEB_PROTOCOL)
+            .requireTrue(ErrorCode.LINK_URL_NOT_HTTP)
     }
 
     private fun validateTitle(title: String) {
-        title.isNotBlank().requireTrue(ErrorCode.LINK_TITLE_BLANK)
+        title
+            .isNotBlank()
+            .requireTrue(ErrorCode.LINK_TITLE_BLANK)
         title.requireNotOver(MAX_TITLE_LENGTH, ErrorCode.LINK_TITLE_OVER_MAX)
     }
 
@@ -474,7 +486,10 @@ class Link(
         ) {
             val candidate = runCatching { URI(value) }.getOrNull()
             val base = URI(publicBaseUrl)
-            val filename = candidate?.rawPath?.removePrefix("/")
+            val filename =
+                candidate
+                    ?.rawPath
+                    ?.removePrefix("/")
             val previewPrefix = "$environment-preview-"
             val faviconPrefix = "$environment-favicon-"
             val hasAllowedPrefix =
@@ -482,13 +497,16 @@ class Link(
                     (filename?.startsWith(faviconPrefix) == true && filename.length > faviconPrefix.length)
             val valid =
                 candidate != null &&
-                    candidate.scheme.equals(base.scheme, ignoreCase = true) &&
-                    candidate.host.equals(base.host, ignoreCase = true) &&
+                    candidate.scheme
+                        .equals(base.scheme, ignoreCase = true) &&
+                    candidate.host
+                        .equals(base.host, ignoreCase = true) &&
                     candidate.port == base.port &&
                     candidate.userInfo == null &&
                     candidate.rawQuery == null &&
                     candidate.rawFragment == null &&
-                    candidate.rawPath?.startsWith("/") == true &&
+                    candidate.rawPath
+                        ?.startsWith("/") == true &&
                     filename != null &&
                     '/' !in filename &&
                     !filename.contains(Regex("(?i)%2f|%5c")) &&

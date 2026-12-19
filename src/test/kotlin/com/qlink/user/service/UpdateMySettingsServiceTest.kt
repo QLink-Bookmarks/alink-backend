@@ -33,8 +33,10 @@ class UpdateMySettingsServiceTest :
             lateinit var user: User
 
             beforeTest {
-                val provider = providerFixture(type = AiProviderType.GEMINI, aiProviderRepository = aiProviderRepository)
-                val model = modelFixture(providerId = provider.id!!, availableModelRepository = availableModelRepository)
+                val provider =
+                    providerFixture(type = AiProviderType.GEMINI, aiProviderRepository = aiProviderRepository)
+                val model =
+                    modelFixture(providerId = provider.id!!, availableModelRepository = availableModelRepository)
                 user =
                     userRepository.insert(
                         UserFixture
@@ -95,7 +97,8 @@ class UpdateMySettingsServiceTest :
             lateinit var user: User
 
             beforeTest {
-                user = userRepository.insert(UserFixture.createRandomValidUser(isForgottenExclusionConfirmSkipped = true))
+                user =
+                    userRepository.insert(UserFixture.createRandomValidUser(isForgottenExclusionConfirmSkipped = true))
             }
 
             When("확인창 생략을 끄면") {
@@ -109,7 +112,9 @@ class UpdateMySettingsServiceTest :
 
                 Then("false로 저장된다") {
                     shouldNotThrow<BusinessException> { update() }
-                    userRepository.findById(user.id!!)!!.isForgottenExclusionConfirmSkipped shouldBe false
+                    userRepository
+                        .findById(user.id!!)!!
+                        .isForgottenExclusionConfirmSkipped shouldBe false
                 }
             }
 
@@ -142,7 +147,9 @@ class UpdateMySettingsServiceTest :
 
                 Then("true로 유지된다") {
                     shouldNotThrow<BusinessException> { update() }
-                    userRepository.findById(user.id!!)!!.isForgottenExclusionConfirmSkipped shouldBe true
+                    userRepository
+                        .findById(user.id!!)!!
+                        .isForgottenExclusionConfirmSkipped shouldBe true
                 }
             }
         }
@@ -155,28 +162,47 @@ class UpdateMySettingsServiceTest :
             }
 
             When("기본 진입 화면을 LINKS로 변경하면") {
-                val update = suspend { updateMySettingsService.updateMySettings(user.id!!, UpdateMySettingsRequest(entryScreen = "LINKS")) }
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(
+                            user.id!!,
+                            UpdateMySettingsRequest(entryScreen = "LINKS"),
+                        )
+                    }
 
                 Then("LINKS가 저장된다") {
                     shouldNotThrow<BusinessException> { update() }
-                    userRepository.findById(user.id!!)!!.entryScreen shouldBe UserEntryScreen.LINKS
+                    userRepository
+                        .findById(user.id!!)!!
+                        .entryScreen shouldBe UserEntryScreen.LINKS
                 }
             }
 
             When("진입 화면을 지정하지 않고 테마만 변경하면") {
                 val update =
                     suspend {
-                        updateMySettingsService.updateMySettings(user.id!!, UpdateMySettingsRequest(theme = UserTheme.DARK.responseName))
+                        updateMySettingsService.updateMySettings(
+                            user.id!!,
+                            UpdateMySettingsRequest(theme = UserTheme.DARK.responseName),
+                        )
                     }
 
                 Then("HOME을 유지한다") {
                     shouldNotThrow<BusinessException> { update() }
-                    userRepository.findById(user.id!!)!!.entryScreen shouldBe UserEntryScreen.HOME
+                    userRepository
+                        .findById(user.id!!)!!
+                        .entryScreen shouldBe UserEntryScreen.HOME
                 }
             }
 
             When("LINKS로 바꾸는 같은 요청을 두 번 보내면") {
-                val update = suspend { updateMySettingsService.updateMySettings(user.id!!, UpdateMySettingsRequest(entryScreen = "LINKS")) }
+                val update =
+                    suspend {
+                        updateMySettingsService.updateMySettings(
+                            user.id!!,
+                            UpdateMySettingsRequest(entryScreen = "LINKS"),
+                        )
+                    }
 
                 Then("두 번째 요청에도 첫 번째 요청의 설정이 유지된다") {
                     shouldNotThrow<BusinessException> { update() }
@@ -200,9 +226,11 @@ class UpdateMySettingsServiceTest :
 
             beforeTest {
                 provider = providerFixture(type = AiProviderType.GEMINI, aiProviderRepository = aiProviderRepository)
-                anotherProvider = providerFixture(type = AiProviderType.OPENAI, aiProviderRepository = aiProviderRepository)
+                anotherProvider =
+                    providerFixture(type = AiProviderType.OPENAI, aiProviderRepository = aiProviderRepository)
                 model = modelFixture(providerId = provider.id!!, availableModelRepository = availableModelRepository)
-                anotherModel = modelFixture(providerId = anotherProvider.id!!, availableModelRepository = availableModelRepository)
+                anotherModel =
+                    modelFixture(providerId = anotherProvider.id!!, availableModelRepository = availableModelRepository)
                 user =
                     userRepository.insert(
                         UserFixture
@@ -351,7 +379,9 @@ private suspend fun modelFixture(
     providerId: Long,
     availableModelRepository: AvailableModelRepository,
 ): AvailableModel =
-    availableModelRepository.findAllByProviderId(providerId).firstOrNull()
+    availableModelRepository
+        .findAllByProviderId(providerId)
+        .firstOrNull()
         ?: availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = providerId))
 
 private fun User.copyForSettings(

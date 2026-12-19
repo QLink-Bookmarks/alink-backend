@@ -78,7 +78,10 @@ fun Route.linkRoutes() {
 
     authenticate(optional = true) {
         get<LinkResources>(getLinksDocs()) { resource ->
-            val viewerId = call.principal<JwtPrincipal>()?.userId
+            val viewerId =
+                call
+                    .principal<JwtPrincipal>()
+                    ?.userId
             if (viewerId == null && (resource.folderId == null || resource.folderId == 0L)) {
                 call.respondMissingAccessToken()
                 return@get
@@ -120,7 +123,9 @@ fun Route.linkRoutes() {
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 ) ?: true
             val status = resource.status
-            val statusValues = call.request.queryParameters.getAll("status")
+            val statusValues =
+                call.request.queryParameters
+                    .getAll("status")
             if (status != null && statusValues?.size != 1) {
                 throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
             }
@@ -169,8 +174,17 @@ fun Route.linkRoutes() {
         }
 
         get<LinkResources.ById>(getLinkDetailDocs()) { resource ->
-            val viewerId = call.principal<JwtPrincipal>()?.userId
-            val member = viewerId?.let { getLinkDetailService.getMemberLinkDetailOrNull(viewerId = it, linkId = resource.id) }
+            val viewerId =
+                call
+                    .principal<JwtPrincipal>()
+                    ?.userId
+            val member =
+                viewerId?.let {
+                    getLinkDetailService.getMemberLinkDetailOrNull(
+                        viewerId = it,
+                        linkId = resource.id,
+                    )
+                }
             if (member != null) {
                 call.respondSuccess(HttpStatusCode.OK, member)
             } else {
@@ -229,7 +243,11 @@ fun Route.linkRoutes() {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<SetLinkPrivacyRequest>()
             val response =
-                setLinkPrivacyService.setPrivacy(loginId = principal.userId, linkId = resource.parent.id, isPublic = request.isPublic)
+                setLinkPrivacyService.setPrivacy(
+                    loginId = principal.userId,
+                    linkId = resource.parent.id,
+                    isPublic = request.isPublic,
+                )
 
             call.respondSuccess(HttpStatusCode.OK, response)
         }

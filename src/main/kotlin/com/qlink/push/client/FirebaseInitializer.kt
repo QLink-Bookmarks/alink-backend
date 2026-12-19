@@ -37,7 +37,10 @@ interface FirebaseAppProvider {
 }
 
 private class DefaultFirebaseAppProvider : FirebaseAppProvider {
-    override fun hasInitializedApp(): Boolean = FirebaseApp.getApps().isNotEmpty()
+    override fun hasInitializedApp(): Boolean =
+        FirebaseApp
+            .getApps()
+            .isNotEmpty()
 
     override fun initialize(serviceAccountJson: String) {
         val options =

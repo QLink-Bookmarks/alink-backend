@@ -27,9 +27,12 @@ class GetImportReversalPreviewService(
         importId: Long,
     ): GetImportReversalPreviewResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
 
-            val bookmarkImport = bookmarkImportRepository.findById(importId) ?: throw BusinessException(ErrorCode.IMPORT_NOT_FOUND)
+            val bookmarkImport =
+                bookmarkImportRepository.findById(importId) ?: throw BusinessException(ErrorCode.IMPORT_NOT_FOUND)
             bookmarkImport.validateOwner(loginId)
 
             val folders = bookmarkImportRepository.findFoldersByImportId(importId)
@@ -37,7 +40,11 @@ class GetImportReversalPreviewService(
             val currentLinks =
                 (
                     linkRepository.findAllByIds(links.map { it.linkId }) +
-                        linkRepository.findAllByFolderIds(folders.filter { it.kind == ImportFolderKind.NEW }.map { it.folderId })
+                        linkRepository.findAllByFolderIds(
+                            folders
+                                .filter { it.kind == ImportFolderKind.NEW }
+                                .map { it.folderId },
+                        )
                 ).distinctBy { it.id }
             val currentFolders =
                 folderRepository.findAllByIds(
@@ -45,8 +52,12 @@ class GetImportReversalPreviewService(
                 )
 
             ImportTrackDomainService
-                .reversalPreview(folders = folders, links = links, currentLinks = currentLinks, currentFolders = currentFolders)
-                .toResponse()
+                .reversalPreview(
+                    folders = folders,
+                    links = links,
+                    currentLinks = currentLinks,
+                    currentFolders = currentFolders,
+                ).toResponse()
         }
 
     private fun ImportReversalPreview.toResponse(): GetImportReversalPreviewResponse =
@@ -61,7 +72,12 @@ class GetImportReversalPreviewService(
                         emoji = folder.emoji,
                         links =
                             folder.links.map {
-                                GetImportReversalPreviewLinkResponse(linkId = it.linkId, title = it.title, url = it.url, state = it.state)
+                                GetImportReversalPreviewLinkResponse(
+                                    linkId = it.linkId,
+                                    title = it.title,
+                                    url = it.url,
+                                    state = it.state,
+                                )
                             },
                     )
                 },

@@ -16,7 +16,10 @@ object RandomFixture {
 
     fun randomId(): Long = randomLong(1L, Long.MAX_VALUE)
 
-    fun randomUuid(): String = UUID.randomUUID().toString()
+    fun randomUuid(): String =
+        UUID
+            .randomUUID()
+            .toString()
 
     fun randomSentenceWithMax(maxLength: Int): String =
         faker
@@ -69,8 +72,14 @@ object RandomFixture {
             .substring(1)
 
     fun futureDate(futureDaysScope: Int): LocalDate {
-        val tomorrow = OffsetDateTime.now(ZoneOffset.UTC).plusDays(1)
-        val until = OffsetDateTime.now(ZoneOffset.UTC).plusDays(futureDaysScope.toLong())
+        val tomorrow =
+            OffsetDateTime
+                .now(ZoneOffset.UTC)
+                .plusDays(1)
+        val until =
+            OffsetDateTime
+                .now(ZoneOffset.UTC)
+                .plusDays(futureDaysScope.toLong())
 
         return faker
             .timeAndDate()
@@ -80,8 +89,14 @@ object RandomFixture {
     }
 
     fun pastDate(pastDaysScope: Int): LocalDate {
-        val yesterday = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1)
-        val until = OffsetDateTime.now(ZoneOffset.UTC).minusDays(pastDaysScope.toLong())
+        val yesterday =
+            OffsetDateTime
+                .now(ZoneOffset.UTC)
+                .minusDays(1)
+        val until =
+            OffsetDateTime
+                .now(ZoneOffset.UTC)
+                .minusDays(pastDaysScope.toLong())
 
         return faker
             .timeAndDate()
@@ -106,7 +121,10 @@ object RandomFixture {
             .past(pastScope.toLong(), timeUnit)
             .toOffsetDateTime()
 
-    fun randomPastInstant(): Instant = pastDateTime(365, TimeUnit.DAYS).toInstant().toKotlinInstant()
+    fun randomPastInstant(): Instant =
+        pastDateTime(365, TimeUnit.DAYS)
+            .toInstant()
+            .toKotlinInstant()
 
     fun randomFutureInstantAfterTomorrow(): Instant =
         OffsetDateTime
@@ -139,8 +157,12 @@ object RandomFixture {
         return faker
             .timeAndDate()
             .between(
-                now.minusDays(dayScope.toLong()).toInstant(),
-                now.plusDays(dayScope.toLong()).toInstant(),
+                now
+                    .minusDays(dayScope.toLong())
+                    .toInstant(),
+                now
+                    .plusDays(dayScope.toLong())
+                    .toInstant(),
             ).toOffsetDateTime()
     }
 
@@ -207,7 +229,10 @@ object RandomFixture {
         return LocalTime.ofNanoOfDay(pastNano)
     }
 
-    fun randomUrl(): String = faker.internet().url()
+    fun randomUrl(): String =
+        faker
+            .internet()
+            .url()
 
     fun randomPreviewBaseUrl(): String = "https://cdn-${randomId()}.example.com"
 
@@ -221,19 +246,39 @@ object RandomFixture {
 
     fun randomCase(value: String): String =
         value
-            .map { if (faker.random().nextBoolean()) it.lowercaseChar() else it.uppercaseChar() }
-            .joinToString("")
+            .map {
+                if (faker
+                        .random()
+                        .nextBoolean()
+                ) {
+                    it.lowercaseChar()
+                } else {
+                    it.uppercaseChar()
+                }
+            }.joinToString("")
 
-    fun randomEmoji(): String = faker.emoji().smiley()
+    fun randomEmoji(): String =
+        faker
+            .emoji()
+            .smiley()
 
-    fun randomLanguage(): String = Locale.getISOLanguages().random()
+    fun randomLanguage(): String =
+        Locale
+            .getISOLanguages()
+            .random()
 
     fun randomSentenceList(
         maxSize: Int? = null,
         maxSentenceLength: String? = null,
     ): List<String> {
-        val size = maxSize ?: faker.number().numberBetween(0, 100)
-        val maxLength = maxSentenceLength?.length ?: faker.number().numberBetween(0, 100)
+        val size =
+            maxSize ?: faker
+                .number()
+                .numberBetween(0, 100)
+        val maxLength =
+            maxSentenceLength?.length ?: faker
+                .number()
+                .numberBetween(0, 100)
 
         return List(size) { randomSentenceWithMax(maxLength) }
     }

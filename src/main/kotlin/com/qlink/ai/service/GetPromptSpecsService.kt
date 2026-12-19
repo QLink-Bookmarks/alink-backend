@@ -14,7 +14,10 @@ class GetPromptSpecsService(
         tx.readOnly {
             adminValidator.validate(loginId)
             PromptSpecsResponse(
-                promptSpecs = promptSpecRepository.findRegisteredQueries().map { it.toResponse() },
+                promptSpecs =
+                    promptSpecRepository
+                        .findRegisteredQueries()
+                        .map { it.toResponse() },
             )
         }
 }

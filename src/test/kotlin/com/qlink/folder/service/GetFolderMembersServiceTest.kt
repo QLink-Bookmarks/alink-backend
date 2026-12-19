@@ -42,11 +42,15 @@ class GetFolderMembersServiceTest :
                     folderRepository.insert(
                         FolderFixture.createFolderWith(
                             ownerId = owner.id!!,
-                            sharedAt = Clock.System.now(),
+                            sharedAt =
+                                Clock.System
+                                    .now(),
                         ),
                     )
 
-                val joinedAt = Clock.System.now()
+                val joinedAt =
+                    Clock.System
+                        .now()
                 folderMemberRepository.insertIfAbsent(
                     FolderMember.owner(
                         folderId = folder.id!!,
@@ -87,12 +91,21 @@ class GetFolderMembersServiceTest :
 
                     response.ownerId shouldBe owner.id
                     response.ownerNickname shouldBe owner.nickname
-                    response.members.shouldHaveSize(3)
-                    response.members.map { it.userId } shouldBe listOf(latestMember.id, member.id, owner.id)
-                    response.members.map { it.role } shouldBe listOf("MEMBER", "MEMBER", "OWNER")
-                    response.members.map { it.userNickname } shouldBe listOf(latestMember.nickname, member.nickname, owner.nickname)
-                    response.members.map { it.avatarUrl } shouldBe listOf(latestMember.avatarUrl, member.avatarUrl, owner.avatarUrl)
-                    response.members.map { it.avatarEmoji } shouldBe listOf(latestMember.avatarEmoji, member.avatarEmoji, owner.avatarEmoji)
+                    response.members
+                        .shouldHaveSize(3)
+                    response.members
+                        .map { it.userId } shouldBe listOf(latestMember.id, member.id, owner.id)
+                    response.members
+                        .map { it.role } shouldBe listOf("MEMBER", "MEMBER", "OWNER")
+                    response.members
+                        .map { it.userNickname } shouldBe
+                        listOf(latestMember.nickname, member.nickname, owner.nickname)
+                    response.members
+                        .map { it.avatarUrl } shouldBe
+                        listOf(latestMember.avatarUrl, member.avatarUrl, owner.avatarUrl)
+                    response.members
+                        .map { it.avatarEmoji } shouldBe
+                        listOf(latestMember.avatarEmoji, member.avatarEmoji, owner.avatarEmoji)
                 }
             }
 

@@ -44,7 +44,10 @@ class RecordLinkViewServiceTest :
             lateinit var link: Link
 
             beforeTest {
-                val userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = userId))
             }
 
@@ -52,10 +55,17 @@ class RecordLinkViewServiceTest :
                 val record = suspend { service.recordView(loginId = link.ownerId, linkId = link.id!!) }
 
                 Then("호출한 사용자와 링크의 기록이 요청 시각으로 한 줄 저장된다") {
-                    val before = Clock.System.now() - 1.microseconds
+                    val before =
+                        Clock.System
+                            .now() - 1.microseconds
                     shouldNotThrow<BusinessException> { record() }
-                    val after = Clock.System.now() + 1.microseconds
-                    val view = viewRepository.findAllByLinkId(link.id!!).single()
+                    val after =
+                        Clock.System
+                            .now() + 1.microseconds
+                    val view =
+                        viewRepository
+                            .findAllByLinkId(link.id!!)
+                            .single()
 
                     view.userId shouldBe link.ownerId
                     view.linkId shouldBe link.id
@@ -87,8 +97,14 @@ class RecordLinkViewServiceTest :
 
                 Then("두 링크에 각각 한 줄씩 저장된다") {
                     shouldNotThrow<BusinessException> { record() }
-                    viewRepository.findAllByLinkId(link.id!!).single().userId shouldBe link.ownerId
-                    viewRepository.findAllByLinkId(otherLink.id!!).single().userId shouldBe link.ownerId
+                    viewRepository
+                        .findAllByLinkId(link.id!!)
+                        .single()
+                        .userId shouldBe link.ownerId
+                    viewRepository
+                        .findAllByLinkId(otherLink.id!!)
+                        .single()
+                        .userId shouldBe link.ownerId
                 }
             }
 
@@ -118,7 +134,10 @@ class RecordLinkViewServiceTest :
                     CoroutineScope(Dispatchers.IO)
                         .async {
                             tx.required {
-                                val userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                                val userId =
+                                    userRepository
+                                        .insert(UserFixture.createRandomValidUser())
+                                        .id!!
                                 linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = userId))
                             }
                         }.await()
@@ -126,7 +145,9 @@ class RecordLinkViewServiceTest :
 
             afterTest { (testCase, _) ->
                 if (testCase.type != TestType.Test) return@afterTest
-                CoroutineScope(Dispatchers.IO).async { tx.required { userRepository.deleteById(link.ownerId) } }.await()
+                CoroutineScope(Dispatchers.IO)
+                    .async { tx.required { userRepository.deleteById(link.ownerId) } }
+                    .await()
             }
 
             When("같은 링크에 대한 열람 요청을 동시에 두 번 보내면") {
@@ -134,7 +155,16 @@ class RecordLinkViewServiceTest :
                     CoroutineScope(Dispatchers.IO)
                         .async {
                             coroutineScope {
-                                List(2) { async { service.recordView(loginId = link.ownerId, linkId = link.id!!) } }.awaitAll()
+                                List(
+                                    2,
+                                ) {
+                                    async {
+                                        service.recordView(
+                                            loginId = link.ownerId,
+                                            linkId = link.id!!,
+                                        )
+                                    }
+                                }.awaitAll()
                             }
                         }.await()
                 }
@@ -153,16 +183,34 @@ class RecordLinkViewServiceTest :
             var nonMemberId = 0L
 
             beforeTest {
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                nonMemberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                memberId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                nonMemberId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 val privateFolder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
                 val sharedFolder =
                     folderRepository.insert(
-                        FolderFixture.createFolderWith(ownerId = ownerId, sharedAt = RandomFixture.randomPastInstant(), isPublic = true),
+                        FolderFixture.createFolderWith(
+                            ownerId = ownerId,
+                            sharedAt = RandomFixture.randomPastInstant(),
+                            isPublic = true,
+                        ),
                     )
-                memberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = sharedFolder.id!!, userId = memberId))
-                privateLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = privateFolder.id))
+                memberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = sharedFolder.id!!, userId = memberId),
+                )
+                privateLink =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = privateFolder.id),
+                    )
                 sharedLink =
                     linkRepository.insert(
                         LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = sharedFolder.id, isPublic = true),
@@ -174,7 +222,10 @@ class RecordLinkViewServiceTest :
 
                 Then("호출한 멤버의 기록만 저장된다") {
                     shouldNotThrow<BusinessException> { record() }
-                    viewRepository.findAllByLinkId(sharedLink.id!!).single().userId shouldBe memberId
+                    viewRepository
+                        .findAllByLinkId(sharedLink.id!!)
+                        .single()
+                        .userId shouldBe memberId
                 }
             }
 
@@ -183,7 +234,9 @@ class RecordLinkViewServiceTest :
 
                 Then("링크를 찾을 수 없다는 예외가 발생하고 기록은 저장되지 않는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) { record() }
-                    viewRepository.findAllByLinkId(privateLink.id!!).shouldBeEmpty()
+                    viewRepository
+                        .findAllByLinkId(privateLink.id!!)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -192,7 +245,9 @@ class RecordLinkViewServiceTest :
 
                 Then("링크를 찾을 수 없다는 예외가 발생하고 기록은 저장되지 않는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) { record() }
-                    viewRepository.findAllByLinkId(sharedLink.id!!).shouldBeEmpty()
+                    viewRepository
+                        .findAllByLinkId(sharedLink.id!!)
+                        .shouldBeEmpty()
                 }
             }
         }

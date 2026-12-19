@@ -67,7 +67,10 @@ class ClaudeHttpFixture : AutoCloseable {
             createContext("/") { exchange ->
                 exchange.use {
                     val url = URI("https://api.anthropic.com${it.requestURI}")
-                    val body = it.requestBody.bufferedReader().use { reader -> reader.readText() }
+                    val body =
+                        it.requestBody
+                            .bufferedReader()
+                            .use { reader -> reader.readText() }
                     val request =
                         Request(
                             method = it.requestMethod,
@@ -84,15 +87,27 @@ class ClaudeHttpFixture : AutoCloseable {
                             return@createContext
                         }
                     }
-                    val isModelsRequest = it.requestMethod == "GET" && url.rawPath.endsWith("/models")
-                    val isMessagesRequest = it.requestMethod == "POST" && url.rawPath.endsWith("/messages")
+                    val isModelsRequest =
+                        it.requestMethod == "GET" &&
+                            url.rawPath
+                                .endsWith("/models")
+                    val isMessagesRequest =
+                        it.requestMethod == "POST" &&
+                            url.rawPath
+                                .endsWith("/messages")
                     val status =
                         when {
-                            url.rawPath.startsWith("/redirected/") -> HttpStatusCode.OK
+                            url.rawPath
+                                .startsWith("/redirected/") -> HttpStatusCode.OK
+
                             isModelsRequest && modelsRedirect != null -> HttpStatusCode.Found
+
                             isModelsRequest -> modelsStatus ?: return@createContext
+
                             isMessagesRequest && messagesRedirect != null -> HttpStatusCode.TemporaryRedirect
+
                             isMessagesRequest -> nextMessageStatus.also { nextMessageStatus = null } ?: messagesStatus
+
                             else -> HttpStatusCode.NotFound
                         }
                     val isRedirect = status == HttpStatusCode.Found || status == HttpStatusCode.TemporaryRedirect
@@ -103,9 +118,13 @@ class ClaudeHttpFixture : AutoCloseable {
                             } else {
                                 messagesRedirect
                             }
-                        it.responseHeaders.set("Location", redirect ?: "http://localhost:${it.localAddress.port}/redirect")
+                        it.responseHeaders.set(
+                            "Location",
+                            redirect ?: "http://localhost:${it.localAddress.port}/redirect",
+                        )
                     }
-                    it.responseHeaders.set("Content-Type", "application/json")
+                    it.responseHeaders
+                        .set("Content-Type", "application/json")
                     val response =
                         when {
                             status.value !in 200..299 -> errorBody
@@ -115,21 +134,33 @@ class ClaudeHttpFixture : AutoCloseable {
                     if (status == HttpStatusCode.NoContent) {
                         it.sendResponseHeaders(status.value, -1)
                     } else {
-                        it.sendResponseHeaders(status.value, response.size.toLong())
+                        it.sendResponseHeaders(
+                            status.value,
+                            response.size
+                                .toLong(),
+                        )
                         if ((hold && holdBody) || (holdRedirectBody && isRedirect)) {
                             heldRequests.trySend(request)
                             if (!responseGate.await(20, TimeUnit.SECONDS)) {
                                 return@createContext
                             }
                         }
-                        it.responseBody.write(response)
+                        it.responseBody
+                            .write(response)
                     }
                 }
             }
             start()
         }
     val transport: HttpClient by lazy {
-        val client = OkHttpClient.builder().backend(AnthropicBackend.builder().build()).build()
+        val client =
+            OkHttpClient
+                .builder()
+                .backend(
+                    AnthropicBackend
+                        .builder()
+                        .build(),
+                ).build()
         object : HttpClient by client {
             override fun execute(
                 request: HttpRequest,
@@ -142,8 +173,14 @@ class ClaudeHttpFixture : AutoCloseable {
                 val base = URI(request.baseUrl)
                 val localBase =
                     "http://127.0.0.1:${server.address.port}${base.rawPath}" +
-                        base.rawQuery?.let { "?$it" }.orEmpty()
-                val local = request.toBuilder().baseUrl(localBase).build()
+                        base.rawQuery
+                            ?.let { "?$it" }
+                            .orEmpty()
+                val local =
+                    request
+                        .toBuilder()
+                        .baseUrl(localBase)
+                        .build()
                 return try {
                     client.execute(local, requestOptions)
                 } catch (e: AnthropicIoException) {

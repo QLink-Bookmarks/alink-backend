@@ -43,5 +43,6 @@ fun UpdateBuilder<*>.fromDomain(value: PromptSpecOutputField) {
     this[PromptSpecOutputFields.providerId] = value.providerId
     this[PromptSpecOutputFields.field] = value.field
     this[PromptSpecOutputFields.description] = value.description
-    value.updatedAt?.let { this[PromptSpecOutputFields.updatedAt] = it.toJavaInstant() }
+    value.updatedAt
+        ?.let { this[PromptSpecOutputFields.updatedAt] = it.toJavaInstant() }
 }

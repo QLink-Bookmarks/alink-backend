@@ -41,7 +41,10 @@ class GetMySettingsServiceTest :
 
             When("설정을 조회하면") {
                 Then("확인창 생략 값은 false다") {
-                    getMySettingsService.getMySettings(user.id!!).behavior.isForgottenExclusionConfirmSkipped shouldBe false
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.isForgottenExclusionConfirmSkipped shouldBe
+                        false
                 }
             }
         }
@@ -51,14 +54,22 @@ class GetMySettingsServiceTest :
             lateinit var otherUser: User
 
             beforeTest {
-                user = userRepository.insert(UserFixture.createRandomValidUser(isForgottenExclusionConfirmSkipped = true))
+                user =
+                    userRepository.insert(UserFixture.createRandomValidUser(isForgottenExclusionConfirmSkipped = true))
                 otherUser = userRepository.insert(UserFixture.createRandomValidUser())
             }
 
             When("각자 설정을 조회하면") {
                 Then("설정을 켠 사용자만 true를 반환한다") {
-                    getMySettingsService.getMySettings(user.id!!).behavior.isForgottenExclusionConfirmSkipped shouldBe true
-                    getMySettingsService.getMySettings(otherUser.id!!).behavior.isForgottenExclusionConfirmSkipped shouldBe false
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.isForgottenExclusionConfirmSkipped shouldBe
+                        true
+                    getMySettingsService
+                        .getMySettings(
+                            otherUser.id!!,
+                        ).behavior.isForgottenExclusionConfirmSkipped shouldBe
+                        false
                 }
             }
         }
@@ -72,7 +83,9 @@ class GetMySettingsServiceTest :
 
             When("설정을 조회하면") {
                 Then("HOME을 반환한다") {
-                    getMySettingsService.getMySettings(user.id!!).behavior.entryScreen shouldBe "HOME"
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.entryScreen shouldBe "HOME"
                 }
             }
         }
@@ -86,7 +99,9 @@ class GetMySettingsServiceTest :
 
             When("설정을 조회하면") {
                 Then("LINKS를 반환한다") {
-                    getMySettingsService.getMySettings(user.id!!).behavior.entryScreen shouldBe "LINKS"
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.entryScreen shouldBe "LINKS"
                 }
             }
         }

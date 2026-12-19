@@ -44,38 +44,80 @@ class AiProviderServer : AutoCloseable {
         server.executor = executor
         server.createContext("/") { exchange ->
             exchange.use {
-                val body = exchange.requestBody.bufferedReader().use { it.readText() }
+                val body =
+                    exchange.requestBody
+                        .bufferedReader()
+                        .use { it.readText() }
                 val request =
                     Request(
                         method = exchange.requestMethod,
                         path = exchange.requestURI.path,
-                        authorization = exchange.requestHeaders["Authorization"]?.singleOrNull(),
-                        googleApiKey = exchange.requestHeaders["x-goog-api-key"]?.singleOrNull(),
-                        body = body.takeIf(String::isNotBlank)?.let { Json.parseToJsonElement(it).jsonObject },
+                        authorization =
+                            exchange.requestHeaders["Authorization"]
+                                ?.singleOrNull(),
+                        googleApiKey =
+                            exchange.requestHeaders["x-goog-api-key"]
+                                ?.singleOrNull(),
+                        body =
+                            body
+                                .takeIf(String::isNotBlank)
+                                ?.let {
+                                    Json
+                                        .parseToJsonElement(it)
+                                        .jsonObject
+                                },
                         remotePort = exchange.remoteAddress.port,
                         query = exchange.requestURI.rawQuery,
                     )
                 received.add(request)
                 val response = reply(request)
-                exchange.responseHeaders.set("Content-Type", "application/json")
-                response.location?.let { exchange.responseHeaders.set("Location", it) }
-                response.retryAfter?.let { exchange.responseHeaders.set("Retry-After", it) }
-                val bytes = response.body.toByteArray()
-                val remaining = response.remainingBody.toByteArray()
+                exchange.responseHeaders
+                    .set("Content-Type", "application/json")
+                response.location
+                    ?.let {
+                        exchange.responseHeaders
+                            .set("Location", it)
+                    }
+                response.retryAfter
+                    ?.let {
+                        exchange.responseHeaders
+                            .set("Retry-After", it)
+                    }
+                val bytes =
+                    response.body
+                        .toByteArray()
+                val remaining =
+                    response.remainingBody
+                        .toByteArray()
                 writes.add(
                     try {
                         val contentLength =
                             when {
-                                remaining.isNotEmpty() -> bytes.size.toLong() + remaining.size
-                                response.afterBodyPrefix != null -> bytes.size.toLong() + 1
-                                bytes.isEmpty() -> -1
-                                else -> bytes.size.toLong()
+                                remaining.isNotEmpty() -> {
+                                    bytes.size
+                                        .toLong() + remaining.size
+                                }
+
+                                response.afterBodyPrefix != null -> {
+                                    bytes.size
+                                        .toLong() + 1
+                                }
+
+                                bytes.isEmpty() -> {
+                                    -1
+                                }
+
+                                else -> {
+                                    bytes.size
+                                        .toLong()
+                                }
                             }
                         exchange.sendResponseHeaders(response.status, contentLength)
                         exchange.responseBody.use {
                             it.write(bytes)
                             it.flush()
-                            response.afterBodyPrefix?.invoke()
+                            response.afterBodyPrefix
+                                ?.invoke()
                             if (remaining.isNotEmpty()) {
                                 it.write(remaining)
                             }

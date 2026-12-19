@@ -35,23 +35,41 @@ class SetFolderPrivacyServiceTest :
             val published = true
 
             beforeTest {
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = users.insert(UserFixture.createRandomValidUser()).id!!
-                outsiderId = users.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                memberId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                outsiderId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 private = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId))
                 shared =
                     folders.insert(
-                        FolderFixture.createSharedFolderOf(ownerId).withPublication(published),
+                        FolderFixture
+                            .createSharedFolderOf(ownerId)
+                            .withPublication(published),
                     )
                 members.insertIfAbsent(FolderMemberFixture.createMember(folderId = shared.id!!, userId = memberId))
             }
 
             When("소유자가 비공개 폴더에 비공개를 다시 지정하면") {
                 Then("공개 시각은 null을 유지한다") {
-                    val response = service.setPrivacy(isPublic = false, loginId = private.ownerId, folderId = private.id!!)
+                    val response =
+                        service.setPrivacy(
+                            isPublic = false,
+                            loginId = private.ownerId,
+                            folderId = private.id!!,
+                        )
 
                     response.isPublic shouldBe false
-                    folders.findById(private.id!!)?.turnsPublicAt shouldBe null
+                    folders
+                        .findById(private.id!!)
+                        ?.turnsPublicAt shouldBe null
                 }
             }
 
@@ -60,7 +78,9 @@ class SetFolderPrivacyServiceTest :
                     val response = service.setPrivacy(isPublic = true, loginId = shared.ownerId, folderId = shared.id!!)
 
                     response.isPublic shouldBe true
-                    folders.findById(shared.id!!)?.turnsPublicAt shouldBe shared.turnsPublicAt
+                    folders
+                        .findById(shared.id!!)
+                        ?.turnsPublicAt shouldBe shared.turnsPublicAt
                 }
             }
 
@@ -70,22 +90,36 @@ class SetFolderPrivacyServiceTest :
                 Then("저장된 상태를 그대로 반환한다") {
                     val ownerId = private.ownerId
                     val created = createFolder.createFolder(ownerId, CreateFolderRequest(name = name, isPublic = true))
-                    val storedPublic = folders.findById(created.id)!!.turnsPublicAt
+                    val storedPublic =
+                        folders
+                            .findById(created.id)!!
+                            .turnsPublicAt
                     val expected = FolderPrivacyResponse(isPublic = true)
                     service.setPrivacy(isPublic = true, loginId = ownerId, folderId = created.id) shouldBe expected
                     service.setPrivacy(isPublic = true, loginId = ownerId, folderId = created.id) shouldBe expected
 
                     storedPublic shouldNotBe null
-                    folders.findById(created.id)?.turnsPublicAt shouldBe storedPublic
+                    folders
+                        .findById(created.id)
+                        ?.turnsPublicAt shouldBe storedPublic
 
                     service.setPrivacy(isPublic = false, loginId = ownerId, folderId = created.id) shouldBe
                         FolderPrivacyResponse(isPublic = false)
-                    folders.findById(created.id)?.turnsPublicAt shouldBe null
+                    folders
+                        .findById(created.id)
+                        ?.turnsPublicAt shouldBe null
                 }
             }
 
             When("존재하지 않는 폴더의 설정을 변경하면") {
-                val change = suspend { service.setPrivacy(isPublic = true, loginId = shared.ownerId, folderId = RandomFixture.randomId()) }
+                val change =
+                    suspend {
+                        service.setPrivacy(
+                            isPublic = true,
+                            loginId = shared.ownerId,
+                            folderId = RandomFixture.randomId(),
+                        )
+                    }
 
                 Then("폴더를 찾을 수 없다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) { change() }
@@ -101,7 +135,8 @@ class SetFolderPrivacyServiceTest :
             }
 
             When("외부인이 설정을 변경하면") {
-                val change = suspend { service.setPrivacy(isPublic = true, loginId = outsiderId, folderId = shared.id!!) }
+                val change =
+                    suspend { service.setPrivacy(isPublic = true, loginId = outsiderId, folderId = shared.id!!) }
 
                 Then("폴더를 찾을 수 없다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) { change() }

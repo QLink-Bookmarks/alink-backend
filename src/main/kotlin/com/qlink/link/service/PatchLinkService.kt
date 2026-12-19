@@ -34,19 +34,40 @@ class PatchLinkService(
     ): PatchLinkResponse {
         val result =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
-                val requestedFolderId = request.folderId?.takeUnless { it == 0L }
-                val lockedTarget = requestedFolderId?.let { folderRepository.findAllByIdsForKeyShare(listOf(it)).singleOrNull() }
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+                val requestedFolderId =
+                    request.folderId
+                        ?.takeUnless { it == 0L }
+                val lockedTarget =
+                    requestedFolderId?.let {
+                        folderRepository
+                            .findAllByIdsForKeyShare(
+                                listOf(it),
+                            ).singleOrNull()
+                    }
 
                 val link =
-                    linkRepository.findByIdForUpdate(linkId)?.also { it.validateOwner(loginId) }
+                    linkRepository
+                        .findByIdForUpdate(linkId)
+                        ?.also { it.validateOwner(loginId) }
                         ?: throw BusinessException(ErrorCode.LINK_NOT_FOUND)
 
                 val target =
                     when {
-                        request.folderId == null -> link.folderId?.let { folderRepository.findById(it) }
-                        requestedFolderId == null -> null
-                        else -> folderAccessValidator.validateWritable(lockedTarget, loginId)
+                        request.folderId == null -> {
+                            link.folderId
+                                ?.let { folderRepository.findById(it) }
+                        }
+
+                        requestedFolderId == null -> {
+                            null
+                        }
+
+                        else -> {
+                            folderAccessValidator.validateWritable(lockedTarget, loginId)
+                        }
                     }
                 val targetIsPublic = target?.isPublished == true
                 val todoChangeSet = request.resolveTodoChangeSet(linkId, loginId)
@@ -81,8 +102,16 @@ class PatchLinkService(
                         ?.todoIdsToDelete
                         ?.onEach { todoRepository.deleteById(it) }
                         .orEmpty()
-                val updatedTodos = todoChangeSet?.todosToUpdate?.map { todoRepository.update(it) }.orEmpty()
-                val createdTodos = todoChangeSet?.todosToCreate?.map { todoRepository.insert(it) }.orEmpty()
+                val updatedTodos =
+                    todoChangeSet
+                        ?.todosToUpdate
+                        ?.map { todoRepository.update(it) }
+                        .orEmpty()
+                val createdTodos =
+                    todoChangeSet
+                        ?.todosToCreate
+                        ?.map { todoRepository.insert(it) }
+                        .orEmpty()
 
                 PatchLinkResult(
                     response =
@@ -100,9 +129,12 @@ class PatchLinkService(
                 )
             }
 
-        result.deletedTodoIds.forEach { scheduleTodoNotificationService.cancelForTodo(it) }
-        result.updatedTodos.forEach { scheduleTodoNotificationService.replaceForTodo(it) }
-        result.createdTodos.forEach { scheduleTodoNotificationService.createForTodo(it) }
+        result.deletedTodoIds
+            .forEach { scheduleTodoNotificationService.cancelForTodo(it) }
+        result.updatedTodos
+            .forEach { scheduleTodoNotificationService.replaceForTodo(it) }
+        result.createdTodos
+            .forEach { scheduleTodoNotificationService.createForTodo(it) }
 
         return result.response
     }
@@ -121,7 +153,11 @@ class PatchLinkService(
         val existingTodosById = existingTodos.associateBy { it.id!! }
         val requestedIds = todos.mapNotNull { it.id }
 
-        if (requestedIds.size != requestedIds.distinct().size) {
+        if (requestedIds.size !=
+            requestedIds
+                .distinct()
+                .size
+        ) {
             throw BusinessException(ErrorCode.TODO_DUPLICATE_ID)
         }
 
@@ -155,7 +191,9 @@ class PatchLinkService(
                             repeatDays = todoRequest.repeatDays,
                             repeatTime = todoRequest.repeatTime,
                             repeatTimezone = todoRequest.repeatTimezone,
-                            now = Clock.System.now(),
+                            now =
+                                Clock.System
+                                    .now(),
                         )
                     }
                 }
@@ -170,7 +208,10 @@ class PatchLinkService(
                     )
                 }
 
-        val todoIdsToDelete = existingTodos.mapNotNull { it.id }.filter { it !in requestedIds.toSet() }
+        val todoIdsToDelete =
+            existingTodos
+                .mapNotNull { it.id }
+                .filter { it !in requestedIds.toSet() }
 
         return TodoChangeSet(
             todosToUpdate = todosToUpdate,
@@ -205,6 +246,8 @@ class PatchLinkService(
             repeatDays = repeatDays,
             repeatTime = repeatTime,
             repeatTimezone = repeatTimezone,
-            now = Clock.System.now(),
+            now =
+                Clock.System
+                    .now(),
         )
 }

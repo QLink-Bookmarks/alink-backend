@@ -23,7 +23,11 @@ class FolderDeletionDomainServiceTest :
                         source = private,
                         links = all,
                         callerId = callerId,
-                        options = FolderDeletionOptions.from(onDelete = "move", targetFolderId = RandomFixture.randomId()),
+                        options =
+                            FolderDeletionOptions.from(
+                                onDelete = "move",
+                                targetFolderId = RandomFixture.randomId(),
+                            ),
                     )
                 Then("내 링크만 이동하고 나머지는 detach한다") {
                     plan.moveLinkIds shouldBe mine.map { it.id }

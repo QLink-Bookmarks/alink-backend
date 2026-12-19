@@ -49,18 +49,24 @@ class CollectedPage(
             language: String?,
             isTruncated: Boolean,
         ): CollectedPage? =
-            text.takeKeepingSurrogatePairs(MAX_TEXT_LENGTH).takeIf { it.collapseWhitespace().isNotEmpty() }?.let {
-                CollectedPage(
-                    text = text,
-                    title = title,
-                    siteName = siteName,
-                    author = author,
-                    publishedAt = publishedAt,
-                    canonicalUrl = canonicalUrl,
-                    finalUrl = finalUrl,
-                    language = language,
-                    isTruncated = isTruncated,
-                )
-            }
+            text
+                .takeKeepingSurrogatePairs(MAX_TEXT_LENGTH)
+                .takeIf {
+                    it
+                        .collapseWhitespace()
+                        .isNotEmpty()
+                }?.let {
+                    CollectedPage(
+                        text = text,
+                        title = title,
+                        siteName = siteName,
+                        author = author,
+                        publishedAt = publishedAt,
+                        canonicalUrl = canonicalUrl,
+                        finalUrl = finalUrl,
+                        language = language,
+                        isTruncated = isTruncated,
+                    )
+                }
     }
 }

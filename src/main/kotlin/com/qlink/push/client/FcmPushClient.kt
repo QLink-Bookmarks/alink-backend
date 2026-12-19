@@ -33,7 +33,11 @@ class FcmPushClient(
                     if (response.isSuccessful) {
                         PushNotificationSendResult.success(messageId = response.messageId)
                     } else {
-                        PushNotificationSendResult.failure(errorMessage = response.exception?.message)
+                        PushNotificationSendResult.failure(
+                            errorMessage =
+                                response.exception
+                                    ?.message,
+                        )
                     }
                 }
             },

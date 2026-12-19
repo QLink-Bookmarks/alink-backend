@@ -57,14 +57,26 @@ fun UpdateBuilder<*>.fromDomain(todo: Todo) {
     this[Todos.linkId] = todo.linkId
     this[Todos.ownerId] = todo.ownerId
     this[Todos.title] = todo.title
-    this[Todos.reminderAt] = todo.reminderAt?.toJavaInstant()
-    this[Todos.repeatUntil] = todo.repeatUntil?.toJavaInstant()
-    this[Todos.repeatDays] = todo.repeatDays?.map { it.name }
+    this[Todos.reminderAt] =
+        todo.reminderAt
+            ?.toJavaInstant()
+    this[Todos.repeatUntil] =
+        todo.repeatUntil
+            ?.toJavaInstant()
+    this[Todos.repeatDays] =
+        todo.repeatDays
+            ?.map { it.name }
     this[Todos.repeatTime] = todo.repeatTime
-    this[Todos.repeatTimezone] = todo.repeatTimezone?.id
-    this[Todos.completedAt] = todo.completedAt?.toJavaInstant()
+    this[Todos.repeatTimezone] =
+        todo.repeatTimezone
+            ?.id
+    this[Todos.completedAt] =
+        todo.completedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.refreshUpdatedAt() {
-    this[Todos.updatedAt] = java.time.Instant.now()
+    this[Todos.updatedAt] =
+        java.time.Instant
+            .now()
 }

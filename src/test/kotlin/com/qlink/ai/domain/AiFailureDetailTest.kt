@@ -43,7 +43,13 @@ class AiFailureDetailTest :
             val classifications =
                 mapOf(
                     AiFailureReason.SOURCE_UNREADABLE to
-                        setOf(SOURCE_URL_INVALID, SOURCE_FETCH_FAILED, SOURCE_UNSUPPORTED_TYPE, SOURCE_TOO_LARGE, SOURCE_NOT_FOUND),
+                        setOf(
+                            SOURCE_URL_INVALID,
+                            SOURCE_FETCH_FAILED,
+                            SOURCE_UNSUPPORTED_TYPE,
+                            SOURCE_TOO_LARGE,
+                            SOURCE_NOT_FOUND,
+                        ),
                     AiFailureReason.SOURCE_RESTRICTED to
                         setOf(SOURCE_LOGIN_REQUIRED, SOURCE_BOT_BLOCKED, SOURCE_PAYWALL, SOURCE_RESTRICTED_OTHER),
                     AiFailureReason.CONTENT_BLOCKED to setOf(PROMPT_BLOCKED, OUTPUT_BLOCKED, REFUSED),
@@ -58,7 +64,8 @@ class AiFailureDetailTest :
                             PROVIDER_MODEL_NOT_FOUND,
                             PROVIDER_REQUEST_REJECTED,
                         ),
-                    AiFailureReason.PROVIDER_UNAVAILABLE to setOf(PROVIDER_SERVER_ERROR, PROVIDER_TIMEOUT, PROVIDER_CONNECTION_FAILED),
+                    AiFailureReason.PROVIDER_UNAVAILABLE to
+                        setOf(PROVIDER_SERVER_ERROR, PROVIDER_TIMEOUT, PROVIDER_CONNECTION_FAILED),
                     AiFailureReason.RESPONSE_INVALID to
                         setOf(
                             RESPONSE_INCOMPLETE,
@@ -75,7 +82,9 @@ class AiFailureDetailTest :
             classifications.forEach { (reason, details) ->
                 When("대분류가 ${reason.name}이면") {
                     Then("분류표의 소분류만 해당한다") {
-                        AiFailureDetail.entries.filter { it.reason == reason }.toSet() shouldBe details
+                        AiFailureDetail.entries
+                            .filter { it.reason == reason }
+                            .toSet() shouldBe details
                     }
                 }
             }
@@ -85,26 +94,45 @@ class AiFailureDetailTest :
             val sourceDetails =
                 mapOf(
                     AiFailureReason.SOURCE_UNREADABLE to
-                        setOf(SOURCE_URL_INVALID, SOURCE_FETCH_FAILED, SOURCE_UNSUPPORTED_TYPE, SOURCE_TOO_LARGE, SOURCE_NOT_FOUND),
+                        setOf(
+                            SOURCE_URL_INVALID,
+                            SOURCE_FETCH_FAILED,
+                            SOURCE_UNSUPPORTED_TYPE,
+                            SOURCE_TOO_LARGE,
+                            SOURCE_NOT_FOUND,
+                        ),
                     AiFailureReason.SOURCE_RESTRICTED to
                         setOf(SOURCE_LOGIN_REQUIRED, SOURCE_BOT_BLOCKED, SOURCE_PAYWALL, SOURCE_RESTRICTED_OTHER),
                 )
             val stopsRetry =
-                sourceDetails.values.flatten().toSet() +
-                    setOf(PROVIDER_AUTH_FAILED, PROVIDER_PERMISSION_DENIED, PROVIDER_QUOTA_EXHAUSTED, RESPONSE_LINK_MISMATCH)
+                sourceDetails.values
+                    .flatten()
+                    .toSet() +
+                    setOf(
+                        PROVIDER_AUTH_FAILED,
+                        PROVIDER_PERMISSION_DENIED,
+                        PROVIDER_QUOTA_EXHAUSTED,
+                        RESPONSE_LINK_MISMATCH,
+                    )
 
             When("원문 접근, 제공자 인증·권한·쿼터 또는 링크 불일치 문제이면") {
                 Then("재시도를 중단하는 소분류에 속한다") {
-                    AiFailureDetail.entries.filter { it.stopsRetry }.toSet() shouldBe stopsRetry
+                    AiFailureDetail.entries
+                        .filter { it.stopsRetry }
+                        .toSet() shouldBe stopsRetry
                     sourceDetails.forEach { (reason, details) ->
-                        details.map { it.reason }.toSet() shouldBe setOf(reason)
+                        details
+                            .map { it.reason }
+                            .toSet() shouldBe setOf(reason)
                     }
                 }
             }
 
             When("작업 만료, 문맥 손실, 저장 실패 또는 분류 불가이면") {
                 Then("대분류는 UNKNOWN이다") {
-                    setOf(JOB_EXPIRED, JOB_CONTEXT_LOST, SAVE_FAILED, UNCLASSIFIED).map { it.reason }.toSet() shouldBe
+                    setOf(JOB_EXPIRED, JOB_CONTEXT_LOST, SAVE_FAILED, UNCLASSIFIED)
+                        .map { it.reason }
+                        .toSet() shouldBe
                         setOf(AiFailureReason.UNKNOWN)
                 }
             }

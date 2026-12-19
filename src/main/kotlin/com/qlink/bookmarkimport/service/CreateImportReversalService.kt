@@ -31,19 +31,28 @@ class CreateImportReversalService(
         request: CreateImportReversalRequest,
     ): ImportSummary =
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
 
             val bookmarkImport =
-                bookmarkImportRepository.findByIdForUpdate(importId) ?: throw BusinessException(ErrorCode.IMPORT_NOT_FOUND)
+                bookmarkImportRepository.findByIdForUpdate(importId)
+                    ?: throw BusinessException(ErrorCode.IMPORT_NOT_FOUND)
             bookmarkImport.validateOwner(loginId)
 
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val folders = bookmarkImportRepository.findFoldersByImportId(importId)
             val links = bookmarkImportRepository.findLinksByImportId(importId)
             val currentLinks =
                 (
                     linkRepository.findAllByIds(links.map { it.linkId }) +
-                        linkRepository.findAllByFolderIds(folders.filter { it.kind == ImportFolderKind.NEW }.map { it.folderId })
+                        linkRepository.findAllByFolderIds(
+                            folders
+                                .filter { it.kind == ImportFolderKind.NEW }
+                                .map { it.folderId },
+                        )
                 ).distinctBy { it.id }
             val currentFolders =
                 folderRepository.findAllByIds(
@@ -62,25 +71,45 @@ class CreateImportReversalService(
                 )
 
             saveReversal(reversal = reversal, now = now)
-                .toSummary(bookmarkImportRepository.countItems(listOf(importId)).single())
+                .toSummary(
+                    bookmarkImportRepository
+                        .countItems(listOf(importId))
+                        .single(),
+                )
         }
 
     private suspend fun saveReversal(
         reversal: ImportReversal,
         now: Instant,
     ): BookmarkImport {
-        if (reversal.linkIds.isEmpty() && reversal.folderIds.isEmpty()) {
+        if (reversal.linkIds
+                .isEmpty() &&
+            reversal.folderIds
+                .isEmpty()
+        ) {
             return reversal.bookmarkImport
         }
 
-        if (reversal.folderIds.isNotEmpty()) {
+        if (reversal.folderIds
+                .isNotEmpty()
+        ) {
             folderRepository.findAllByIdsForUpdate(reversal.folderIds)
         }
         linkRepository.detachFolders(reversal.folderIds)
         linkRepository.deleteAllByIds(reversal.linkIds)
         folderRepository.deleteAllByIds(reversal.folderIds)
-        bookmarkImportRepository.reverseLinks(importLinkIds = reversal.importLinks.map { it.id!! }, reversedAt = now)
-        bookmarkImportRepository.reverseFolders(importFolderIds = reversal.importFolders.map { it.id!! }, reversedAt = now)
+        bookmarkImportRepository.reverseLinks(
+            importLinkIds =
+                reversal.importLinks
+                    .map { it.id!! },
+            reversedAt = now,
+        )
+        bookmarkImportRepository.reverseFolders(
+            importFolderIds =
+                reversal.importFolders
+                    .map { it.id!! },
+            reversedAt = now,
+        )
 
         return bookmarkImportRepository.update(reversal.bookmarkImport)
     }

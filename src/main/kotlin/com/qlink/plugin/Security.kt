@@ -31,7 +31,9 @@ fun Application.configureSecurity() {
             )
 
             validate { credential ->
-                val userId = credential.payload.subject?.toLongOrNull()
+                val userId =
+                    credential.payload.subject
+                        ?.toLongOrNull()
                 val role =
                     credential.payload.getClaim("role").asString()?.let { role ->
                         runCatching { Role.valueOf(role) }.getOrNull()
@@ -45,7 +47,9 @@ fun Application.configureSecurity() {
             }
 
             challenge { defaultScheme, realm ->
-                val cause = call.authentication.allFailures.firstOrNull()
+                val cause =
+                    call.authentication.allFailures
+                        .firstOrNull()
 
                 call.response.headers.append(
                     HttpHeaders.WWWAuthenticate,
@@ -71,6 +75,10 @@ fun Application.configureSecurity() {
 }
 
 internal suspend fun ApplicationCall.respondMissingAccessToken() {
-    response.headers.append(HttpHeaders.WWWAuthenticate, "Bearer realm=\"$JWT_REALM\"")
-    respondError(ErrorCode.AUTH_ACCESS_TOKEN_MISSING, causeName = AuthenticationFailedCause.NoCredentials::class.simpleName)
+    response.headers
+        .append(HttpHeaders.WWWAuthenticate, "Bearer realm=\"$JWT_REALM\"")
+    respondError(
+        ErrorCode.AUTH_ACCESS_TOKEN_MISSING,
+        causeName = AuthenticationFailedCause.NoCredentials::class.simpleName,
+    )
 }

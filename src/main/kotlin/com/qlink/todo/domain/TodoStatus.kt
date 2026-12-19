@@ -7,6 +7,10 @@ enum class TodoStatus {
     ;
 
     companion object {
-        fun from(value: String): TodoStatus? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): TodoStatus? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

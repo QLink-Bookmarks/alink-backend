@@ -55,10 +55,27 @@ class AiJob(
 
     fun recoveryAction(now: Instant): AiJobRecoveryAction =
         when {
-            !isPending -> AiJobRecoveryAction.SKIP
-            startedAt != null -> if (now - startedAt > STALE_AFTER) AiJobRecoveryAction.FAIL else AiJobRecoveryAction.SKIP
-            requestedAt != null && now - requestedAt > STALE_AFTER -> AiJobRecoveryAction.FAIL
-            else -> AiJobRecoveryAction.RUN
+            !isPending -> {
+                AiJobRecoveryAction.SKIP
+            }
+
+            startedAt != null -> {
+                if (now - startedAt >
+                    STALE_AFTER
+                ) {
+                    AiJobRecoveryAction.FAIL
+                } else {
+                    AiJobRecoveryAction.SKIP
+                }
+            }
+
+            requestedAt != null && now - requestedAt > STALE_AFTER -> {
+                AiJobRecoveryAction.FAIL
+            }
+
+            else -> {
+                AiJobRecoveryAction.RUN
+            }
         }
 
     private fun copy(

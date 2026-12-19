@@ -50,7 +50,10 @@ fun Route.folderRoutes() {
 
     authenticate(optional = true) {
         get<FolderResources.ById>(getFolderDocs()) { resource ->
-            val viewerId = call.principal<JwtPrincipal>()?.userId
+            val viewerId =
+                call
+                    .principal<JwtPrincipal>()
+                    ?.userId
             val member = viewerId?.let { getFolderService.getMemberFolderOrNull(folderId = resource.id, viewerId = it) }
             if (member != null) {
                 call.respondSuccess(HttpStatusCode.OK, member)
@@ -99,7 +102,8 @@ fun Route.folderRoutes() {
             val request = call.receive<CreateFolderInvitationRequest>()
             val response = createFolderInvitationService.createInvitation(principal.userId, resource.id, request)
 
-            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.response
+                .header(HttpHeaders.CacheControl, "no-store")
             call.respondSuccess(HttpStatusCode.Created, response)
         }
 
@@ -145,7 +149,11 @@ fun Route.folderRoutes() {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<SetFolderPrivacyRequest>()
             val response =
-                setFolderPrivacyService.setPrivacy(loginId = principal.userId, folderId = resource.parent.id, isPublic = request.isPublic)
+                setFolderPrivacyService.setPrivacy(
+                    loginId = principal.userId,
+                    folderId = resource.parent.id,
+                    isPublic = request.isPublic,
+                )
 
             call.respondSuccess(HttpStatusCode.OK, response)
         }

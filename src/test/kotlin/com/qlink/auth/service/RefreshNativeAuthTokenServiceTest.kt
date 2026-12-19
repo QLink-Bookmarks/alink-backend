@@ -47,12 +47,15 @@ class RefreshNativeAuthTokenServiceTest :
                     val claims = authTokenService.verifyRefreshToken(result.refreshToken)
                     val persistedRefreshToken = refreshTokenRepository.findByToken(result.refreshToken)
 
-                    result.accessToken.shouldNotBeBlank()
+                    result.accessToken
+                        .shouldNotBeBlank()
                     claims.userId shouldBe user.id
                     claims.familyId shouldBe familyId
                     persistedRefreshToken.shouldNotBeNull()
                     persistedRefreshToken.id shouldBe currentToken.id
-                    refreshTokenRepository.findByToken(currentToken.token).shouldBeNull()
+                    refreshTokenRepository
+                        .findByToken(currentToken.token)
+                        .shouldBeNull()
                 }
             }
         }
@@ -62,7 +65,12 @@ class RefreshNativeAuthTokenServiceTest :
             lateinit var latestToken: RefreshToken
 
             beforeTest {
-                val userId = requireNotNull(userRepository.insert(UserFixture.createRandomValidUser()).id)
+                val userId =
+                    requireNotNull(
+                        userRepository
+                            .insert(UserFixture.createRandomValidUser())
+                            .id,
+                    )
                 val familyId = StoredRefreshTokenFixture.randomFamilyId()
                 requestedToken =
                     StoredRefreshTokenFixture.issueAlreadyRotated(
@@ -85,7 +93,8 @@ class RefreshNativeAuthTokenServiceTest :
                 Then("응답 본문의 token이 저장된 최신 token과 같다") {
                     val result = refresh()
 
-                    result.accessToken.shouldNotBeBlank()
+                    result.accessToken
+                        .shouldNotBeBlank()
                     result.refreshToken shouldBe latestToken.token
                     refreshTokenRepository.findByToken(latestToken.token) shouldBe latestToken
                 }

@@ -33,8 +33,12 @@ internal fun Route.adminAuthRoutes() {
 
     post<AuthResources.Admin.Sign>(adminSignInDocs()) {
         val result = signIn.signIn(call.receive<AdminSignInRequest>())
-        call.appendAdminRefreshTokenCookie(refreshToken = result.refreshToken.token, maxAge = result.refreshToken.maxAge)
-        call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.appendAdminRefreshTokenCookie(
+            refreshToken = result.refreshToken.token,
+            maxAge = result.refreshToken.maxAge,
+        )
+        call.response
+            .header(HttpHeaders.CacheControl, "no-store")
         call.respondSuccess(HttpStatusCode.Created, WebAuthTokenResponse(accessToken = result.accessToken))
     }
     resource<AuthResources.Admin.Refresh> {
@@ -45,8 +49,12 @@ internal fun Route.adminAuthRoutes() {
                     refreshToken = call.request.cookies[ADMIN_REFRESH_TOKEN_COOKIE_NAME],
                     scope = AuthSessionScope.ADMIN,
                 )
-            call.appendAdminRefreshTokenCookie(refreshToken = result.refreshToken.token, maxAge = result.refreshToken.maxAge)
-            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.appendAdminRefreshTokenCookie(
+                refreshToken = result.refreshToken.token,
+                maxAge = result.refreshToken.maxAge,
+            )
+            call.response
+                .header(HttpHeaders.CacheControl, "no-store")
             call.respondSuccess(HttpStatusCode.Created, WebAuthTokenResponse(accessToken = result.accessToken))
         }
     }
@@ -55,7 +63,10 @@ internal fun Route.adminAuthRoutes() {
             installAdminCsrf()
             deleteRoute(adminSignOutDocs()) {
                 signOut.signOut(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     refreshToken = call.request.cookies[ADMIN_REFRESH_TOKEN_COOKIE_NAME],
                 )
                 call.appendAdminRefreshTokenCookie(refreshToken = "", maxAge = 0)

@@ -71,9 +71,16 @@ class UpdateLinkAiSummaryService(
     ): AiSummaryResponse {
         val result =
             tx.required {
-                (request.id != null && (request.memo != null || !request.todos.isNullOrEmpty()))
-                    .requireFalse(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED)
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+                (
+                    request.id != null && (
+                        request.memo != null ||
+                            !request.todos
+                                .isNullOrEmpty()
+                    )
+                ).requireFalse(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
                 val userProvider =
                     userProviderRepository
@@ -86,7 +93,8 @@ class UpdateLinkAiSummaryService(
                         ?.takeIf { it.providerId == userProvider.providerId }
                         ?: throw BusinessException(ErrorCode.AI_MODEL_NOT_FOUND)
                 val provider =
-                    aiProviderRepository.findById(userProvider.providerId) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
+                    aiProviderRepository.findById(userProvider.providerId)
+                        ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
                 AiModelAvailabilityDomainService.validateUsable(provider = provider, model = requestModel)
                 val providerId = userProvider.providerId
                 val systemPrompt =
@@ -100,10 +108,15 @@ class UpdateLinkAiSummaryService(
                 val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
                 val fixedFolder =
                     request.folderId?.let {
-                        val locked = folderRepository.findAllByIdsForKeyShare(listOf(it)).singleOrNull()
+                        val locked =
+                            folderRepository
+                                .findAllByIdsForKeyShare(listOf(it))
+                                .singleOrNull()
                         folderAccessValidator.validateWritable(locked, loginId)
                     }
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val link =
                     request.id
                         ?.let { linkId ->
@@ -165,7 +178,11 @@ class UpdateLinkAiSummaryService(
                                     generateTodo = request.generateTodo,
                                 ),
                             fixedFolderId = fixedFolderId,
-                            systemPrompt = systemPrompt.render(variables = variables, commonVariables = commonVariables),
+                            systemPrompt =
+                                systemPrompt.render(
+                                    variables = variables,
+                                    commonVariables = commonVariables,
+                                ),
                             outputSchema = provider.renderOutputSchema(outputFields),
                         ),
                     )
@@ -175,14 +192,18 @@ class UpdateLinkAiSummaryService(
                 UpdateLinkAiSummaryResult(
                     job = createdJob,
                     createdTodos = createdTodos,
-                    previewFillLinkId = link.id.takeUnless { request.id != null || link.hasPreview },
+                    previewFillLinkId =
+                        link.id
+                            .takeUnless { request.id != null || link.hasPreview },
                 )
             }
 
         linkContentSignal.wake()
-        result.previewFillLinkId?.let(linkPreviewFillSignal::wake)
+        result.previewFillLinkId
+            ?.let(linkPreviewFillSignal::wake)
         dispatcher.dispatch(result.job.id!!)
-        result.createdTodos.forEach { scheduleTodoNotificationService.createForTodo(it) }
+        result.createdTodos
+            .forEach { scheduleTodoNotificationService.createForTodo(it) }
 
         return AiSummaryResponse(id = result.job.linkId)
     }
@@ -270,7 +291,10 @@ class UpdateLinkAiSummaryService(
         )
 
     private fun pendingTitle(url: String): String {
-        val host = runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: url
+        val host =
+            runCatching { URI(url).host }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: url
 
         return "AI 생성 대기 중 - $host"
     }

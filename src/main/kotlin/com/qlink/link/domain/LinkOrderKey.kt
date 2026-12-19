@@ -14,6 +14,10 @@ enum class LinkOrderKey(
     ;
 
     companion object {
-        fun from(value: String): LinkOrderKey? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): LinkOrderKey? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

@@ -49,5 +49,8 @@ fun UpdateBuilder<*>.fromDomain(userProvider: UserProvider) {
 }
 
 fun UpdateBuilder<*>.refreshUserProviderUpdatedAt() {
-    this[UserProviders.updatedAt] = Clock.System.now().toJavaInstant()
+    this[UserProviders.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

@@ -41,7 +41,10 @@ class FolderSimilarCursorServiceTest :
             beforeTest {
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 val otherUser = userRepository.insert(UserFixture.createRandomValidUser())
-                keyword = RandomFixture.randomFixedSentence(8).lowercase()
+                keyword =
+                    RandomFixture
+                        .randomFixedSentence(8)
+                        .lowercase()
                 val names =
                     listOf(
                         keyword,
@@ -52,11 +55,18 @@ class FolderSimilarCursorServiceTest :
                     )
                 folders =
                     names.mapIndexed { index, name ->
-                        val folder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = name))
+                        val folder =
+                            folderRepository.insert(
+                                FolderFixture.createFolderWith(ownerId = user.id!!, name = name),
+                            )
                         repeat(index % 3) {
-                            linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id))
+                            linkRepository.insert(
+                                LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id),
+                            )
                         }
-                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = otherUser.id!!, folderId = folder.id))
+                        linkRepository.insert(
+                            LinkFixture.createRandomLinkOf(ownerId = otherUser.id!!, folderId = folder.id),
+                        )
                         folder
                     }
                 folderRepository.insert(FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = keyword))
@@ -81,12 +91,20 @@ class FolderSimilarCursorServiceTest :
                                 contents.addAll(page.contents)
                                 page.hasNext shouldBe (page.nextCursor != null)
                                 page.nextCursor?.let { nextCursor ->
-                                    withClue("요청 커서=$cursor, 반복된 커서=$nextCursor, 응답 ID=${page.contents.map { it.id }}") {
+                                    withClue(
+                                        "요청 커서=$cursor, 반복된 커서=$nextCursor, 응답 ID=${page.contents.map { it.id }}",
+                                    ) {
                                         seenCursors.add(nextCursor) shouldBe true
                                     }
                                     if (!hasQuery) {
-                                        val value = Base64CursorCodec.decode<FolderSearchCursor>(nextCursor).value
-                                        value.id shouldBe page.contents.last().id
+                                        val value =
+                                            Base64CursorCodec
+                                                .decode<FolderSearchCursor>(nextCursor)
+                                                .value
+                                        value.id shouldBe
+                                            page.contents
+                                                .last()
+                                                .id
                                         value.score shouldBe 0.0
                                     }
                                 }
@@ -115,12 +133,24 @@ class FolderSimilarCursorServiceTest :
                                 .size
                                 .shouldBeGreaterThan(1)
                         } else {
-                            unpaged.map { it.score }.distinct() shouldBe listOf(0.0)
-                            actual.map { it.id } shouldBe storedFolders.map { it.id!! }.sortedDescending()
+                            unpaged
+                                .map { it.score }
+                                .distinct() shouldBe listOf(0.0)
+                            actual.map { it.id } shouldBe
+                                storedFolders
+                                    .map { it.id!! }
+                                    .sortedDescending()
                         }
                         actual.map { it.id } shouldBe unpaged.map { it.id }
-                        actual.map { it.id }.distinct() shouldHaveSize storedFolders.size
-                        actual.map { it.id }.toSet() shouldBe storedFolders.map { it.id }.toSet()
+                        actual
+                            .map { it.id }
+                            .distinct() shouldHaveSize storedFolders.size
+                        actual
+                            .map { it.id }
+                            .toSet() shouldBe
+                            storedFolders
+                                .map { it.id }
+                                .toSet()
                         for (folder in actual) {
                             val links = linkRepository.findAllByFolderIds(listOf(folder.id))
                             folder.linkCounts shouldBe links.size
@@ -143,7 +173,9 @@ class FolderSimilarCursorServiceTest :
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 folderIds =
                     listOf("$keyword 1", "$keyword 2").map { name ->
-                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = name)).id!!
+                        folderRepository
+                            .insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = name))
+                            .id!!
                     }
             }
 
@@ -161,23 +193,51 @@ class FolderSimilarCursorServiceTest :
                 Then("동점의 DB 점수가 커서에 정확히 보존되고 다음 ID부터 이어진다") {
                     val expected = readFolderScores(ownerId = user.id!!, query = keyword)
                     expected.map { it.first } shouldBe folderIds.sortedDescending()
-                    val score = expected.first().second
-                    score shouldBe expected.last().second
-                    score shouldNotBe score.toFloat().toString().toDouble()
+                    val score =
+                        expected
+                            .first()
+                            .second
+                    score shouldBe
+                        expected
+                            .last()
+                            .second
+                    score shouldNotBe
+                        score
+                            .toFloat()
+                            .toString()
+                            .toDouble()
 
                     val first = getPage(null)
-                    first.contents.map { it.id } shouldBe listOf(expected.first().first)
+                    first.contents
+                        .map { it.id } shouldBe
+                        listOf(
+                            expected
+                                .first()
+                                .first,
+                        )
                     first.hasNext shouldBe true
-                    val cursor = first.nextCursor.shouldNotBeNull()
-                    val value = Base64CursorCodec.decode<FolderSearchCursor>(cursor).value
+                    val cursor =
+                        first.nextCursor
+                            .shouldNotBeNull()
+                    val value =
+                        Base64CursorCodec
+                            .decode<FolderSearchCursor>(cursor)
+                            .value
                     (value.id to value.score) shouldBe expected.first()
 
                     val second = getPage(cursor)
-                    val secondIds = second.contents.map { it.id }
+                    val secondIds =
+                        second.contents
+                            .map { it.id }
                     withClue("요청 커서=$cursor, 응답 커서=${second.nextCursor}, 응답 ID=$secondIds") {
                         second.nextCursor shouldBe null
                     }
-                    secondIds shouldBe listOf(expected.last().first)
+                    secondIds shouldBe
+                        listOf(
+                            expected
+                                .last()
+                                .first,
+                        )
                     second.hasNext shouldBe false
                 }
             }

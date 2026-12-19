@@ -168,7 +168,10 @@ class UpdateLinkAiSummaryServiceTest :
                 When("고정·자동 제목, 액션 생성·생략, 고정 폴더·폴더 목록을 조합해 작업을 만들면") {
                     Then("마이그레이션 설정을 읽어 조합별 작업에 세 입력을 저장한다") {
                         val userPrompt =
-                            promptSpecRepository.findByProviderIdAndType(providerId = userProvider.providerId, type = PromptSpecType.USER)!!
+                            promptSpecRepository.findByProviderIdAndType(
+                                providerId = userProvider.providerId,
+                                type = PromptSpecType.USER,
+                            )!!
                         userPrompt.content shouldBe LegacyAiSummarySpec.userPromptTemplate
                         val foldersJson =
                             buildJsonArray {
@@ -214,7 +217,10 @@ class UpdateLinkAiSummaryServiceTest :
                                         )
                                     job.fixedFolderId shouldBe folderId
                                     job.systemPrompt shouldBe LegacyAiSummarySpec.systemInstruction
-                                    job.outputSchema shouldBe PromptFixture.legacyOutputSchema(type).toString()
+                                    job.outputSchema shouldBe
+                                        PromptFixture
+                                            .legacyOutputSchema(type)
+                                            .toString()
                                 }
                             }
                         }
@@ -235,7 +241,12 @@ class UpdateLinkAiSummaryServiceTest :
                 val (userProvider, model) = insertAiContext(userId = owner.id!!, withPromptSpec = false)
                 providerId = userProvider.providerId
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
-                request = AiSummaryRequest(userProviderId = userProvider.id!!, modelId = model.id!!, url = RandomFixture.randomUrl())
+                request =
+                    AiSummaryRequest(
+                        userProviderId = userProvider.id!!,
+                        modelId = model.id!!,
+                        url = RandomFixture.randomUrl(),
+                    )
             }
 
             When("새 링크와 액션을 보내 요약을 요청하면") {
@@ -249,13 +260,22 @@ class UpdateLinkAiSummaryServiceTest :
 
                 Then("프롬프트 설정 오류가 반환되고 링크와 액션 및 작업이 생성되지 않는다") {
                     val urls = linkRepository.findAllUrlsByOwnerId(owner.id!!)
-                    val pendingCount = aiJobRepository.findAllByStatus(AiJobStatus.P).size
+                    val pendingCount =
+                        aiJobRepository
+                            .findAllByStatus(AiJobStatus.P)
+                            .size
 
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message,
+                    ) { update() }
 
                     linkRepository.findAllUrlsByOwnerId(owner.id!!) shouldBe urls
-                    todoRepository.findAllByOwnerId(owner.id!!).shouldBeEmpty()
-                    aiJobRepository.findAllByStatus(AiJobStatus.P).size shouldBe pendingCount
+                    todoRepository
+                        .findAllByOwnerId(owner.id!!)
+                        .shouldBeEmpty()
+                    aiJobRepository
+                        .findAllByStatus(AiJobStatus.P)
+                        .size shouldBe pendingCount
                 }
             }
 
@@ -269,14 +289,18 @@ class UpdateLinkAiSummaryServiceTest :
                     }
 
                 Then("프롬프트 설정 오류가 반환되고 기존 링크가 그대로 남는다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message,
+                    ) { update() }
 
                     val linkId = link.id!!
                     val stored = linkRepository.findById(linkId)!!
                     stored.url shouldBe link.url
                     stored.title shouldBe link.title
                     stored.status shouldBe link.status
-                    aiJobRepository.findAllByLinkId(linkId).shouldBeEmpty()
+                    aiJobRepository
+                        .findAllByLinkId(linkId)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -286,18 +310,31 @@ class UpdateLinkAiSummaryServiceTest :
 
                     beforeTest {
                         if (it.type != TestType.Test) return@beforeTest
-                        val adminId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
-                        promptSpecRepository.insert(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
+                        val adminId =
+                            userRepository
+                                .insert(UserFixture.createRandomValidSuperAdmin())
+                                .id!!
+                        promptSpecRepository.insert(
+                            spec = PromptFixture.spec(providerId = providerId, type = type),
+                            adminId = adminId,
+                        )
                     }
 
                     Then("프롬프트 설정 오류가 반환되고 링크와 작업이 생성되지 않는다") {
                         val urls = linkRepository.findAllUrlsByOwnerId(owner.id!!)
-                        val pendingCount = aiJobRepository.findAllByStatus(AiJobStatus.P).size
+                        val pendingCount =
+                            aiJobRepository
+                                .findAllByStatus(AiJobStatus.P)
+                                .size
 
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message) { update() }
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.AI_PROMPT_SPEC_NOT_CONFIGURED.message,
+                        ) { update() }
 
                         linkRepository.findAllUrlsByOwnerId(owner.id!!) shouldBe urls
-                        aiJobRepository.findAllByStatus(AiJobStatus.P).size shouldBe pendingCount
+                        aiJobRepository
+                            .findAllByStatus(AiJobStatus.P)
+                            .size shouldBe pendingCount
                     }
                 }
             }
@@ -320,9 +357,13 @@ class UpdateLinkAiSummaryServiceTest :
                     val response = service.updateLinkAiSummary(loginId = owner.id!!, request = request)
                     val jobId = withTimeout(1_000) { commandChannel.receive() }
 
-                    val job = aiJobRepository.findAllByLinkId(response.id).single()
+                    val job =
+                        aiJobRepository
+                            .findAllByLinkId(response.id)
+                            .single()
                     job.id shouldBe jobId
-                    job.prompt.startsWith("${extra.value} ") shouldBe true
+                    job.prompt
+                        .startsWith("${extra.value} ") shouldBe true
                     job.systemPrompt shouldBe spec.systemPrompt
                     val provider = aiProviderRepository.findById(providerId)!!
                     val outputFields = promptSpecOutputFieldRepository.findByProviderId(providerId)
@@ -387,9 +428,16 @@ class UpdateLinkAiSummaryServiceTest :
                     service.updateLinkAiSummary(loginId = owner.id!!, request = request)
                     val jobId = withTimeout(1_000) { commandChannel.receive() }
 
-                    val prompt = aiJobRepository.findById(jobId)!!.prompt
-                    prompt.startsWith("$prefix ${extra.value} ${common.value}\n${request.url}\n${request.id}\n") shouldBe true
-                    prompt.contains("""[{"id":null,"title":"미분류"},{"id":${folder.id},"title":"{{url}}"}]""") shouldBe true
+                    val prompt =
+                        aiJobRepository
+                            .findById(jobId)!!
+                            .prompt
+                    prompt.startsWith(
+                        "$prefix ${extra.value} ${common.value}\n${request.url}\n${request.id}\n",
+                    ) shouldBe
+                        true
+                    prompt.contains("""[{"id":null,"title":"미분류"},{"id":${folder.id},"title":"{{url}}"}]""") shouldBe
+                        true
                 }
             }
 
@@ -397,7 +445,10 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("이미 저장된 작업에는 기존 프롬프트가 남고 다음 작업에는 새 프롬프트가 저장된다") {
                     service.updateLinkAiSummary(loginId = owner.id!!, request = request)
                     val originalJobId = withTimeout(1_000) { commandChannel.receive() }
-                    val originalPrompt = aiJobRepository.findById(originalJobId)!!.prompt
+                    val originalPrompt =
+                        aiJobRepository
+                            .findById(originalJobId)!!
+                            .prompt
                     val updatedPrefix = RandomFixture.randomSentenceWithMax(60)
                     val updatedCommon = PromptFixture.variableRequest(name = common.name)
 
@@ -417,8 +468,12 @@ class UpdateLinkAiSummaryServiceTest :
                     service.updateLinkAiSummary(loginId = owner.id!!, request = request)
                     val updatedJobId = withTimeout(1_000) { commandChannel.receive() }
 
-                    aiJobRepository.findById(originalJobId)!!.prompt shouldBe originalPrompt
-                    aiJobRepository.findById(updatedJobId)!!.prompt shouldBe
+                    aiJobRepository
+                        .findById(originalJobId)!!
+                        .prompt shouldBe originalPrompt
+                    aiJobRepository
+                        .findById(updatedJobId)!!
+                        .prompt shouldBe
                         "$updatedPrefix ${extra.value} ${updatedCommon.value}\n" + originalPrompt.substringAfter('\n')
                 }
             }
@@ -451,7 +506,13 @@ class UpdateLinkAiSummaryServiceTest :
                                 variables = listOf(extra),
                                 outputFields =
                                     outputFields.map {
-                                        if (it.field == SummaryOutputField.TITLE) it.copy(description = description) else it
+                                        if (it.field ==
+                                            SummaryOutputField.TITLE
+                                        ) {
+                                            it.copy(description = description)
+                                        } else {
+                                            it
+                                        }
                                     },
                             ),
                     )
@@ -462,14 +523,19 @@ class UpdateLinkAiSummaryServiceTest :
                     val jobId = withTimeout(1_000) { commandChannel.receive() }
 
                     val job = aiJobRepository.findById(jobId)!!
-                    val schema = Json.parseToJsonElement(job.outputSchema!!).jsonObject
+                    val schema =
+                        Json
+                            .parseToJsonElement(job.outputSchema!!)
+                            .jsonObject
                     val title =
                         schema
                             .getValue("properties")
                             .jsonObject
                             .getValue("title")
                             .jsonObject
-                    title.getValue("description").jsonPrimitive.content shouldBe description
+                    title
+                        .getValue("description")
+                        .jsonPrimitive.content shouldBe description
                 }
             }
         }
@@ -482,7 +548,10 @@ class UpdateLinkAiSummaryServiceTest :
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 val (firstKey, firstModel) = insertAiContext(userId = ownerId)
                 val (nextKey, model) = insertAiContext(userId = ownerId, type = AiProviderType.CLAUDE)
                 nextModel = model
@@ -490,11 +559,20 @@ class UpdateLinkAiSummaryServiceTest :
                 failedJob =
                     aiJobRepository.insert(
                         AiFixture
-                            .createPendingAiJobOf(link = link, userProviderId = firstKey.id!!, modelId = firstModel.id!!)
-                            .fail(completedAt = Clock.System.now(), reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED),
+                            .createPendingAiJobOf(
+                                link = link,
+                                userProviderId = firstKey.id!!,
+                                modelId = firstModel.id!!,
+                            ).fail(
+                                completedAt =
+                                    Clock.System
+                                        .now(),
+                                reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED,
+                            ),
                     )
                 linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = failedJob.id!!)
-                request = AiSummaryRequest(id = link.id, userProviderId = nextKey.id!!, modelId = model.id!!, url = link.url)
+                request =
+                    AiSummaryRequest(id = link.id, userProviderId = nextKey.id!!, modelId = model.id!!, url = link.url)
             }
 
             When("다른 제공자의 모델로 다시 요청하면") {
@@ -506,8 +584,12 @@ class UpdateLinkAiSummaryServiceTest :
 
                     stored.status shouldBe LinkStatus.G
                     stored.lastAiJobId shouldBe jobId
-                    aiJobRepository.findById(jobId)!!.reason shouldBe null
-                    aiJobRepository.findById(failedJob.id!!)!!.reasonDetail shouldBe failedJob.reasonDetail
+                    aiJobRepository
+                        .findById(jobId)!!
+                        .reason shouldBe null
+                    aiJobRepository
+                        .findById(failedJob.id!!)!!
+                        .reasonDetail shouldBe failedJob.reasonDetail
                     detail.workModel shouldBe nextModel.model
                     detail.aiFailure shouldBe null
                 }
@@ -525,10 +607,15 @@ class UpdateLinkAiSummaryServiceTest :
 
             When("기존 링크로 AI 요약 요청을") {
                 Then("링크를 생성 중 상태로 바꾸고 작업을 만든다") {
-                    val folder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "요청 사용자 폴더"))
+                    val folder =
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(ownerId = user.id!!, name = "요청 사용자 폴더"),
+                        )
                     val otherUser = userRepository.insert(UserFixture.createRandomValidUser())
                     val otherFolder =
-                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "다른 사용자 폴더"))
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "다른 사용자 폴더"),
+                        )
                     val (userProvider, model) = insertAiContext(userId = user.id!!)
                     val request =
                         AiSummaryRequest(
@@ -557,10 +644,15 @@ class UpdateLinkAiSummaryServiceTest :
                     actualJob.requestModelId shouldBe model.id
                     actualJob.requestedUrl shouldBe request.url
                     actualLink.title shouldBe request.title
-                    actualJob.prompt.contains("\"id\":null,\"title\":\"미분류\"") shouldBe true
-                    actualJob.prompt.contains("\"id\":${folder.id},\"title\":\"${folder.name}\"") shouldBe true
-                    actualJob.prompt.contains("\"id\":null,\"title\":\"${folder.name}\"") shouldBe false
-                    actualJob.prompt.contains("\"id\":${otherFolder.id},\"title\":\"${otherFolder.name}\"") shouldBe false
+                    actualJob.prompt
+                        .contains("\"id\":null,\"title\":\"미분류\"") shouldBe true
+                    actualJob.prompt
+                        .contains("\"id\":${folder.id},\"title\":\"${folder.name}\"") shouldBe true
+                    actualJob.prompt
+                        .contains("\"id\":null,\"title\":\"${folder.name}\"") shouldBe false
+                    actualJob.prompt
+                        .contains("\"id\":${otherFolder.id},\"title\":\"${otherFolder.name}\"") shouldBe
+                        false
                     actualJob.status shouldBe AiJobStatus.P
                 }
             }
@@ -617,13 +709,21 @@ class UpdateLinkAiSummaryServiceTest :
                     actualLink.thumbnailUrl shouldBe request.thumbnailUrl
                     actualLink.faviconUrl shouldBe request.faviconUrl
                     actualLink.isVideo shouldBe request.isVideo
-                    actualLink.title.startsWith("AI 생성 대기 중 -") shouldBe true
+                    actualLink.title
+                        .startsWith("AI 생성 대기 중 -") shouldBe true
                     actualLink.folderId shouldBe folder.id
                     actualJobs shouldHaveSize 1
-                    actualLink.lastAiJobId shouldBe actualJobs.single().id
-                    actualJobs.single().fixedFolderId shouldBe folder.id
+                    actualLink.lastAiJobId shouldBe
+                        actualJobs
+                            .single()
+                            .id
+                    actualJobs
+                        .single()
+                        .fixedFolderId shouldBe folder.id
                     actualLink.memo shouldBe null
-                    todoRepository.findAllByLinkId(response.id).shouldBeEmpty()
+                    todoRepository
+                        .findAllByLinkId(response.id)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -749,7 +849,8 @@ class UpdateLinkAiSummaryServiceTest :
             beforeTest {
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                content = LinkContentFixture.insertCollected(linkContentRepository, linkId = link.id!!, sourceUrl = link.url)
+                content =
+                    LinkContentFixture.insertCollected(linkContentRepository, linkId = link.id!!, sourceUrl = link.url)
             }
 
             When("기존 링크를 다른 URL로 요청하면") {
@@ -910,9 +1011,13 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("액션 없이 링크와 AI 작업이 저장된다") {
                     val linkId = requestAndDrain(newLinkRequest(todos = null))
 
-                    linkRepository.findById(linkId)!!.status shouldBe LinkStatus.G
+                    linkRepository
+                        .findById(linkId)!!
+                        .status shouldBe LinkStatus.G
                     aiJobRepository.findAllByLinkId(linkId) shouldHaveSize 1
-                    todoRepository.findAllByLinkId(linkId).shouldBeEmpty()
+                    todoRepository
+                        .findAllByLinkId(linkId)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -920,9 +1025,13 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("액션 없이 링크와 AI 작업이 저장된다") {
                     val linkId = requestAndDrain(newLinkRequest(todos = emptyList()))
 
-                    linkRepository.findById(linkId)!!.status shouldBe LinkStatus.G
+                    linkRepository
+                        .findById(linkId)!!
+                        .status shouldBe LinkStatus.G
                     aiJobRepository.findAllByLinkId(linkId) shouldHaveSize 1
-                    todoRepository.findAllByLinkId(linkId).shouldBeEmpty()
+                    todoRepository
+                        .findAllByLinkId(linkId)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -933,10 +1042,18 @@ class UpdateLinkAiSummaryServiceTest :
                     val linkId = requestAndDrain(newLinkRequest(memo = memo, todos = todos))
                     val actualTodos = todoRepository.findAllByLinkId(linkId)
 
-                    linkRepository.findById(linkId)!!.memo shouldBe memo
+                    linkRepository
+                        .findById(linkId)!!
+                        .memo shouldBe memo
                     actualTodos.map { it.title } shouldContainExactlyInAnyOrder todos.map { it.title }
-                    actualTodos.map { it.reminderAt.truncatedToSecond() } shouldContainExactlyInAnyOrder
-                        todos.map { it.reminderAt.truncatedToSecond() }
+                    actualTodos.map {
+                        it.reminderAt
+                            .truncatedToSecond()
+                    } shouldContainExactlyInAnyOrder
+                        todos.map {
+                            it.reminderAt
+                                .truncatedToSecond()
+                        }
                     actualTodos.all { it.ownerId == user.id && it.linkId == linkId } shouldBe true
                     linkContentRepository.findByLinkId(linkId) shouldNotBe null
                     aiJobRepository.findAllByLinkId(linkId) shouldHaveSize 1
@@ -954,12 +1071,19 @@ class UpdateLinkAiSummaryServiceTest :
                             repeatTimezone = "Asia/Seoul",
                         )
                     val linkId = requestAndDrain(newLinkRequest(todos = listOf(todo)))
-                    val actual = todoRepository.findAllByLinkId(linkId).single()
+                    val actual =
+                        todoRepository
+                            .findAllByLinkId(linkId)
+                            .single()
 
                     actual.hasRepeat shouldBe true
                     actual.repeatDays shouldContainExactlyInAnyOrder RepeatDay.entries
                     actual.reminderAt shouldNotBe null
-                    (actual.reminderAt!! > Clock.System.now()) shouldBe true
+                    (
+                        actual.reminderAt!! >
+                            Clock.System
+                                .now()
+                    ) shouldBe true
                 }
             }
 
@@ -977,7 +1101,9 @@ class UpdateLinkAiSummaryServiceTest :
 
                 Then("링크 입력의 거절이 반환되고 아무것도 저장되지 않는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_URL_NOT_HTTP.message) { update() }
-                    linkRepository.findAllUrlsByOwnerId(user.id!!).shouldBeEmpty()
+                    linkRepository
+                        .findAllUrlsByOwnerId(user.id!!)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -997,11 +1123,25 @@ class UpdateLinkAiSummaryServiceTest :
                         )
 
                     pending shouldHaveSize 1
-                    pending.single().willFireAt shouldBe reminderTodo.reminderAt
-                    reminderTodo.reminderAt.truncatedToSecond() shouldBe withReminder.reminderAt.truncatedToSecond()
-                    pending.single().message shouldBe
-                        Notification.todo(todo = reminderTodo, linkTitle = actualLink.title, linkUrl = actualLink.url)!!.message
-                    actualLink.title.startsWith("AI 생성 대기 중 -") shouldBe true
+                    pending
+                        .single()
+                        .willFireAt shouldBe reminderTodo.reminderAt
+                    reminderTodo.reminderAt
+                        .truncatedToSecond() shouldBe
+                        withReminder.reminderAt
+                            .truncatedToSecond()
+                    pending
+                        .single()
+                        .message shouldBe
+                        Notification
+                            .todo(
+                                todo = reminderTodo,
+                                linkTitle = actualLink.title,
+                                linkUrl = actualLink.url,
+                            )!!
+                            .message
+                    actualLink.title
+                        .startsWith("AI 생성 대기 중 -") shouldBe true
                     notificationRepository
                         .findPendingByContext(
                             context = NotificationContext.TODO,
@@ -1015,7 +1155,11 @@ class UpdateLinkAiSummaryServiceTest :
                     val memo = RandomFixture.randomSentenceWithMax(1000)
                     val todo = AiFixture.createAiSummaryTodoRequest()
                     val linkId = requestAndDrain(newLinkRequest(memo = memo, todos = listOf(todo)))
-                    val prompt = aiJobRepository.findAllByLinkId(linkId).single().prompt
+                    val prompt =
+                        aiJobRepository
+                            .findAllByLinkId(linkId)
+                            .single()
+                            .prompt
 
                     prompt.contains(memo) shouldBe false
                     prompt.contains(todo.title) shouldBe false
@@ -1045,7 +1189,14 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("그 폴더에 링크가 저장되고 액션은 호출자 소유로 저장된다") {
                     val owner = userRepository.insert(UserFixture.createRandomValidUser())
                     val sharedFolder =
-                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = Clock.System.now()))
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(
+                                ownerId = owner.id!!,
+                                sharedAt =
+                                    Clock.System
+                                        .now(),
+                            ),
+                        )
                     folderMemberRepository.insertIfAbsent(
                         FolderMemberFixture.createMember(folderId = sharedFolder.id!!, userId = user.id!!),
                     )
@@ -1058,8 +1209,13 @@ class UpdateLinkAiSummaryServiceTest :
                             ),
                         )
 
-                    linkRepository.findById(linkId)!!.folderId shouldBe sharedFolder.id
-                    todoRepository.findAllByLinkId(linkId).single().ownerId shouldBe user.id
+                    linkRepository
+                        .findById(linkId)!!
+                        .folderId shouldBe sharedFolder.id
+                    todoRepository
+                        .findAllByLinkId(linkId)
+                        .single()
+                        .ownerId shouldBe user.id
                 }
             }
 
@@ -1067,7 +1223,11 @@ class UpdateLinkAiSummaryServiceTest :
                 val update =
                     suspend {
                         val otherUser = userRepository.insert(UserFixture.createRandomValidUser())
-                        val (otherProvider, otherModel) = insertAiContext(userId = otherUser.id!!, type = AiProviderType.GEMINI)
+                        val (otherProvider, otherModel) =
+                            insertAiContext(
+                                userId = otherUser.id!!,
+                                type = AiProviderType.GEMINI,
+                            )
                         service.updateLinkAiSummary(
                             user.id!!,
                             newLinkRequest(
@@ -1080,8 +1240,12 @@ class UpdateLinkAiSummaryServiceTest :
                     }
 
                 Then("제공자 거절이 반환되고 링크·액션·AI 작업이 저장되지 않는다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_USER_PROVIDER_ACCESS_DENIED.message) { update() }
-                    linkRepository.findAllUrlsByOwnerId(user.id!!).shouldBeEmpty()
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_USER_PROVIDER_ACCESS_DENIED.message,
+                    ) { update() }
+                    linkRepository
+                        .findAllUrlsByOwnerId(user.id!!)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -1089,7 +1253,10 @@ class UpdateLinkAiSummaryServiceTest :
                 val update =
                     suspend {
                         val otherUser = userRepository.insert(UserFixture.createRandomValidUser())
-                        val otherFolder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(otherUser.id!!))
+                        val otherFolder =
+                            folderRepository.insert(
+                                FolderFixture.createValidUnsharedFolder(otherUser.id!!),
+                            )
                         service.updateLinkAiSummary(
                             user.id!!,
                             newLinkRequest(
@@ -1154,7 +1321,12 @@ class UpdateLinkAiSummaryServiceTest :
                                     modelId = committedModel.id!!,
                                     url = RandomFixture.randomUrl(),
                                     memo = RandomFixture.randomSentenceWithMax(1000),
-                                    todos = listOf(AiFixture.createAiSummaryTodoRequest(reminderAt = RandomFixture.randomPastInstant())),
+                                    todos =
+                                        listOf(
+                                            AiFixture.createAiSummaryTodoRequest(
+                                                reminderAt = RandomFixture.randomPastInstant(),
+                                            ),
+                                        ),
                                 )
                             val result = runCatching { service.updateLinkAiSummary(owner.id!!, request) }
                             result to committedLinkUrlsOf(owner.id!!)
@@ -1164,7 +1336,9 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("액션 검증 거절이 반환되고 링크·본문 행·액션·AI 작업이 하나도 저장되지 않는다") {
                     val (result, committedUrls) = update()
 
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_REMINDER_AT_INVALID.message) { result.getOrThrow() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.TODO_REMINDER_AT_INVALID.message,
+                    ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
                 }
             }
@@ -1197,7 +1371,9 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("첫 액션의 거절이 반환되고 아무것도 저장되지 않는다") {
                     val (result, committedUrls) = update()
 
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) { result.getOrThrow() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.TODO_TITLE_BLANK.message,
+                    ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
                 }
             }
@@ -1231,7 +1407,9 @@ class UpdateLinkAiSummaryServiceTest :
                     }
 
                 Then("사용자 확인보다 먼저 기존 링크 내용 거절 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message,
+                    ) { update() }
                 }
             }
 
@@ -1253,7 +1431,9 @@ class UpdateLinkAiSummaryServiceTest :
 
                 Then("로그인 사용자 없음 오류가 나고 아무것도 저장되지 않는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_OWNER_NOT_FOUND.message) { update() }
-                    linkRepository.findAllUrlsByOwnerId(loginId).shouldBeEmpty()
+                    linkRepository
+                        .findAllUrlsByOwnerId(loginId)
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -1271,7 +1451,10 @@ class UpdateLinkAiSummaryServiceTest :
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 link =
                     linkRepository.insert(
-                        LinkFixture.createRandomLinkOf(ownerId = user.id!!, memo = RandomFixture.randomSentenceWithMax(1000)),
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = user.id!!,
+                            memo = RandomFixture.randomSentenceWithMax(1000),
+                        ),
                     )
                 todo =
                     todoRepository.insert(
@@ -1281,7 +1464,10 @@ class UpdateLinkAiSummaryServiceTest :
                             reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
                         ),
                     )
-                notification = notificationRepository.insert(Notification.todo(todo = todo, linkTitle = link.title, linkUrl = link.url)!!)
+                notification =
+                    notificationRepository.insert(
+                        Notification.todo(todo = todo, linkTitle = link.title, linkUrl = link.url)!!,
+                    )
                 val context = insertAiContext(userId = user.id!!)
                 userProvider = context.first
                 model = context.second
@@ -1303,30 +1489,46 @@ class UpdateLinkAiSummaryServiceTest :
 
             suspend fun assertLinkContentUnchanged() {
                 val actual = linkRepository.findById(link.id!!)!!
-                val actualTodo = todoRepository.findAllByLinkId(link.id!!).single()
-                val pending = notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!)
+                val actualTodo =
+                    todoRepository
+                        .findAllByLinkId(link.id!!)
+                        .single()
+                val pending =
+                    notificationRepository.findPendingByContext(
+                        context = NotificationContext.TODO,
+                        contextId = todo.id!!,
+                    )
 
                 actual.memo shouldBe link.memo
                 actualTodo.id shouldBe todo.id
                 actualTodo.title shouldBe todo.title
                 actualTodo.reminderAt shouldBe todo.reminderAt
                 pending.map { it.id } shouldBe listOf(notification.id)
-                pending.single().message shouldBe notification.message
+                pending
+                    .single()
+                    .message shouldBe notification.message
             }
 
             When("id와 메모를 함께 보내면") {
                 val update =
                     suspend {
-                        service.updateLinkAiSummary(user.id!!, existingLinkRequest(memo = RandomFixture.randomSentenceWithMax(1000)))
+                        service.updateLinkAiSummary(
+                            user.id!!,
+                            existingLinkRequest(memo = RandomFixture.randomSentenceWithMax(1000)),
+                        )
                     }
 
                 Then("기존 링크 내용 거절 오류가 나고 링크·액션·대기 알림·AI 작업이 그대로다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message,
+                    ) { update() }
                     val actual = linkRepository.findById(link.id!!)!!
                     actual.status shouldBe link.status
                     actual.url shouldBe link.url
                     assertLinkContentUnchanged()
-                    aiJobRepository.findAllByLinkId(link.id!!).shouldBeEmpty()
+                    aiJobRepository
+                        .findAllByLinkId(link.id!!)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -1340,10 +1542,16 @@ class UpdateLinkAiSummaryServiceTest :
                     }
 
                 Then("기존 링크 내용 거절 오류가 나고 링크·액션·대기 알림·AI 작업이 그대로다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message) { update() }
-                    linkRepository.findById(link.id!!)!!.status shouldBe link.status
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message,
+                    ) { update() }
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe link.status
                     assertLinkContentUnchanged()
-                    aiJobRepository.findAllByLinkId(link.id!!).shouldBeEmpty()
+                    aiJobRepository
+                        .findAllByLinkId(link.id!!)
+                        .shouldBeEmpty()
                 }
             }
 
@@ -1351,7 +1559,9 @@ class UpdateLinkAiSummaryServiceTest :
                 val update = suspend { service.updateLinkAiSummary(user.id!!, existingLinkRequest(memo = "")) }
 
                 Then("기존 링크 내용 거절 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message,
+                    ) { update() }
                 }
             }
 
@@ -1360,7 +1570,9 @@ class UpdateLinkAiSummaryServiceTest :
                     service.updateLinkAiSummary(user.id!!, existingLinkRequest(todos = emptyList()))
                     withTimeout(1_000) { commandChannel.receive() }
 
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.G
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.G
                     aiJobRepository.findAllByLinkId(link.id!!) shouldHaveSize 1
                     assertLinkContentUnchanged()
                 }
@@ -1371,7 +1583,9 @@ class UpdateLinkAiSummaryServiceTest :
                     service.updateLinkAiSummary(user.id!!, existingLinkRequest())
                     withTimeout(1_000) { commandChannel.receive() }
 
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.G
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.G
                     aiJobRepository.findAllByLinkId(link.id!!) shouldHaveSize 1
                     assertLinkContentUnchanged()
                 }
@@ -1384,12 +1598,17 @@ class UpdateLinkAiSummaryServiceTest :
                         val (_, otherModel) = insertAiContext(userId = otherUser.id!!, type = AiProviderType.GEMINI)
                         service.updateLinkAiSummary(
                             user.id!!,
-                            existingLinkRequest(memo = RandomFixture.randomSentenceWithMax(1000), modelId = otherModel.id!!),
+                            existingLinkRequest(
+                                memo = RandomFixture.randomSentenceWithMax(1000),
+                                modelId = otherModel.id!!,
+                            ),
                         )
                     }
 
                 Then("모델 확인보다 먼저 기존 링크 내용 거절 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message,
+                    ) { update() }
                 }
             }
         }
@@ -1426,7 +1645,9 @@ class UpdateLinkAiSummaryServiceTest :
                     }
 
                 Then("소유권 확인보다 먼저 기존 링크 내용 거절 오류가 나고 그 링크가 그대로다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message,
+                    ) { update() }
                     val actual = linkRepository.findById(otherLink.id!!)!!
                     actual.memo shouldBe null
                     actual.status shouldBe otherLink.status
@@ -1463,7 +1684,9 @@ class UpdateLinkAiSummaryServiceTest :
                     }
 
                 Then("링크 확인보다 먼저 기존 링크 내용 거절 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED.message,
+                    ) { update() }
                 }
             }
         }
@@ -1490,9 +1713,14 @@ class UpdateLinkAiSummaryServiceTest :
                     if (it.type != TestType.Test) return@beforeTest
                     publicFolder =
                         folderRepository.insert(
-                            FolderFixture.createValidUnsharedFolder(user.id!!).withPublication(),
+                            FolderFixture
+                                .createValidUnsharedFolder(user.id!!)
+                                .withPublication(),
                         )
-                    privateLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = publicFolder.id))
+                    privateLink =
+                        linkRepository.insert(
+                            LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = publicFolder.id),
+                        )
                 }
 
                 Then("AI 신규는 공개 상태를 상속하고 일반 생성한 비공개 원본은 같은 ID로 재정리한다") {
@@ -1515,25 +1743,56 @@ class UpdateLinkAiSummaryServiceTest :
                                 todos = listOf(CreateLinkTodoRequest(title = todoTitle)),
                             ).copy(memo = memo)
                     val createdPrivate = createLinkService.createLink(user.id!!, privateRequest)
-                    linkRepository.findById(createdPrivate.id)!!.turnsPublicAt shouldBe null
+                    linkRepository
+                        .findById(createdPrivate.id)!!
+                        .turnsPublicAt shouldBe null
                     val summarizePrivate = request.copy(id = createdPrivate.id, url = privateRequest.url)
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_USER_PROVIDER_NOT_FOUND.message) {
-                        service.updateLinkAiSummary(user.id!!, summarizePrivate.copy(userProviderId = RandomFixture.randomId()))
+                        service.updateLinkAiSummary(
+                            user.id!!,
+                            summarizePrivate.copy(userProviderId = RandomFixture.randomId()),
+                        )
                     }
-                    linkRepository.findById(createdPrivate.id)!!.turnsPublicAt shouldBe null
-                    service.updateLinkAiSummary(user.id!!, summarizePrivate).id shouldBe createdPrivate.id
+                    linkRepository
+                        .findById(createdPrivate.id)!!
+                        .turnsPublicAt shouldBe null
+                    service
+                        .updateLinkAiSummary(user.id!!, summarizePrivate)
+                        .id shouldBe createdPrivate.id
                     val privateJobId = withTimeout(1_000) { commandChannel.receive() }
-                    val retried = service.updateLinkAiSummary(user.id!!, request.copy(id = privateLink.id, url = privateLink.url))
+                    val retried =
+                        service.updateLinkAiSummary(
+                            user.id!!,
+                            request.copy(id = privateLink.id, url = privateLink.url),
+                        )
                     val retriedJobId = withTimeout(1_000) { commandChannel.receive() }
 
-                    aiJobRepository.findById(publicJobId)?.linkId shouldBe created.id
-                    aiJobRepository.findById(privateJobId)?.linkId shouldBe createdPrivate.id
-                    aiJobRepository.findById(retriedJobId)?.linkId shouldBe retried.id
-                    (linkRepository.findById(created.id)!!.turnsPublicAt != null) shouldBe publicFolder.isPublished
-                    linkRepository.findById(createdPrivate.id)!!.turnsPublicAt shouldBe null
-                    linkRepository.findById(createdPrivate.id)!!.memo shouldBe memo
-                    todoRepository.findAllByLinkId(createdPrivate.id).map { it.title } shouldBe listOf(todoTitle)
-                    linkRepository.findById(retried.id)!!.turnsPublicAt shouldBe null
+                    aiJobRepository
+                        .findById(publicJobId)
+                        ?.linkId shouldBe created.id
+                    aiJobRepository
+                        .findById(privateJobId)
+                        ?.linkId shouldBe createdPrivate.id
+                    aiJobRepository
+                        .findById(retriedJobId)
+                        ?.linkId shouldBe retried.id
+                    (
+                        linkRepository
+                            .findById(created.id)!!
+                            .turnsPublicAt != null
+                    ) shouldBe publicFolder.isPublished
+                    linkRepository
+                        .findById(createdPrivate.id)!!
+                        .turnsPublicAt shouldBe null
+                    linkRepository
+                        .findById(createdPrivate.id)!!
+                        .memo shouldBe memo
+                    todoRepository
+                        .findAllByLinkId(createdPrivate.id)
+                        .map { it.title } shouldBe listOf(todoTitle)
+                    linkRepository
+                        .findById(retried.id)!!
+                        .turnsPublicAt shouldBe null
                 }
             }
 
@@ -1586,7 +1845,9 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("채우기 시그널에 id가 들어오지 않는다") {
                     update()
 
-                    previewFillSignal.drainLinkIds().shouldBeEmpty()
+                    previewFillSignal
+                        .drainLinkIds()
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -1616,9 +1877,13 @@ class UpdateLinkAiSummaryServiceTest :
                 Then("링크가 저장되지 않고 채우기 시그널에 id가 들어오지 않는다") {
                     val (result, committedUrls) = update()
 
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) { result.getOrThrow() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.TODO_TITLE_BLANK.message,
+                    ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
-                    previewFillSignal.drainLinkIds().shouldBeEmpty()
+                    previewFillSignal
+                        .drainLinkIds()
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -1657,8 +1922,12 @@ class UpdateLinkAiSummaryServiceTest :
                     update()
                     withTimeout(1_000) { commandChannel.receive() }
 
-                    linkRepository.findById(link.id!!)!!.thumbnailUrl shouldBe null
-                    previewFillSignal.drainLinkIds().shouldBeEmpty()
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .thumbnailUrl shouldBe null
+                    previewFillSignal
+                        .drainLinkIds()
+                        .shouldBeEmpty()
                 }
             }
         }

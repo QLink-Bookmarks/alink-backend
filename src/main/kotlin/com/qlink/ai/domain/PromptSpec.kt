@@ -80,8 +80,12 @@ class PromptSpec(
                     ServerPromptVariable.TITLE_INSTRUCTION to titleInstruction,
                     ServerPromptVariable.TODO_INSTRUCTION to todoInstruction,
                     ServerPromptVariable.FOLDER_INSTRUCTION to folderInstruction,
-                    ServerPromptVariable.TITLE_SECTION to fixedTitle?.let { fixedTitleSection(it) }.orEmpty(),
-                    ServerPromptVariable.FOLDER_SECTION to folderSection(fixedFolderId = fixedFolderId, foldersJson = foldersJson),
+                    ServerPromptVariable.TITLE_SECTION to
+                        fixedTitle
+                            ?.let { fixedTitleSection(it) }
+                            .orEmpty(),
+                    ServerPromptVariable.FOLDER_SECTION to
+                        folderSection(fixedFolderId = fixedFolderId, foldersJson = foldersJson),
                 ),
         )
     }
@@ -108,10 +112,17 @@ class PromptSpec(
             """.trimIndent()
         }
 
-    internal fun placeholderNames(): Set<String> = placeholderPattern.findAll(content).map { it.groupValues[1] }.toSet()
+    internal fun placeholderNames(): Set<String> =
+        placeholderPattern
+            .findAll(content)
+            .map { it.groupValues[1] }
+            .toSet()
 
     internal fun commonVariableNames(): Set<String> =
-        placeholderNames().filter { it.startsWith(COMMON_PREFIX) }.map { it.removePrefix(COMMON_PREFIX) }.toSet()
+        placeholderNames()
+            .filter { it.startsWith(COMMON_PREFIX) }
+            .map { it.removePrefix(COMMON_PREFIX) }
+            .toSet()
 
     companion object {
         internal const val COMMON_PREFIX = "common."

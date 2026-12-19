@@ -31,7 +31,11 @@ enum class TodoReminderFilter {
     ;
 
     companion object {
-        fun from(value: String): TodoReminderFilter? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): TodoReminderFilter? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }
 

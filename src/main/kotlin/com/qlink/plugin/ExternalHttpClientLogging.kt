@@ -29,9 +29,15 @@ val ExternalHttpClientLogging =
             val method = request.method.value
             val url = request.urlWithoutQuery()
             val query =
-                request.queryWithoutKey().sanitizeExternalHttpLog(httpLogging)
-            val omitDetails = request.attributes.contains(omitExternalHttpResponseDetails)
-            val startedAt = TimeSource.Monotonic.markNow()
+                request
+                    .queryWithoutKey()
+                    .sanitizeExternalHttpLog(httpLogging)
+            val omitDetails =
+                request.attributes
+                    .contains(omitExternalHttpResponseDetails)
+            val startedAt =
+                TimeSource.Monotonic
+                    .markNow()
 
             log.info("[EXTERNAL_HTTP_REQUEST] method={} url={} query={}", method, url, query)
 
@@ -43,8 +49,11 @@ val ExternalHttpClientLogging =
                             method,
                             url,
                             "FAILED",
-                            startedAt.elapsedNow().inWholeMilliseconds,
-                            it.message.takeUnless { omitDetails },
+                            startedAt
+                                .elapsedNow()
+                                .inWholeMilliseconds,
+                            it.message
+                                .takeUnless { omitDetails },
                             it.takeUnless { omitDetails },
                         )
                         throw it
@@ -64,7 +73,9 @@ val ExternalHttpClientLogging =
                 method,
                 url,
                 call.response.status.value,
-                startedAt.elapsedNow().inWholeMilliseconds,
+                startedAt
+                    .elapsedNow()
+                    .inWholeMilliseconds,
                 response,
             )
 
@@ -93,7 +104,9 @@ private fun HttpRequestBuilder.queryWithoutKey(): String {
                 }
         }
 
-    return parameters.formUrlEncode().ifBlank { "-" }
+    return parameters
+        .formUrlEncode()
+        .ifBlank { "-" }
 }
 
 private fun String.toSingleLine(): String = replace(Regex("""\s*[\r\n]+\s*"""), " ").trim()
@@ -110,7 +123,12 @@ private fun String.removeApiKeyValues(): String =
     removeApiKeyQueryValues()
         .replace(Regex("""(?i)(,?\s*"key"\s*:\s*"[^"]*"\s*,?)""")) { match ->
             when {
-                match.value.startsWith(",") && match.value.endsWith(",") -> ","
+                match.value
+                    .startsWith(",") &&
+                    match.value
+                        .endsWith(",")
+                -> ","
+
                 else -> ""
             }
         }.replace(Regex("""\{\s*,"""), "{")

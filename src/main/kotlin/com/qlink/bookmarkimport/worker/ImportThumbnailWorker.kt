@@ -40,7 +40,9 @@ class ImportThumbnailWorker(
     private val traceIdLength: Int,
     private val log: Logger,
 ) {
-    private val dispatcher = Dispatchers.IO.limitedParallelism(config.importThumbnailParallelism, DISPATCHER_NAME)
+    private val dispatcher =
+        Dispatchers.IO
+            .limitedParallelism(config.importThumbnailParallelism, DISPATCHER_NAME)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val inFlight = AtomicInteger(0).also { meterRegistry.gauge(IN_FLIGHT_METRIC, it) }
     private val pending = AtomicLong(0).also { meterRegistry.gauge(PENDING_METRIC, it) }
@@ -74,7 +76,9 @@ class ImportThumbnailWorker(
     }
 
     private suspend fun drain() {
-        val started = TimeSource.Monotonic.markNow()
+        val started =
+            TimeSource.Monotonic
+                .markNow()
         var targetCount = 0
         do {
             refreshPending()
@@ -87,14 +91,21 @@ class ImportThumbnailWorker(
             log.info(
                 "[IMPORT_THUMBNAIL] Drain has been finished. targets={}, durationMs={}",
                 targetCount,
-                started.elapsedNow().inWholeMilliseconds,
+                started
+                    .elapsedNow()
+                    .inWholeMilliseconds,
             )
         }
     }
 
     private suspend fun process(targets: List<ImportThumbnailTargetQuery>): Boolean {
         val sites = Channel<List<ImportThumbnailTargetQuery>>(Channel.UNLIMITED)
-        targets.groupBy { it.url.hostOrNull() ?: it.url }.values.forEach { sites.trySend(it) }
+        targets
+            .groupBy {
+                it.url
+                    .hostOrNull() ?: it.url
+            }.values
+            .forEach { sites.trySend(it) }
         sites.close()
         val isSettled = AtomicBoolean(true)
 

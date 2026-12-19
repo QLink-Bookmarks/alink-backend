@@ -54,7 +54,9 @@ class GetLinkTodosServiceTest :
                 member = userRepository.insert(UserFixture.createRandomValidUser())
                 outsider = userRepository.insert(UserFixture.createRandomValidUser())
                 val folder = folderRepository.insert(FolderFixture.createSharedFolderOf(owner.id!!))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = member.id!!))
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = folder.id!!, userId = member.id!!),
+                )
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = folder.id))
 
                 val otherLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
@@ -66,7 +68,10 @@ class GetLinkTodosServiceTest :
             When("링크 주인이 조회하면") {
                 Then("해당 링크의 모든 액션을 시간대와 함께 ID 오름차순으로 받는다") {
                     val response = service.getLinkTodos(owner.id!!, link.id!!)
-                    val stored = todoRepository.findAllByLinkId(link.id!!).sortedBy { it.id }
+                    val stored =
+                        todoRepository
+                            .findAllByLinkId(link.id!!)
+                            .sortedBy { it.id }
 
                     response.todos.size shouldBe 2
                     response.todos shouldBe stored.map { it.toExpectedItem() }
@@ -76,7 +81,10 @@ class GetLinkTodosServiceTest :
             When("공유 폴더의 멤버가 조회하면") {
                 Then("링크 주인의 액션을 모두 받는다") {
                     val response = service.getLinkTodos(member.id!!, link.id!!)
-                    val stored = todoRepository.findAllByLinkId(link.id!!).sortedBy { it.id }
+                    val stored =
+                        todoRepository
+                            .findAllByLinkId(link.id!!)
+                            .sortedBy { it.id }
 
                     response.todos shouldBe stored.map { it.toExpectedItem() }
                 }
@@ -101,7 +109,9 @@ class GetLinkTodosServiceTest :
                 val owner = userRepository.insert(UserFixture.createRandomValidUser())
                 member = userRepository.insert(UserFixture.createRandomValidUser())
                 val folder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(owner.id!!))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = member.id!!))
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = folder.id!!, userId = member.id!!),
+                )
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = folder.id))
                 todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = owner.id!!))
             }

@@ -78,7 +78,14 @@ class LinkPreviewLambdaIntegrationTest :
                 zip.closeEntry()
             }
             localStack.copyFileToContainer(MountableFile.forHostPath(fixtureZip), "/tmp/preview-fixture.zip")
-            val createBucket = localStack.execInContainer("awslocal", "s3api", "create-bucket", "--bucket", "alink-previews-dev")
+            val createBucket =
+                localStack.execInContainer(
+                    "awslocal",
+                    "s3api",
+                    "create-bucket",
+                    "--bucket",
+                    "alink-previews-dev",
+                )
             check(createBucket.exitCode == 0) { createBucket.stderr + createBucket.stdout }
             val createFunction =
                 localStack.execInContainer(
@@ -98,20 +105,32 @@ class LinkPreviewLambdaIntegrationTest :
                 )
             check(createFunction.exitCode == 0) { createFunction.stderr + createFunction.stdout }
             localStack
-                .execInContainer("awslocal", "lambda", "wait", "function-active-v2", "--function-name", "preview-fixture")
-                .exitCode shouldBe 0
+                .execInContainer(
+                    "awslocal",
+                    "lambda",
+                    "wait",
+                    "function-active-v2",
+                    "--function-name",
+                    "preview-fixture",
+                ).exitCode shouldBe 0
 
             client =
                 LambdaClient {
                     region = localStack.region
-                    endpointUrl = Url.parse(localStack.endpoint.toString())
+                    endpointUrl =
+                        Url.parse(
+                            localStack.endpoint
+                                .toString(),
+                        )
                     credentialsProvider = StaticCredentialsProvider(Credentials("test", "test"))
                 }
             val config =
                 LinkPreviewConfig(
                     functionName = "preview-fixture",
                     region = localStack.region,
-                    endpoint = localStack.endpoint.toString(),
+                    endpoint =
+                        localStack.endpoint
+                            .toString(),
                 )
             previewClient =
                 LambdaLinkPreviewSyncClient(
@@ -159,7 +178,9 @@ class LinkPreviewLambdaIntegrationTest :
                     head.exitCode shouldBe 0
                     head.stdout shouldContain "image/png"
                     head.stdout shouldContain "public, max-age=86400"
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
@@ -194,7 +215,10 @@ class LinkPreviewLambdaIntegrationTest :
                             caller = LinkPreviewCaller.FAVICON_UPLOAD,
                             faviconBytes = bytes,
                         )
-                    val result = extraction.shouldBeInstanceOf<LinkPreviewExtraction.Success>().result
+                    val result =
+                        extraction
+                            .shouldBeInstanceOf<LinkPreviewExtraction.Success>()
+                            .result
                     result.faviconKey shouldBe "dev-favicon-${"b".repeat(64)}.png"
                     meterRegistry
                         .find("link_preview_lambda_duration")
@@ -221,7 +245,9 @@ class LinkPreviewLambdaIntegrationTest :
             When("Linux에서 Lambda를 기동하면") {
                 Then("핸들러와 네이티브 이미지 처리 라이브러리로 실제 favicon을 저장한다") {
                     val packagePath = Path.of("lambda/link-fetch/build/link-fetch.zip")
-                    check(Files.exists(packagePath)) { "Build the Lambda ZIP with npm run package before running service tests" }
+                    check(
+                        Files.exists(packagePath),
+                    ) { "Build the Lambda ZIP with npm run package before running service tests" }
                     localStack.copyFileToContainer(MountableFile.forHostPath(packagePath), "/tmp/link-fetch.zip")
                     localStack
                         .execInContainer(
@@ -242,8 +268,14 @@ class LinkPreviewLambdaIntegrationTest :
                             "Variables={APP_ENV=dev,PREVIEW_BUCKET=alink-previews-dev}",
                         ).exitCode shouldBe 0
                     localStack
-                        .execInContainer("awslocal", "lambda", "wait", "function-active-v2", "--function-name", "preview-real")
-                        .exitCode shouldBe 0
+                        .execInContainer(
+                            "awslocal",
+                            "lambda",
+                            "wait",
+                            "function-active-v2",
+                            "--function-name",
+                            "preview-real",
+                        ).exitCode shouldBe 0
                     val response =
                         client.invoke(
                             InvokeRequest {
@@ -252,13 +284,17 @@ class LinkPreviewLambdaIntegrationTest :
                             },
                         )
                     response.functionError shouldBe null
-                    response.payload?.decodeToString() shouldContain "thumbnailKey"
+                    response.payload
+                        ?.decodeToString() shouldContain "thumbnailKey"
                     val png =
                         Base64.getDecoder().decode(
                             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
                         )
                     val realUrl = "https://real-example.com/favicon"
-                    val encodedPng = Base64.getEncoder().encodeToString(png)
+                    val encodedPng =
+                        Base64
+                            .getEncoder()
+                            .encodeToString(png)
                     val faviconResponse =
                         client.invoke(
                             InvokeRequest {
@@ -275,7 +311,8 @@ class LinkPreviewLambdaIntegrationTest :
                             .digest("real-example.com".encodeToByteArray())
                             .joinToString("") { "%02x".format(it) }
                     val realKey = "dev-favicon-$hash.png"
-                    faviconResponse.payload?.decodeToString() shouldContain realKey
+                    faviconResponse.payload
+                        ?.decodeToString() shouldContain realKey
                     val head =
                         localStack.execInContainer(
                             "awslocal",

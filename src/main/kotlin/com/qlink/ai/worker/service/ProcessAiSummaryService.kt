@@ -75,7 +75,9 @@ class ProcessAiSummaryService(
                             )
                         }
                         ?: run {
-                            log.warn("[WORKER] User provider load failed. jobId=$jobId, userProviderId=${job.userProviderId}")
+                            log.warn(
+                                "[WORKER] User provider load failed. jobId=$jobId, userProviderId=${job.userProviderId}",
+                            )
                             return@readOnly null
                         }
                 val providerModels =
@@ -85,14 +87,18 @@ class ProcessAiSummaryService(
                         emptyList()
                     }
                 val requestModel =
-                    (providerModels.find { it.id == job.requestModelId } ?: availableModelRepository.findById(job.requestModelId))
-                        ?.also {
-                            log.info(
-                                "[WORKER] Request model has been loaded. jobId=$jobId, requestModelId=${job.requestModelId}",
-                            )
-                        }
+                    (
+                        providerModels.find { it.id == job.requestModelId }
+                            ?: availableModelRepository.findById(job.requestModelId)
+                    )?.also {
+                        log.info(
+                            "[WORKER] Request model has been loaded. jobId=$jobId, requestModelId=${job.requestModelId}",
+                        )
+                    }
                         ?: run {
-                            log.warn("[WORKER] Request model load failed. jobId=$jobId, requestModelId=${job.requestModelId}")
+                            log.warn(
+                                "[WORKER] Request model load failed. jobId=$jobId, requestModelId=${job.requestModelId}",
+                            )
                             return@readOnly null
                         }
                 val provider =
@@ -104,7 +110,9 @@ class ProcessAiSummaryService(
                             )
                         }
                         ?: run {
-                            log.warn("[WORKER] AI provider load failed. jobId=$jobId, providerId=${userProvider.providerId}")
+                            log.warn(
+                                "[WORKER] AI provider load failed. jobId=$jobId, providerId=${userProvider.providerId}",
+                            )
                             return@readOnly null
                         }
                 val link =
@@ -124,11 +132,17 @@ class ProcessAiSummaryService(
                             )
                         }
                         ?: run {
-                            log.warn("[WORKER] User provider API key decrypt failed. jobId=$jobId, userProviderId=${userProvider.id}")
+                            log.warn(
+                                "[WORKER] User provider API key decrypt failed. jobId=$jobId, userProviderId=${userProvider.id}",
+                            )
                             return@readOnly null
                         }
 
-                val selectableFolderIds = folderRepository.findAllByOwnerId(link.ownerId).mapNotNull { it.id }.toSet()
+                val selectableFolderIds =
+                    folderRepository
+                        .findAllByOwnerId(link.ownerId)
+                        .mapNotNull { it.id }
+                        .toSet()
                 val modelSelection =
                     selectAvailableModels(
                         userProvider = userProvider,
@@ -157,8 +171,16 @@ class ProcessAiSummaryService(
         )
 
         return when (val selection = context.modelSelection) {
-            is ModelSelection.Rejected -> AiSummaryExecutionResult.Failed(jobId = jobId, reasonDetail = selection.detail)
-            is ModelSelection.Available -> summarize(context = context, availableModels = selection.models)
+            is ModelSelection.Rejected -> {
+                AiSummaryExecutionResult.Failed(
+                    jobId = jobId,
+                    reasonDetail = selection.detail,
+                )
+            }
+
+            is ModelSelection.Available -> {
+                summarize(context = context, availableModels = selection.models)
+            }
         }
     }
 
@@ -265,7 +287,8 @@ class ProcessAiSummaryService(
                     responseModelId = modelId,
                     candidateFolderId =
                         context.job.fixedFolderId
-                            ?: response.folderId?.takeIf { it in context.selectableFolderIds },
+                            ?: response.folderId
+                                ?.takeIf { it in context.selectableFolderIds },
                     response = response,
                 ),
         )

@@ -21,7 +21,9 @@ class LinkTest :
 
             When("제외하면") {
                 Then("제외 시각이 채워진 링크를 돌려준다") {
-                    link.changeForgottenExclusion(isExcluded = true, now = now)!!.forgottenExcludedAt shouldBe now
+                    link
+                        .changeForgottenExclusion(isExcluded = true, now = now)!!
+                        .forgottenExcludedAt shouldBe now
                 }
             }
 
@@ -34,7 +36,11 @@ class LinkTest :
 
         Given("잊고 있던 링크에서 이미 제외한 링크") {
             val excludedAt = RandomFixture.randomPastInstant()
-            val link = LinkFixture.createRandomLinkOf(ownerId = RandomFixture.randomId(), forgottenExcludedAt = excludedAt)
+            val link =
+                LinkFixture.createRandomLinkOf(
+                    ownerId = RandomFixture.randomId(),
+                    forgottenExcludedAt = excludedAt,
+                )
             val now = excludedAt + 1.days
 
             When("다시 제외하면") {
@@ -46,7 +52,9 @@ class LinkTest :
 
             When("제외하지 않음으로 설정하면") {
                 Then("제외 시각이 비워진 링크를 돌려준다") {
-                    link.changeForgottenExclusion(isExcluded = false, now = now)!!.forgottenExcludedAt shouldBe null
+                    link
+                        .changeForgottenExclusion(isExcluded = false, now = now)!!
+                        .forgottenExcludedAt shouldBe null
                 }
             }
         }
@@ -76,7 +84,9 @@ class LinkTest :
             When("비공개 목적지의 새 링크에 공개를 지정하면") {
                 val create = { Link.resolveNewVisibility(folderIsPublic = false, isPublic = true, now = now) }
                 Then("공개 조건 오류가 발생한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message,
+                    ) { create() }
                 }
             }
 
@@ -94,7 +104,13 @@ class LinkTest :
                         isPublic = null,
                         now = now,
                     ) shouldBe null
-                    link.resolveUpdatedVisibility(sourceIsPublic = true, targetIsPublic = false, isPublic = null, now = now) shouldBe null
+                    link.resolveUpdatedVisibility(
+                        sourceIsPublic = true,
+                        targetIsPublic = false,
+                        isPublic = null,
+                        now = now,
+                    ) shouldBe
+                        null
                 }
             }
 
@@ -111,10 +127,17 @@ class LinkTest :
 
             When("공개 링크를 비공개 폴더로 이동하면서 공개를 지정하면") {
                 val update = {
-                    link.resolveUpdatedVisibility(sourceIsPublic = true, targetIsPublic = false, isPublic = true, now = now)
+                    link.resolveUpdatedVisibility(
+                        sourceIsPublic = true,
+                        targetIsPublic = false,
+                        isPublic = true,
+                        now = now,
+                    )
                 }
                 Then("공개 조건 오류가 발생한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message,
+                    ) { update() }
                 }
             }
 
@@ -438,8 +461,14 @@ class LinkTest :
                 val summary = RandomFixture.randomSentenceWithMax(1_000)
                 val memo = RandomFixture.randomSentenceWithMax(1_000)
                 val tags = RandomFixture.randomSentenceList()
-                val thumbnailUrl = RandomFixture.randomPreviewUrl(baseUrl = previewBaseUrl, environment = previewEnvironment)
-                val sourceType = SourceType.entries.first { it != link.sourceType }
+                val thumbnailUrl =
+                    RandomFixture.randomPreviewUrl(
+                        baseUrl = previewBaseUrl,
+                        environment = previewEnvironment,
+                    )
+                val sourceType =
+                    SourceType.entries
+                        .first { it != link.sourceType }
 
                 val actual =
                     link.update(
@@ -480,7 +509,9 @@ class LinkTest :
                 val thirdTag = "${RandomFixture.randomSentenceWithMax(10)}-${RandomFixture.randomId()}"
                 val duplicatedTags = listOf(firstTag, secondTag, firstTag, thirdTag, secondTag)
                 val thumbnailUrl = link.thumbnailUrl
-                val sourceType = SourceType.entries.first { it != link.sourceType }
+                val sourceType =
+                    SourceType.entries
+                        .first { it != link.sourceType }
 
                 val actual =
                     link.update(
@@ -679,7 +710,9 @@ class LinkTest :
                 val patchWithEmptyTitle = { patch(title = "") }
 
                 Then("빈 제목 오류를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_TITLE_BLANK.message) { patchWithEmptyTitle() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_TITLE_BLANK.message,
+                    ) { patchWithEmptyTitle() }
                 }
             }
         }
@@ -692,7 +725,14 @@ class LinkTest :
             val createdAt = RandomFixture.randomPastInstant()
 
             When("유효하면") {
-                val link = Link.createImported(ownerId = ownerId, folderId = folderId, url = url, title = title, createdAt = createdAt)
+                val link =
+                    Link.createImported(
+                        ownerId = ownerId,
+                        folderId = folderId,
+                        url = url,
+                        title = title,
+                        createdAt = createdAt,
+                    )
 
                 Then("sourceType=IMPORT, status=C, createdAt·updatedAt이 주어진 시각, 주어진 폴더") {
                     link.sourceType shouldBe SourceType.IMPORT
@@ -794,7 +834,12 @@ class LinkTest :
             }
 
             When("썸네일이 이미 있으면") {
-                val link = LinkFixture.createRandomLinkOf(ownerId = ownerId, thumbnailUrl = RandomFixture.randomUrl(), faviconUrl = null)
+                val link =
+                    LinkFixture.createRandomLinkOf(
+                        ownerId = ownerId,
+                        thumbnailUrl = RandomFixture.randomUrl(),
+                        faviconUrl = null,
+                    )
                 val filled = link.fillPreview(thumbnailUrl = thumbnailUrl, faviconUrl = faviconUrl, isVideo = true)
 
                 Then("링크가 바뀌지 않는다") {
@@ -803,7 +848,12 @@ class LinkTest :
             }
 
             When("파비콘이 이미 있으면") {
-                val link = LinkFixture.createRandomLinkOf(ownerId = ownerId, thumbnailUrl = null, faviconUrl = RandomFixture.randomUrl())
+                val link =
+                    LinkFixture.createRandomLinkOf(
+                        ownerId = ownerId,
+                        thumbnailUrl = null,
+                        faviconUrl = RandomFixture.randomUrl(),
+                    )
                 val filled = link.fillPreview(thumbnailUrl = thumbnailUrl, faviconUrl = faviconUrl, isVideo = true)
 
                 Then("링크가 바뀌지 않는다") {
@@ -822,10 +872,14 @@ class LinkTest :
                 title: String = importedTitle,
                 memo: String? = null,
                 tags: List<String> = emptyList(),
-            ): Link = LinkFixture.createRandomLinkOf(ownerId = ownerId, url = url, title = title, memo = memo, tags = tags)
+            ): Link =
+                LinkFixture.createRandomLinkOf(ownerId = ownerId, url = url, title = title, memo = memo, tags = tags)
 
             When("url이나 title이 다르면") {
-                val urlChanged = linkOf(url = RandomFixture.randomUrl()).isEditedFrom(url = importedUrl, title = importedTitle)
+                val urlChanged =
+                    linkOf(
+                        url = RandomFixture.randomUrl(),
+                    ).isEditedFrom(url = importedUrl, title = importedTitle)
                 val titleChanged =
                     linkOf(
                         title = "$importedTitle ${RandomFixture.randomId()}",
@@ -839,8 +893,10 @@ class LinkTest :
 
             When("url·title이 같고 memo·tags만 있으면") {
                 val edited =
-                    linkOf(memo = RandomFixture.randomSentenceWithMax(100), tags = listOf("tag-${RandomFixture.randomId()}"))
-                        .isEditedFrom(url = importedUrl, title = importedTitle)
+                    linkOf(
+                        memo = RandomFixture.randomSentenceWithMax(100),
+                        tags = listOf("tag-${RandomFixture.randomId()}"),
+                    ).isEditedFrom(url = importedUrl, title = importedTitle)
 
                 Then("false") {
                     edited shouldBe false
@@ -874,8 +930,11 @@ class LinkTest :
             When("memo가 있으면") {
                 val hasUserContent =
                     LinkFixture
-                        .createRandomLinkOf(ownerId = ownerId, memo = RandomFixture.randomSentenceWithMax(100), tags = emptyList())
-                        .hasUserContent()
+                        .createRandomLinkOf(
+                            ownerId = ownerId,
+                            memo = RandomFixture.randomSentenceWithMax(100),
+                            tags = emptyList(),
+                        ).hasUserContent()
 
                 Then("true") {
                     hasUserContent shouldBe true
@@ -885,8 +944,11 @@ class LinkTest :
             When("tags가 있으면") {
                 val hasUserContent =
                     LinkFixture
-                        .createRandomLinkOf(ownerId = ownerId, memo = null, tags = listOf("tag-${RandomFixture.randomId()}"))
-                        .hasUserContent()
+                        .createRandomLinkOf(
+                            ownerId = ownerId,
+                            memo = null,
+                            tags = listOf("tag-${RandomFixture.randomId()}"),
+                        ).hasUserContent()
 
                 Then("true") {
                     hasUserContent shouldBe true
@@ -894,7 +956,13 @@ class LinkTest :
             }
 
             When("memo·tags가 둘 다 비었으면") {
-                val hasUserContent = LinkFixture.createRandomLinkOf(ownerId = ownerId, memo = "", tags = emptyList()).hasUserContent()
+                val hasUserContent =
+                    LinkFixture
+                        .createRandomLinkOf(
+                            ownerId = ownerId,
+                            memo = "",
+                            tags = emptyList(),
+                        ).hasUserContent()
 
                 Then("false") {
                     hasUserContent shouldBe false
@@ -934,7 +1002,13 @@ class LinkTest :
             }
 
             When("둘 다 없으면") {
-                val hasPreview = LinkFixture.createRandomLinkOf(ownerId = ownerId, thumbnailUrl = null, faviconUrl = null).hasPreview
+                val hasPreview =
+                    LinkFixture
+                        .createRandomLinkOf(
+                            ownerId = ownerId,
+                            thumbnailUrl = null,
+                            faviconUrl = null,
+                        ).hasPreview
 
                 Then("false") {
                     hasPreview shouldBe false
@@ -965,7 +1039,12 @@ class LinkTest :
         Given("링크 소유자와 AI 시작 시점의 folderId") {
             val ownerId = RandomFixture.randomId()
             val startedFolderId = RandomFixture.randomLong(1, Long.MAX_VALUE - 1)
-            val link = LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = startedFolderId, thumbnailUrl = null)
+            val link =
+                LinkFixture.createRandomLinkOf(
+                    ownerId = ownerId,
+                    folderId = startedFolderId,
+                    thumbnailUrl = null,
+                )
             When("소유자를 비교하면") {
                 Then("true다") { link.isOwnedBy(ownerId) shouldBe true }
             }

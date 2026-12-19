@@ -109,9 +109,15 @@ class AiSummaryWorkerTest :
                     val action = suspend { worker.proceed(jobId) }
                     Then("AI 호출 없이 작업과 링크가 실패하고 키와 요청 참조는 남는다") {
                         shouldNotThrowAny { action() }
-                        aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        aiJobRepository.findById(jobId)!!.requestModelId shouldBe model.id
-                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
+                        aiJobRepository
+                            .findById(jobId)!!
+                            .status shouldBe AiJobStatus.F
+                        aiJobRepository
+                            .findById(jobId)!!
+                            .requestModelId shouldBe model.id
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .status shouldBe LinkStatus.F
                         val savedKey = userProviderRepository.findById(key.id!!)!!
                         savedKey.id shouldBe key.id
                         savedKey.apiKey shouldBe key.apiKey
@@ -128,8 +134,12 @@ class AiSummaryWorkerTest :
                     val action = suspend { worker.proceed(jobId) }
                     Then("후보가 없어 AI 호출과 사용량 기록 없이 실패한다") {
                         shouldNotThrowAny { action() }
-                        aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
+                        aiJobRepository
+                            .findById(jobId)!!
+                            .status shouldBe AiJobStatus.F
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .status shouldBe LinkStatus.F
                         fakeAiClient.requestedModels shouldBe emptyList()
                         dailyUsageRepository.findByUserIdAndProviderIdAndUsageDate(
                             userProviderId = key.id!!,
@@ -172,7 +182,8 @@ class AiSummaryWorkerTest :
                             availableModelRepository.insert(
                                 AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2),
                             )
-                        fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
+                        fakeAiClient.failureKindsByModel =
+                            mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                         fakeAiClient.beforeSummary = {
                             if (deactivateProvider) {
                                 val provider = aiProviderRepository.findById(key.providerId)!!
@@ -185,10 +196,16 @@ class AiSummaryWorkerTest :
                     val action = suspend { worker.proceed(jobId) }
                     Then("비활성 후보는 호출되지 않고 작업과 링크가 실패한다") {
                         shouldNotThrowAny { action() }
-                        aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
-                        fakeAiClient.requestedModels.contains(fallback.model) shouldBe false
-                        fakeAiClient.requestedModels.isNotEmpty() shouldBe true
+                        aiJobRepository
+                            .findById(jobId)!!
+                            .status shouldBe AiJobStatus.F
+                        linkRepository
+                            .findById(link.id!!)!!
+                            .status shouldBe LinkStatus.F
+                        fakeAiClient.requestedModels
+                            .contains(fallback.model) shouldBe false
+                        fakeAiClient.requestedModels
+                            .isNotEmpty() shouldBe true
                     }
                 }
             }
@@ -374,7 +391,8 @@ class AiSummaryWorkerTest :
                     actualLink.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
                     actualJob.reasonDetail shouldBe AiFailureDetail.REFUSED
                     actualLink.summary shouldBe link.summary
-                    fakeAiClient.requestedModels.last() shouldBe fallbackModel.model
+                    fakeAiClient.requestedModels
+                        .last() shouldBe fallbackModel.model
                 }
             }
         }

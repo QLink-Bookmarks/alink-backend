@@ -39,7 +39,12 @@ internal fun setFolderPrivacyDocs(): RouteConfig.() -> Unit =
             }
             authErrorResponse()
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.FOLDER_OWNER_NOT_FOUND, ErrorCode.FOLDER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.FOLDER_OWNER_NOT_FOUND,
+                        ErrorCode.FOLDER_NOT_FOUND,
+                    )
+                }
             }
         }
     }
@@ -213,7 +218,10 @@ internal fun deleteFolderDocs(): RouteConfig.() -> Unit =
         request {
             pathParameter<Long>("id") { description = "폴더 ID" }
             queryParameter<String?>("onDelete") { description = "링크 처리 방법 (null / cascade / move), 기본값: null" }
-            queryParameter<Long?>("targetFolderId") { description = "move일 때 필수인 대상 폴더 ID예요. 다른 옵션에는 제공할 수 없어요. 0도 실제 폴더 ID로 조회돼요." }
+            queryParameter<Long?>("targetFolderId") {
+                description =
+                    "move일 때 필수인 대상 폴더 ID예요. 다른 옵션에는 제공할 수 없어요. 0도 실제 폴더 ID로 조회돼요."
+            }
         }
         response {
             code(HttpStatusCode.OK) {

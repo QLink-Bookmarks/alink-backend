@@ -48,7 +48,9 @@ class DeleteDeviceServiceTest :
 
                     service.deleteDevice(user.id!!, token)
 
-                    deviceTokenRepository.findByToken(token).shouldBeNull()
+                    deviceTokenRepository
+                        .findByToken(token)
+                        .shouldBeNull()
                 }
             }
 
@@ -62,7 +64,9 @@ class DeleteDeviceServiceTest :
                     shouldThrowWithMessage<BusinessException>(ErrorCode.DEVICE_DIFFERENT_OWNER.message) {
                         delete()
                     }
-                    deviceTokenRepository.findByToken(token).shouldNotBeNull()
+                    deviceTokenRepository
+                        .findByToken(token)
+                        .shouldNotBeNull()
                 }
             }
 

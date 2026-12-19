@@ -64,7 +64,10 @@ fun Route.aiRoutes() {
         get<AiResources.Providers>(getAiProvidersDocs()) { resource ->
             val response =
                 getAiProvidersService.getAiProviders(
-                    loginId = call.principal<JwtPrincipal>()?.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()
+                            ?.userId,
                     includesInactive = resource.includesInactive,
                 )
 
@@ -97,13 +100,23 @@ fun Route.aiRoutes() {
 
     authenticate {
         get<AiResources.Providers.ById>(getAiProviderDocs()) { resource ->
-            val response = getAiProviderService.getAiProvider(loginId = call.principal<JwtPrincipal>()!!.userId, id = resource.id)
+            val response =
+                getAiProviderService.getAiProvider(
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
+                    id = resource.id,
+                )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         get<AiResources.Providers.ById.SharedKey>(getAiSharedKeyDocs()) { resource ->
             val response =
                 getAiSharedKeyService.getAiSharedKey(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     providerId = resource.parent.id,
                 )
             call.respondSuccess(HttpStatusCode.OK, response)
@@ -117,7 +130,10 @@ fun Route.aiRoutes() {
                 }
             val response =
                 putAiSharedKeyService.putAiSharedKey(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     providerId = resource.parent.id,
                     request = request,
                 )
@@ -126,33 +142,54 @@ fun Route.aiRoutes() {
         get<AiResources.DailyUsages>(getAiDailyUsagesDocs()) { resource ->
             val response =
                 getAiDailyUsagesService.getAiDailyUsages(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     startDate = resource.startDate,
                     endDate = resource.endDate,
                 )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         get<AiResources.Specs>(getPromptSpecsDocs()) {
-            val response = getPromptSpecsService.getPromptSpecs(loginId = call.principal<JwtPrincipal>()!!.userId)
+            val response =
+                getPromptSpecsService.getPromptSpecs(
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
+                )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         put<AiResources.Specs.ByProviderId>(updatePromptSpecDocs()) { resource ->
             val response =
                 updatePromptSpecService.updatePromptSpec(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     providerId = resource.providerId,
                     request = call.receive<UpdatePromptSpecRequest>(),
                 )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         get<AiResources.Specs.CommonVariables>(getCommonPromptVariablesDocs()) {
-            val response = getCommonPromptVariablesService.getCommonPromptVariables(loginId = call.principal<JwtPrincipal>()!!.userId)
+            val response =
+                getCommonPromptVariablesService.getCommonPromptVariables(
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
+                )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         put<AiResources.Specs.CommonVariables>(updateCommonPromptVariablesDocs()) {
             val response =
                 updateCommonPromptVariablesService.updateCommonPromptVariables(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     request = call.receive<UpdateCommonPromptVariablesRequest>(),
                 )
             call.respondSuccess(HttpStatusCode.OK, response)
@@ -160,7 +197,10 @@ fun Route.aiRoutes() {
         post<AiResources.Providers>(createAiProviderDocs()) {
             val response =
                 createAiProviderService.createAiProvider(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     request = call.receive<CreateAiProviderRequest>(),
                 )
             call.respondSuccess(HttpStatusCode.Created, response)
@@ -168,7 +208,10 @@ fun Route.aiRoutes() {
         put<AiResources.Providers.ById>(updateAiProviderDocs()) { resource ->
             val response =
                 updateAiProviderService.updateAiProvider(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     id = resource.id,
                     request = call.receive<UpdateAiProviderRequest>(),
                 )
@@ -177,7 +220,10 @@ fun Route.aiRoutes() {
         put<AiResources.Providers.ById.Active>(updateAiProviderActiveDocs()) { resource ->
             val response =
                 updateAiProviderActiveService.updateAiProviderActive(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     id = resource.parent.id,
                     request = call.receive<UpdateAiActiveRequest>(),
                 )
@@ -186,7 +232,10 @@ fun Route.aiRoutes() {
         post<AiResources.Models>(createAvailableModelDocs()) {
             val response =
                 createAvailableModelService.createAvailableModel(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     request = call.receive<CreateAvailableModelRequest>(),
                 )
             call.respondSuccess(HttpStatusCode.Created, response)
@@ -194,7 +243,10 @@ fun Route.aiRoutes() {
         put<AiResources.Models.ById>(updateAvailableModelDocs()) { resource ->
             val response =
                 updateAvailableModelService.updateAvailableModel(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     id = resource.id,
                     request = call.receive<UpdateAvailableModelRequest>(),
                 )
@@ -203,7 +255,10 @@ fun Route.aiRoutes() {
         put<AiResources.Models.ById.Active>(updateAvailableModelActiveDocs()) { resource ->
             val response =
                 updateAvailableModelActiveService.updateAvailableModelActive(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     id = resource.parent.id,
                     request = call.receive<UpdateAiActiveRequest>(),
                 )

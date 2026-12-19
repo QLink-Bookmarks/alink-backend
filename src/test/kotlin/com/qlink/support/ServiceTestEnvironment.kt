@@ -89,7 +89,10 @@ object ServiceTestEnvironment {
 
         if (!isKoinUsable()) {
             startKoinContext()
-            GlobalContext.get().get<Flyway>().migrate()
+            GlobalContext
+                .get()
+                .get<Flyway>()
+                .migrate()
             ensureS3Bucket()
         }
     }
@@ -100,7 +103,9 @@ object ServiceTestEnvironment {
         }
 
         runCatching {
-            GlobalContext.get().getOrNull<DataSource>()
+            GlobalContext
+                .get()
+                .getOrNull<DataSource>()
         }.getOrNull()
             ?.let { it as? HikariDataSource }
             ?.close()
@@ -166,7 +171,9 @@ object ServiceTestEnvironment {
             profileBucket = "alink-profiles-$environment",
             postBucket = "alink-posts-$environment",
             previewBucket = "alink-previews-$environment",
-            endpoint = localStackContainer.endpoint.toString(),
+            endpoint =
+                localStackContainer.endpoint
+                    .toString(),
             forcePathStyle = true,
             publicBaseUrl = PUBLIC_BASE_URL,
             environment = environment,
@@ -178,7 +185,9 @@ object ServiceTestEnvironment {
                 LinkPreviewConfig(
                     functionName = "link-preview-test",
                     region = localStackContainer.region,
-                    endpoint = localStackContainer.endpoint.toString(),
+                    endpoint =
+                        localStackContainer.endpoint
+                            .toString(),
                 )
             }
             single { FakeLinkPreviewSyncClient() }
@@ -192,7 +201,10 @@ object ServiceTestEnvironment {
         }
 
     private fun ensureS3Bucket() {
-        val s3Client = GlobalContext.get().get<S3Client>()
+        val s3Client =
+            GlobalContext
+                .get()
+                .get<S3Client>()
         runBlocking {
             listOf("dev", "prod")
                 .map(::s3Config)
@@ -203,7 +215,9 @@ object ServiceTestEnvironment {
 
     private fun isKoinUsable(): Boolean =
         runCatching {
-            GlobalContext.get().get<DataSource>()
+            GlobalContext
+                .get()
+                .get<DataSource>()
         }.isSuccess
 
     private fun testDataSourceConfig(): DataSourceConfig =
@@ -266,7 +280,8 @@ object ServiceTestEnvironment {
             }
 
             single {
-                com.qlink.config.AppleConfig(clientIds = listOf(AppleTestKeys.CLIENT_ID))
+                com.qlink.config
+                    .AppleConfig(clientIds = listOf(AppleTestKeys.CLIENT_ID))
             }
 
             single {
@@ -296,7 +311,10 @@ object ServiceTestEnvironment {
     }
 }
 
-inline fun <reified T : Any> koinGet(): T = GlobalContext.get().get()
+inline fun <reified T : Any> koinGet(): T =
+    GlobalContext
+        .get()
+        .get()
 
 inline fun <reified T : Any> koinGet(koin: Koin): T = koin.get()
 
@@ -322,12 +340,16 @@ private class OverlayApplicationConfig(
 
     override fun propertyOrNull(path: String) = overrides.propertyOrNull(path) ?: fallback.propertyOrNull(path)
 
-    override fun config(path: String): ApplicationConfig = runCatching { overrides.config(path) }.getOrElse { fallback.config(path) }
+    override fun config(path: String): ApplicationConfig =
+        runCatching {
+            overrides.config(path)
+        }.getOrElse { fallback.config(path) }
 
     override fun configList(path: String): List<ApplicationConfig> =
         runCatching { overrides.configList(path) }.getOrElse { fallback.configList(path) }
 
     override fun keys(): Set<String> = overrides.keys() + fallback.keys()
 
-    override fun toMap(): Map<String, Any> = (fallback.toMap() + overrides.toMap()).mapValues { requireNotNull(it.value) }
+    override fun toMap(): Map<String, Any> =
+        (fallback.toMap() + overrides.toMap()).mapValues { requireNotNull(it.value) }
 }

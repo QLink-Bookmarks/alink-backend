@@ -45,4 +45,5 @@ object FolderFixture {
     ): Folder = Folder.createImported(ownerId = ownerId, name = name, createdAt = createdAt)
 }
 
-fun Folder.withPublication(isPublic: Boolean = true): Folder = setPublic(isPublic = isPublic, now = RandomFixture.randomPastInstant())
+fun Folder.withPublication(isPublic: Boolean = true): Folder =
+    setPublic(isPublic = isPublic, now = RandomFixture.randomPastInstant())

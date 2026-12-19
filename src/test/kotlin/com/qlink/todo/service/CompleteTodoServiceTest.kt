@@ -66,7 +66,11 @@ class CompleteTodoServiceTest :
                         TodoFixture.createRandomTodoOf(
                             linkId = link.id!!,
                             ownerId = user.id!!,
-                            completedAt = RandomFixture.randomDateTime().toInstant().toKotlinInstant(),
+                            completedAt =
+                                RandomFixture
+                                    .randomDateTime()
+                                    .toInstant()
+                                    .toKotlinInstant(),
                         ),
                     )
                 otherUserTodo =
@@ -243,7 +247,9 @@ class CompleteTodoServiceTest :
                 Then("할 일의 완료 시간이 지워지고 알림은 발송된 알림 1건만 남는다") {
                     incomplete()
 
-                    todoRepository.findById(todo.id!!)!!.completedAt shouldBe null
+                    todoRepository
+                        .findById(todo.id!!)!!
+                        .completedAt shouldBe null
                     notificationsOf(todo).map { it.id } shouldBe listOf(fired.id)
                 }
             }
@@ -263,7 +269,9 @@ class CompleteTodoServiceTest :
                 Then("할 일은 미완료이고 알림은 발송된 알림 1건만 남는다") {
                     toggle()
 
-                    todoRepository.findById(todo.id!!)!!.isCompleted shouldBe false
+                    todoRepository
+                        .findById(todo.id!!)!!
+                        .isCompleted shouldBe false
                     notificationsOf(todo).map { it.id } shouldBe listOf(fired.id)
                 }
             }
@@ -306,7 +314,9 @@ class CompleteTodoServiceTest :
                 Then("할 일의 완료 시간이 지워지고 알림은 실패한 알림 1건만 남는다") {
                     incomplete()
 
-                    todoRepository.findById(todo.id!!)!!.completedAt shouldBe null
+                    todoRepository
+                        .findById(todo.id!!)!!
+                        .completedAt shouldBe null
                     notificationsOf(todo).map { it.id } shouldBe listOf(failed.id)
                 }
             }

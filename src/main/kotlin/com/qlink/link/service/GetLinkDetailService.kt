@@ -26,12 +26,15 @@ class GetLinkDetailService(
         linkId: Long,
     ): GetLinkDetailResponse? =
         tx.readOnly {
-            linkRepository.findDetailById(linkId = linkId, loginId = viewerId)?.toMemberResponse(viewerId)
+            linkRepository
+                .findDetailById(linkId = linkId, loginId = viewerId)
+                ?.toMemberResponse(viewerId)
         }
 
     suspend fun getPublicLinkDetail(linkId: Long): PublicLinkDetailResponse =
         tx.readOnly {
-            val detail = linkRepository.findPublicDetailById(linkId) ?: throw BusinessException(ErrorCode.LINK_NOT_FOUND)
+            val detail =
+                linkRepository.findPublicDetailById(linkId) ?: throw BusinessException(ErrorCode.LINK_NOT_FOUND)
             PublicLinkDetailResponse(
                 id = detail.id,
                 folderId = detail.folderId,

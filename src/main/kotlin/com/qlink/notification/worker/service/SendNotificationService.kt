@@ -47,7 +47,9 @@ class SendNotificationService(
                 val savedNotification =
                     notificationRepository.update(
                         pending.recordSendResult(
-                            handledAt = Clock.System.now(),
+                            handledAt =
+                                Clock.System
+                                    .now(),
                             successCount = successCount,
                             failureCount = failureCount,
                         ),
@@ -92,8 +94,10 @@ class SendNotificationService(
             target.deviceTokens.map { deviceToken ->
                 senderRouter
                     .findByPlatform(deviceToken.platform)
-                    .send(target.notification.toSendRequest(deviceToken))
-                    .also { result ->
+                    .send(
+                        target.notification
+                            .toSendRequest(deviceToken),
+                    ).also { result ->
                         if (!result.success) {
                             log.warn(
                                 "[NOTIFICATION] Push failed for notification={} — platform={}, error={}",
@@ -132,7 +136,13 @@ class SendNotificationService(
             return
         }
 
-        val savedTodo = todoRepository.update(todo.setNextReminder(Clock.System.now()))
+        val savedTodo =
+            todoRepository.update(
+                todo.setNextReminder(
+                    Clock.System
+                        .now(),
+                ),
+            )
         val link = linkRepository.findById(savedTodo.linkId) ?: return
         Notification
             .todo(todo = savedTodo, linkTitle = link.title, linkUrl = link.url)

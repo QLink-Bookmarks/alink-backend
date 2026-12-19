@@ -34,13 +34,23 @@ class UpdateLinkService(
     ): UpdateLinkResponse =
         tx
             .required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
-                val lockedTarget = request.folderId?.let { folderRepository.findAllByIdsForKeyShare(listOf(it)).singleOrNull() }
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+                val lockedTarget =
+                    request.folderId?.let {
+                        folderRepository
+                            .findAllByIdsForKeyShare(
+                                listOf(it),
+                            ).singleOrNull()
+                    }
 
                 val link = linkRepository.findByIdForUpdate(linkId) ?: throw BusinessException(ErrorCode.LINK_NOT_FOUND)
                 link.validateOwner(loginId)
 
-                val target = request.folderId?.let { folderAccessValidator.validateWritable(lockedTarget, loginId) }
+                val target =
+                    request.folderId
+                        ?.let { folderAccessValidator.validateWritable(lockedTarget, loginId) }
                 val targetIsPublic = target?.isPublished == true
 
                 val updatedLink =
@@ -65,7 +75,9 @@ class UpdateLinkService(
                     .forUrlChange(
                         current = linkContentRepository.findByLinkId(linkId),
                         savedLink = savedLink,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )?.let { linkContentRepository.upsertForLink(it) }
 
                 savedLink.toResponse(isPublic = savedLink.isPublishedIn(targetIsPublic))

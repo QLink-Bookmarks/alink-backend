@@ -38,8 +38,14 @@ class DbLinkRepositoryTest :
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
-                val folderId = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId)).id!!
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                val folderId =
+                    folders
+                        .insert(FolderFixture.createValidUnsharedFolder(ownerId))
+                        .id!!
                 val (provider, model) =
                     insertAiContext(
                         userId = ownerId,
@@ -47,14 +53,32 @@ class DbLinkRepositoryTest :
                         availableModelRepository = koinGet(),
                         userProviderRepository = koinGet(),
                     )
-                link = links.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId, status = LinkStatus.F))
+                link =
+                    links.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId, status = LinkStatus.F),
+                    )
                 val reason = AiFailureDetail.PROVIDER_RATE_LIMITED
                 jobIds =
                     List(2) {
-                        val pending = AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!)
-                        val job = jobs.insert(pending.fail(completedAt = Clock.System.now(), reasonDetail = reason))
+                        val pending =
+                            AiFixture.createPendingAiJobOf(
+                                link = link,
+                                userProviderId = provider.id!!,
+                                modelId = model.id!!,
+                            )
+                        val job =
+                            jobs.insert(
+                                pending.fail(
+                                    completedAt =
+                                        Clock.System
+                                            .now(),
+                                    reasonDetail = reason,
+                                ),
+                            )
                         val jobId = job.id!!
-                        failures.insert(AiJobFailure(aiJobId = jobId, modelId = model.id!!, round = 1, reasonDetail = reason))
+                        failures.insert(
+                            AiJobFailure(aiJobId = jobId, modelId = model.id!!, round = 1, reasonDetail = reason),
+                        )
                         jobId
                     }
                 links.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = jobIds.last())
@@ -63,7 +87,10 @@ class DbLinkRepositoryTest :
             suspend fun assertDeleted() {
                 links.findById(link.id!!) shouldBe null
                 jobs.findAllByLinkId(link.id!!) shouldBe emptyList()
-                AiJobFailures.selectAll().where { AiJobFailures.aiJobId inList jobIds }.count() shouldBe 0L
+                AiJobFailures
+                    .selectAll()
+                    .where { AiJobFailures.aiJobId inList jobIds }
+                    .count() shouldBe 0L
             }
 
             When("링크를 지우면") {

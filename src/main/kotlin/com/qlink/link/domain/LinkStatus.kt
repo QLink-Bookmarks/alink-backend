@@ -10,6 +10,10 @@ enum class LinkStatus(
     ;
 
     companion object {
-        fun from(value: String): LinkStatus? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): LinkStatus? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

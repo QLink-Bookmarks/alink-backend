@@ -12,11 +12,19 @@ class ImportSource(
     val links: List<ImportSourceLink>,
 ) {
     init {
-        links.isNotEmpty().requireTrue(ErrorCode.IMPORT_LINKS_EMPTY)
+        links
+            .isNotEmpty()
+            .requireTrue(ErrorCode.IMPORT_LINKS_EMPTY)
         (links.size <= LINKS_MAX_COUNT).requireTrue(ErrorCode.IMPORT_LINKS_OVER_MAX)
         (folders.size <= FOLDERS_MAX_COUNT).requireTrue(ErrorCode.IMPORT_FOLDERS_OVER_MAX)
-        links.map { it.key }.isDistinct().requireTrue(ErrorCode.IMPORT_KEY_DUPLICATED)
-        folders.map { it.key }.isDistinct().requireTrue(ErrorCode.IMPORT_KEY_DUPLICATED)
+        links
+            .map { it.key }
+            .isDistinct()
+            .requireTrue(ErrorCode.IMPORT_KEY_DUPLICATED)
+        folders
+            .map { it.key }
+            .isDistinct()
+            .requireTrue(ErrorCode.IMPORT_KEY_DUPLICATED)
         folders.forEach { validateFolderName(it.comparableName) }
         folders
             .mapTo(HashSet()) { it.key }
@@ -31,9 +39,24 @@ class ImportSource(
         return links.associate { link ->
             link.key to
                 when (val url = comparableUrlOf(link.url)) {
-                    null -> ImportPreviewLinkStatus.NEW
-                    in savedUrls -> ImportPreviewLinkStatus.SAVED
-                    else -> if (requestUrls.add(url)) ImportPreviewLinkStatus.NEW else ImportPreviewLinkStatus.IN_FILE_DUPLICATE
+                    null -> {
+                        ImportPreviewLinkStatus.NEW
+                    }
+
+                    in savedUrls -> {
+                        ImportPreviewLinkStatus.SAVED
+                    }
+
+                    else -> {
+                        if (requestUrls.add(
+                                url,
+                            )
+                        ) {
+                            ImportPreviewLinkStatus.NEW
+                        } else {
+                            ImportPreviewLinkStatus.IN_FILE_DUPLICATE
+                        }
+                    }
                 }
         }
     }
@@ -60,7 +83,10 @@ class ImportSource(
     }
 
     private fun comparableUrlOf(url: String): String? =
-        url.toNormalizedUrlOrNull(ignoredQueryKeys = TRACKING_QUERY_KEYS, ignoredQueryKeyPrefixes = TRACKING_QUERY_KEY_PREFIXES)
+        url.toNormalizedUrlOrNull(
+            ignoredQueryKeys = TRACKING_QUERY_KEYS,
+            ignoredQueryKeyPrefixes = TRACKING_QUERY_KEY_PREFIXES,
+        )
 
     companion object {
         const val LINKS_MAX_COUNT = 3000

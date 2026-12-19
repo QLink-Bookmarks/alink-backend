@@ -26,10 +26,14 @@ class GetLinkTodosService(
         linkId: Long,
     ): LinkTodosResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
             val link = linkRepository.findById(linkId) ?: throw BusinessException(ErrorCode.TODO_LINK_NOT_FOUND)
-            val folderId = link.folderId?.takeUnless { link.isOwnedBy(loginId) }
+            val folderId =
+                link.folderId
+                    ?.takeUnless { link.isOwnedBy(loginId) }
             val folder = folderId?.let { folderRepository.findById(it) }
             val isFolderMember = folderId?.let { folderMemberRepository.existsByFolderIdAndUserId(it, loginId) } == true
 

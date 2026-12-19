@@ -25,8 +25,17 @@ import org.jetbrains.exposed.v1.jdbc.updateReturning
 
 class DbAiProviderRepository : AiProviderRepository {
     override suspend fun findListQueries(includesInactive: Boolean): List<AiProviderListQuery> {
-        val modelCount = AvailableModels.id.count()
-        val activeModelCount = Case().When(AvailableModels.activeAt.isNotNull(), AvailableModels.id).Else(Op.nullOp()).count()
+        val modelCount =
+            AvailableModels.id
+                .count()
+        val activeModelCount =
+            Case()
+                .When(
+                    AvailableModels.activeAt
+                        .isNotNull(),
+                    AvailableModels.id,
+                ).Else(Op.nullOp())
+                .count()
         return AiProviders
             .join(
                 otherTable = AvailableModels,
@@ -39,8 +48,14 @@ class DbAiProviderRepository : AiProviderRepository {
                 AiProviders.updatedAt,
                 modelCount,
                 activeModelCount,
-            ).apply { if (!includesInactive) where { AiProviders.activeAt.isNotNull() } }
-            .groupBy(AiProviders.id, AiProviders.type, AiProviders.activeAt, AiProviders.updatedAt)
+            ).apply {
+                if (!includesInactive) {
+                    where {
+                        AiProviders.activeAt
+                            .isNotNull()
+                    }
+                }
+            }.groupBy(AiProviders.id, AiProviders.type, AiProviders.activeAt, AiProviders.updatedAt)
             .orderBy(AiProviders.type to SortOrder.ASC, AiProviders.id to SortOrder.ASC)
             .map { it.toAiProviderListQuery(modelCount = modelCount, activeModelCount = activeModelCount) }
     }

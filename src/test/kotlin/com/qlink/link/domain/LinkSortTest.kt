@@ -105,7 +105,11 @@ class LinkSortTest :
             }
 
             When("기준·방향을 대소문자를 섞어 보내면") {
-                val actual = LinkSort.of(orderKey = RandomFixture.randomCase("title"), order = RandomFixture.randomCase("desc"))
+                val actual =
+                    LinkSort.of(
+                        orderKey = RandomFixture.randomCase("title"),
+                        order = RandomFixture.randomCase("desc"),
+                    )
 
                 Then("소문자로 보낸 것과 같은 정렬이다") {
                     actual.orderKey shouldBe LinkOrderKey.TITLE
@@ -123,7 +127,13 @@ class LinkSortTest :
             }
 
             When("기존 값 latest·earliest·laxico·similar를 각각 보내면") {
-                val actual = listOf("latest", "earliest", "laxico", "similar").map { LinkSort.of(orderKey = null, order = it) }
+                val actual =
+                    listOf(
+                        "latest",
+                        "earliest",
+                        "laxico",
+                        "similar",
+                    ).map { LinkSort.of(orderKey = null, order = it) }
 
                 Then("저장일 내림차순·저장일 오름차순·제목 오름차순·유사도 내림차순이다") {
                     actual.map { it.orderKey to it.direction } shouldBe
@@ -206,7 +216,13 @@ class LinkSortTest :
             val sort = LinkSort.of(orderKey = "created_at", order = "desc")
 
             When("같은 기준·방향의 커서이면") {
-                val validate = { sort.validateCursor(orderKey = LinkOrderKey.CREATED_AT, direction = SortDirection.DESC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = LinkOrderKey.CREATED_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
+                }
 
                 Then("예외 없이 통과한다") {
                     shouldNotThrow<BusinessException> { validate() }
@@ -222,7 +238,13 @@ class LinkSortTest :
             }
 
             When("방향이 다른 커서이면") {
-                val validate = { sort.validateCursor(orderKey = LinkOrderKey.CREATED_AT, direction = SortDirection.ASC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = LinkOrderKey.CREATED_AT,
+                        direction = SortDirection.ASC,
+                        order = null,
+                    )
+                }
 
                 Then("예외를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_ORDER_MISMATCH.message) {
@@ -232,7 +254,13 @@ class LinkSortTest :
             }
 
             When("기준이 다른 커서이면") {
-                val validate = { sort.validateCursor(orderKey = LinkOrderKey.TITLE, direction = SortDirection.DESC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = LinkOrderKey.TITLE,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
+                }
 
                 Then("예외를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_ORDER_MISMATCH.message) {
@@ -289,16 +317,28 @@ class LinkSortTest :
                 }
 
                 Then("지원하지 않는 정렬 오류를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_SORT_ORDER.message) { sort("latest") }
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_SORT_ORDER.message) { sort("earliest") }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.COMMON_INVALID_SORT_ORDER.message,
+                    ) { sort("latest") }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.COMMON_INVALID_SORT_ORDER.message,
+                    ) { sort("earliest") }
                 }
             }
 
             When("키 없이 latest 또는 earliest를 지정하면") {
                 Then("생성 시각 내림차순 또는 오름차순으로 해석한다") {
-                    LinkSort.forPublicFolder(orderKey = null, order = RandomFixture.randomCase("latest")).direction shouldBe
+                    LinkSort
+                        .forPublicFolder(
+                            orderKey = null,
+                            order = RandomFixture.randomCase("latest"),
+                        ).direction shouldBe
                         SortDirection.DESC
-                    LinkSort.forPublicFolder(orderKey = null, order = RandomFixture.randomCase("earliest")).direction shouldBe
+                    LinkSort
+                        .forPublicFolder(
+                            orderKey = null,
+                            order = RandomFixture.randomCase("earliest"),
+                        ).direction shouldBe
                         SortDirection.ASC
                 }
             }

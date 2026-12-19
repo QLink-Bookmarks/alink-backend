@@ -111,8 +111,13 @@ class DbLinkContentRepository : LinkContentRepository {
         after: DueKeyset?,
     ): List<LinkContentTargetQuery> =
         LinkContents
-            .select(LinkContents.id, LinkContents.linkId, LinkContents.sourceUrl, LinkContents.priority, LinkContents.nextAttemptAt)
-            .where {
+            .select(
+                LinkContents.id,
+                LinkContents.linkId,
+                LinkContents.sourceUrl,
+                LinkContents.priority,
+                LinkContents.nextAttemptAt,
+            ).where {
                 (LinkContents.nextAttemptAt lessEq dueBefore.toJavaInstant()) and
                     isRunnable(staleAfter, now) and
                     (after?.let(::isAfter) ?: Op.TRUE)
@@ -157,23 +162,29 @@ class DbLinkContentRepository : LinkContentRepository {
         now: Instant,
     ): Instant? {
         val javaNow = now.toJavaInstant()
-        val nextUnstarted = LinkContents.nextAttemptAt.min()
+        val nextUnstarted =
+            LinkContents.nextAttemptAt
+                .min()
         val unstartedAt =
             LinkContents
                 .select(nextUnstarted)
                 .where {
                     LinkContents.isPending() and
-                        LinkContents.startedAt.isNull() and
+                        LinkContents.startedAt
+                            .isNull() and
                         (LinkContents.nextAttemptAt greater javaNow)
                 }.single()[nextUnstarted]
                 ?.toKotlinInstant()
-        val earliestStarted = LinkContents.startedAt.min()
+        val earliestStarted =
+            LinkContents.startedAt
+                .min()
         val staleAt =
             LinkContents
                 .select(earliestStarted)
                 .where {
                     LinkContents.isPending() and
-                        LinkContents.startedAt.isNotNull() and
+                        LinkContents.startedAt
+                            .isNotNull() and
                         (LinkContents.startedAt greater (now - staleAfter).toJavaInstant())
                 }.single()[earliestStarted]
                 ?.toKotlinInstant()
@@ -186,7 +197,9 @@ class DbLinkContentRepository : LinkContentRepository {
         staleAfter: Duration,
         now: Instant,
     ): Duration? {
-        val oldest = LinkContents.nextAttemptAt.min()
+        val oldest =
+            LinkContents.nextAttemptAt
+                .min()
         return LinkContents
             .select(oldest)
             .where { isDue(staleAfter, now) }
@@ -205,11 +218,18 @@ class DbLinkContentRepository : LinkContentRepository {
         now: Instant,
     ): Op<Boolean> =
         LinkContents.isPending() and
-            (LinkContents.startedAt.isNull() or (LinkContents.startedAt less (now - staleAfter).toJavaInstant()))
+            (
+                LinkContents.startedAt
+                    .isNull() or (LinkContents.startedAt less (now - staleAfter).toJavaInstant())
+            )
 
     private fun isAfter(keyset: DueKeyset): Op<Boolean> {
-        val priority = keyset.priority.value.toShort()
-        val nextAttemptAt = keyset.nextAttemptAt.toJavaInstant()
+        val priority =
+            keyset.priority.value
+                .toShort()
+        val nextAttemptAt =
+            keyset.nextAttemptAt
+                .toJavaInstant()
         return (LinkContents.priority greater priority) or
             (
                 (LinkContents.priority eq priority) and

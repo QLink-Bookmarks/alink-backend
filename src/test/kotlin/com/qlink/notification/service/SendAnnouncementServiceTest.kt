@@ -24,7 +24,8 @@ private class RecordingSender(
 ) : PushNotificationSender {
     val multicasts = mutableListOf<List<PushNotificationSendRequest>>()
 
-    override suspend fun send(request: PushNotificationSendRequest): PushNotificationSendResult = PushNotificationSendResult.success()
+    override suspend fun send(request: PushNotificationSendRequest): PushNotificationSendResult =
+        PushNotificationSendResult.success()
 
     override suspend fun sendMulticast(requests: List<PushNotificationSendRequest>): List<PushNotificationSendResult> {
         multicasts += requests
@@ -67,7 +68,10 @@ class SendAnnouncementServiceTest :
                             .map { it.userId }
                     notifiedUsers shouldContainAll listOf(withDevice.id, withoutDevice.id)
 
-                    val pushedTokens = sender.multicasts.flatten().map { it.token }
+                    val pushedTokens =
+                        sender.multicasts
+                            .flatten()
+                            .map { it.token }
                     pushedTokens shouldContainExactly listOf("expo-token-1")
                     sender.multicasts
                         .first()

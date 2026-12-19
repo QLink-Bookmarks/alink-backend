@@ -33,7 +33,9 @@ class Notification(
     val updatedAt: Instant? = null,
 ) {
     init {
-        title.isNotBlank().requireTrue(ErrorCode.NOTIFICATION_TITLE_BLANK)
+        title
+            .isNotBlank()
+            .requireTrue(ErrorCode.NOTIFICATION_TITLE_BLANK)
         title.requireNotOver(MAX_TITLE_LENGTH, ErrorCode.NOTIFICATION_TITLE_OVER_MAX)
         message.requireNotOver(MAX_MESSAGE_LENGTH, ErrorCode.NOTIFICATION_MESSAGE_OVER_MAX)
         (successCount >= 0).requireTrue(ErrorCode.NOTIFICATION_COUNT_INVALID)

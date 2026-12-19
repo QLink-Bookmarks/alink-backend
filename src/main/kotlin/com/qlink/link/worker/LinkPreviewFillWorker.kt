@@ -21,7 +21,9 @@ class LinkPreviewFillWorker(
     private val traceIdLength: Int,
     private val log: Logger,
 ) {
-    private val dispatcher = Dispatchers.IO.limitedParallelism(1, DISPATCHER_NAME)
+    private val dispatcher =
+        Dispatchers.IO
+            .limitedParallelism(1, DISPATCHER_NAME)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     fun start() {

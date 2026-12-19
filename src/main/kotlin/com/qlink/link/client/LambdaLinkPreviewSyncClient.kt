@@ -30,8 +30,13 @@ class LambdaLinkPreviewSyncClient(
         caller: LinkPreviewCaller,
         faviconBytes: ByteArray?,
     ): LinkPreviewExtraction {
-        val traceId = UUID.randomUUID().toString()
-        val started = TimeSource.Monotonic.markNow()
+        val traceId =
+            UUID
+                .randomUUID()
+                .toString()
+        val started =
+            TimeSource.Monotonic
+                .markNow()
 
         val extraction =
             try {
@@ -39,10 +44,20 @@ class LambdaLinkPreviewSyncClient(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: TooManyRequestsException) {
-                log.warn("[LINK_PREVIEW_LAMBDA] traceId={} caller={} throttled cause={}", traceId, caller, error::class.simpleName)
+                log.warn(
+                    "[LINK_PREVIEW_LAMBDA] traceId={} caller={} throttled cause={}",
+                    traceId,
+                    caller,
+                    error::class.simpleName,
+                )
                 LinkPreviewExtraction.Throttled
             } catch (error: Exception) {
-                log.warn("[LINK_PREVIEW_LAMBDA] traceId={} caller={} failed cause={}", traceId, caller, error::class.simpleName)
+                log.warn(
+                    "[LINK_PREVIEW_LAMBDA] traceId={} caller={} failed cause={}",
+                    traceId,
+                    caller,
+                    error::class.simpleName,
+                )
                 LinkPreviewExtraction.Failed
             }
         val duration = started.elapsedNow()
@@ -70,18 +85,34 @@ class LambdaLinkPreviewSyncClient(
         traceId: String,
         faviconBytes: ByteArray?,
     ): LinkPreviewExtraction {
-        (faviconBytes == null || mode == LinkPreviewMode.FAVICON_ONLY).requireTrue(ErrorCode.LINK_INLINE_FAVICON_MODE_INVALID)
-        (faviconBytes == null || faviconBytes.size <= MAX_INLINE_FAVICON_BYTES).requireTrue(ErrorCode.LINK_INLINE_FAVICON_TOO_LARGE)
+        (faviconBytes == null || mode == LinkPreviewMode.FAVICON_ONLY).requireTrue(
+            ErrorCode.LINK_INLINE_FAVICON_MODE_INVALID,
+        )
+        (faviconBytes == null || faviconBytes.size <= MAX_INLINE_FAVICON_BYTES).requireTrue(
+            ErrorCode.LINK_INLINE_FAVICON_TOO_LARGE,
+        )
         val payload =
             json.encodeToString(
                 LinkPreviewLambdaRequest(
                     url = url,
                     mode = mode.name,
                     traceId = traceId,
-                    favicon = faviconBytes?.let { LinkPreviewLambdaFavicon(base64 = Base64.getEncoder().encodeToString(it)) },
+                    favicon =
+                        faviconBytes?.let {
+                            LinkPreviewLambdaFavicon(
+                                base64 =
+                                    Base64
+                                        .getEncoder()
+                                        .encodeToString(it),
+                            )
+                        },
                 ),
             )
-        (payload.toByteArray().size <= MAX_INVOKE_PAYLOAD_BYTES).requireTrue(ErrorCode.LINK_PREVIEW_PAYLOAD_TOO_LARGE)
+        (
+            payload
+                .toByteArray()
+                .size <= MAX_INVOKE_PAYLOAD_BYTES
+        ).requireTrue(ErrorCode.LINK_PREVIEW_PAYLOAD_TOO_LARGE)
 
         val response =
             lambdaClient.invoke(
@@ -90,10 +121,16 @@ class LambdaLinkPreviewSyncClient(
                     this.payload = payload.encodeToByteArray()
                 },
             )
-        val body = response.payload?.decodeToString()
+        val body =
+            response.payload
+                ?.decodeToString()
 
         return if (response.functionError == null && response.statusCode == 200 && body != null) {
-            LinkPreviewExtraction.Success(json.decodeFromString<LinkPreviewLambdaResponse>(body).toResult())
+            LinkPreviewExtraction.Success(
+                json
+                    .decodeFromString<LinkPreviewLambdaResponse>(body)
+                    .toResult(),
+            )
         } else {
             LinkPreviewExtraction.Failed
         }

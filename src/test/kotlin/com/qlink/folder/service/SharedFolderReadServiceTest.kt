@@ -48,7 +48,9 @@ class SharedFolderReadServiceTest :
                         folderRepository.insert(
                             FolderFixture.createFolderWith(
                                 ownerId = owner.id!!,
-                                sharedAt = Clock.System.now(),
+                                sharedAt =
+                                    Clock.System
+                                        .now(),
                             ),
                         )
                     folderMemberRepository.insertIfAbsent(
@@ -72,7 +74,9 @@ class SharedFolderReadServiceTest :
 
                 Then("본인이 소유하지 않은 공유 폴더가 소유자 정보와 함께 반환된다") {
                     val response = get()
-                    val actual = response.contents.single { it.id == folder.id }
+                    val actual =
+                        response.contents
+                            .single { it.id == folder.id }
 
                     actual.ownerId shouldBe owner.id
                     actual.ownerNickname shouldBe owner.nickname
@@ -89,7 +93,9 @@ class SharedFolderReadServiceTest :
                         folderRepository.insert(
                             FolderFixture.createFolderWith(
                                 ownerId = owner.id!!,
-                                sharedAt = Clock.System.now(),
+                                sharedAt =
+                                    Clock.System
+                                        .now(),
                             ),
                         )
                     folderMemberRepository.insertIfAbsent(
@@ -127,7 +133,9 @@ class SharedFolderReadServiceTest :
                         folderRepository.insert(
                             FolderFixture.createFolderWith(
                                 ownerId = owner.id!!,
-                                sharedAt = Clock.System.now(),
+                                sharedAt =
+                                    Clock.System
+                                        .now(),
                             ),
                         )
                     link =
@@ -142,7 +150,8 @@ class SharedFolderReadServiceTest :
                 val get = suspend { getLinkDetailService.getPublicLinkDetail(link.id!!) }
 
                 Then("찾을 수 없는 링크와 같은 예외를 반환한다") {
-                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = member.id!!, linkId = link.id!!) shouldBe null
+                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = member.id!!, linkId = link.id!!) shouldBe
+                        null
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) {
                         get()
                     }

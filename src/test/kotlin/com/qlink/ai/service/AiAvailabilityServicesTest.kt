@@ -91,7 +91,10 @@ class AiAvailabilityServicesTest :
                         ),
                     )
                 link = links.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                job = jobs.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!))
+                job =
+                    jobs.insert(
+                        AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!),
+                    )
                 links.updateAiStatus(linkId = link.id!!, status = link.status, lastAiJobId = job.id!!)
                 usage =
                     usages.insert(
@@ -108,13 +111,18 @@ class AiAvailabilityServicesTest :
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
                     models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, isActive = false))
-                    providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false))
+                    providers.insert(
+                        AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false),
+                    )
                     providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.GEMINI))
                 }
                 val action = suspend { getModels.getAiProviderModels(loginId = null, isMine = false) }
                 Then("저장소 상태와 응답을 확인한다") {
                     val response = action()
-                    response.single().models.map { it.id } shouldBe listOf(model.id)
+                    response
+                        .single()
+                        .models
+                        .map { it.id } shouldBe listOf(model.id)
                 }
             }
             When("내 모델은 비활성 제공자·모델 제외하고 키 보존") {
@@ -125,7 +133,9 @@ class AiAvailabilityServicesTest :
                 val action = suspend { getModels.getAiProviderModels(loginId = user.id!!, isMine = true) }
                 Then("저장소 상태와 응답을 확인한다") {
                     action() shouldBe emptyList()
-                    keys.findById(key.id!!)!!.id shouldBe key.id
+                    keys
+                        .findById(key.id!!)!!
+                        .id shouldBe key.id
                 }
             }
             When("내 활성 제공자에 비활성 모델이 함께 있으면") {
@@ -135,10 +145,16 @@ class AiAvailabilityServicesTest :
                 }
                 val action = suspend { getModels.getAiProviderModels(loginId = user.id!!, isMine = true) }
                 Then("활성 모델과 기존 키만 선택할 수 있다") {
-                    val selected = action().single().models.single()
+                    val selected =
+                        action()
+                            .single()
+                            .models
+                            .single()
                     selected.id shouldBe model.id
                     selected.userProviderId shouldBe key.id
-                    keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
+                    keys
+                        .findById(key.id!!)!!
+                        .apiKey shouldBe key.apiKey
                 }
             }
             When("기본 키 DEFAULT는 활성 최소 우선순위 모델") {
@@ -159,8 +175,16 @@ class AiAvailabilityServicesTest :
                 }
                 val action = suspend { getModels.getAiProviderModels(loginId = user.id!!, isMine = true) }
                 Then("저장소 상태와 응답을 확인한다") {
-                    val selected = action().single().models.first { it.model == "DEFAULT" }
-                    selected.id shouldBe models.findAllByProviderId(provider.id!!).first { it.isActive }.id
+                    val selected =
+                        action()
+                            .single()
+                            .models
+                            .first { it.model == "DEFAULT" }
+                    selected.id shouldBe
+                        models
+                            .findAllByProviderId(provider.id!!)
+                            .first { it.isActive }
+                            .id
                 }
             }
             When("비활성 제공자 키 등록은 검증 요청·저장 없이 거절") {
@@ -172,13 +196,19 @@ class AiAvailabilityServicesTest :
                     suspend {
                         putKey.putAiUserProvider(
                             loginId = user.id!!,
-                            request = PutAiUserProviderRequest(providerId = provider.id!!, apiKey = RandomFixture.randomFixedSentence(30)),
+                            request =
+                                PutAiUserProviderRequest(
+                                    providerId = provider.id!!,
+                                    apiKey = RandomFixture.randomFixedSentence(30),
+                                ),
                         )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_INACTIVE.message) { action() }
                     fake.requestedApiKeys shouldBe emptyList()
-                    keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
+                    keys
+                        .findById(key.id!!)!!
+                        .apiKey shouldBe key.apiKey
                 }
             }
             When("비활성 제공자 기본값 지정 거절") {
@@ -195,7 +225,9 @@ class AiAvailabilityServicesTest :
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_INACTIVE.message) { action() }
-                    users.findById(user.id!!)!!.defaultModelId shouldBe model.id
+                    users
+                        .findById(user.id!!)!!
+                        .defaultModelId shouldBe model.id
                 }
             }
             When("비활성 제공자 요약은 작업·링크 생성 없이 거절") {
@@ -207,14 +239,24 @@ class AiAvailabilityServicesTest :
                     suspend {
                         summary.updateLinkAiSummary(
                             loginId = user.id!!,
-                            request = AiSummaryRequest(userProviderId = key.id!!, modelId = model.id!!, url = RandomFixture.randomUrl()),
+                            request =
+                                AiSummaryRequest(
+                                    userProviderId = key.id!!,
+                                    modelId = model.id!!,
+                                    url = RandomFixture.randomUrl(),
+                                ),
                         )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
-                    val count = jobs.findAllByStatus(AiJobStatus.P).size
+                    val count =
+                        jobs
+                            .findAllByStatus(AiJobStatus.P)
+                            .size
                     val urls = links.findAllUrlsByOwnerId(user.id!!)
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_INACTIVE.message) { action() }
-                    jobs.findAllByStatus(AiJobStatus.P).size shouldBe count
+                    jobs
+                        .findAllByStatus(AiJobStatus.P)
+                        .size shouldBe count
                     links.findAllUrlsByOwnerId(user.id!!) shouldBe urls
                 }
             }
@@ -224,10 +266,17 @@ class AiAvailabilityServicesTest :
                     models.update(model.copyForTestActive(isActive = false))
                 }
                 val action =
-                    suspend { settings.updateMySettings(loginId = user.id!!, request = UpdateMySettingsRequest(defaultModelId = model.id)) }
+                    suspend {
+                        settings.updateMySettings(
+                            loginId = user.id!!,
+                            request = UpdateMySettingsRequest(defaultModelId = model.id),
+                        )
+                    }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_INACTIVE.message) { action() }
-                    users.findById(user.id!!)!!.defaultModelId shouldBe model.id
+                    users
+                        .findById(user.id!!)!!
+                        .defaultModelId shouldBe model.id
                 }
             }
             When("비활성 모델 요약은 작업·링크 생성 없이 거절") {
@@ -239,14 +288,24 @@ class AiAvailabilityServicesTest :
                     suspend {
                         summary.updateLinkAiSummary(
                             loginId = user.id!!,
-                            request = AiSummaryRequest(userProviderId = key.id!!, modelId = model.id!!, url = RandomFixture.randomUrl()),
+                            request =
+                                AiSummaryRequest(
+                                    userProviderId = key.id!!,
+                                    modelId = model.id!!,
+                                    url = RandomFixture.randomUrl(),
+                                ),
                         )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
-                    val count = jobs.findAllByStatus(AiJobStatus.P).size
+                    val count =
+                        jobs
+                            .findAllByStatus(AiJobStatus.P)
+                            .size
                     val urls = links.findAllUrlsByOwnerId(user.id!!)
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_INACTIVE.message) { action() }
-                    jobs.findAllByStatus(AiJobStatus.P).size shouldBe count
+                    jobs
+                        .findAllByStatus(AiJobStatus.P)
+                        .size shouldBe count
                     links.findAllUrlsByOwnerId(user.id!!) shouldBe urls
                 }
             }
@@ -288,9 +347,15 @@ class AiAvailabilityServicesTest :
                     saved.id shouldBe model.id
                     saved.model shouldBe model.model
                     saved.providerId shouldBe provider.id
-                    users.findById(user.id!!)!!.defaultModelId shouldBe model.id
-                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
-                    jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
+                    users
+                        .findById(user.id!!)!!
+                        .defaultModelId shouldBe model.id
+                    links
+                        .findById(link.id!!)!!
+                        .lastAiJobId shouldBe job.id
+                    jobs
+                        .findById(job.id!!)!!
+                        .requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(
                             userProviderId = key.id!!,
@@ -311,11 +376,21 @@ class AiAvailabilityServicesTest :
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     action()
-                    users.findById(user.id!!)!!.defaultModelId shouldBe model.id
-                    users.findById(user.id!!)!!.defaultAiProviderId shouldBe provider.id
-                    keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
-                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
-                    jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
+                    users
+                        .findById(user.id!!)!!
+                        .defaultModelId shouldBe model.id
+                    users
+                        .findById(user.id!!)!!
+                        .defaultAiProviderId shouldBe provider.id
+                    keys
+                        .findById(key.id!!)!!
+                        .apiKey shouldBe key.apiKey
+                    links
+                        .findById(link.id!!)!!
+                        .lastAiJobId shouldBe job.id
+                    jobs
+                        .findById(job.id!!)!!
+                        .requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(
                             userProviderId = key.id!!,
@@ -337,11 +412,21 @@ class AiAvailabilityServicesTest :
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     action()
-                    users.findById(user.id!!)!!.defaultModelId shouldBe model.id
-                    users.findById(user.id!!)!!.defaultAiProviderId shouldBe provider.id
-                    keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
-                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
-                    jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
+                    users
+                        .findById(user.id!!)!!
+                        .defaultModelId shouldBe model.id
+                    users
+                        .findById(user.id!!)!!
+                        .defaultAiProviderId shouldBe provider.id
+                    keys
+                        .findById(key.id!!)!!
+                        .apiKey shouldBe key.apiKey
+                    links
+                        .findById(link.id!!)!!
+                        .lastAiJobId shouldBe job.id
+                    jobs
+                        .findById(job.id!!)!!
+                        .requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(
                             userProviderId = key.id!!,

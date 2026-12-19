@@ -46,8 +46,16 @@ class AiSharedKeyServicesTest :
                 }
                 vendor.reset()
                 nextAdmin = users.insert(UserFixture.createRandomValidSuperAdmin())
-                admin = users.insert(UserFixture.createRandomValidUser().copyForTestRole(Role.ADMIN))
-                provider = providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.OPENAI, isActive = false))
+                admin =
+                    users.insert(
+                        UserFixture
+                            .createRandomValidUser()
+                            .copyForTestRole(Role.ADMIN),
+                    )
+                provider =
+                    providers.insert(
+                        AiFixture.createRandomValidAiProvider(type = AiProviderType.OPENAI, isActive = false),
+                    )
                 validKey = "dummy-key-${RandomFixture.randomId()}"
             }
 
@@ -62,9 +70,14 @@ class AiSharedKeyServicesTest :
                 }
 
                 Then("최초 관리자 소유권과 교체 관리자의 개인 키를 유지한다") {
-                    val personal = keys.insert(AiFixture.createUserProviderOf(userId = nextAdmin.id!!, providerId = provider.id!!))
+                    val personal =
+                        keys.insert(
+                            AiFixture.createUserProviderOf(userId = nextAdmin.id!!, providerId = provider.id!!),
+                        )
                     val providerId = provider.id!!
-                    getSharedKey.getAiSharedKey(loginId = admin.id!!, providerId = providerId).lastFour shouldBe null
+                    getSharedKey
+                        .getAiSharedKey(loginId = admin.id!!, providerId = providerId)
+                        .lastFour shouldBe null
                     val created =
                         putSharedKey.putAiSharedKey(
                             loginId = admin.id!!,
@@ -90,11 +103,21 @@ class AiSharedKeyServicesTest :
                     saved.createdAt shouldBe shared.createdAt
                     saved.apiKey shouldNotBe shared.apiKey
                     (cipher.decrypt(saved.apiKey) == replacement) shouldBe true
-                    keys.findAllByRole(Role.SUPER_ADMIN).map { it.id } shouldBe listOf(shared.id)
-                    keys.findById(personal.id!!)!!.apiKey shouldBe personal.apiKey
-                    keys.findByUserIdAndProviderId(userId = nextAdmin.id!!, providerId = providerId)?.id shouldBe personal.id
+                    keys
+                        .findAllByRole(Role.SUPER_ADMIN)
+                        .map { it.id } shouldBe listOf(shared.id)
+                    keys
+                        .findById(personal.id!!)!!
+                        .apiKey shouldBe personal.apiKey
+                    keys
+                        .findByUserIdAndProviderId(userId = nextAdmin.id!!, providerId = providerId)
+                        ?.id shouldBe
+                        personal.id
                     rotated.lastFour shouldBe replacement.takeLast(4)
-                    getSharedKey.getAiSharedKey(loginId = admin.id!!, providerId = providerId).lastFour shouldBe rotated.lastFour
+                    getSharedKey
+                        .getAiSharedKey(loginId = admin.id!!, providerId = providerId)
+                        .lastFour shouldBe
+                        rotated.lastFour
                 }
             }
 
@@ -131,14 +154,25 @@ class AiSharedKeyServicesTest :
 
                 Then("채널과 같은 가장 작은 ID의 행을 표시하고 교체한다") {
                     val providerId = provider.id!!
-                    getSharedKey.getAiSharedKey(loginId = admin.id!!, providerId = providerId).lastFour shouldBe validKey.takeLast(4)
-                    putSharedKey.putAiSharedKey(loginId = admin.id!!, providerId = providerId, request = PutAiSharedKeyRequest(incoming))
+                    getSharedKey
+                        .getAiSharedKey(loginId = admin.id!!, providerId = providerId)
+                        .lastFour shouldBe
+                        validKey.takeLast(4)
+                    putSharedKey.putAiSharedKey(
+                        loginId = admin.id!!,
+                        providerId = providerId,
+                        request = PutAiSharedKeyRequest(incoming),
+                    )
 
                     val updated = keys.findById(first.id!!)!!
                     updated.userId shouldBe first.userId
                     updated.userRole shouldBe first.userRole
                     (cipher.decrypt(updated.apiKey) == incoming) shouldBe true
-                    (keys.findById(later.id!!)!!.apiKey == later.apiKey) shouldBe true
+                    (
+                        keys
+                            .findById(later.id!!)!!
+                            .apiKey == later.apiKey
+                    ) shouldBe true
                 }
             }
 
@@ -149,7 +183,8 @@ class AiSharedKeyServicesTest :
                     if (it.type != TestType.Test) {
                         return@beforeTest
                     }
-                    personal = keys.insert(AiFixture.createUserProviderOf(userId = admin.id!!, providerId = provider.id!!))
+                    personal =
+                        keys.insert(AiFixture.createUserProviderOf(userId = admin.id!!, providerId = provider.id!!))
                 }
 
                 val register =
@@ -162,7 +197,9 @@ class AiSharedKeyServicesTest :
                     }
 
                 Then("충돌 오류를 반환하고 개인 행과 공용 키 상태를 보존한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_SHARED_KEY_PERSONAL_CONFLICT.message) { register() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_SHARED_KEY_PERSONAL_CONFLICT.message,
+                    ) { register() }
                     val saved = keys.findById(personal.id!!)!!
                     saved.userRole shouldBe personal.userRole
                     (saved.apiKey == personal.apiKey) shouldBe true
@@ -199,7 +236,9 @@ class AiSharedKeyServicesTest :
                     }
                 Then("제공자 오류를 반환하고 기존 암호문을 보존한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_API_KEY_INVALID.message) { rotate() }
-                    keys.findById(existing.id!!)!!.apiKey shouldBe existing.apiKey
+                    keys
+                        .findById(existing.id!!)!!
+                        .apiKey shouldBe existing.apiKey
                 }
             }
 
@@ -221,10 +260,15 @@ class AiSharedKeyServicesTest :
                         getSharedKey.getAiSharedKey(loginId = loginId, providerId = providerId)
                     }
                     shouldThrowWithMessage<BusinessException>(code.message) {
-                        putSharedKey.putAiSharedKey(loginId = loginId, providerId = providerId, request = PutAiSharedKeyRequest(validKey))
+                        putSharedKey.putAiSharedKey(
+                            loginId = loginId,
+                            providerId = providerId,
+                            request = PutAiSharedKeyRequest(validKey),
+                        )
                     }
                     keys.findByUserIdAndProviderId(userId = admin.id!!, providerId = providerId) shouldBe null
-                    vendor.requestedApiKeys.isEmpty() shouldBe true
+                    vendor.requestedApiKeys
+                        .isEmpty() shouldBe true
                 }
             }
         }

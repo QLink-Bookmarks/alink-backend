@@ -33,11 +33,15 @@ class LambdaLinkContentSyncClient(
         traceId: String,
         deadlineMs: Long,
     ): LinkContentExtraction {
-        val started = TimeSource.Monotonic.markNow()
+        val started =
+            TimeSource.Monotonic
+                .markNow()
 
         val extraction =
             try {
-                withTimeoutOrNull(config.invokeTimeout) { invoke(url = url, traceId = traceId, deadlineMs = deadlineMs) }
+                withTimeoutOrNull(config.invokeTimeout) {
+                    invoke(url = url, traceId = traceId, deadlineMs = deadlineMs)
+                }
                     ?: LinkContentExtraction.Invalid.also {
                         log.warn("[LINK_CONTENT_LAMBDA] traceId={} invoke timed out", traceId)
                     }
@@ -79,7 +83,10 @@ class LambdaLinkContentSyncClient(
         traceId: String,
         deadlineMs: Long,
     ): LinkContentExtraction {
-        val payload = json.encodeToString(LinkContentLambdaRequest(url = url, traceId = traceId, deadlineMs = deadlineMs))
+        val payload =
+            json.encodeToString(
+                LinkContentLambdaRequest(url = url, traceId = traceId, deadlineMs = deadlineMs),
+            )
         val response =
             contentLambdaClient.invoke(
                 InvokeRequest {
@@ -89,8 +96,12 @@ class LambdaLinkContentSyncClient(
             )
         val body = response.payload
 
-        return if (response.functionError == null && response.statusCode == 200 && body != null && body.size <= MAX_RESPONSE_BYTES) {
-            json.decodeFromString<LinkContentLambdaResponse>(body.decodeToString()).toExtraction()
+        return if (response.functionError == null && response.statusCode == 200 && body != null &&
+            body.size <= MAX_RESPONSE_BYTES
+        ) {
+            json
+                .decodeFromString<LinkContentLambdaResponse>(body.decodeToString())
+                .toExtraction()
         } else {
             log.warn(
                 "[LINK_CONTENT_LAMBDA] traceId={} invalid response status={} functionError={} bytes={}",

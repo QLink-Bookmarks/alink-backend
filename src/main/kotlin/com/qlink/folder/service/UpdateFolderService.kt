@@ -27,7 +27,9 @@ class UpdateFolderService(
             val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.FOLDER_OWNER_NOT_FOUND)
 
             val folder =
-                folderRepository.findAllByIdsForUpdate(listOf(folderId)).singleOrNull()
+                folderRepository
+                    .findAllByIdsForUpdate(listOf(folderId))
+                    .singleOrNull()
                     ?: throw BusinessException(ErrorCode.FOLDER_NOT_FOUND)
             folder.validateOwner(loginId)
 
@@ -46,13 +48,19 @@ class UpdateFolderService(
                 )
             val saved = folderRepository.update(updated)
 
-            if (saved.sharedAt != null && folderMemberRepository.existsByFolderId(folderId).not()) {
+            if (saved.sharedAt != null &&
+                folderMemberRepository
+                    .existsByFolderId(folderId)
+                    .not()
+            ) {
                 folderMemberRepository.insertIfAbsent(
                     FolderMember.owner(
                         folderId = folderId,
                         userId = loginId,
                         userName = user.nickname,
-                        joinedAt = Clock.System.now(),
+                        joinedAt =
+                            Clock.System
+                                .now(),
                     ),
                 )
             }
@@ -62,8 +70,17 @@ class UpdateFolderService(
 
     private fun UpdateFolderRequest.sharedAtOrExisting(current: kotlin.time.Instant?): kotlin.time.Instant? =
         when (isShared) {
-            true -> current ?: Clock.System.now()
-            false -> null
-            null -> current
+            true -> {
+                current ?: Clock.System
+                    .now()
+            }
+
+            false -> {
+                null
+            }
+
+            null -> {
+                current
+            }
         }
 }

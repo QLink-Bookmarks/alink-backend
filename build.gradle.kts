@@ -84,10 +84,20 @@ tasks.jacocoTestReport {
     classDirectories.setFrom(jacocoCoverageClassDirectories)
 
     reports {
-        html.required.set(true)
-        xml.required.set(true)
-        html.outputLocation.set(layout.buildDirectory.dir("jacocoReports/jacoco.html"))
-        xml.outputLocation.set(layout.buildDirectory.file("jacocoReports/jacoco.xml"))
+        html.required
+            .set(true)
+        xml.required
+            .set(true)
+        html.outputLocation
+            .set(
+                layout.buildDirectory
+                    .dir("jacocoReports/jacoco.html"),
+            )
+        xml.outputLocation
+            .set(
+                layout.buildDirectory
+                    .file("jacocoReports/jacoco.xml"),
+            )
     }
 }
 

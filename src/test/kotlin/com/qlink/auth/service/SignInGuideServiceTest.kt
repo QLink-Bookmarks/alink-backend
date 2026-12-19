@@ -71,7 +71,12 @@ class SignInGuideServiceTest :
             content.reset()
             providerId = "guide-${RandomFixture.randomId()}"
             auth.providerId = providerId
-            request = SignInRequest(provider = "kakao", token = RandomFixture.randomSentenceWithMax(50), platform = AuthPlatform.NATIVE)
+            request =
+                SignInRequest(
+                    provider = "kakao",
+                    token = RandomFixture.randomSentenceWithMax(50),
+                    platform = AuthPlatform.NATIVE,
+                )
         }
 
         Given("새로 가입하는 소셜 사용자") {
@@ -79,21 +84,41 @@ class SignInGuideServiceTest :
                 val signIn = suspend { service.signIn(request) }
                 Then("비공개 가이드 폴더에 공식 가이드 링크 한 개와 수집 완료 본문을 저장한다") {
                     val pendingCount = contents.countPending()
-                    val refreshToken = signIn().response.refreshToken.shouldNotBeNull()
+                    val refreshToken =
+                        signIn()
+                            .response.refreshToken
+                            .shouldNotBeNull()
                     val provider =
                         providers
                             .findByProvider(
                                 providerType = AuthProviderType.KAKAO,
                                 providerId = providerId,
                             ).shouldNotBeNull()
-                    users.findById(provider.userId).shouldNotBeNull()
-                    tokens.findByToken(refreshToken).shouldNotBeNull().userId shouldBe provider.userId
-                    val folder = folders.findAllByOwnerId(provider.userId).single()
+                    users
+                        .findById(provider.userId)
+                        .shouldNotBeNull()
+                    tokens
+                        .findByToken(refreshToken)
+                        .shouldNotBeNull()
+                        .userId shouldBe provider.userId
+                    val folder =
+                        folders
+                            .findAllByOwnerId(provider.userId)
+                            .single()
                     folder.name shouldBe "ALink Tips"
                     folder.emoji shouldBe "💡"
                     folder.sharedAt shouldBe null
-                    val link = links.findAllByFolderIds(listOf(folder.id.shouldNotBeNull())).single()
-                    val linkId = link.id.shouldNotBeNull()
+                    val link =
+                        links
+                            .findAllByFolderIds(
+                                listOf(
+                                    folder.id
+                                        .shouldNotBeNull(),
+                                ),
+                            ).single()
+                    val linkId =
+                        link.id
+                            .shouldNotBeNull()
                     link.ownerId shouldBe provider.userId
                     link.title shouldBe "ALink Tips 공개 폴더"
                     link.url shouldBe "https://archivelink.app/folders/64"
@@ -104,12 +129,18 @@ class SignInGuideServiceTest :
                     link.faviconUrl shouldBe null
                     link.isVideo shouldBe false
 
-                    val savedContent = contents.findByLinkId(linkId).shouldNotBeNull()
+                    val savedContent =
+                        contents
+                            .findByLinkId(linkId)
+                            .shouldNotBeNull()
                     savedContent.sourceUrl shouldBe link.url
                     savedContent.status shouldBe ContentStatus.COLLECTED
-                    savedContent.excerpt.shouldNotBeNull()
+                    savedContent.excerpt
+                        .shouldNotBeNull()
                     savedContent.collectedAt shouldBe link.createdAt
-                    val savedPage = savedContent.page.shouldNotBeNull()
+                    val savedPage =
+                        savedContent.page
+                            .shouldNotBeNull()
                     savedPage.text shouldBe EXPECTED_GUIDE_TEXT
                     savedPage.title shouldBe link.title
                     savedPage.siteName shouldBe "ALink"
@@ -137,13 +168,30 @@ class SignInGuideServiceTest :
                                 providerType = AuthProviderType.KAKAO,
                                 providerId = providerId,
                             ).shouldNotBeNull()
-                    val before = folders.findAllByOwnerId(provider.userId).single()
-                    val folderId = before.id.shouldNotBeNull()
-                    val ids = links.findAllByFolderIds(listOf(folderId)).map { it.id }
-                    val refreshToken = signIn().response.refreshToken.shouldNotBeNull()
-                    folders.findAllByOwnerId(provider.userId).map { it.id } shouldBe listOf(folderId)
-                    links.findAllByFolderIds(listOf(folderId)).map { it.id } shouldBe ids
-                    tokens.findByToken(refreshToken).shouldNotBeNull()
+                    val before =
+                        folders
+                            .findAllByOwnerId(provider.userId)
+                            .single()
+                    val folderId =
+                        before.id
+                            .shouldNotBeNull()
+                    val ids =
+                        links
+                            .findAllByFolderIds(listOf(folderId))
+                            .map { it.id }
+                    val refreshToken =
+                        signIn()
+                            .response.refreshToken
+                            .shouldNotBeNull()
+                    folders
+                        .findAllByOwnerId(provider.userId)
+                        .map { it.id } shouldBe listOf(folderId)
+                    links
+                        .findAllByFolderIds(listOf(folderId))
+                        .map { it.id } shouldBe ids
+                    tokens
+                        .findByToken(refreshToken)
+                        .shouldNotBeNull()
                 }
             }
         }
@@ -151,18 +199,32 @@ class SignInGuideServiceTest :
             var existingUserId = 0L
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                existingUserId = users.insert(UserFixture.createRandomValidUser()).id.shouldNotBeNull()
+                existingUserId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id
+                        .shouldNotBeNull()
                 providers.insert(
-                    AuthProvider(userId = existingUserId, providerType = AuthProviderType.KAKAO, providerId = providerId),
+                    AuthProvider(
+                        userId = existingUserId,
+                        providerType = AuthProviderType.KAKAO,
+                        providerId = providerId,
+                    ),
                 )
             }
             When("로그인하면") {
                 val signIn = suspend { service.signIn(request) }
                 Then("가이드를 소급 생성하지 않는다") {
-                    val refreshToken = signIn().response.refreshToken.shouldNotBeNull()
+                    val refreshToken =
+                        signIn()
+                            .response.refreshToken
+                            .shouldNotBeNull()
                     folders.findAllByOwnerId(existingUserId) shouldBe emptyList()
                     links.findAllUrlsByOwnerId(existingUserId) shouldBe emptyList()
-                    tokens.findByToken(refreshToken).shouldNotBeNull().userId shouldBe existingUserId
+                    tokens
+                        .findByToken(refreshToken)
+                        .shouldNotBeNull()
+                        .userId shouldBe existingUserId
                 }
             }
         }

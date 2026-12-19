@@ -16,9 +16,11 @@ class RandomUserNameGeneratorTest :
                 val generatedName = generator.generate()
 
                 Then("username과 nickname을 생성한다") {
-                    generatedName.username.shouldNotBeBlank()
+                    generatedName.username
+                        .shouldNotBeBlank()
                     generatedName.username shouldNotContain "-"
-                    generatedName.nickname.shouldNotBeBlank()
+                    generatedName.nickname
+                        .shouldNotBeBlank()
                 }
 
                 Then("nickname은 랜덤 한글 이름으로 생성한다") {

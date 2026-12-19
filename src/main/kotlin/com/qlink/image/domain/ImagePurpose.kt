@@ -19,13 +19,20 @@ enum class ImagePurpose(
         type: ImageType,
     ): String {
         val kind = keyKind.requirePresent(ErrorCode.IMAGE_UPLOAD_PURPOSE_UNSUPPORTED)
-        val uniqueId = UUID.randomUUID().toString().replace("-", "")
+        val uniqueId =
+            UUID
+                .randomUUID()
+                .toString()
+                .replace("-", "")
         return "$environment-$kind-$uniqueId.${type.extension}"
     }
 
     companion object {
         fun from(value: String): ImagePurpose =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
                 ?: throw BusinessException(ErrorCode.IMAGE_PURPOSE_NOT_SUPPORTED)
     }
 }

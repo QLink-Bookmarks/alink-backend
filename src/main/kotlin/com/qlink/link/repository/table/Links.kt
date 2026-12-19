@@ -80,7 +80,9 @@ fun ResultRow.toLinkDomain(): Link =
 fun UpdateBuilder<*>.fromDomain(link: Link) {
     this[Links.ownerId] = link.ownerId
     this[Links.folderId] = link.folderId
-    this[Links.turnsPublicAt] = link.turnsPublicAt?.toJavaInstant()
+    this[Links.turnsPublicAt] =
+        link.turnsPublicAt
+            ?.toJavaInstant()
     this[Links.url] = link.url
     this[Links.title] = link.title
     this[Links.summary] = link.summary
@@ -93,18 +95,27 @@ fun UpdateBuilder<*>.fromDomain(link: Link) {
     this[Links.sourceType] = link.sourceType
     this[Links.status] = link.status
     this[Links.lastAiJobId] = link.lastAiJobId
-    this[Links.favoriteAt] = link.favoriteAt?.toJavaInstant()
-    this[Links.forgottenExcludedAt] = link.forgottenExcludedAt?.toJavaInstant()
+    this[Links.favoriteAt] =
+        link.favoriteAt
+            ?.toJavaInstant()
+    this[Links.forgottenExcludedAt] =
+        link.forgottenExcludedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.fromDomainForInsert(link: Link) {
     fromDomain(link)
-    link.createdAt?.let { this[Links.createdAt] = it.toJavaInstant() }
-    link.updatedAt?.let { this[Links.updatedAt] = it.toJavaInstant() }
+    link.createdAt
+        ?.let { this[Links.createdAt] = it.toJavaInstant() }
+    link.updatedAt
+        ?.let { this[Links.updatedAt] = it.toJavaInstant() }
 }
 
 fun UpdateBuilder<*>.refreshUpdatedAt() {
-    this[Links.updatedAt] = Clock.System.now().toJavaInstant()
+    this[Links.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }
 
 private fun Link.searchText(): String =

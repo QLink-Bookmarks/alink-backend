@@ -19,7 +19,11 @@ class CreateAiProviderService(
     ): CreateAiResourceResponse =
         tx.required {
             adminValidator.validate(loginId)
-            if (aiProviderRepository.findByType(request.type) != null) throw BusinessException(ErrorCode.AI_PROVIDER_DUPLICATE_TYPE)
+            if (aiProviderRepository.findByType(request.type) !=
+                null
+            ) {
+                throw BusinessException(ErrorCode.AI_PROVIDER_DUPLICATE_TYPE)
+            }
             val saved = aiProviderRepository.insert(AiProvider.create(type = request.type, baseUrl = request.baseUrl))
             CreateAiResourceResponse(id = saved.id!!)
         }

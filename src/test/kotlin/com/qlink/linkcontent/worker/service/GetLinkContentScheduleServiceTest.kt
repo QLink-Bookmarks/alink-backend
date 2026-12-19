@@ -32,7 +32,12 @@ class GetLinkContentScheduleServiceTest :
                 now = dbNow()
                 oldestDueAgeMinutes = RandomFixture.randomInt(60, 600)
                 nextUnstartedInMinutes = RandomFixture.randomInt(1, 60)
-                runningForMinutes = RandomFixture.randomInt(1, LinkContent.STALE_AFTER.inWholeMinutes.toInt() - 1)
+                runningForMinutes =
+                    RandomFixture.randomInt(
+                        1,
+                        LinkContent.STALE_AFTER.inWholeMinutes
+                            .toInt() - 1,
+                    )
                 val user = userRepository.insert(UserFixture.createRandomValidUser())
 
                 suspend fun insert(content: (linkId: Long) -> LinkContent) {
@@ -40,14 +45,30 @@ class GetLinkContentScheduleServiceTest :
                     linkContentRepository.insertAll(listOf(content(link.id!!)))
                 }
 
-                insert { LinkContentFixture.createPendingContentOf(linkId = it, nextAttemptAt = now - oldestDueAgeMinutes.minutes) }
                 insert {
                     LinkContentFixture.createPendingContentOf(
                         linkId = it,
-                        nextAttemptAt = now - RandomFixture.randomInt(1, 59).minutes,
+                        nextAttemptAt =
+                            now - oldestDueAgeMinutes.minutes,
                     )
                 }
-                insert { LinkContentFixture.createPendingContentOf(linkId = it, nextAttemptAt = now + nextUnstartedInMinutes.minutes) }
+                insert {
+                    LinkContentFixture.createPendingContentOf(
+                        linkId = it,
+                        nextAttemptAt =
+                            now -
+                                RandomFixture
+                                    .randomInt(1, 59)
+                                    .minutes,
+                    )
+                }
+                insert {
+                    LinkContentFixture.createPendingContentOf(
+                        linkId = it,
+                        nextAttemptAt =
+                            now + nextUnstartedInMinutes.minutes,
+                    )
+                }
                 insert {
                     LinkContentFixture.createPendingContentOf(
                         linkId = it,
@@ -62,7 +83,11 @@ class GetLinkContentScheduleServiceTest :
                     )
                 }
                 insert { LinkContentFixture.createCollectedContentOf(linkId = it) }
-                insert { LinkContentFixture.createClaimedContentOf(linkId = it).giveUp() }
+                insert {
+                    LinkContentFixture
+                        .createClaimedContentOf(linkId = it)
+                        .giveUp()
+                }
             }
 
             When("기준 시각으로 읽으면") {
@@ -74,7 +99,10 @@ class GetLinkContentScheduleServiceTest :
                     schedule.due shouldBe 2
                     schedule.pending shouldBe 5
                     schedule.nextRunnableAt shouldBe
-                        minOf(now + nextUnstartedInMinutes.minutes, now - runningForMinutes.minutes + LinkContent.STALE_AFTER)
+                        minOf(
+                            now + nextUnstartedInMinutes.minutes,
+                            now - runningForMinutes.minutes + LinkContent.STALE_AFTER,
+                        )
                     schedule.oldestDueAge shouldBe oldestDueAgeMinutes.minutes
                 }
             }

@@ -14,8 +14,13 @@ object LinkContentCollectDomainService {
     ): CollectPreparation =
         when {
             claimed.hasExceededClaims() -> CollectPreparation(action = CollectAction.GIVE_UP, next = claimed.giveUp())
+
             link == null -> CollectPreparation(action = CollectAction.LINK_GONE, next = null)
-            !link.hasUrl(claimed.sourceUrl) -> CollectPreparation(action = CollectAction.URL_CHANGED, next = claimed.release(now))
+
+            !link.hasUrl(
+                claimed.sourceUrl,
+            ) -> CollectPreparation(action = CollectAction.URL_CHANGED, next = claimed.release(now))
+
             else -> CollectPreparation(action = CollectAction.COLLECT, next = claimed)
         }
 }

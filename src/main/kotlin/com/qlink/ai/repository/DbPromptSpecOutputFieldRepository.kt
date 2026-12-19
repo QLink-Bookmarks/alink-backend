@@ -24,7 +24,10 @@ class DbPromptSpecOutputFieldRepository : PromptSpecOutputFieldRepository {
         field: PromptSpecOutputField,
         adminId: Long,
     ) {
-        val saved = PromptSpecOutputFields.insertReturning { it.fromDomain(field) }.single()
+        val saved =
+            PromptSpecOutputFields
+                .insertReturning { it.fromDomain(field) }
+                .single()
         PromptSpecOutputFieldsHistory.insert { it.fromSavedPromptSpecOutputField(row = saved, adminId = adminId) }
     }
 
@@ -33,7 +36,11 @@ class DbPromptSpecOutputFieldRepository : PromptSpecOutputFieldRepository {
         adminId: Long,
     ) {
         val saved =
-            PromptSpecOutputFields.updateReturning(where = { PromptSpecOutputFields.id eq field.id!! }) { it.fromDomain(field) }.single()
+            PromptSpecOutputFields
+                .updateReturning(where = {
+                    PromptSpecOutputFields.id eq field.id!!
+                }) { it.fromDomain(field) }
+                .single()
         PromptSpecOutputFieldsHistory.insert { it.fromSavedPromptSpecOutputField(row = saved, adminId = adminId) }
     }
 }

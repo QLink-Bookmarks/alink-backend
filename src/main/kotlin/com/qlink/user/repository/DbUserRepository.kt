@@ -15,7 +15,11 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 
 class DbUserRepository : UserRepository {
-    override suspend fun emptyById(userId: Long): Boolean = Users.select(Users.id).where { Users.id eq userId }.empty()
+    override suspend fun emptyById(userId: Long): Boolean =
+        Users
+            .select(Users.id)
+            .where { Users.id eq userId }
+            .empty()
 
     override suspend fun findById(userId: Long): User? =
         Users
@@ -41,7 +45,11 @@ class DbUserRepository : UserRepository {
             }.empty()
             .not()
 
-    override suspend fun insert(user: User): User = Users.insertReturning { it.fromDomain(user) }.single().toUserDomain()
+    override suspend fun insert(user: User): User =
+        Users
+            .insertReturning { it.fromDomain(user) }
+            .single()
+            .toUserDomain()
 
     override suspend fun update(user: User): User =
         Users

@@ -51,7 +51,10 @@ class CompleteAiSummaryServiceRegressionTest :
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                val userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 val (provider, model) =
                     insertAiContext(
                         userId = userId,
@@ -81,10 +84,15 @@ class CompleteAiSummaryServiceRegressionTest :
                 )
                 val job =
                     jobRepository.insert(
-                        AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!),
+                        AiFixture.createPendingAiJobOf(
+                            link = link,
+                            userProviderId = provider.id!!,
+                            modelId = model.id!!,
+                        ),
                     )
                 val candidate = folderRepository.insert(FolderFixture.createValidUnsharedFolder(userId))
-                completion = AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = candidate.id)
+                completion =
+                    AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = candidate.id)
             }
 
             fun serviceWith(notificationRepository: NotificationRepository): CompleteAiSummaryService =
@@ -121,8 +129,12 @@ class CompleteAiSummaryServiceRegressionTest :
                 Then("작업과 링크 완료 상태를 보존하고 예약 실패를 반환한다") {
                     val result = complete()
                     result.schedulingFailed shouldBe true
-                    jobRepository.findById(completion.snapshot.jobId)!!.status shouldBe AiJobStatus.C
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.A
+                    jobRepository
+                        .findById(completion.snapshot.jobId)!!
+                        .status shouldBe AiJobStatus.C
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.A
                 }
             }
         }

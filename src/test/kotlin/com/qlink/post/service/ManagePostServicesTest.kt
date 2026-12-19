@@ -51,12 +51,20 @@ class ManagePostServicesTest :
                                 userId = normal.id!!,
                                 postId = id,
                                 postTitle = post.title,
-                                at = Clock.System.now(),
-                            ).markFired(Clock.System.now()),
+                                at =
+                                    Clock.System
+                                        .now(),
+                            ).markFired(
+                                Clock.System
+                                    .now(),
+                            ),
                     )
                 }
                 request =
-                    UpdatePostRequest(title = RandomFixture.randomSentenceWithMax(100), contents = RandomFixture.randomSentenceWithMax(200))
+                    UpdatePostRequest(
+                        title = RandomFixture.randomSentenceWithMax(100),
+                        contents = RandomFixture.randomSentenceWithMax(200),
+                    )
             }
             When("수정은 식별자·작성자·타입·기존 알림 보존과 재발송 없음") {
                 val action = suspend { update.updatePost(loginId = admin.id!!, id = post.id!!, request = request) }
@@ -78,7 +86,9 @@ class ManagePostServicesTest :
                     } shouldBe
                         before
                     action()
-                    posts.findById(post.id!!)!!.title shouldBe request.title
+                    posts
+                        .findById(post.id!!)!!
+                        .title shouldBe request.title
                     notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = post.id!!).map {
                         listOf(it.id, it.contextId, it.title, it.message)
                     } shouldBe
@@ -89,86 +99,169 @@ class ManagePostServicesTest :
                 val action = suspend { delete.deletePost(loginId = admin.id!!, id = post.id!!) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldNotThrowAny { action() }
-                    posts.findById(post.id!!).shouldBeNull()
+                    posts
+                        .findById(post.id!!)
+                        .shouldBeNull()
                     posts.findImagesByPostId(post.id!!) shouldBe emptyList()
                     notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = post.id!!).map {
                         listOf(it.id, it.contextId, it.title, it.message)
                     } shouldBe
                         emptyList()
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND.message) { action() }
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND.message,
+                    ) { action() }
                 }
             }
             When("수정 일반 역할 거절") {
                 val action = suspend { update.updatePost(loginId = normal.id!!, id = post.id!!, request = request) }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.POST_ANNOUNCEMENT_FORBIDDEN.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.POST_ANNOUNCEMENT_FORBIDDEN.message,
+                    ) { action() }
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
             When("수정 사용자 없음 거절") {
-                val action = suspend { update.updatePost(loginId = RandomFixture.randomId(), id = post.id!!, request = request) }
+                val action =
+                    suspend { update.updatePost(loginId = RandomFixture.randomId(), id = post.id!!, request = request) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_AUTHOR_NOT_FOUND.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
             When("수정 대상 없음 거절") {
-                val action = suspend { update.updatePost(loginId = admin.id!!, id = RandomFixture.randomId(), request = request) }
+                val action =
+                    suspend {
+                        update.updatePost(
+                            loginId = admin.id!!,
+                            id = RandomFixture.randomId(),
+                            request = request,
+                        )
+                    }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND.message,
+                    ) { action() }
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
             When("수정 피드백 거절") {
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
-                    post = posts.insert(PostFixture.createRandomPostOf(authorId = normal.id!!, type = PostType.FEEDBACK))
+                    post =
+                        posts.insert(PostFixture.createRandomPostOf(authorId = normal.id!!, type = PostType.FEEDBACK))
                 }
                 val action = suspend { update.updatePost(loginId = admin.id!!, id = post.id!!, request = request) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_FEEDBACK_NOT_EDITABLE.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
             When("삭제 일반 역할 거절") {
                 val action = suspend { delete.deletePost(loginId = normal.id!!, id = post.id!!) }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.POST_ANNOUNCEMENT_FORBIDDEN.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.POST_ANNOUNCEMENT_FORBIDDEN.message,
+                    ) { action() }
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
             When("삭제 사용자 없음 거절") {
                 val action = suspend { delete.deletePost(loginId = RandomFixture.randomId(), id = post.id!!) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_AUTHOR_NOT_FOUND.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
             When("삭제 대상 없음 거절") {
                 val action = suspend { delete.deletePost(loginId = admin.id!!, id = RandomFixture.randomId()) }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND.message,
+                    ) { action() }
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
             When("삭제 피드백 거절") {
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
-                    post = posts.insert(PostFixture.createRandomPostOf(authorId = normal.id!!, type = PostType.FEEDBACK))
+                    post =
+                        posts.insert(PostFixture.createRandomPostOf(authorId = normal.id!!, type = PostType.FEEDBACK))
                 }
                 val action = suspend { delete.deletePost(loginId = admin.id!!, id = post.id!!) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_FEEDBACK_NOT_EDITABLE.message) { action() }
-                    posts.findById(post.id!!)!!.shouldBeStoredAs(post)
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = other.id!!).size shouldBe 1
+                    posts
+                        .findById(post.id!!)!!
+                        .shouldBeStoredAs(post)
+                    notifications
+                        .findByContext(
+                            context = NotificationContext.ANNOUNCE,
+                            contextId = other.id!!,
+                        ).size shouldBe
+                        1
                 }
             }
         }

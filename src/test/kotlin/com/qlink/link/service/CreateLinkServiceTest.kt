@@ -85,8 +85,14 @@ class CreateLinkServiceTest :
             var writerId = 0L
 
             beforeTest {
-                writerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                val folderOwnerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                writerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                val folderOwnerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 privateFolder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(writerId))
                 publicFolder =
                     folderRepository.insert(
@@ -107,9 +113,17 @@ class CreateLinkServiceTest :
                         privateFolder.id to false,
                         null to false,
                     )) {
-                        val result = createLinkService.createLink(writerId, LinkFixture.createValidLinkRequest(folderId = folderId))
+                        val result =
+                            createLinkService.createLink(
+                                writerId,
+                                LinkFixture.createValidLinkRequest(folderId = folderId),
+                            )
 
-                        (linkRepository.findById(result.id)!!.turnsPublicAt != null) shouldBe expectedVisibility
+                        (
+                            linkRepository
+                                .findById(result.id)!!
+                                .turnsPublicAt != null
+                        ) shouldBe expectedVisibility
                     }
                 }
             }
@@ -129,19 +143,31 @@ class CreateLinkServiceTest :
 
                 Then("링크와 액션은 저장되고 익명 목록은 비어 있다") {
                     val result = create()
-                    linkRepository.findById(result.id)!!.turnsPublicAt shouldBe null
-                    todoRepository.findAllByLinkId(result.id).size shouldBe 1
-                    publicLinks.getPublicLinks(publicFolder.id!!, null, null, ScrollRequest()).contents.shouldBeEmpty()
+                    linkRepository
+                        .findById(result.id)!!
+                        .turnsPublicAt shouldBe null
+                    todoRepository
+                        .findAllByLinkId(result.id)
+                        .size shouldBe 1
+                    publicLinks
+                        .getPublicLinks(publicFolder.id!!, null, null, ScrollRequest())
+                        .contents
+                        .shouldBeEmpty()
                 }
             }
 
             When("비공개 폴더나 미분류에서 공개를 선택하면") {
                 suspend fun create(folderId: Long?) =
-                    createLinkService.createLink(writerId, LinkFixture.createValidLinkRequest(folderId = folderId, isPublic = true))
+                    createLinkService.createLink(
+                        writerId,
+                        LinkFixture.createValidLinkRequest(folderId = folderId, isPublic = true),
+                    )
 
                 Then("공개 조건 오류가 발생한다") {
                     for (folderId in listOf(privateFolder.id, null)) {
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message) { create(folderId) }
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message,
+                        ) { create(folderId) }
                     }
                 }
             }
@@ -173,7 +199,9 @@ class CreateLinkServiceTest :
 
                 Then("성공한다") {
                     val actual = linkRepository.findById(expected.id)
-                    val expectedTags = request.tags.distinct()
+                    val expectedTags =
+                        request.tags
+                            .distinct()
 
                     actual shouldNotBe null
                     actual!!.id shouldBe expected.id
@@ -211,8 +239,15 @@ class CreateLinkServiceTest :
             }
 
             When("todos를 포함한 링크 생성을") {
-                val ignoredReminderAt = RandomFixture.pastDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                val repeatUntil = Clock.System.now().plus(30.days)
+                val ignoredReminderAt =
+                    RandomFixture
+                        .pastDateTime(3, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
+                val repeatUntil =
+                    Clock.System
+                        .now()
+                        .plus(30.days)
                 val todos =
                     listOf(
                         CreateLinkTodoRequest(
@@ -247,24 +282,44 @@ class CreateLinkServiceTest :
 
                     actualLink shouldNotBe null
                     actualTodos.map { it.title } shouldContainExactly todos.map { it.title }
-                    actualTodos.first().reminderAt shouldNotBe ignoredReminderAt
-                    actualTodos.first().repeatUntil.truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
-                    actualTodos.first().repeatDays shouldBe listOf(RepeatDay.MON, RepeatDay.FRI)
-                    actualTodos.first().repeatTime shouldBe "20:10"
-                    actualTodos.last().reminderAt shouldBe null
+                    actualTodos
+                        .first()
+                        .reminderAt shouldNotBe ignoredReminderAt
+                    actualTodos
+                        .first()
+                        .repeatUntil
+                        .truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
+                    actualTodos
+                        .first()
+                        .repeatDays shouldBe listOf(RepeatDay.MON, RepeatDay.FRI)
+                    actualTodos
+                        .first()
+                        .repeatTime shouldBe "20:10"
+                    actualTodos
+                        .last()
+                        .reminderAt shouldBe null
 
                     val notification =
                         notificationRepository
                             .findPendingByContext(
                                 context = NotificationContext.TODO,
-                                contextId = actualTodos.first().id,
+                                contextId =
+                                    actualTodos
+                                        .first()
+                                        .id,
                             ).single()
-                    notification.willFireAt shouldBe actualTodos.first().reminderAt
+                    notification.willFireAt shouldBe
+                        actualTodos
+                            .first()
+                            .reminderAt
                     notification.willFireAt shouldNotBe ignoredReminderAt
                     notificationRepository
                         .findPendingByContext(
                             context = NotificationContext.TODO,
-                            contextId = actualTodos.last().id,
+                            contextId =
+                                actualTodos
+                                    .last()
+                                    .id,
                         ).size shouldBe 0
                 }
             }
@@ -323,7 +378,12 @@ class CreateLinkServiceTest :
                     val owner = userRepository.insert(UserFixture.createRandomValidUser())
                     val sharedFolder =
                         folderRepository.insert(
-                            FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = Clock.System.now()),
+                            FolderFixture.createFolderWith(
+                                ownerId = owner.id!!,
+                                sharedAt =
+                                    Clock.System
+                                        .now(),
+                            ),
                         )
                     folderMemberRepository.insertIfAbsent(
                         FolderMemberFixture.createMember(folderId = sharedFolder.id!!, userId = user.id!!),
@@ -351,7 +411,12 @@ class CreateLinkServiceTest :
                     val owner = userRepository.insert(UserFixture.createRandomValidUser())
                     val sharedFolder =
                         folderRepository.insert(
-                            FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = Clock.System.now()),
+                            FolderFixture.createFolderWith(
+                                ownerId = owner.id!!,
+                                sharedAt =
+                                    Clock.System
+                                        .now(),
+                            ),
                         )
                     val request =
                         CreateLinkRequest(
@@ -382,7 +447,13 @@ class CreateLinkServiceTest :
                             listOf(
                                 CreateLinkTodoRequest(
                                     title = " ",
-                                    reminderAt = RandomFixture.futureDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant(),
+                                    reminderAt =
+                                        RandomFixture
+                                            .futureDateTime(
+                                                3,
+                                                TimeUnit.DAYS,
+                                            ).toInstant()
+                                            .toKotlinInstant(),
                                 ),
                             ),
                     )
@@ -449,7 +520,9 @@ class CreateLinkServiceTest :
                 Then("채우기 시그널에 id가 들어오지 않는다") {
                     create()
 
-                    previewFillSignal.drainLinkIds().shouldBeEmpty()
+                    previewFillSignal
+                        .drainLinkIds()
+                        .shouldBeEmpty()
                 }
             }
 
@@ -470,7 +543,9 @@ class CreateLinkServiceTest :
                 Then("채우기 시그널에 id가 들어오지 않는다") {
                     create()
 
-                    previewFillSignal.drainLinkIds().shouldBeEmpty()
+                    previewFillSignal
+                        .drainLinkIds()
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -501,9 +576,13 @@ class CreateLinkServiceTest :
                 Then("링크가 저장되지 않고 채우기 시그널에 id가 들어오지 않는다") {
                     val (result, committedUrls) = create()
 
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) { result.getOrThrow() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.TODO_TITLE_BLANK.message,
+                    ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
-                    previewFillSignal.drainLinkIds().shouldBeEmpty()
+                    previewFillSignal
+                        .drainLinkIds()
+                        .shouldBeEmpty()
                 }
             }
         }

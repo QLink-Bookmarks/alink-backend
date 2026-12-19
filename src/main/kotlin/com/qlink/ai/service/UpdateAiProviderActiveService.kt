@@ -22,12 +22,15 @@ class UpdateAiProviderActiveService(
     ): UpdateAiActiveResponse =
         tx.required {
             adminValidator.validate(loginId)
-            val provider = aiProviderRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
+            val provider =
+                aiProviderRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
             val changed =
                 provider.changeActive(
                     isActive = request.isActive,
                     isExecutable = aiClientRouter.isExecutable(provider.type),
-                    now = Clock.System.now(),
+                    now =
+                        Clock.System
+                            .now(),
                 )
             val saved = if (changed === provider) provider else aiProviderRepository.update(changed)
             UpdateAiActiveResponse(id = saved.id!!, isActive = saved.isActive, updatedAt = saved.updatedAt!!)

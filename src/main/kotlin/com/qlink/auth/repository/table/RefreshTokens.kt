@@ -46,10 +46,17 @@ fun UpdateBuilder<*>.fromDomain(refreshToken: RefreshToken) {
     this[RefreshTokens.userId] = refreshToken.userId
     this[RefreshTokens.familyId] = refreshToken.familyId
     this[RefreshTokens.token] = refreshToken.token
-    this[RefreshTokens.issuedAt] = refreshToken.issuedAt.toJavaInstant()
-    this[RefreshTokens.expiredAt] = refreshToken.expiredAt.toJavaInstant()
+    this[RefreshTokens.issuedAt] =
+        refreshToken.issuedAt
+            .toJavaInstant()
+    this[RefreshTokens.expiredAt] =
+        refreshToken.expiredAt
+            .toJavaInstant()
 }
 
 fun UpdateBuilder<*>.refreshRefreshTokenUpdatedAt() {
-    this[RefreshTokens.updatedAt] = Clock.System.now().toJavaInstant()
+    this[RefreshTokens.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

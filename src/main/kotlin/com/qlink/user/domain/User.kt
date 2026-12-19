@@ -65,7 +65,8 @@ class User(
             createdAt = createdAt,
             updatedAt = updatedAt,
             entryScreen = entryScreen ?: this.entryScreen,
-            isForgottenExclusionConfirmSkipped = isForgottenExclusionConfirmSkipped ?: this.isForgottenExclusionConfirmSkipped,
+            isForgottenExclusionConfirmSkipped =
+                isForgottenExclusionConfirmSkipped ?: this.isForgottenExclusionConfirmSkipped,
         )
 
     fun changeProfile(

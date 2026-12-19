@@ -12,7 +12,9 @@ class ImagePurposeTest :
     BehaviorSpec({
         Given("이미지 목적을 해석할 때") {
             When("지원하는 값을 대소문자를 바꿔 전달하면") {
-                val parsed = ImagePurpose.entries.associateWith { ImagePurpose.from(RandomFixture.randomCase(it.name)) }
+                val parsed =
+                    ImagePurpose.entries
+                        .associateWith { ImagePurpose.from(RandomFixture.randomCase(it.name)) }
 
                 Then("해당 목적을 반환한다") {
                     parsed.forEach { (expected, actual) -> actual shouldBe expected }
@@ -39,7 +41,9 @@ class ImagePurposeTest :
                 )
 
             When("dev·prod에서 세 파일 목적의 키를 만들면") {
-                val type = ImageType.entries.random()
+                val type =
+                    ImageType.entries
+                        .random()
                 val keys =
                     listOf("dev", "prod").flatMap { environment ->
                         kinds.map { (purpose, kind) ->
@@ -60,7 +64,13 @@ class ImagePurposeTest :
 
             When("파비콘의 직접 업로드 키를 만들면") {
                 val create = {
-                    ImagePurpose.FAVICON.newObjectKey(environment = environment, type = ImageType.entries.random())
+                    ImagePurpose.FAVICON
+                        .newObjectKey(
+                            environment = environment,
+                            type =
+                                ImageType.entries
+                                    .random(),
+                        )
                 }
 
                 Then("파일 업로드를 지원하지 않는 목적 예외를 반환한다") {

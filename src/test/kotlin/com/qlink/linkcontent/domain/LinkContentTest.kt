@@ -58,14 +58,23 @@ class LinkContentTest :
                 val linkId = RandomFixture.randomId()
                 val sourceUrl = RandomFixture.randomUrl()
                 val now = RandomFixture.randomPastInstant()
-                val content = LinkContent.createCollected(linkId = linkId, sourceUrl = sourceUrl, page = page, now = now)
+                val content =
+                    LinkContent.createCollected(
+                        linkId = linkId,
+                        sourceUrl = sourceUrl,
+                        page = page,
+                        now = now,
+                    )
                 Then("COLLECTED와 해시·발췌·수집시각 및 본문 메타데이터를 가진다") {
                     content.status shouldBe ContentStatus.COLLECTED
                     content.linkId shouldBe linkId
                     content.sourceUrl shouldBe sourceUrl
                     content.page shouldBe page
-                    content.contentHash shouldBe page.text.sha256Hex()
-                    content.excerpt shouldBe page.text.take(LinkContent.EXCERPT_MAX_CHARS) + ELLIPSIS
+                    content.contentHash shouldBe
+                        page.text
+                            .sha256Hex()
+                    content.excerpt shouldBe page.text
+                        .take(LinkContent.EXCERPT_MAX_CHARS) + ELLIPSIS
                     content.collectedAt shouldBe now
                     content.priority shouldBe ContentPriority.INTERACTIVE
                     content.attempt shouldBe 0
@@ -89,10 +98,14 @@ class LinkContentTest :
                     completed.status shouldBe ContentStatus.COLLECTED
                     completed.page shouldBe page
                     completed.contentLength shouldBe page.text.length
-                    completed.contentHash.shouldNotBeNull().length shouldBe 64
+                    completed.contentHash
+                        .shouldNotBeNull()
+                        .length shouldBe 64
                     completed.collectedAt shouldBe now
-                    completed.excerpt.shouldNotBeNull()
-                    completed.startedAt.shouldBeNull()
+                    completed.excerpt
+                        .shouldNotBeNull()
+                    completed.startedAt
+                        .shouldBeNull()
                 }
             }
 
@@ -102,7 +115,8 @@ class LinkContentTest :
 
                 Then("발췌는 앞 100자 뒤에 …가 붙고 길이가 101이다") {
                     completed.excerpt shouldBe text.take(100) + ELLIPSIS
-                    completed.excerpt!!.length shouldBe 101
+                    completed.excerpt!!
+                        .length shouldBe 101
                 }
             }
 
@@ -148,7 +162,8 @@ class LinkContentTest :
                 Then("COLLECTED이지만 발췌가 없다") {
                     completed.forEach {
                         it.status shouldBe ContentStatus.COLLECTED
-                        it.excerpt.shouldBeNull()
+                        it.excerpt
+                            .shouldBeNull()
                     }
                 }
             }
@@ -159,7 +174,8 @@ class LinkContentTest :
 
                 Then("예산 1자가 surrogate 쌍을 못 자르므로 발췌가 없다") {
                     completed.status shouldBe ContentStatus.COLLECTED
-                    completed.excerpt.shouldBeNull()
+                    completed.excerpt
+                        .shouldBeNull()
                 }
             }
 
@@ -181,7 +197,9 @@ class LinkContentTest :
 
                 Then("발췌는 공백 한 칸으로 정규화된 한 덩어리이고 n은 정규화 뒤 길이다") {
                     normalized.length shouldBe 47
-                    completed.excerpt shouldBe normalized.take(47 * 3 / 10).trimEnd() + ELLIPSIS
+                    completed.excerpt shouldBe normalized
+                        .take(47 * 3 / 10)
+                        .trimEnd() + ELLIPSIS
                 }
             }
 
@@ -192,7 +210,8 @@ class LinkContentTest :
                     failed.status shouldBe ContentStatus.PENDING
                     failed.attempt shouldBe 1
                     failed.nextAttemptAt shouldBe now + 2.minutes
-                    failed.startedAt.shouldBeNull()
+                    failed.startedAt
+                        .shouldBeNull()
                 }
             }
 
@@ -223,7 +242,12 @@ class LinkContentTest :
             }
 
             When("429이고 Retry-After가 backoff보다 크면") {
-                val failed = claimed.fail(code = ContentFailureCode.UPSTREAM_RATE_LIMITED, retryAfterSeconds = 600, now = now)
+                val failed =
+                    claimed.fail(
+                        code = ContentFailureCode.UPSTREAM_RATE_LIMITED,
+                        retryAfterSeconds = 600,
+                        now = now,
+                    )
 
                 Then("nextAttemptAt이 Retry-After 뒤다") {
                     failed.nextAttemptAt shouldBe now + 600.seconds
@@ -281,7 +305,8 @@ class LinkContentTest :
                 Then("PENDING이고 attempt는 그대로이며 startedAt이 비고 nextAttemptAt이 1분 뒤다") {
                     released.status shouldBe ContentStatus.PENDING
                     released.attempt shouldBe claimed.attempt
-                    released.startedAt.shouldBeNull()
+                    released.startedAt
+                        .shouldBeNull()
                     released.nextAttemptAt shouldBe now + 1.minutes
                 }
             }
@@ -325,7 +350,11 @@ class LinkContentTest :
         Given("COLLECTED 행의 필수 필드") {
             When("본문이 없으면") {
                 val create = {
-                    LinkContentFixture.createContentWithExcerpt(status = ContentStatus.COLLECTED, text = null, excerpt = null)
+                    LinkContentFixture.createContentWithExcerpt(
+                        status = ContentStatus.COLLECTED,
+                        text = null,
+                        excerpt = null,
+                    )
                 }
 
                 Then("생성이 거부된다") {
@@ -361,7 +390,9 @@ class LinkContentTest :
                 }
 
                 Then("생성이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_COLLECTED_AT_REQUIRED.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_COLLECTED_AT_REQUIRED.message,
+                    ) { create() }
                 }
             }
         }
@@ -379,33 +410,45 @@ class LinkContentTest :
                     reset.status shouldBe ContentStatus.PENDING
                     reset.sourceUrl shouldBe newUrl
                     reset.nextAttemptAt shouldBe now
-                    reset.page.shouldBeNull()
-                    reset.excerpt.shouldBeNull()
-                    reset.contentHash.shouldBeNull()
-                    reset.collectedAt.shouldBeNull()
+                    reset.page
+                        .shouldBeNull()
+                    reset.excerpt
+                        .shouldBeNull()
+                    reset.contentHash
+                        .shouldBeNull()
+                    reset.collectedAt
+                        .shouldBeNull()
                 }
             }
 
             When("재시도 대기 중인 행을 새 URL로 초기화하면") {
                 val retrying =
                     LinkContentFixture
-                        .createClaimedContentOf(linkId = RandomFixture.randomId(), attempt = RandomFixture.randomInt(0, 1))
-                        .fail(code = ContentFailureCode.FETCH_TIMEOUT, retryAfterSeconds = null, now = now)
+                        .createClaimedContentOf(
+                            linkId = RandomFixture.randomId(),
+                            attempt = RandomFixture.randomInt(0, 1),
+                        ).fail(code = ContentFailureCode.FETCH_TIMEOUT, retryAfterSeconds = null, now = now)
                 val reset = retrying.resetForUrl(sourceUrl = newUrl, now = now)
 
                 Then("attempt·claimCount·실패 코드가 초기값이다") {
                     reset.attempt shouldBe 0
                     reset.claimCount shouldBe 0
-                    reset.failureCode.shouldBeNull()
+                    reset.failureCode
+                        .shouldBeNull()
                 }
             }
 
             When("클레임된 BULK 행을 새 URL로 초기화하면") {
-                val claimed = LinkContentFixture.createClaimedContentOf(linkId = RandomFixture.randomId(), priority = ContentPriority.BULK)
+                val claimed =
+                    LinkContentFixture.createClaimedContentOf(
+                        linkId = RandomFixture.randomId(),
+                        priority = ContentPriority.BULK,
+                    )
                 val reset = claimed.resetForUrl(sourceUrl = newUrl, now = now)
 
                 Then("startedAt이 비고 claimCount가 0이며 INTERACTIVE가 된다") {
-                    reset.startedAt.shouldBeNull()
+                    reset.startedAt
+                        .shouldBeNull()
                     reset.claimCount shouldBe 0
                     reset.priority shouldBe ContentPriority.INTERACTIVE
                 }
@@ -421,18 +464,26 @@ class LinkContentTest :
                 }
 
                 Then("생성이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_EXCERPT_REQUIRED.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_EXCERPT_REQUIRED.message,
+                    ) { create() }
                 }
             }
 
             When("발췌가 …로 끝나지 않으면") {
                 val text = LinkContentFixture.randomBodyText()
                 val create = {
-                    LinkContentFixture.createContentWithExcerpt(status = ContentStatus.COLLECTED, text = text, excerpt = text.take(100))
+                    LinkContentFixture.createContentWithExcerpt(
+                        status = ContentStatus.COLLECTED,
+                        text = text,
+                        excerpt = text.take(100),
+                    )
                 }
 
                 Then("생성이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_EXCERPT_SUFFIX_INVALID.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_EXCERPT_SUFFIX_INVALID.message,
+                    ) { create() }
                 }
             }
 
@@ -447,7 +498,9 @@ class LinkContentTest :
                 }
 
                 Then("생성이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_EXCERPT_OVER_MAX.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_EXCERPT_OVER_MAX.message,
+                    ) { create() }
                 }
             }
 
@@ -462,7 +515,9 @@ class LinkContentTest :
                 }
 
                 Then("생성이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_EXCERPT_OVER_BUDGET.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_EXCERPT_OVER_BUDGET.message,
+                    ) { create() }
                 }
             }
 
@@ -476,7 +531,9 @@ class LinkContentTest :
                 }
 
                 Then("생성이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_EXCERPT_NOT_ALLOWED.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_EXCERPT_NOT_ALLOWED.message,
+                    ) { create() }
                 }
             }
 
@@ -492,7 +549,9 @@ class LinkContentTest :
                 }
 
                 Then("생성이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_COLLECTED_FIELDS_NOT_ALLOWED.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_COLLECTED_FIELDS_NOT_ALLOWED.message,
+                    ) { create() }
                 }
             }
 
@@ -506,7 +565,8 @@ class LinkContentTest :
                     )
 
                 Then("만들어진다") {
-                    content.excerpt.shouldNotBeNull() shouldEndWith ELLIPSIS
+                    content.excerpt
+                        .shouldNotBeNull() shouldEndWith ELLIPSIS
                 }
             }
         }

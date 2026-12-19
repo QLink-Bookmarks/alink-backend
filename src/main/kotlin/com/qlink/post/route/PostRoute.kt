@@ -33,14 +33,23 @@ fun Route.postRoutes() {
         put<PostResources.ById>(updatePostDocs()) { resource ->
             val response =
                 updatePostService.updatePost(
-                    loginId = call.principal<JwtPrincipal>()!!.userId,
+                    loginId =
+                        call
+                            .principal<JwtPrincipal>()!!
+                            .userId,
                     id = resource.id,
                     request = call.receive<UpdatePostRequest>(),
                 )
             call.respondSuccess(HttpStatusCode.OK, response)
         }
         delete<PostResources.ById>(deletePostDocs()) { resource ->
-            deletePostService.deletePost(loginId = call.principal<JwtPrincipal>()!!.userId, id = resource.id)
+            deletePostService.deletePost(
+                loginId =
+                    call
+                        .principal<JwtPrincipal>()!!
+                        .userId,
+                id = resource.id,
+            )
             call.respondSuccess(HttpStatusCode.OK)
         }
         post<PostResources>(createPostDocs()) {
@@ -57,7 +66,9 @@ fun Route.postRoutes() {
             val principal = call.jwtPrincipalOrGuest()
             val response =
                 getPostsService.getPosts(
-                    loginId = principal.userId.takeIf { it > 0 },
+                    loginId =
+                        principal.userId
+                            .takeIf { it > 0 },
                     type = resource.type,
                     query = resource.query,
                     orderKey = resource.orderKey,
@@ -74,7 +85,13 @@ fun Route.postRoutes() {
 
         get<PostResources.ById>(getPostDocs()) { resource ->
             val principal = call.jwtPrincipalOrGuest()
-            val response = getPostService.getPost(postId = resource.id, loginId = principal.userId.takeIf { it > 0 })
+            val response =
+                getPostService.getPost(
+                    postId = resource.id,
+                    loginId =
+                        principal.userId
+                            .takeIf { it > 0 },
+                )
 
             call.respondSuccess(HttpStatusCode.OK, response)
         }

@@ -199,7 +199,9 @@ class ClaudeAiSummaryServiceTest :
                             generateTodo = true,
                         ),
                 )
-            return jobs.findAllByLinkId(response.id).single()
+            return jobs
+                .findAllByLinkId(response.id)
+                .single()
         }
 
         suspend fun enqueue(): AiJob {
@@ -253,7 +255,8 @@ class ClaudeAiSummaryServiceTest :
             listOf("false", "invalid", "TRUE", "[true]", "\"\"").forEach { value ->
                 When("ai.claude.useSdk에 $value 값이 지정되면") {
                     val start = {
-                        val legacySetting = HoconApplicationConfig(ConfigFactory.parseString("ai.claude.useSdk = $value"))
+                        val legacySetting =
+                            HoconApplicationConfig(ConfigFactory.parseString("ai.claude.useSdk = $value"))
                         koinApplication {
                             modules(
                                 externalModule(config = legacySetting, s3Config = s3Config),
@@ -265,7 +268,14 @@ class ClaudeAiSummaryServiceTest :
                         val app = start()
                         try {
                             val koin = app.koin
-                            koin.get<AiClientRouter>().isExecutable(koin.get<ClaudeSdkClient>().providerType) shouldBe true
+                            koin
+                                .get<AiClientRouter>()
+                                .isExecutable(
+                                    koin
+                                        .get<ClaudeSdkClient>()
+                                        .providerType,
+                                ) shouldBe
+                                true
                         } finally {
                             app.close()
                         }
@@ -309,9 +319,13 @@ class ClaudeAiSummaryServiceTest :
                     ClaudeSummaryFixture(summary = "dummy-saved-summary ${RandomFixture.randomSentenceWithMax(100)}")
                 admin = users.insert(UserFixture.createRandomValidSuperAdmin())
                 owner = users.insert(UserFixture.createRandomValidUser())
-                provider = providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false))
+                provider =
+                    providers.insert(
+                        AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false),
+                    )
                 PromptFixture.insertSeededSummarySpec(providerId = provider.id!!, type = provider.type)
-                model = models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, isActive = false))
+                model =
+                    models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, isActive = false))
                 folder = folders.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, name = otherUrl))
             }
 
@@ -320,12 +334,18 @@ class ClaudeAiSummaryServiceTest :
                     return@afterTest
                 }
                 loggers.forEach { logger -> logger.detachAppender(appender) }
-                val events = appender.list.toList()
+                val events =
+                    appender.list
+                        .toList()
                 appender.stop()
                 app.close()
                 http.close()
                 events.forEach { event ->
-                    val text = event.formattedMessage + event.throwableProxy?.let(ThrowableProxyUtil::asString).orEmpty()
+                    val text =
+                        event.formattedMessage +
+                            event.throwableProxy
+                                ?.let(ThrowableProxyUtil::asString)
+                                .orEmpty()
                     assertProviderPayloadAbsent(text)
                     if (event.loggerName != sqlLoggerName) {
                         text shouldNotContain fixture.sourceUrl
@@ -336,9 +356,13 @@ class ClaudeAiSummaryServiceTest :
 
             When("관리자가 Claude 공급자와 모델을 활성화하고 공급자 활성화를 반복하면") {
                 Then("라우터가 Claude를 실행하고 저장소의 같은 공급자와 모델이 활성을 유지한다") {
-                    val router = app.koin.get<AiClientRouter>()
+                    val router =
+                        app.koin
+                            .get<AiClientRouter>()
                     router.isExecutable(AiProviderType.CLAUDE) shouldBe true
-                    app.koin.getAll<AiClient>().none { it.providerType == AiProviderType.CLAUDE } shouldBe true
+                    app.koin
+                        .getAll<AiClient>()
+                        .none { it.providerType == AiProviderType.CLAUDE } shouldBe true
 
                     val first = activateProvider()
                     activateProvider() shouldBe first
@@ -348,7 +372,9 @@ class ClaudeAiSummaryServiceTest :
                         .filter { it.type == AiProviderType.CLAUDE }
                         .single()
                         .isActive shouldBe true
-                    models.findById(model.id!!)!!.isActive shouldBe true
+                    models
+                        .findById(model.id!!)!!
+                        .isActive shouldBe true
                 }
             }
 
@@ -363,7 +389,8 @@ class ClaudeAiSummaryServiceTest :
                                     single<AnthropicTransport> {
                                         object : AnthropicTransport by http.transport {
                                             override fun close() {
-                                                http.transport.close()
+                                                http.transport
+                                                    .close()
                                                 transportClosed = true
                                             }
                                         }
@@ -375,7 +402,9 @@ class ClaudeAiSummaryServiceTest :
                     val dispatcher =
                         try {
                             koin.get<ClaudeSdkClient>()
-                            koin.get<ExecutorCoroutineDispatcher>(named<ClaudeSdkClient>()).executor as ExecutorService
+                            koin
+                                .get<ExecutorCoroutineDispatcher>(named<ClaudeSdkClient>())
+                                .executor as ExecutorService
                         } finally {
                             production.close()
                         }
@@ -395,7 +424,10 @@ class ClaudeAiSummaryServiceTest :
 
                     val replacement = "dummy-claude-key-${RandomFixture.randomId()}"
                     register(replacement) shouldBe originalId
-                    val saved = keys.findAllByUserId(owner.id!!).single()
+                    val saved =
+                        keys
+                            .findAllByUserId(owner.id!!)
+                            .single()
                     saved.id shouldBe originalId
                     saved.providerId shouldBe provider.id
                     (saved.apiKey == original.apiKey) shouldBe false
@@ -431,10 +463,12 @@ class ClaudeAiSummaryServiceTest :
                             } else {
                                 null
                             }
-                        http.requests.clear()
+                        http.requests
+                            .clear()
                         http.modelsStatus = status
                         if (status == HttpStatusCode.PaymentRequired) {
-                            http.errorBody = """{"error":{"type":"billing_error","message":"${ClaudeHttpFixture.ERROR_MARKER}"}}"""
+                            http.errorBody =
+                                """{"error":{"type":"billing_error","message":"${ClaudeHttpFixture.ERROR_MARKER}"}}"""
                         }
                     }
                     val action = suspend { register("dummy-rejected-key-${RandomFixture.randomId()}") }
@@ -457,23 +491,45 @@ class ClaudeAiSummaryServiceTest :
                         return@beforeTest
                     }
                     job = enqueue()
-                    http.requests.clear()
+                    http.requests
+                        .clear()
                     http.modelsRedirect = "https://other.example/v1/models"
                     http.messagesRedirect = "https://other.example/v1/messages"
                 }
                 val checkKey = suspend { register() }
-                val summarize = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                val summarize =
+                    suspend {
+                        app.koin
+                            .get<AiSummaryWorker>()
+                            .proceed(job.id!!)
+                    }
                 Then("설정한 HTTPS 출처에만 키를 전송하고 기존 키를 보존한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_VENDOR_REQUEST_REJECTED.message) { checkKey() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_VENDOR_REQUEST_REJECTED.message,
+                    ) { checkKey() }
                     shouldNotThrow<BusinessException> { summarize() }
-                    jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.PROVIDER_REQUEST_REJECTED
-                    links.findById(job.linkId)!!.summary shouldBe null
-                    http.requests.map { it.method to it.url.toString() } shouldBe
+                    jobs
+                        .findById(job.id!!)!!
+                        .reasonDetail shouldBe AiFailureDetail.PROVIDER_REQUEST_REJECTED
+                    links
+                        .findById(job.linkId)!!
+                        .summary shouldBe null
+                    http.requests
+                        .map {
+                            it.method to
+                                it.url
+                                    .toString()
+                        } shouldBe
                         listOf("GET" to "$baseUrl/v1/models?limit=1", "POST" to "$baseUrl/v1/messages")
-                    keys.findAllByUserId(owner.id!!).single().id shouldBe job.userProviderId
+                    keys
+                        .findAllByUserId(owner.id!!)
+                        .single()
+                        .id shouldBe job.userProviderId
                     http.requests.forEach { request ->
-                        request.headers.getFirst("x-api-key") shouldBe apiKey
-                        request.headers.getFirst("anthropic-version") shouldBe "2023-06-01"
+                        request.headers
+                            .getFirst("x-api-key") shouldBe apiKey
+                        request.headers
+                            .getFirst("anthropic-version") shouldBe "2023-06-01"
                     }
                 }
             }
@@ -492,22 +548,40 @@ class ClaudeAiSummaryServiceTest :
                     http.modelsRedirect = "/redirected/models?limit=1"
                     job = enqueue()
                     http.messagesRedirect = "$baseUrl:443/redirected/messages"
-                    http.messagesBody = fixture.messagesResponse(finalText = fixture.summaryJson(linkId = job.linkId, folderId = null))
+                    http.messagesBody =
+                        fixture.messagesResponse(finalText = fixture.summaryJson(linkId = job.linkId, folderId = null))
                 }
-                val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                val action =
+                    suspend {
+                        app.koin
+                            .get<AiSummaryWorker>()
+                            .proceed(job.id!!)
+                    }
                 Then("두 요청이 같은 출처로 이동하고 키와 Messages 본문을 보존한다") {
                     shouldNotThrow<BusinessException> { action() }
-                    http.requests.map { it.method to it.url.rawPath } shouldBe
+                    http.requests
+                        .map { it.method to it.url.rawPath } shouldBe
                         listOf(
                             "GET" to "/v1/models",
                             "GET" to "/redirected/models",
                             "POST" to "/v1/messages",
                             "POST" to "/redirected/messages",
                         )
-                    http.requests[1].url.rawQuery shouldBe "limit=1"
-                    http.requests.forEach { it.headers.getFirst("x-api-key") shouldBe apiKey }
-                    http.requests.last().body shouldBe http.requests[2].body
-                    jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.C
+                    http.requests[1]
+                        .url.rawQuery shouldBe "limit=1"
+                    http.requests
+                        .forEach {
+                            it.headers
+                                .getFirst("x-api-key") shouldBe apiKey
+                        }
+                    http.requests
+                        .last()
+                        .body shouldBe
+                        http.requests[2]
+                            .body
+                    jobs
+                        .findById(job.id!!)!!
+                        .status shouldBe AiJobStatus.C
                 }
             }
 
@@ -518,25 +592,40 @@ class ClaudeAiSummaryServiceTest :
                         return@beforeTest
                     }
                     job = enqueue()
-                    http.requests.clear()
+                    http.requests
+                        .clear()
                     http.messagesRedirect = "/redirected/messages"
                     http.holdRedirectBody = true
-                    http.messagesBody = fixture.messagesResponse(finalText = fixture.summaryJson(linkId = job.linkId, folderId = null))
+                    http.messagesBody =
+                        fixture.messagesResponse(finalText = fixture.summaryJson(linkId = job.linkId, folderId = null))
                 }
-                val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                val action =
+                    suspend {
+                        app.koin
+                            .get<AiSummaryWorker>()
+                            .proceed(job.id!!)
+                    }
                 Then("본문을 기다리지 않고 한 번만 재전송하여 요약을 완료한다") {
                     coroutineScope {
                         val worker = async { action() }
                         try {
-                            withTimeout(5000) { http.heldRequests.receive() }.url.rawPath shouldBe "/v1/messages"
+                            withTimeout(5000) {
+                                http.heldRequests
+                                    .receive()
+                            }.url.rawPath shouldBe "/v1/messages"
                             withTimeout(5000) { worker.await() }
                         } finally {
                             http.releaseResponses()
                         }
                     }
-                    http.requests.map { it.url.rawPath } shouldBe listOf("/v1/messages", "/redirected/messages")
-                    jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.C
-                    links.findById(job.linkId)!!.summary shouldBe fixture.summary
+                    http.requests
+                        .map { it.url.rawPath } shouldBe listOf("/v1/messages", "/redirected/messages")
+                    jobs
+                        .findById(job.id!!)!!
+                        .status shouldBe AiJobStatus.C
+                    links
+                        .findById(job.linkId)!!
+                        .summary shouldBe fixture.summary
                 }
             }
 
@@ -554,19 +643,33 @@ class ClaudeAiSummaryServiceTest :
                         }
                         claudeSettings = HoconApplicationConfig(ConfigFactory.parseString(setting))
                         job = enqueue()
-                        http.requests.clear()
+                        http.requests
+                            .clear()
                     }
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     Then("Claude 요약만 실패하고 Claude 키 검증은 동작한다") {
-                        val router = app.koin.get<AiClientRouter>()
+                        val router =
+                            app.koin
+                                .get<AiClientRouter>()
                         router.isExecutable(AiProviderType.OPENAI) shouldBe true
                         router.isExecutable(AiProviderType.GEMINI) shouldBe true
                         shouldNotThrow<BusinessException> { action() }
                         http.requests shouldBe emptyList()
-                        jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
-                        links.findById(job.linkId)!!.summary shouldBe null
+                        jobs
+                            .findById(job.id!!)!!
+                            .reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
+                        links
+                            .findById(job.linkId)!!
+                            .summary shouldBe null
                         shouldNotThrow<BusinessException> { register() }
-                        http.requests.single().method shouldBe "GET"
+                        http.requests
+                            .single()
+                            .method shouldBe "GET"
                     }
                 }
             }
@@ -582,7 +685,9 @@ class ClaudeAiSummaryServiceTest :
                 }
                 val action = suspend { register() }
                 Then("요청을 보내거나 키를 저장하지 않는다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message,
+                    ) { action() }
                     http.requests shouldBe emptyList()
                     keys.findAllByUserId(owner.id!!) shouldBe emptyList()
                 }
@@ -621,14 +726,22 @@ class ClaudeAiSummaryServiceTest :
                         val summary = fixture.summaryJson(linkId = job.linkId, folderId = null)
                         http.messagesBody = fixture.messagesResponse(finalText = summary)
                     }
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     Then("DB 값을 보존하고 공유 SDK 연결로 설정한 주소에만 요청을 보낸다") {
-                        providers.findById(provider.id!!)!!.baseUrl shouldBe storedUrl
+                        providers
+                            .findById(provider.id!!)!!
+                            .baseUrl shouldBe storedUrl
                         shouldNotThrow<BusinessException> { action() }
                         val modelsUrl = URI("$baseUrl$expected/v1/models?limit=1")
                         val messagesUrl = URI("$baseUrl$expected/v1/messages")
                         http.sdkRequestUrls shouldBe listOf(modelsUrl, messagesUrl)
-                        http.requests.map { it.method to it.url.rawPath } shouldBe
+                        http.requests
+                            .map { it.method to it.url.rawPath } shouldBe
                             listOf("GET" to modelsUrl.rawPath, "POST" to messagesUrl.rawPath)
                         http.requests
                             .map { it.connectionPort }
@@ -636,10 +749,15 @@ class ClaudeAiSummaryServiceTest :
                             .size shouldBe 1
                         http.requests.forEach { request ->
                             request.headers["x-api-key"] shouldBe listOf(apiKey)
-                            request.headers.getFirst("anthropic-version") shouldBe "2023-06-01"
+                            request.headers
+                                .getFirst("anthropic-version") shouldBe "2023-06-01"
                         }
-                        jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.C
-                        links.findById(job.linkId)!!.summary shouldBe fixture.summary
+                        jobs
+                            .findById(job.id!!)!!
+                            .status shouldBe AiJobStatus.C
+                        links
+                            .findById(job.linkId)!!
+                            .summary shouldBe fixture.summary
                     }
                 }
             }
@@ -652,11 +770,14 @@ class ClaudeAiSummaryServiceTest :
                         return@beforeTest
                     }
                     http.holdResponse = true
-                    http.messagesBody = fixture.messagesResponse(finalText = fixture.summaryJson(linkId = linkId, folderId = null))
+                    http.messagesBody =
+                        fixture.messagesResponse(finalText = fixture.summaryJson(linkId = linkId, folderId = null))
                 }
                 Then("ModelList와 Messages 각각에 해당 요청의 키만 전송한다") {
                     coroutineScope {
-                        val router = app.koin.get<AiClientRouter>()
+                        val router =
+                            app.koin
+                                .get<AiClientRouter>()
                         val validate =
                             async {
                                 router.checkApiKey(
@@ -677,20 +798,31 @@ class ClaudeAiSummaryServiceTest :
                                         model = model.model,
                                         prompt = fixture.sourceUrl,
                                         systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                                        outputSchema = LegacyAiSummarySpec.claudeJsonSchema.toString(),
+                                        outputSchema =
+                                            LegacyAiSummarySpec.claudeJsonSchema
+                                                .toString(),
                                         requestedUrl = fixture.sourceUrl,
                                     ),
                                 )
                             }
                         try {
-                            val sent = withTimeout(5000) { List(2) { http.heldRequests.receive() } }
+                            val sent =
+                                withTimeout(5000) {
+                                    List(2) {
+                                        http.heldRequests
+                                            .receive()
+                                    }
+                                }
                             sent.associate { it.method to it.headers["x-api-key"] } shouldBe
                                 mapOf("GET" to listOf(apiKey), "POST" to listOf(summaryKey))
                         } finally {
                             http.releaseResponses()
                         }
                         validate.await() shouldBe AiApiKeyClientResponse.Success
-                        summarize.await().shouldBeInstanceOf<AiSummaryClientResponse.Success>().linkId shouldBe linkId
+                        summarize
+                            .await()
+                            .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                            .linkId shouldBe linkId
                     }
                 }
             }
@@ -710,7 +842,9 @@ class ClaudeAiSummaryServiceTest :
                                 model = model.model,
                                 prompt = RandomFixture.randomSentenceWithMax(100),
                                 systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                                outputSchema = LegacyAiSummarySpec.claudeJsonSchema.toString(),
+                                outputSchema =
+                                    LegacyAiSummarySpec.claudeJsonSchema
+                                        .toString(),
                                 requestedUrl = requestedUrl,
                             )
                     }
@@ -734,7 +868,13 @@ class ClaudeAiSummaryServiceTest :
                         return@beforeTest
                     }
                     val queued = enqueueDefault()
-                    models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority + 1))
+                    models.insert(
+                        AiFixture.createRandomAvailableModelOf(
+                            providerId = provider.id!!,
+                            priority =
+                                model.priority + 1,
+                        ),
+                    )
                     job =
                         jobs.update(
                             AiJob(
@@ -748,17 +888,30 @@ class ClaudeAiSummaryServiceTest :
                         )
                 }
 
-                val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                val action =
+                    suspend {
+                        app.koin
+                            .get<AiSummaryWorker>()
+                            .proceed(job.id!!)
+                    }
 
                 Then("원문 오류를 저장하고 다음 모델이나 HTTP 호출로 넘어가지 않는다") {
                     shouldNotThrow<BusinessException> { action() }
                     appender.list
-                        .filter { it.formattedMessage.startsWith("[WORKER] Trial model=") }
-                        .map { it.formattedMessage } shouldBe listOf("[WORKER] Trial model=${model.model}")
+                        .filter {
+                            it.formattedMessage
+                                .startsWith("[WORKER] Trial model=")
+                        }.map { it.formattedMessage } shouldBe listOf("[WORKER] Trial model=${model.model}")
                     http.requests shouldBe emptyList()
-                    jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
-                    jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.SOURCE_URL_INVALID
-                    links.findById(job.linkId)!!.summary shouldBe null
+                    jobs
+                        .findById(job.id!!)!!
+                        .status shouldBe AiJobStatus.F
+                    jobs
+                        .findById(job.id!!)!!
+                        .reasonDetail shouldBe AiFailureDetail.SOURCE_URL_INVALID
+                    links
+                        .findById(job.linkId)!!
+                        .summary shouldBe null
                 }
             }
 
@@ -780,7 +933,11 @@ class ClaudeAiSummaryServiceTest :
                             val failure = CompletableDeferred<Throwable?>()
                             val registration = launch { failure.complete(runCatching { register() }.exceptionOrNull()) }
                             try {
-                                val held = withTimeout(5000) { http.heldRequests.receive() }
+                                val held =
+                                    withTimeout(5000) {
+                                        http.heldRequests
+                                            .receive()
+                                    }
                                 held.method shouldBe "GET"
                                 held.url.rawPath shouldBe
                                     if (redirected) {
@@ -819,9 +976,19 @@ class ClaudeAiSummaryServiceTest :
                     keyId = register()
                 }
                 Then("저장소의 활성 모델만 본인 설정으로 반환한다") {
-                    val response = app.koin.get<GetAiProviderModelsService>().getAiProviderModels(loginId = owner.id, isMine = true)
-                    val active = models.findAllByProviderId(provider.id!!).filter { it.isActive }
-                    response.single().models.map { it.id } shouldBe active.map { it.id }
+                    val response =
+                        app.koin.get<GetAiProviderModelsService>().getAiProviderModels(
+                            loginId = owner.id,
+                            isMine = true,
+                        )
+                    val active =
+                        models
+                            .findAllByProviderId(provider.id!!)
+                            .filter { it.isActive }
+                    response
+                        .single()
+                        .models
+                        .map { it.id } shouldBe active.map { it.id }
                     response
                         .single()
                         .models
@@ -839,10 +1006,20 @@ class ClaudeAiSummaryServiceTest :
                     activateProvider()
                     val other = providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.OPENAI))
                     val otherModel = models.insert(AiFixture.createRandomAvailableModelOf(providerId = other.id!!))
-                    request = AiSummaryRequest(userProviderId = register(), modelId = otherModel.id!!, url = fixture.sourceUrl)
+                    request =
+                        AiSummaryRequest(
+                            userProviderId = register(),
+                            modelId = otherModel.id!!,
+                            url = fixture.sourceUrl,
+                        )
                 }
                 val action =
-                    suspend { app.koin.get<UpdateLinkAiSummaryService>().updateLinkAiSummary(loginId = owner.id!!, request = request) }
+                    suspend {
+                        app.koin.get<UpdateLinkAiSummaryService>().updateLinkAiSummary(
+                            loginId = owner.id!!,
+                            request = request,
+                        )
+                    }
                 Then("모델 오류를 반환하고 작업을 생성하지 않는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_NOT_FOUND.message) { action() }
                     jobs.findAllByStatus(AiJobStatus.P) shouldBe emptyList()
@@ -859,22 +1036,42 @@ class ClaudeAiSummaryServiceTest :
                         }
                         PromptFixture.migrateRegisteredProviders()
                         job = enqueue()
-                        summaryJson = fixture.summaryJson(linkId = job.linkId, folderId = folder.id.takeIf { includeCache })
-                        http.messagesBody = fixture.messagesResponse(finalText = summaryJson, includeCache = includeCache)
+                        summaryJson =
+                            fixture.summaryJson(
+                                linkId = job.linkId,
+                                folderId =
+                                    folder.id
+                                        .takeIf { includeCache },
+                            )
+                        http.messagesBody =
+                            fixture.messagesResponse(finalText = summaryJson, includeCache = includeCache)
                     }
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     Then("대기 작업의 원문·모델로 실행하고 최종 요약·액션·사용량을 저장한다") {
                         jobs.findById(job.id!!)!!.let {
                             it.status shouldBe AiJobStatus.P
                             it.requestedUrl shouldBe fixture.sourceUrl
                             it.requestModelId shouldBe model.id
                         }
-                        links.findById(job.linkId)!!.status shouldBe LinkStatus.G
+                        links
+                            .findById(job.linkId)!!
+                            .status shouldBe LinkStatus.G
                         shouldNotThrow<BusinessException> { action() }
 
-                        appender.list.any { it.formattedMessage.startsWith("INSERT INTO ai_jobs") } shouldBe true
+                        appender.list
+                            .any {
+                                it.formattedMessage
+                                    .startsWith("INSERT INTO ai_jobs")
+                            } shouldBe true
                         verifyMessagesRequest(
-                            request = http.requests.last(),
+                            request =
+                                http.requests
+                                    .last(),
                             job = job,
                             model = model.model,
                             sourceUrl = fixture.sourceUrl,
@@ -890,13 +1087,24 @@ class ClaudeAiSummaryServiceTest :
                             it.title shouldBe fixture.title
                             it.summary shouldBe fixture.summary
                             it.tags shouldBe listOf(fixture.tag)
-                            it.folderId shouldBe folder.id.takeIf { includeCache }
+                            it.folderId shouldBe
+                                folder.id
+                                    .takeIf { includeCache }
                             it.lastAiJobId shouldBe job.id
                         }
-                        val savedTodos = todos.findAllByLinkId(job.linkId).associateBy { it.title }
+                        val savedTodos =
+                            todos
+                                .findAllByLinkId(job.linkId)
+                                .associateBy { it.title }
                         savedTodos.keys shouldBe setOf(fixture.scheduledAction, fixture.unscheduledAction)
-                        savedTodos.getValue(fixture.scheduledAction).reminderAt?.epochSeconds shouldBe fixture.reminderAt.epochSeconds
-                        savedTodos.getValue(fixture.unscheduledAction).reminderAt shouldBe null
+                        savedTodos
+                            .getValue(fixture.scheduledAction)
+                            .reminderAt
+                            ?.epochSeconds shouldBe
+                            fixture.reminderAt.epochSeconds
+                        savedTodos
+                            .getValue(fixture.unscheduledAction)
+                            .reminderAt shouldBe null
                         recordedUsage(job)!!.let {
                             it.requests shouldBe 1
                             it.tokens shouldBe tokens
@@ -914,7 +1122,11 @@ class ClaudeAiSummaryServiceTest :
                         }
                         model =
                             models.insert(
-                                AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, isActive = false, model = modelId),
+                                AiFixture.createRandomAvailableModelOf(
+                                    providerId = provider.id!!,
+                                    isActive = false,
+                                    model = modelId,
+                                ),
                             )
                         job = enqueue()
                         http.messagesBody =
@@ -923,12 +1135,24 @@ class ClaudeAiSummaryServiceTest :
                                 editContent = { it.dropLast(1) + unknownClaudeBlock + it.last() },
                             )
                     }
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     Then("원래 모델 ID로 실행하고 가져오기 뒤의 구조화 요약을 저장한다") {
                         shouldNotThrow<BusinessException> { action() }
-                        summaryModel(http.requests.last()) shouldBe modelId
-                        links.findById(job.linkId)!!.summary shouldBe fixture.summary
-                        jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.C
+                        summaryModel(
+                            http.requests
+                                .last(),
+                        ) shouldBe modelId
+                        links
+                            .findById(job.linkId)!!
+                            .summary shouldBe fixture.summary
+                        jobs
+                            .findById(job.id!!)!!
+                            .status shouldBe AiJobStatus.C
                     }
                 }
             }
@@ -956,11 +1180,20 @@ class ClaudeAiSummaryServiceTest :
                             },
                         )
                 }
-                val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                val action =
+                    suspend {
+                        app.koin
+                            .get<AiSummaryWorker>()
+                            .proceed(job.id!!)
+                    }
                 Then("성공 결과 뒤의 요약과 사용량을 저장한다") {
                     shouldNotThrow<BusinessException> { action() }
-                    jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.C
-                    links.findById(job.linkId)!!.summary shouldBe fixture.summary
+                    jobs
+                        .findById(job.id!!)!!
+                        .status shouldBe AiJobStatus.C
+                    links
+                        .findById(job.linkId)!!
+                        .summary shouldBe fixture.summary
                     recordedUsage(job)!!.tokens shouldBe 26
                 }
             }
@@ -986,17 +1219,29 @@ class ClaudeAiSummaryServiceTest :
                             ),
                         )
                 }
-                val action = suspend { app.koin.get<AiSummaryWorker>().recover() }
+                val action =
+                    suspend {
+                        app.koin
+                            .get<AiSummaryWorker>()
+                            .recover()
+                    }
                 Then("작업과 링크를 복구 실패로 저장하고 공급자에 다시 요청하지 않는다") {
                     val initialLogCount = appender.list.size
                     shouldNotThrow<BusinessException> { action() }
                     appender.list
                         .drop(
                             initialLogCount,
-                        ).any { it.formattedMessage.startsWith("UPDATE ai_jobs") } shouldBe
+                        ).any {
+                            it.formattedMessage
+                                .startsWith("UPDATE ai_jobs")
+                        } shouldBe
                         true
-                    jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
-                    jobs.findById(job.id!!)!!.reasonDetail shouldBe AiFailureDetail.JOB_EXPIRED
+                    jobs
+                        .findById(job.id!!)!!
+                        .status shouldBe AiJobStatus.F
+                    jobs
+                        .findById(job.id!!)!!
+                        .reasonDetail shouldBe AiFailureDetail.JOB_EXPIRED
                     links.findById(job.linkId)!!.let {
                         it.status shouldBe LinkStatus.F
                         it.summary shouldBe null
@@ -1037,14 +1282,21 @@ class ClaudeAiSummaryServiceTest :
                     replacement = "dummy-rotated-${RandomFixture.randomId()}"
                     fallback =
                         models.insert(
-                            AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority + 1),
+                            AiFixture.createRandomAvailableModelOf(
+                                providerId = provider.id!!,
+                                priority =
+                                    model.priority + 1,
+                            ),
                         )
                     previousUsage =
                         usage.insert(
                             DailyUsage(
                                 userProviderId = job.userProviderId,
                                 modelId = model.id!!,
-                                usageDate = LocalDate.now(ZoneOffset.UTC).minusDays(1),
+                                usageDate =
+                                    LocalDate
+                                        .now(ZoneOffset.UTC)
+                                        .minusDays(1),
                                 requests = RandomFixture.randomInt(1, 100),
                                 tokens = RandomFixture.randomInt(1, 1_000),
                             ),
@@ -1060,19 +1312,34 @@ class ClaudeAiSummaryServiceTest :
                         providerId = provider.id!!,
                         request = PutAiSharedKeyRequest(replacement),
                     )
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     shouldNotThrow<BusinessException> { action() }
 
-                    keys.findByUserIdAndProviderId(userId = admin.id!!, providerId = provider.id!!)?.id shouldBe
+                    keys
+                        .findByUserIdAndProviderId(userId = admin.id!!, providerId = provider.id!!)
+                        ?.id shouldBe
                         job.userProviderId
                     jobs.findById(job.id!!)!!.let {
                         it.status shouldBe AiJobStatus.C
                         it.userProviderId shouldBe job.userProviderId
                         it.responseModelId shouldBe fallback.id
                     }
-                    http.requests.map { it.method } shouldBe listOf("GET", "POST", "POST")
-                    http.requests.all { it.headers.getFirst("x-api-key") == replacement } shouldBe true
-                    http.requests.filter { it.method == "POST" }.map(::summaryModel) shouldBe listOf(model.model, fallback.model)
+                    http.requests
+                        .map { it.method } shouldBe listOf("GET", "POST", "POST")
+                    http.requests
+                        .all {
+                            it.headers
+                                .getFirst("x-api-key") == replacement
+                        } shouldBe true
+                    http.requests
+                        .filter { it.method == "POST" }
+                        .map(::summaryModel) shouldBe
+                        listOf(model.model, fallback.model)
                     val preserved =
                         usage.findByUserIdAndProviderIdAndUsageDate(
                             userProviderId = job.userProviderId,
@@ -1083,7 +1350,10 @@ class ClaudeAiSummaryServiceTest :
                     preserved.requests shouldBe previousUsage.requests
                     preserved.tokens shouldBe previousUsage.tokens
 
-                    val date = LocalDate.now(ZoneOffset.UTC).toString()
+                    val date =
+                        LocalDate
+                            .now(ZoneOffset.UTC)
+                            .toString()
                     val report = usage.findSharedUsages(UsagePeriod.create(startDate = date, endDate = date))
                     report.associate { it.modelId to it.requests } shouldBe mapOf(fallback.id to 1L)
                 }
@@ -1103,23 +1373,41 @@ class ClaudeAiSummaryServiceTest :
                         )
                     job = enqueueDefault()
                     fallback =
-                        models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority + 1))
+                        models.insert(
+                            AiFixture.createRandomAvailableModelOf(
+                                providerId = provider.id!!,
+                                priority =
+                                    model.priority + 1,
+                            ),
+                        )
                     http.nextMessageStatus = HttpStatusCode.ServiceUnavailable
-                    http.messagesBody = fixture.messagesResponse(finalText = fixture.summaryJson(linkId = job.linkId, folderId = null))
+                    http.messagesBody =
+                        fixture.messagesResponse(finalText = fixture.summaryJson(linkId = job.linkId, folderId = null))
                 }
-                val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                val action =
+                    suspend {
+                        app.koin
+                            .get<AiSummaryWorker>()
+                            .proceed(job.id!!)
+                    }
                 Then("클라이언트 재시도 없이 다음 모델을 호출하고 성공 모델의 사용량을 저장한다") {
                     shouldNotThrow<BusinessException> { action() }
-                    http.requests.map { it.method to it.url.rawPath } shouldBe
+                    http.requests
+                        .map { it.method to it.url.rawPath } shouldBe
                         List(2) { "POST" to "$prefix//v1/messages" }
-                    val attemptedModels = http.requests.filter { it.method == "POST" }.map { summaryModel(it) }
+                    val attemptedModels =
+                        http.requests
+                            .filter { it.method == "POST" }
+                            .map { summaryModel(it) }
                     attemptedModels shouldBe listOf(model.model, fallback.model)
                     jobs.findById(job.id!!)!!.let {
                         it.status shouldBe AiJobStatus.C
                         it.requestModelId shouldBe model.id
                         it.responseModelId shouldBe fallback.id
                     }
-                    links.findById(job.linkId)!!.lastAiJobId shouldBe job.id
+                    links
+                        .findById(job.linkId)!!
+                        .lastAiJobId shouldBe job.id
                     recordedUsage(job) shouldBe null
                     usage
                         .findByUserIdAndProviderIdAndUsageDate(
@@ -1151,7 +1439,11 @@ class ClaudeAiSummaryServiceTest :
                         job = enqueueDefault()
                         fallback =
                             models.insert(
-                                AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority + 1),
+                                AiFixture.createRandomAvailableModelOf(
+                                    providerId = provider.id!!,
+                                    priority =
+                                        model.priority + 1,
+                                ),
                             )
                         http.messagesStatus = status
                         if (error == AiFailureDetail.PROVIDER_QUOTA_EXHAUSTED) {
@@ -1159,7 +1451,12 @@ class ClaudeAiSummaryServiceTest :
                                 """{"error":{"type":"billing_error","message":"${ClaudeHttpFixture.ERROR_MARKER}"}}"""
                         }
                     }
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     Then("오류 사유에 따른 재시도 횟수만큼 호출하고 정제된 실패를 저장한다") {
                         shouldNotThrow<BusinessException> { action() }
                         val expectedModels =
@@ -1172,10 +1469,18 @@ class ClaudeAiSummaryServiceTest :
 
                                 else -> List(5) { listOf(model.model, fallback.model) }.flatten()
                             }
-                        http.requests.filter { it.method == "POST" }.map { summaryModel(it) } shouldBe expectedModels
-                        jobs.findById(job.id!!)!!.status shouldBe AiJobStatus.F
-                        jobs.findById(job.id!!)!!.reasonDetail shouldBe error
-                        links.findById(job.linkId)!!.summary shouldBe null
+                        http.requests
+                            .filter { it.method == "POST" }
+                            .map { summaryModel(it) } shouldBe expectedModels
+                        jobs
+                            .findById(job.id!!)!!
+                            .status shouldBe AiJobStatus.F
+                        jobs
+                            .findById(job.id!!)!!
+                            .reasonDetail shouldBe error
+                        links
+                            .findById(job.linkId)!!
+                            .summary shouldBe null
                         recordedUsage(job) shouldBe null
                         todos.findAllByLinkId(job.linkId) shouldBe emptyList()
                     }
@@ -1199,9 +1504,18 @@ class ClaudeAiSummaryServiceTest :
                     }
                     Then("공급자 호출을 취소하고 완료나 실패를 저장하지 않는다") {
                         coroutineScope {
-                            val worker = launch { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                            val worker =
+                                launch {
+                                    app.koin
+                                        .get<AiSummaryWorker>()
+                                        .proceed(job.id!!)
+                                }
                             try {
-                                val held = withTimeout(5000) { http.heldRequests.receive() }
+                                val held =
+                                    withTimeout(5000) {
+                                        http.heldRequests
+                                            .receive()
+                                    }
                                 held.method shouldBe "POST"
                                 held.url.rawPath shouldBe
                                     if (redirected) {
@@ -1214,7 +1528,8 @@ class ClaudeAiSummaryServiceTest :
                                 http.releaseResponses()
                             }
                         }
-                        http.requests.count { it.method == "POST" } shouldBe
+                        http.requests
+                            .count { it.method == "POST" } shouldBe
                             if (redirected) {
                                 2
                             } else {
@@ -1224,7 +1539,9 @@ class ClaudeAiSummaryServiceTest :
                             it.status shouldBe AiJobStatus.P
                             (it.startedAt != null) shouldBe true
                         }
-                        links.findById(job.linkId)!!.status shouldBe LinkStatus.G
+                        links
+                            .findById(job.linkId)!!
+                            .status shouldBe LinkStatus.G
                         recordedUsage(job) shouldBe null
                         todos.findAllByLinkId(job.linkId) shouldBe emptyList()
                     }
@@ -1234,7 +1551,9 @@ class ClaudeAiSummaryServiceTest :
             val ignoredBlocks: Map<String, (JsonArray) -> List<JsonElement>> =
                 linkedMapOf(
                     "가져오기 호출 ID 누락" to { blocks -> blocks.editBlock(1) { JsonObject(it - "id") } },
-                    "숫자 가져오기 호출 ID" to { blocks -> blocks.editBlock(1) { JsonObject(it + ("id" to JsonPrimitive(3))) } },
+                    "숫자 가져오기 호출 ID" to { blocks ->
+                        blocks.editBlock(1) { JsonObject(it + ("id" to JsonPrimitive(3))) }
+                    },
                     "가져오기 결과의 호출 ID 누락" to { blocks -> blocks.editBlock(2) { JsonObject(it - "tool_use_id") } },
                     "숫자 가져오기 결과 ID" to { blocks ->
                         blocks.editBlock(2) { JsonObject(it + ("tool_use_id" to JsonPrimitive(3))) }
@@ -1254,13 +1573,19 @@ class ClaudeAiSummaryServiceTest :
                     "원문 문서의 source 누락" to { blocks -> blocks.editFetchDocument { JsonObject(it - "source") } },
                     "원문 문서에 잘못된 미디어 유형" to { blocks ->
                         blocks.editFetchDocument { document ->
-                            val source = document.getValue("source").jsonObject + ("media_type" to JsonPrimitive("text/plain"))
+                            val source =
+                                document
+                                    .getValue("source")
+                                    .jsonObject + ("media_type" to JsonPrimitive("text/plain"))
                             JsonObject(document + ("source" to JsonObject(source)))
                         }
                     },
                     "원문 문서의 빈 데이터" to { blocks ->
                         blocks.editFetchDocument { document ->
-                            val source = document.getValue("source").jsonObject + ("data" to JsonPrimitive(""))
+                            val source =
+                                document
+                                    .getValue("source")
+                                    .jsonObject + ("data" to JsonPrimitive(""))
                             JsonObject(document + ("source" to JsonObject(source)))
                         }
                     },
@@ -1274,7 +1599,9 @@ class ClaudeAiSummaryServiceTest :
                     model = model.model,
                     prompt = fixture.sourceUrl,
                     systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                    outputSchema = LegacyAiSummarySpec.claudeJsonSchema.toString(),
+                    outputSchema =
+                        LegacyAiSummarySpec.claudeJsonSchema
+                            .toString(),
                     requestedUrl = fixture.sourceUrl,
                 )
 
@@ -1356,7 +1683,8 @@ class ClaudeAiSummaryServiceTest :
                                         put("input", buildJsonObject { put("url", otherUrl) })
                                     }
                                 val result = blocks[2].jsonObject
-                                val secondResult = JsonObject(result + ("tool_use_id" to JsonPrimitive("srvtoolu_second")))
+                                val secondResult =
+                                    JsonObject(result + ("tool_use_id" to JsonPrimitive("srvtoolu_second")))
                                 blocks.dropLast(1) + secondCall + secondResult + blocks.last()
                             },
                         )
@@ -1382,7 +1710,9 @@ class ClaudeAiSummaryServiceTest :
                     "호출 앞의 중복 결과" to {
                         fixture.messagesResponse(
                             finalText = fixture.summaryJson(it.linkId, null),
-                            editContent = { blocks -> listOf(blocks[0], blocks[2], blocks[1], blocks[2], blocks.last()) },
+                            editContent = { blocks ->
+                                listOf(blocks[0], blocks[2], blocks[1], blocks[2], blocks.last())
+                            },
                         )
                     },
                     "호출 앞에만 있는 결과" to {
@@ -1426,7 +1756,9 @@ class ClaudeAiSummaryServiceTest :
                 )
             val ignoredWireShapes =
                 (ignoredBlocks + ignoredDocuments).mapValues { (_, edit) ->
-                    { job: AiJob -> fixture.messagesResponse(finalText = fixture.summaryJson(job.linkId, null), editContent = edit) }
+                    { job: AiJob ->
+                        fixture.messagesResponse(finalText = fixture.summaryJson(job.linkId, null), editContent = edit)
+                    }
                 }
             (messagesWithIgnoredBlocks + ignoredWireShapes).forEach { (scenario, body) ->
                 When("Claude 응답이 '$scenario'이면") {
@@ -1438,10 +1770,19 @@ class ClaudeAiSummaryServiceTest :
                         job = enqueue()
                         http.messagesBody = body(job)
                     }
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     Then("마지막 요약 텍스트와 액션·사용량을 저장한다") {
                         shouldNotThrow<BusinessException> { action() }
-                        appender.list.any { it.formattedMessage.startsWith("UPDATE ai_jobs") } shouldBe true
+                        appender.list
+                            .any {
+                                it.formattedMessage
+                                    .startsWith("UPDATE ai_jobs")
+                            } shouldBe true
                         jobs.findById(job.id!!)!!.let {
                             it.status shouldBe AiJobStatus.C
                             it.response shouldBe fixture.summaryJson(job.linkId, null)
@@ -1453,7 +1794,10 @@ class ClaudeAiSummaryServiceTest :
                             it.summary shouldBe fixture.summary
                             it.tags shouldBe listOf(fixture.tag)
                         }
-                        todos.findAllByLinkId(job.linkId).map { it.title }.toSet() shouldBe
+                        todos
+                            .findAllByLinkId(job.linkId)
+                            .map { it.title }
+                            .toSet() shouldBe
                             setOf(fixture.scheduledAction, fixture.unscheduledAction)
                         recordedUsage(job)!!.let {
                             it.requests shouldBe 1
@@ -1498,7 +1842,11 @@ class ClaudeAiSummaryServiceTest :
                     "도구 블록만 있는 응답" to {
                         fixture.messagesResponse(
                             finalText = fixture.summaryJson(it.linkId, null),
-                            editContent = { blocks -> blocks.drop(1).dropLast(1) },
+                            editContent = { blocks ->
+                                blocks
+                                    .drop(1)
+                                    .dropLast(1)
+                            },
                         )
                     },
                     "내용 블록이 빈 응답" to {
@@ -1522,7 +1870,9 @@ class ClaudeAiSummaryServiceTest :
                     "내용 블록 배열의 배열 항목" to {
                         fixture.messagesResponse(
                             finalText = fixture.summaryJson(it.linkId, null),
-                            editContent = { blocks -> blocks.dropLast(1) + listOf(JsonArray(emptyList()), blocks.last()) },
+                            editContent = { blocks ->
+                                blocks.dropLast(1) + listOf(JsonArray(emptyList()), blocks.last())
+                            },
                         )
                     },
                     "최종 텍스트의 잘못된 필드 형식" to {
@@ -1539,7 +1889,10 @@ class ClaudeAiSummaryServiceTest :
                     },
                     "빈 최종 텍스트" to { fixture.messagesResponse(finalText = " ") },
                     "refusal" to {
-                        fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), stopReason = "refusal")
+                        fixture.messagesResponse(
+                            finalText = fixture.summaryJson(it.linkId, null),
+                            stopReason = "refusal",
+                        )
                     },
                     "최종 텍스트와 사용량이 잘못된 refusal" to {
                         fixture.messagesResponse(
@@ -1550,7 +1903,12 @@ class ClaudeAiSummaryServiceTest :
                         )
                     },
                     "max_tokens" to
-                        { fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), stopReason = "max_tokens") },
+                        {
+                            fixture.messagesResponse(
+                                finalText = fixture.summaryJson(it.linkId, null),
+                                stopReason = "max_tokens",
+                            )
+                        },
                     "model_context_window_exceeded" to {
                         fixture.messagesResponse(
                             finalText = fixture.summaryJson(it.linkId, null),
@@ -1558,14 +1916,27 @@ class ClaudeAiSummaryServiceTest :
                         )
                     },
                     "pause_turn" to
-                        { fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), stopReason = "pause_turn") },
+                        {
+                            fixture.messagesResponse(
+                                finalText = fixture.summaryJson(it.linkId, null),
+                                stopReason = "pause_turn",
+                            )
+                        },
                     "tool_use 종료" to {
-                        fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), stopReason = "tool_use")
+                        fixture.messagesResponse(
+                            finalText = fixture.summaryJson(it.linkId, null),
+                            stopReason = "tool_use",
+                        )
                     },
                     "깨진 JSON" to { fixture.messagesResponse(finalText = "{${ClaudeSummaryFixture.PAGE_MARKER}") },
                     "깨진 SDK 응답" to { "{${ClaudeSummaryFixture.PAGE_MARKER}" },
                     "잘못된 토큰 사용량" to {
-                        fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), inputTokens = Int.MAX_VALUE.toLong())
+                        fixture.messagesResponse(
+                            finalText = fixture.summaryJson(it.linkId, null),
+                            inputTokens =
+                                Int.MAX_VALUE
+                                    .toLong(),
+                        )
                     },
                     "문자열 토큰" to {
                         fixture.messagesResponse(
@@ -1582,11 +1953,16 @@ class ClaudeAiSummaryServiceTest :
                     "음수 캐시 토큰" to {
                         fixture.messagesResponse(
                             finalText = fixture.summaryJson(it.linkId, null),
-                            editUsage = { usage -> JsonObject(usage + ("cache_read_input_tokens" to JsonPrimitive(-1))) },
+                            editUsage = { usage ->
+                                JsonObject(usage + ("cache_read_input_tokens" to JsonPrimitive(-1)))
+                            },
                         )
                     },
                     "null 사용량" to {
-                        fixture.messagesResponse(finalText = fixture.summaryJson(it.linkId, null), editUsage = { JsonNull })
+                        fixture.messagesResponse(
+                            finalText = fixture.summaryJson(it.linkId, null),
+                            editUsage = { JsonNull },
+                        )
                     },
                     "깨진 최종 JSON과 누락된 사용량" to {
                         fixture.messagesResponse(
@@ -1607,10 +1983,19 @@ class ClaudeAiSummaryServiceTest :
                         job = enqueue()
                         http.messagesBody = body(job)
                     }
-                    val action = suspend { app.koin.get<AiSummaryWorker>().proceed(job.id!!) }
+                    val action =
+                        suspend {
+                            app.koin
+                                .get<AiSummaryWorker>()
+                                .proceed(job.id!!)
+                        }
                     Then("실패 사유만 저장하고 요약·액션·사용량을 반영하지 않는다") {
                         shouldNotThrow<BusinessException> { action() }
-                        appender.list.any { it.formattedMessage.startsWith("UPDATE ai_jobs") } shouldBe true
+                        appender.list
+                            .any {
+                                it.formattedMessage
+                                    .startsWith("UPDATE ai_jobs")
+                            } shouldBe true
                         val error =
                             when (scenario) {
                                 "빈 최종 텍스트",
@@ -1701,12 +2086,30 @@ private fun JsonArray.editBlock(
 
 private fun JsonArray.editFetchResult(edit: (JsonObject) -> JsonObject): List<JsonElement> =
     editBlock(2) { block ->
-        JsonObject(block + ("content" to edit(block.getValue("content").jsonObject)))
+        JsonObject(
+            block + (
+                "content" to
+                    edit(
+                        block
+                            .getValue("content")
+                            .jsonObject,
+                    )
+            ),
+        )
     }
 
 private fun JsonArray.editFetchDocument(edit: (JsonObject) -> JsonObject): List<JsonElement> =
     editFetchResult { result ->
-        JsonObject(result + ("content" to edit(result.getValue("content").jsonObject)))
+        JsonObject(
+            result + (
+                "content" to
+                    edit(
+                        result
+                            .getValue("content")
+                            .jsonObject,
+                    )
+            ),
+        )
     }
 
 private fun verifyMessagesRequest(
@@ -1716,19 +2119,34 @@ private fun verifyMessagesRequest(
     sourceUrl: String,
     maxOutputTokens: Int,
 ) {
-    val body = Json.parseToJsonElement(request.body).jsonObject
-    body.getValue("system").jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
-    body.getValue("model").jsonPrimitive.content shouldBe model
-    body.getValue("max_tokens").jsonPrimitive.int shouldBe maxOutputTokens
+    val body =
+        Json
+            .parseToJsonElement(request.body)
+            .jsonObject
+    body
+        .getValue("system")
+        .jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
+    body
+        .getValue("model")
+        .jsonPrimitive.content shouldBe model
+    body
+        .getValue("max_tokens")
+        .jsonPrimitive.int shouldBe maxOutputTokens
     val userMessage =
         body
             .getValue("messages")
             .jsonArray
             .single()
             .jsonObject
-    userMessage.getValue("role").jsonPrimitive.content shouldBe "user"
-    userMessage.getValue("content").jsonPrimitive.content shouldContain sourceUrl
-    userMessage.getValue("content").jsonPrimitive.content shouldBe job.prompt
+    userMessage
+        .getValue("role")
+        .jsonPrimitive.content shouldBe "user"
+    userMessage
+        .getValue("content")
+        .jsonPrimitive.content shouldContain sourceUrl
+    userMessage
+        .getValue("content")
+        .jsonPrimitive.content shouldBe job.prompt
     userMessage
         .getValue("content")
         .jsonPrimitive.content
@@ -1741,9 +2159,15 @@ private fun verifyMessagesRequest(
             .jsonArray
             .single()
             .jsonObject
-    tool.getValue("type").jsonPrimitive.content shouldBe "web_fetch_20260318"
-    tool.getValue("name").jsonPrimitive.content shouldBe "web_fetch"
-    tool.getValue("max_uses").jsonPrimitive.int shouldBe 1
+    tool
+        .getValue("type")
+        .jsonPrimitive.content shouldBe "web_fetch_20260318"
+    tool
+        .getValue("name")
+        .jsonPrimitive.content shouldBe "web_fetch"
+    tool
+        .getValue("max_uses")
+        .jsonPrimitive.int shouldBe 1
     tool
         .getValue("allowed_callers")
         .jsonArray
@@ -1768,17 +2192,27 @@ private fun verifyMessagesRequest(
             .jsonObject
             .getValue("format")
             .jsonObject
-    format.getValue("type").jsonPrimitive.content shouldBe "json_schema"
-    val schema = format.getValue("schema").jsonObject
+    format
+        .getValue("type")
+        .jsonPrimitive.content shouldBe "json_schema"
+    val schema =
+        format
+            .getValue("schema")
+            .jsonObject
     schema shouldBe LegacyAiSummarySpec.claudeJsonSchema
-    schema.getValue("additionalProperties").jsonPrimitive.boolean shouldBe false
+    schema
+        .getValue("additionalProperties")
+        .jsonPrimitive.boolean shouldBe false
     schema
         .getValue("required")
         .jsonArray
         .map { it.jsonPrimitive.contentOrNull }
         .toSet() shouldBe
         setOf("id", "title", "summary", "folderId", "tags", "todos")
-    val properties = schema.getValue("properties").jsonObject
+    val properties =
+        schema
+            .getValue("properties")
+            .jsonObject
     properties
         .getValue("id")
         .jsonObject
@@ -1797,7 +2231,9 @@ private fun verifyMessagesRequest(
             .jsonObject
             .getValue("items")
             .jsonObject
-    todo.getValue("additionalProperties").jsonPrimitive.boolean shouldBe false
+    todo
+        .getValue("additionalProperties")
+        .jsonPrimitive.boolean shouldBe false
     todo
         .getValue("required")
         .jsonArray
@@ -1809,8 +2245,13 @@ private fun verifyMessagesRequest(
             .jsonObject
             .getValue("reminderAt")
             .jsonObject
-    reminder.getValue("type").jsonArray.map { it.jsonPrimitive.content } shouldBe listOf("string", "null")
-    reminder.getValue("format").jsonPrimitive.content shouldBe "date-time"
+    reminder
+        .getValue("type")
+        .jsonArray
+        .map { it.jsonPrimitive.content } shouldBe listOf("string", "null")
+    reminder
+        .getValue("format")
+        .jsonPrimitive.content shouldBe "date-time"
 }
 
 private fun summaryModel(request: ClaudeHttpFixture.Request): String =

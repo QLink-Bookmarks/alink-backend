@@ -17,6 +17,9 @@ class ImportSourceFolder(
     companion object {
         const val NAME_MAX_LENGTH = 100
 
-        fun comparableNameOf(name: String): String = name.trim().toNfc()
+        fun comparableNameOf(name: String): String =
+            name
+                .trim()
+                .toNfc()
     }
 }

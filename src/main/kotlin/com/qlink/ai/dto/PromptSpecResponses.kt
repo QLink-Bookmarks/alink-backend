@@ -78,4 +78,5 @@ internal fun PromptSpecQuery.toResponse(): PromptSpecResponse =
         updatedAt = updatedAt,
     )
 
-internal fun PromptVariableQuery.toResponse(): PromptVariableResponse = PromptVariableResponse(name = name, value = value)
+internal fun PromptVariableQuery.toResponse(): PromptVariableResponse =
+    PromptVariableResponse(name = name, value = value)

@@ -38,7 +38,9 @@ fun Application.configureMonitoring() {
         logger = httpLogger
         level = Level.INFO
         filter { call ->
-            call.request.path().startsWith("/api")
+            call.request
+                .path()
+                .startsWith("/api")
         }
         mdc(TRACE_ID_MDC_KEY) { call ->
             call.traceId(config.httpLogging.traceIdLength)
@@ -46,14 +48,24 @@ fun Application.configureMonitoring() {
         format { call ->
             val query =
                 LogSanitizer.sanitize(
-                    value = call.request.queryString().dashIfBlank(),
+                    value =
+                        call.request
+                            .queryString()
+                            .dashIfBlank(),
                     sensitiveKeys = config.httpLogging.sensitiveKeys,
                     maxLength = config.httpLogging.maxLength,
                 )
-            val contentLength = call.request.header(HttpHeaders.ContentLength).dashIfBlank()
+            val contentLength =
+                call.request
+                    .header(HttpHeaders.ContentLength)
+                    .dashIfBlank()
             val durationMs = call.processingTimeMillis()
-            val status = call.response.status() ?: HttpStatusCode.OK
-            val requester = call.request.header(REQUESTER_HEADER_NAME)
+            val status =
+                call.response
+                    .status() ?: HttpStatusCode.OK
+            val requester =
+                call.request
+                    .header(REQUESTER_HEADER_NAME)
             val event =
                 when {
                     requester.isNullOrBlank() && call.request.httpMethod != HttpMethod.Options -> "[HTTP-NO-REQUESTER]"
@@ -88,13 +100,18 @@ fun Application.configureMonitoring() {
 private val TraceIdKey = AttributeKey<String>("TraceId")
 
 private fun ApplicationCall.traceId(length: Int): String {
-    attributes.getOrNull(TraceIdKey)?.let { return it }
+    attributes
+        .getOrNull(TraceIdKey)
+        ?.let { return it }
 
     val traceId = newTraceId(length)
     attributes.put(TraceIdKey, traceId)
     return traceId
 }
 
-private fun ApplicationCall.userId(): String = principal<JwtPrincipal>()?.userId?.toString() ?: "anonymous"
+private fun ApplicationCall.userId(): String =
+    principal<JwtPrincipal>()
+        ?.userId
+        ?.toString() ?: "anonymous"
 
 private fun String?.dashIfBlank(): String = if (isNullOrBlank()) "-" else this

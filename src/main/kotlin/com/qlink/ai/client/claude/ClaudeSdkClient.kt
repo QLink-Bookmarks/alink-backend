@@ -43,7 +43,10 @@ class ClaudeSdkClient(
     private val dispatcher: CoroutineDispatcher,
     private val log: Logger,
 ) : AiClient {
-    private val mapper = JsonMapper.builder().build()
+    private val mapper =
+        JsonMapper
+            .builder()
+            .build()
     override val providerType: AiProviderType = AiProviderType.CLAUDE
 
     override suspend fun send(request: AiSummaryClientRequest): AiClientReply {
@@ -51,7 +54,9 @@ class ClaudeSdkClient(
         if (config.sdkEndpoint == null) return Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
         val maxTokens = config.maxOutputTokens
         if (maxTokens == null) {
-            log.warn("Claude summary requires a positive integer in ai.claude.maxOutputTokens or AI_CLAUDE_MAX_OUTPUT_TOKENS")
+            log.warn(
+                "Claude summary requires a positive integer in ai.claude.maxOutputTokens or AI_CLAUDE_MAX_OUTPUT_TOKENS",
+            )
             return Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
         }
         if (!isValidClaudeApiKey(request.apiKey)) return Failure(AiSummaryClientFailureKind.PROVIDER_AUTH_FAILED)
@@ -69,7 +74,11 @@ class ClaudeSdkClient(
                 .build()
         val message =
             try {
-                runInterruptible(dispatcher) { client.messages().create(params) }
+                runInterruptible(dispatcher) {
+                    client
+                        .messages()
+                        .create(params)
+                }
             } catch (failure: AnthropicServiceException) {
                 currentCoroutineContext().ensureActive()
                 return Failure(
@@ -91,8 +100,17 @@ class ClaudeSdkClient(
     }
 
     override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
-        if (config.sdkEndpoint == null) return AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.BASE_URL_INVALID)
-        if (!isValidClaudeApiKey(request.apiKey)) return AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.API_KEY_INVALID)
+        if (config.sdkEndpoint ==
+            null
+        ) {
+            return AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.BASE_URL_INVALID)
+        }
+        if (!isValidClaudeApiKey(
+                request.apiKey,
+            )
+        ) {
+            return AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.API_KEY_INVALID)
+        }
 
         val params =
             ModelListParams
@@ -151,15 +169,21 @@ class ClaudeSdkClient(
         val blocks: List<ContentBlock?> = content()
         val invalidBlock =
             blocks.any { block ->
-                val raw = block?._json()?.getOrNull()
+                val raw =
+                    block
+                        ?._json()
+                        ?.getOrNull()
                 block == null || (raw != null && raw !is JsonObject)
             }
         if (invalidBlock) {
             return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
         }
         ClaudeStopReason
-            .from(stopReason().getOrNull()?.asString())
-            .kind
+            .from(
+                stopReason()
+                    .getOrNull()
+                    ?.asString(),
+            ).kind
             ?.let { return Failure(it) }
         val text =
             blocks
@@ -181,8 +205,15 @@ class ClaudeSdkClient(
     private fun Message.fetchFailure(): AiSummaryClientFailureKind? {
         var firstError: ClaudeFetchError? = null
         for (block in content()) {
-            val result = block.webFetchToolResult().getOrNull()?._content()
-            val known = result?.asKnown()?.getOrNull()
+            val result =
+                block
+                    .webFetchToolResult()
+                    .getOrNull()
+                    ?._content()
+            val known =
+                result
+                    ?.asKnown()
+                    ?.getOrNull()
             when (
                 known
                     ?.webFetchBlock()
@@ -200,7 +231,10 @@ class ClaudeSdkClient(
                     continue
                 }
             }
-            val failure = known?.webFetchToolResultErrorBlock()?.getOrNull()
+            val failure =
+                known
+                    ?.webFetchToolResultErrorBlock()
+                    ?.getOrNull()
             if (failure != null) {
                 firstError = firstError ?: ClaudeFetchError.from(
                     failure
@@ -212,11 +246,22 @@ class ClaudeSdkClient(
                 continue
             }
             val raw =
-                known?._json()?.getOrNull()
-                    ?: result?.asUnknown()?.getOrNull()
+                known
+                    ?._json()
+                    ?.getOrNull()
+                    ?: result
+                        ?.asUnknown()
+                        ?.getOrNull()
                     ?: block.rawFetchResult()
-            val fields = raw?.asObject()?.getOrNull() ?: continue
-            when (fields["type"]?.asString()?.getOrNull()) {
+            val fields =
+                raw
+                    ?.asObject()
+                    ?.getOrNull() ?: continue
+            when (
+                fields["type"]
+                    ?.asString()
+                    ?.getOrNull()
+            ) {
                 "web_fetch_result" -> {
                     return null
                 }
@@ -235,12 +280,25 @@ class ClaudeSdkClient(
     }
 
     private fun ContentBlock.rawFetchResult(): JsonValue? {
-        val fields = _json().getOrNull()?.asObject()?.getOrNull() ?: return null
+        val fields =
+            _json()
+                .getOrNull()
+                ?.asObject()
+                ?.getOrNull() ?: return null
         return fields["content"].takeIf {
-            fields["type"]?.asString()?.getOrNull() == "web_fetch_tool_result"
+            fields["type"]
+                ?.asString()
+                ?.getOrNull() == "web_fetch_tool_result"
         }
     }
 
     private fun Usage.totalTokens(): Int? =
-        claudeTotalTokens(listOf(inputTokens(), outputTokens(), cacheCreationInputTokens().orElse(0), cacheReadInputTokens().orElse(0)))
+        claudeTotalTokens(
+            listOf(
+                inputTokens(),
+                outputTokens(),
+                cacheCreationInputTokens().orElse(0),
+                cacheReadInputTokens().orElse(0),
+            ),
+        )
 }

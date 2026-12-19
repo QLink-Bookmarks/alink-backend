@@ -41,7 +41,8 @@ fun ResultRow.toPostDomain(): Post =
     )
 
 fun UpdateBuilder<*>.fromDomain(post: Post) {
-    post.updatedAt?.let { this[Posts.updatedAt] = it.toJavaInstant() }
+    post.updatedAt
+        ?.let { this[Posts.updatedAt] = it.toJavaInstant() }
     this[Posts.title] = post.title
     this[Posts.contents] = post.contents
     this[Posts.type] = post.type

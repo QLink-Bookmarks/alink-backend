@@ -22,7 +22,8 @@ class GetAiProviderService(
     ): AiProviderDetailResponse =
         tx.readOnly {
             adminValidator.validate(loginId)
-            val row = aiProviderRepository.findQuery(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
+            val row =
+                aiProviderRepository.findQuery(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
             AiProviderDetailResponse(
                 id = row.id,
                 type = row.type,

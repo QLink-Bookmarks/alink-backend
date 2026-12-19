@@ -45,7 +45,9 @@ class FillLinkPreviewServiceTest :
                     thumbnailUrl = thumbnailUrl,
                     faviconUrl = faviconUrl,
                     isVideo = RandomFixture.randomInt(0, 1) == 1,
-                    status = LinkStatus.entries.random(),
+                    status =
+                        LinkStatus.entries
+                            .random(),
                 ),
             )
         }
@@ -66,15 +68,22 @@ class FillLinkPreviewServiceTest :
                         service.fill(link.id!!)
                     }
 
-                Then("thumbnail_url이 현재 환경 CDN URL로, is_video가 결과 값으로 저장되고 favicon_url은 비어 있으며 Lambda는 PREVIEW·LINK_FILL로 한 번 불린다") {
+                Then(
+                    "thumbnail_url이 현재 환경 CDN URL로, is_video가 결과 값으로 저장되고 favicon_url은 비어 있으며 Lambda는 PREVIEW·LINK_FILL로 한 번 불린다",
+                ) {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe "$PUBLIC_BASE_URL/$thumbnailKey"
                     actual.isVideo shouldBe !link.isVideo
                     actual.faviconUrl shouldBe null
-                    client.calls.single() shouldBe (link.url to LinkPreviewMode.PREVIEW)
-                    client.callers.single() shouldBe LinkPreviewCaller.LINK_FILL
+                    client.calls
+                        .single() shouldBe (link.url to LinkPreviewMode.PREVIEW)
+                    client.callers
+                        .single() shouldBe LinkPreviewCaller.LINK_FILL
                 }
             }
 
@@ -83,7 +92,10 @@ class FillLinkPreviewServiceTest :
                 val fill =
                     suspend {
                         client.respond(
-                            LinkPreviewResult(thumbnailKey = thumbnailKey, faviconKey = LinkPreviewFixture.key(kind = "favicon")),
+                            LinkPreviewResult(
+                                thumbnailKey = thumbnailKey,
+                                faviconKey = LinkPreviewFixture.key(kind = "favicon"),
+                            ),
                         )
                         service.fill(link.id!!)
                     }
@@ -91,7 +103,10 @@ class FillLinkPreviewServiceTest :
                 Then("thumbnail_url만 저장되고 favicon_url은 비어 있다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe "$PUBLIC_BASE_URL/$thumbnailKey"
                     actual.faviconUrl shouldBe null
                 }
@@ -108,7 +123,10 @@ class FillLinkPreviewServiceTest :
                 Then("favicon_url이 저장되고 thumbnail_url은 비어 있으며 is_video는 결과 값으로 저장된다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.faviconUrl shouldBe "$PUBLIC_BASE_URL/$faviconKey"
                     actual.thumbnailUrl shouldBe null
                     actual.isVideo shouldBe !link.isVideo
@@ -125,7 +143,10 @@ class FillLinkPreviewServiceTest :
                 Then("thumbnail_url·favicon_url·is_video가 그대로다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe null
                     actual.faviconUrl shouldBe null
                     actual.isVideo shouldBe link.isVideo
@@ -148,7 +169,10 @@ class FillLinkPreviewServiceTest :
                 Then("thumbnail_url·favicon_url·is_video가 그대로다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe null
                     actual.faviconUrl shouldBe null
                     actual.isVideo shouldBe link.isVideo
@@ -165,7 +189,10 @@ class FillLinkPreviewServiceTest :
                 Then("링크가 그대로다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe null
                     actual.faviconUrl shouldBe null
                     actual.isVideo shouldBe link.isVideo
@@ -182,7 +209,10 @@ class FillLinkPreviewServiceTest :
                 Then("링크가 그대로이고 Lambda는 한 번만 불린다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe null
                     actual.faviconUrl shouldBe null
                     actual.isVideo shouldBe link.isVideo
@@ -200,7 +230,10 @@ class FillLinkPreviewServiceTest :
                 Then("제목·요약·메모·태그·폴더·상태는 그대로다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.title shouldBe link.title
                     actual.summary shouldBe link.summary
                     actual.memo shouldBe link.memo
@@ -226,7 +259,10 @@ class FillLinkPreviewServiceTest :
                 Then("사용자 값이 덮어써지지 않는다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe userThumbnailUrl
                     actual.faviconUrl shouldBe null
                 }
@@ -260,7 +296,9 @@ class FillLinkPreviewServiceTest :
                 Then("첫 번째 값이 유지되고 Lambda는 한 번만 불린다") {
                     fill()
 
-                    linkRepository.findById(link.id!!)?.thumbnailUrl shouldBe "$PUBLIC_BASE_URL/$firstKey"
+                    linkRepository
+                        .findById(link.id!!)
+                        ?.thumbnailUrl shouldBe "$PUBLIC_BASE_URL/$firstKey"
                     client.calls.size shouldBe 1
                 }
             }
@@ -284,7 +322,10 @@ class FillLinkPreviewServiceTest :
                 Then("Lambda를 부르지 않고 링크가 그대로다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe link.thumbnailUrl
                     actual.faviconUrl shouldBe null
                     actual.isVideo shouldBe link.isVideo
@@ -311,7 +352,10 @@ class FillLinkPreviewServiceTest :
                 Then("Lambda를 부르지 않고 링크가 그대로다") {
                     fill()
 
-                    val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actual =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe null
                     actual.faviconUrl shouldBe link.faviconUrl
                     actual.isVideo shouldBe link.isVideo

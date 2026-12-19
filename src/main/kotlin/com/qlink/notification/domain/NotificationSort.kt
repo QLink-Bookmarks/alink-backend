@@ -27,7 +27,8 @@ class NotificationSort private constructor(
     }
 
     companion object {
-        private val DEFAULT = NotificationSort(orderKey = NotificationOrderKey.CREATED_AT, direction = SortDirection.DESC)
+        private val DEFAULT =
+            NotificationSort(orderKey = NotificationOrderKey.CREATED_AT, direction = SortDirection.DESC)
 
         fun of(
             orderKey: String?,
@@ -47,7 +48,8 @@ class NotificationSort private constructor(
             orderKey: String,
             order: String?,
         ): NotificationSort {
-            val key = NotificationOrderKey.from(orderKey) ?: throw BusinessException(ErrorCode.COMMON_INVALID_SORT_ORDER)
+            val key =
+                NotificationOrderKey.from(orderKey) ?: throw BusinessException(ErrorCode.COMMON_INVALID_SORT_ORDER)
             val direction =
                 order
                     ?.let { SortDirection.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_SORT_ORDER) }
@@ -57,8 +59,13 @@ class NotificationSort private constructor(
         }
 
         private fun ofOrder(order: String): NotificationSort =
-            SortDirection.from(order)?.let { NotificationSort(orderKey = NotificationOrderKey.CREATED_AT, direction = it) }
-                ?: SearchOrder.from(order)?.let { legacyOf(it) }
+            SortDirection
+                .from(
+                    order,
+                )?.let { NotificationSort(orderKey = NotificationOrderKey.CREATED_AT, direction = it) }
+                ?: SearchOrder
+                    .from(order)
+                    ?.let { legacyOf(it) }
                 ?: throw BusinessException(ErrorCode.COMMON_INVALID_SORT_ORDER)
 
         private fun legacyOf(order: SearchOrder): NotificationSort? = DEFAULT.takeIf { order == SearchOrder.LATEST }

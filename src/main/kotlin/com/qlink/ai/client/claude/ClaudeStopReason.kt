@@ -13,6 +13,10 @@ internal enum class ClaudeStopReason(
     ;
 
     companion object {
-        fun from(value: String?): ClaudeStopReason = entries.firstOrNull { it.name.lowercase() == value } ?: UNKNOWN
+        fun from(value: String?): ClaudeStopReason =
+            entries.firstOrNull {
+                it.name
+                    .lowercase() == value
+            } ?: UNKNOWN
     }
 }

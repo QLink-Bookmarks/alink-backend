@@ -22,7 +22,9 @@ class GetMyHomeService(
 ) {
     suspend fun getMyHome(loginId: Long): GetMyHomeResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
 
             val now =
                 Clock.System

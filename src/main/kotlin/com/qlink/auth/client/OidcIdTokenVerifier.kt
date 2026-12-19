@@ -33,8 +33,11 @@ class OidcIdTokenVerifier(
         allowedAudiences: List<String>,
     ): String {
         val keyId =
-            runCatching { JWT.decode(idToken).keyId }
-                .getOrElse { throw tokenInvalid(it) }
+            runCatching {
+                JWT
+                    .decode(idToken)
+                    .keyId
+            }.getOrElse { throw tokenInvalid(it) }
                 ?: throw tokenInvalid()
 
         val publicKey = fetchPublicKey(keyId)
@@ -48,17 +51,24 @@ class OidcIdTokenVerifier(
                     .verify(idToken)
             }.getOrElse { throw tokenInvalid(it) }
 
-        if (allowedAudiences.none { it in verified.audience.orEmpty() }) {
+        if (allowedAudiences.none {
+                it in
+                    verified.audience
+                        .orEmpty()
+            }
+        ) {
             log.warn(
                 "[OIDC_AUDIENCE_MISMATCH] jwksUrl={} tokenAudience={} allowedAudiences={}",
                 jwksUrl,
-                verified.audience.orEmpty(),
+                verified.audience
+                    .orEmpty(),
                 allowedAudiences,
             )
             throw tokenInvalid()
         }
 
-        return verified.subject?.takeIf(String::isNotBlank) ?: throw tokenInvalid()
+        return verified.subject
+            ?.takeIf(String::isNotBlank) ?: throw tokenInvalid()
     }
 
     private suspend fun fetchPublicKey(keyId: String): RSAPublicKey {
@@ -66,7 +76,9 @@ class OidcIdTokenVerifier(
             runCatching { httpClient.get(jwksUrl) }
                 .getOrElse { throw communicationFailed(it) }
 
-        if (!response.status.isSuccess()) {
+        if (!response.status
+                .isSuccess()
+        ) {
             throw communicationFailed()
         }
 
@@ -75,14 +87,16 @@ class OidcIdTokenVerifier(
                 .getOrElse { throw communicationFailed(it) }
 
         val jwk =
-            keys.keys.firstOrNull { it.kid == keyId }
+            keys.keys
+                .firstOrNull { it.kid == keyId }
                 ?: throw tokenInvalid()
 
         return runCatching { jwk.toRsaPublicKey() }
             .getOrElse { throw communicationFailed(it) }
     }
 
-    private fun tokenInvalid(cause: Throwable? = null): BusinessException = BusinessException(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID, cause)
+    private fun tokenInvalid(cause: Throwable? = null): BusinessException =
+        BusinessException(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID, cause)
 
     private fun communicationFailed(cause: Throwable? = null): BusinessException =
         BusinessException(ErrorCode.AUTH_PROVIDER_COMMUNICATION_FAILED, cause)

@@ -13,13 +13,18 @@ import kotlin.time.toJavaInstant
 
 object RefreshTokenFixture {
     fun createRandomValidRefreshToken(
-        issuedAt: Instant = Clock.System.now(),
+        issuedAt: Instant =
+            Clock.System
+                .now(),
         expiredAt: Instant = issuedAt + 14.days,
     ): RefreshToken =
         RefreshToken(
             id = RandomFixture.randomId(),
             userId = RandomFixture.randomId(),
-            familyId = RandomFixture.randomId().toString(),
+            familyId =
+                RandomFixture
+                    .randomId()
+                    .toString(),
             token = RandomFixture.randomFixedSentence(32),
             issuedAt = issuedAt,
             expiredAt = expiredAt,
@@ -58,6 +63,9 @@ object UserRefreshTokenFixture {
                 .withIssuedAt(Date.from(issuedAt.toJavaInstant()))
                 .sign(Algorithm.HMAC256(securityConfig.jwtSecret))
 
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(jwt.toByteArray(Charsets.UTF_8))
+        return Base64
+            .getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(jwt.toByteArray(Charsets.UTF_8))
     }
 }

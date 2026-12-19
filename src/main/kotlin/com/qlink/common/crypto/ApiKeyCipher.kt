@@ -13,8 +13,12 @@ class ApiKeyCipher(
     invalidKeyErrorCode: ErrorCode,
     private val secureRandom: SecureRandom = SecureRandom(),
 ) {
-    private val keyBytes = Base64.getDecoder().decode(keyBase64)
-    private val secretKey = SecretKeySpec(keyBytes.also { (it.size == KEY_SIZE_BYTES).requireTrue(invalidKeyErrorCode) }, "AES")
+    private val keyBytes =
+        Base64
+            .getDecoder()
+            .decode(keyBase64)
+    private val secretKey =
+        SecretKeySpec(keyBytes.also { (it.size == KEY_SIZE_BYTES).requireTrue(invalidKeyErrorCode) }, "AES")
 
     fun encrypt(plainText: String): String {
         val nonce = ByteArray(NONCE_SIZE_BYTES)
@@ -26,8 +30,12 @@ class ApiKeyCipher(
 
         return listOf(
             VERSION,
-            Base64.getEncoder().encodeToString(nonce),
-            Base64.getEncoder().encodeToString(ciphertextWithTag),
+            Base64
+                .getEncoder()
+                .encodeToString(nonce),
+            Base64
+                .getEncoder()
+                .encodeToString(ciphertextWithTag),
         ).joinToString(":")
     }
 
@@ -38,8 +46,14 @@ class ApiKeyCipher(
                 return null
             }
 
-            val nonce = Base64.getDecoder().decode(parts[1])
-            val ciphertextWithTag = Base64.getDecoder().decode(parts[2])
+            val nonce =
+                Base64
+                    .getDecoder()
+                    .decode(parts[1])
+            val ciphertextWithTag =
+                Base64
+                    .getDecoder()
+                    .decode(parts[2])
             if (nonce.size != NONCE_SIZE_BYTES) {
                 return null
             }
@@ -47,7 +61,9 @@ class ApiKeyCipher(
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(TAG_SIZE_BITS, nonce))
 
-            cipher.doFinal(ciphertextWithTag).toString(Charsets.UTF_8)
+            cipher
+                .doFinal(ciphertextWithTag)
+                .toString(Charsets.UTF_8)
         }.getOrNull()
 
     companion object {

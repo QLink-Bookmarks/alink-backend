@@ -34,33 +34,46 @@ internal fun geminiSummaryReply(
             return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
         }
     if (response.error != null) return Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
-    val blockReason = response.promptFeedback?.blockReason?.takeIf(String::isNotBlank)
+    val blockReason =
+        response.promptFeedback
+            ?.blockReason
+            ?.takeIf(String::isNotBlank)
     if (blockReason != null && blockReason != BlockedReason.Known.BLOCKED_REASON_UNSPECIFIED.name) {
         return Failure(AiSummaryClientFailureKind.PROMPT_BLOCKED)
     }
 
-    val candidate = response.candidates.firstOrNull() ?: return Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
+    val candidate =
+        response.candidates
+            .firstOrNull() ?: return Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
     candidate.finishReason
         ?.takeIf(String::isNotBlank)
         ?.geminiFinishFailure()
         ?.let { return Failure(it) }
     val text =
         candidate.content?.parts?.firstNotNullOfOrNull { part ->
-            part.text?.trim()?.takeIf { !part.thought && it.isNotBlank() }
+            part.text
+                ?.trim()
+                ?.takeIf { !part.thought && it.isNotBlank() }
         } ?: return Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
     val totalTokens =
         response.usageMetadata?.let {
             it.geminiTotalTokens()
                 ?: return Failure(AiSummaryClientFailureKind.RESPONSE_USAGE_INVALID)
         }
-    candidate.urlContextMetadata?.retrievalFailure(requestedUrl)?.let { return Failure(it) }
+    candidate.urlContextMetadata
+        ?.retrievalFailure(requestedUrl)
+        ?.let { return Failure(it) }
     return summaryReply(text = text, totalTokens = totalTokens)
 }
 
-private fun GeminiSummaryResponse.UrlContextMetadata.retrievalFailure(requestedUrl: String?): AiSummaryClientFailureKind? {
+private fun GeminiSummaryResponse.UrlContextMetadata.retrievalFailure(
+    requestedUrl: String?,
+): AiSummaryClientFailureKind? {
     val url = requestedUrl?.trim() ?: return null
     return urlMetadata.firstNotNullOfOrNull { metadata ->
-        val status = metadata.urlRetrievalStatus?.takeIf { metadata.retrievedUrl == url } ?: return@firstNotNullOfOrNull null
+        val status =
+            metadata.urlRetrievalStatus
+                ?.takeIf { metadata.retrievedUrl == url } ?: return@firstNotNullOfOrNull null
         when (UrlRetrievalStatus(status).knownEnum()) {
             UrlRetrievalStatus.Known.URL_RETRIEVAL_STATUS_ERROR -> AiSummaryClientFailureKind.SOURCE_FETCH_FAILED
             UrlRetrievalStatus.Known.URL_RETRIEVAL_STATUS_PAYWALL -> AiSummaryClientFailureKind.SOURCE_PAYWALL
@@ -77,7 +90,10 @@ private fun String.geminiFinishFailure(): AiSummaryClientFailureKind? =
         }
 
         FinishReason.Known.FINISH_REASON_UNSPECIFIED -> {
-            AiSummaryClientFailureKind.RESPONSE_INCOMPLETE.takeUnless { this == FinishReason.Known.FINISH_REASON_UNSPECIFIED.name }
+            AiSummaryClientFailureKind.RESPONSE_INCOMPLETE.takeUnless {
+                this ==
+                    FinishReason.Known.FINISH_REASON_UNSPECIFIED.name
+            }
         }
 
         FinishReason.Known.MAX_TOKENS, FinishReason.Known.CONTINUATION -> {
@@ -114,7 +130,9 @@ private fun String.geminiFinishFailure(): AiSummaryClientFailureKind? =
 private fun JsonElement.geminiTotalTokens(): Long? {
     val usage = this as? JsonObject ?: return null
     val total = usage["totalTokenCount"] ?: return 0L
-    return (total as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
+    return (total as? JsonPrimitive)
+        ?.takeUnless { it.isString }
+        ?.longOrNull
 }
 
 internal fun geminiSummaryHttpFailure(
@@ -125,7 +143,9 @@ internal fun geminiSummaryHttpFailure(
     if (status in 400..499 && status !in setOf(404, 408, 413) && GeminiErrorReason.API_KEY_INVALID in reasons) {
         return AiSummaryClientFailureKind.PROVIDER_AUTH_FAILED
     }
-    return AiVendorHttpFailure.from(status = status, quotaExhausted = reasons.any { it.isQuota }).kind
+    return AiVendorHttpFailure
+        .from(status = status, quotaExhausted = reasons.any { it.isQuota })
+        .kind
 }
 
 internal fun geminiApiKeyFailure(
@@ -133,7 +153,11 @@ internal fun geminiApiKeyFailure(
     body: String,
 ): AiApiKeyClientFailureKind {
     val reasons = geminiErrorReasons(body)
-    if (status in 400..499 && GeminiErrorReason.API_KEY_INVALID in reasons) return AiApiKeyClientFailureKind.API_KEY_INVALID
+    if (status in 400..499 &&
+        GeminiErrorReason.API_KEY_INVALID in reasons
+    ) {
+        return AiApiKeyClientFailureKind.API_KEY_INVALID
+    }
     return apiKeyHttpFailure(status = status, quotaExhausted = reasons.any { it.isQuota })
 }
 
@@ -146,5 +170,6 @@ private fun geminiErrorReasons(body: String): List<GeminiErrorReason> =
                     it.errorString("@type") == "type.googleapis.com/google.rpc.ErrorInfo"
                 }
             val reason = info?.errorString("reason")
-            GeminiErrorReason.entries.firstOrNull { it.name == reason }
+            GeminiErrorReason.entries
+                .firstOrNull { it.name == reason }
         }

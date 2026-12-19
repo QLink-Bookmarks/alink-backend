@@ -14,11 +14,13 @@ class ImportPlanFolder private constructor(
         fun existing(
             folderId: Long,
             name: String,
-        ): ImportPlanFolder = ImportPlanFolder(kind = ImportFolderKind.EXISTING, folderId = folderId, name = name, createdAt = null)
+        ): ImportPlanFolder =
+            ImportPlanFolder(kind = ImportFolderKind.EXISTING, folderId = folderId, name = name, createdAt = null)
 
         fun new(
             name: String,
             createdAt: Instant,
-        ): ImportPlanFolder = ImportPlanFolder(kind = ImportFolderKind.NEW, folderId = null, name = name, createdAt = createdAt)
+        ): ImportPlanFolder =
+            ImportPlanFolder(kind = ImportFolderKind.NEW, folderId = null, name = name, createdAt = createdAt)
     }
 }

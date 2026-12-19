@@ -20,7 +20,10 @@ class DeleteAccountService(
         tx.required {
             userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
 
-            val ownedFolderIds = folderRepository.findAllByOwnerId(loginId).map { it.id!! }
+            val ownedFolderIds =
+                folderRepository
+                    .findAllByOwnerId(loginId)
+                    .map { it.id!! }
             folderRepository
                 .findAllByIdsForUpdate(ownedFolderIds)
                 .filter { it.isOwnedBy(loginId) && it.isShared }
@@ -34,7 +37,9 @@ class DeleteAccountService(
         folder: Folder,
         loginId: Long,
     ) {
-        val folderId = folder.id.requirePresent(ErrorCode.USER_DELETE_FOLDER_ID_REQUIRED)
+        val folderId =
+            folder.id
+                .requirePresent(ErrorCode.USER_DELETE_FOLDER_ID_REQUIRED)
         val nextOwner =
             folderMemberRepository
                 .findAllByFolderIdOrderByJoinedAtAsc(folderId)

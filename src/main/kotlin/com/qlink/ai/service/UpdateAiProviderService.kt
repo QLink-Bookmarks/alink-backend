@@ -20,8 +20,17 @@ class UpdateAiProviderService(
     ): UpdateAiProviderResponse =
         tx.required {
             adminValidator.validate(loginId)
-            val provider = aiProviderRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
-            val saved = aiProviderRepository.update(provider.changeBaseUrl(baseUrl = request.baseUrl, now = Clock.System.now()))
+            val provider =
+                aiProviderRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
+            val saved =
+                aiProviderRepository.update(
+                    provider.changeBaseUrl(
+                        baseUrl = request.baseUrl,
+                        now =
+                            Clock.System
+                                .now(),
+                    ),
+                )
             UpdateAiProviderResponse(id = saved.id!!, baseUrl = saved.baseUrl, updatedAt = saved.updatedAt!!)
         }
 }

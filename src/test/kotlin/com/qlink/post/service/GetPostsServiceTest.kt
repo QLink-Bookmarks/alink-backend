@@ -52,9 +52,15 @@ class GetPostsServiceTest :
 
         suspend fun seed(): User {
             val author = userRepository.insert(UserFixture.createRandomValidUser())
-            postRepository.insert(Post(title = "공지 하나", contents = "c", type = PostType.ANNOUNCEMENT, authorId = author.id!!))
-            postRepository.insert(Post(title = "공지 둘", contents = "c", type = PostType.ANNOUNCEMENT, authorId = author.id!!))
-            postRepository.insert(Post(title = "피드백 하나", contents = "c", type = PostType.FEEDBACK, authorId = author.id!!))
+            postRepository.insert(
+                Post(title = "공지 하나", contents = "c", type = PostType.ANNOUNCEMENT, authorId = author.id!!),
+            )
+            postRepository.insert(
+                Post(title = "공지 둘", contents = "c", type = PostType.ANNOUNCEMENT, authorId = author.id!!),
+            )
+            postRepository.insert(
+                Post(title = "피드백 하나", contents = "c", type = PostType.FEEDBACK, authorId = author.id!!),
+            )
             return author
         }
 
@@ -73,8 +79,11 @@ class GetPostsServiceTest :
                         )
 
                     response.contents.size shouldBe 2
-                    response.contents.all { it.author == author.nickname } shouldBe true
-                    response.contents.first().title shouldBe "공지 둘"
+                    response.contents
+                        .all { it.author == author.nickname } shouldBe true
+                    response.contents
+                        .first()
+                        .title shouldBe "공지 둘"
                 }
             }
 
@@ -113,7 +122,9 @@ class GetPostsServiceTest :
                         )
 
                     response.contents.size shouldBe 1
-                    response.contents.first().title shouldBe "피드백 하나"
+                    response.contents
+                        .first()
+                        .title shouldBe "피드백 하나"
                 }
             }
 
@@ -180,7 +191,10 @@ class GetPostsServiceTest :
                     type: PostType = PostType.ANNOUNCEMENT,
                     title: String = RandomFixture.randomSentenceWithMax(50),
                 ): Long {
-                    val post = postRepository.insert(PostFixture.createRandomPostOf(authorId = author.id!!, type = type, title = title))
+                    val post =
+                        postRepository.insert(
+                            PostFixture.createRandomPostOf(authorId = author.id!!, type = type, title = title),
+                        )
                     updateCreatedAt(postId = post.id!!, createdAt = base + createdHours.hours)
                     return post.id!!
                 }
@@ -217,8 +231,11 @@ class GetPostsServiceTest :
 
             suspend fun createdAtDesc(ids: List<Long>): List<Long> =
                 ids
-                    .map { postRepository.findById(it).shouldNotBeNull() }
-                    .sortedWith(compareByDescending<Post> { it.createdAt }.thenByDescending { it.id })
+                    .map {
+                        postRepository
+                            .findById(it)
+                            .shouldNotBeNull()
+                    }.sortedWith(compareByDescending<Post> { it.createdAt }.thenByDescending { it.id })
                     .map { it.id!! }
 
             When("정렬 없이 조회하면") {
@@ -227,9 +244,14 @@ class GetPostsServiceTest :
                 Then("생성 시각과 무관하게 id 내림차순이고 기존 latest와 같은 순서다") {
                     val (actual, legacy) = get()
 
-                    actual.contents.map { it.id } shouldBe announcementIds.sortedDescending()
-                    actual.contents.map { it.id } shouldNotBe createdAtDesc(announcementIds)
-                    legacy.contents.map { it.id } shouldBe actual.contents.map { it.id }
+                    actual.contents
+                        .map { it.id } shouldBe announcementIds.sortedDescending()
+                    actual.contents
+                        .map { it.id } shouldNotBe createdAtDesc(announcementIds)
+                    legacy.contents
+                        .map { it.id } shouldBe
+                        actual.contents
+                            .map { it.id }
                 }
             }
 
@@ -237,7 +259,9 @@ class GetPostsServiceTest :
                 val get = suspend { getPosts(orderKey = "created_at", order = "asc") }
 
                 Then("생성 시각과 무관하게 id 오름차순이다") {
-                    get().contents.map { it.id } shouldBe announcementIds.sorted()
+                    get()
+                        .contents
+                        .map { it.id } shouldBe announcementIds.sorted()
                 }
             }
 
@@ -245,7 +269,9 @@ class GetPostsServiceTest :
                 val get = suspend { getPosts(query = keyword, order = "asc") }
 
                 Then("제목에 검색어가 든 게시글만 id 오름차순으로 나온다") {
-                    get().contents.map { it.id } shouldBe matchedIds.sorted()
+                    get()
+                        .contents
+                        .map { it.id } shouldBe matchedIds.sorted()
                 }
             }
 
@@ -267,9 +293,16 @@ class GetPostsServiceTest :
                     val pages = get()
 
                     pages shouldHaveSize 2
-                    pages.flatMap { page -> page.contents.map { it.id } } shouldBe announcementIds.sorted()
-                    pages.last().hasNext shouldBe false
-                    pages.last().nextCursor shouldBe null
+                    pages.flatMap { page ->
+                        page.contents
+                            .map { it.id }
+                    } shouldBe announcementIds.sorted()
+                    pages
+                        .last()
+                        .hasNext shouldBe false
+                    pages
+                        .last()
+                        .nextCursor shouldBe null
                 }
             }
 
@@ -277,14 +310,22 @@ class GetPostsServiceTest :
                 val get =
                     suspend {
                         val cursorId = announcementIds.sortedDescending()[1]
-                        val cursor = SearchCursorCodec.encode(order = SearchOrder.LATEST, value = PostSearchCursorValue(id = cursorId))
+                        val cursor =
+                            SearchCursorCodec.encode(
+                                order = SearchOrder.LATEST,
+                                value = PostSearchCursorValue(id = cursorId),
+                            )
                         cursorId to getPosts(cursor = cursor)
                     }
 
                 Then("커서 게시글 다음부터 id 내림차순으로 이어진다") {
                     val (cursorId, actual) = get()
 
-                    actual.contents.map { it.id } shouldBe announcementIds.sortedDescending().filter { it < cursorId }
+                    actual.contents
+                        .map { it.id } shouldBe
+                        announcementIds
+                            .sortedDescending()
+                            .filter { it < cursorId }
                 }
             }
 
@@ -300,7 +341,12 @@ class GetPostsServiceTest :
                                     value =
                                         buildJsonObject {
                                             put("id", cursorId)
-                                            put("createdAt", RandomFixture.randomPastInstant().toString())
+                                            put(
+                                                "createdAt",
+                                                RandomFixture
+                                                    .randomPastInstant()
+                                                    .toString(),
+                                            )
                                         },
                                 ),
                             )
@@ -310,7 +356,11 @@ class GetPostsServiceTest :
                 Then("생성 시각은 무시하고 커서 게시글 다음부터 id 내림차순으로 이어진다") {
                     val (cursorId, actual) = get()
 
-                    actual.contents.map { it.id } shouldBe announcementIds.sortedDescending().filter { it < cursorId }
+                    actual.contents
+                        .map { it.id } shouldBe
+                        announcementIds
+                            .sortedDescending()
+                            .filter { it < cursorId }
                 }
             }
 
@@ -341,7 +391,9 @@ class GetPostsServiceTest :
                     }
 
                 Then("예외 없이 그 id 다음부터 이어진다") {
-                    get().contents.map { it.id } shouldBe announcementIds.sortedDescending()
+                    get()
+                        .contents
+                        .map { it.id } shouldBe announcementIds.sortedDescending()
                 }
             }
 
@@ -381,7 +433,10 @@ class GetPostsServiceTest :
                 val get = suspend { getPosts(role = Role.GUEST, order = "asc") }
 
                 Then("공지만 나온다") {
-                    get().contents.map { it.id }.toSet() shouldBe announcementIds.toSet()
+                    get()
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe announcementIds.toSet()
                 }
             }
 
@@ -390,8 +445,14 @@ class GetPostsServiceTest :
 
                 Then("피드백만 최신 id 순서로 반환한다") {
                     val actual = get()
-                    actual.contents.map { it.id } shouldBe feedbackIds.sortedDescending()
-                    actual.contents.map { it.id }.forEach { postRepository.findById(it)!!.type shouldBe PostType.FEEDBACK }
+                    actual.contents
+                        .map { it.id } shouldBe feedbackIds.sortedDescending()
+                    actual.contents.map { it.id }.forEach {
+                        postRepository
+                            .findById(it)!!
+                            .type shouldBe
+                            PostType.FEEDBACK
+                    }
                 }
             }
 
@@ -399,7 +460,9 @@ class GetPostsServiceTest :
                 val get = suspend { getPosts(role = Role.ADMIN, type = "FEEDBACK", order = "asc") }
 
                 Then("피드백만 id 오름차순으로 나온다") {
-                    get().contents.map { it.id } shouldBe feedbackIds.sorted()
+                    get()
+                        .contents
+                        .map { it.id } shouldBe feedbackIds.sorted()
                 }
             }
         }
@@ -418,7 +481,10 @@ class GetPostsServiceTest :
                     title: String,
                     type: PostType = PostType.ANNOUNCEMENT,
                 ): Long {
-                    val post = postRepository.insert(PostFixture.createRandomPostOf(authorId = author.id!!, type = type, title = title))
+                    val post =
+                        postRepository.insert(
+                            PostFixture.createRandomPostOf(authorId = author.id!!, type = type, title = title),
+                        )
                     val postId = post.id!!
                     updateCreatedAt(postId = postId, createdAt = base + createdHours.hours)
                     return postId
@@ -433,7 +499,12 @@ class GetPostsServiceTest :
                     )
             }
 
-            for ((orderKey, order) in listOf("created_at" to "asc", "created_at" to "desc", null to "latest", null to null)) {
+            for ((orderKey, order) in listOf(
+                "created_at" to "asc",
+                "created_at" to "desc",
+                null to "latest",
+                null to null,
+            )) {
                 When("제목 검색 결과를 ${order ?: "기본"} 정렬의 커서로 끝까지 조회하면") {
                     val pageSize = 1
                     val getPage =
@@ -451,9 +522,15 @@ class GetPostsServiceTest :
                     Then("일치하는 공지의 ID 순서를 유지하고 각 페이지 끝에서 이어진다") {
                         val matchingPosts =
                             postIds
-                                .map { postRepository.findById(it).shouldNotBeNull() }
-                                .filter { it.type == PostType.ANNOUNCEMENT && keyword in it.title }
-                        val expected = matchingPosts.map { it.id!! }.sorted()
+                                .map {
+                                    postRepository
+                                        .findById(it)
+                                        .shouldNotBeNull()
+                                }.filter { it.type == PostType.ANNOUNCEMENT && keyword in it.title }
+                        val expected =
+                            matchingPosts
+                                .map { it.id!! }
+                                .sorted()
                         expected shouldHaveSize 2
                         val expectedIds = if (order == "asc") expected else expected.reversed()
                         val expectedPages = expectedIds.chunked(pageSize)
@@ -464,12 +541,19 @@ class GetPostsServiceTest :
 
                         do {
                             val page = getPage(cursor)
-                            val ids = page.contents.map { it.id }
-                            val nextCursor = nextPostCursor(page = page, requestedCursor = cursor, seenCursors = seenCursors)
+                            val ids =
+                                page.contents
+                                    .map { it.id }
+                            val nextCursor =
+                                nextPostCursor(page = page, requestedCursor = cursor, seenCursors = seenCursors)
                             ids shouldBe expectedPages[pageIndex]
                             page.hasNext shouldBe (pageIndex < expectedPages.lastIndex)
                             if (page.hasNext) {
-                                val value = Base64CursorCodec.decode<PostSearchCursor>(nextCursor.shouldNotBeNull()).value
+                                val value =
+                                    Base64CursorCodec
+                                        .decode<PostSearchCursor>(
+                                            nextCursor.shouldNotBeNull(),
+                                        ).value
                                 value.id shouldBe ids.last()
                             } else {
                                 nextCursor shouldBe null

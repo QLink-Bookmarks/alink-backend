@@ -40,7 +40,9 @@ class AiSummaryWorker(
     private val traceIdLength: Int,
     private val log: Logger,
 ) {
-    private val dispatcher = Dispatchers.IO.limitedParallelism(config.aiSummaryParallelism, DISPATCHER_NAME)
+    private val dispatcher =
+        Dispatchers.IO
+            .limitedParallelism(config.aiSummaryParallelism, DISPATCHER_NAME)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val inFlight = AtomicInteger(0).also { meterRegistry.gauge(IN_FLIGHT_METRIC, it) }
     private val pending = AtomicLong(0).also { meterRegistry.gauge(PENDING_METRIC, it) }
@@ -50,7 +52,9 @@ class AiSummaryWorker(
         scope.launch(CoroutineName("$DISPATCHER_NAME-consumer")) {
             for (jobId in channel) {
                 withContext(traceContext(traceIdLength)) {
-                    val started = TimeSource.Monotonic.markNow()
+                    val started =
+                        TimeSource.Monotonic
+                            .markNow()
                     log.info("[WORKER] Job has been detected: $jobId")
                     inFlight.incrementAndGet()
                     try {
@@ -58,13 +62,20 @@ class AiSummaryWorker(
                             .onFailure { error ->
                                 log.warn("[WORKER] Failed to process AI summary. jobId=$jobId", error)
                                 catchingFailure { fail(jobId = jobId, reasonDetail = AiFailureDetail.UNCLASSIFIED) }
-                                    .onFailure { log.warn("[WORKER] Failed to mark AI summary failed. jobId=$jobId", it) }
+                                    .onFailure {
+                                        log.warn(
+                                            "[WORKER] Failed to mark AI summary failed. jobId=$jobId",
+                                            it,
+                                        )
+                                    }
                             }
                     } finally {
                         inFlight.decrementAndGet()
                     }
                     catchingFailure { refreshPending() }
-                    log.info("[WORKER] Job has been finished. jobId=$jobId, durationMs=${started.elapsedNow().inWholeMilliseconds}")
+                    log.info(
+                        "[WORKER] Job has been finished. jobId=$jobId, durationMs=${started.elapsedNow().inWholeMilliseconds}",
+                    )
                 }
             }
         }
@@ -90,12 +101,15 @@ class AiSummaryWorker(
             failAiSummaryService.fail(
                 jobId = job.id!!,
                 reasonDetail = AiFailureDetail.JOB_EXPIRED,
-                now = Clock.System.now(),
+                now =
+                    Clock.System
+                        .now(),
             )
             log.info("[WORKER] Stale job has been failed. jobId=${job.id}")
             countResult(RESULT_EXPIRED)
         }
-        jobs.runnableJobs.forEach { job -> channel.send(job.id!!) }
+        jobs.runnableJobs
+            .forEach { job -> channel.send(job.id!!) }
         refreshPending()
     }
 
@@ -109,7 +123,9 @@ class AiSummaryWorker(
                 failAiSummaryService.fail(
                     jobId = jobId,
                     reasonDetail = AiFailureDetail.JOB_CONTEXT_LOST,
-                    now = Clock.System.now(),
+                    now =
+                        Clock.System
+                            .now(),
                 )
                 countResult(RESULT_ABORTED)
             }
@@ -142,7 +158,9 @@ class AiSummaryWorker(
         failAiSummaryService.fail(
             jobId = jobId,
             reasonDetail = reasonDetail,
-            now = Clock.System.now(),
+            now =
+                Clock.System
+                    .now(),
         )
         countResult(RESULT_FAILED)
     }

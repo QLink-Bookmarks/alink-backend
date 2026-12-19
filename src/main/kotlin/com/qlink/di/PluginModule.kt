@@ -57,7 +57,10 @@ fun pluginModule(config: ApplicationConfig) =
                 metricsPath = config.string("monitoring.metricsPath"),
                 httpLogging =
                     HttpLoggingConfig(
-                        slowThresholdMs = config.int("logging.http.slowThresholdMs").toLong(),
+                        slowThresholdMs =
+                            config
+                                .int("logging.http.slowThresholdMs")
+                                .toLong(),
                         maxLength = config.int("logging.http.maxLength"),
                         traceIdLength = config.int("logging.http.traceIdLength"),
                         sensitiveKeys = config.stringList("logging.http.sensitiveKeys"),

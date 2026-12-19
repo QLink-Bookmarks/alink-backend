@@ -17,7 +17,9 @@ class DeleteLinkService(
         linkId: Long,
     ) {
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
             val link = linkRepository.findById(linkId) ?: return@required
 

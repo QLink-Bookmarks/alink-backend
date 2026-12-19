@@ -49,19 +49,28 @@ class RefreshWebAuthTokenServiceTest :
                     val claims = authTokenService.verifyRefreshToken(result.cookie.token)
                     val persistedRefreshToken = refreshTokenRepository.findByToken(result.cookie.token)
 
-                    result.response.accessToken.shouldNotBeBlank()
+                    result.response.accessToken
+                        .shouldNotBeBlank()
                     claims.userId shouldBe user.id
                     claims.familyId shouldBe familyId
                     persistedRefreshToken.shouldNotBeNull()
                     persistedRefreshToken.id shouldBe currentToken.id
-                    refreshTokenRepository.findByToken(currentToken.token).shouldBeNull()
+                    refreshTokenRepository
+                        .findByToken(currentToken.token)
+                        .shouldBeNull()
                 }
 
                 Then("쿠키 수명이 회전된 token의 저장된 만료 시각까지 남은 시간과 같고 refresh token 수명 설정과 같다") {
                     val result = refresh()
-                    val persistedRefreshToken = refreshTokenRepository.findByToken(result.cookie.token).shouldNotBeNull()
+                    val persistedRefreshToken =
+                        refreshTokenRepository
+                            .findByToken(
+                                result.cookie.token,
+                            ).shouldNotBeNull()
 
-                    result.cookie.maxAge.toLong() shouldBe (persistedRefreshToken.expiredAt - persistedRefreshToken.issuedAt).inWholeSeconds
+                    result.cookie.maxAge
+                        .toLong() shouldBe
+                        (persistedRefreshToken.expiredAt - persistedRefreshToken.issuedAt).inWholeSeconds
                     result.cookie.maxAge shouldBe securityConfig.refreshDurationSeconds
                 }
             }
@@ -72,7 +81,12 @@ class RefreshWebAuthTokenServiceTest :
             lateinit var latestToken: RefreshToken
 
             beforeTest {
-                val userId = requireNotNull(userRepository.insert(UserFixture.createRandomValidUser()).id)
+                val userId =
+                    requireNotNull(
+                        userRepository
+                            .insert(UserFixture.createRandomValidUser())
+                            .id,
+                    )
                 val familyId = StoredRefreshTokenFixture.randomFamilyId()
                 requestedToken =
                     StoredRefreshTokenFixture.issueAlreadyRotated(
@@ -93,13 +107,25 @@ class RefreshWebAuthTokenServiceTest :
                 val refresh = suspend { service.refresh(requestedToken) }
 
                 Then("응답 본문에 refresh token이 없고 쿠키로 보낼 token이 저장된 최신 token과 같으며 쿠키 수명이 그 최신 token의 만료 시각까지 남은 시간과 같다") {
-                    val remainingBefore = (latestToken.expiredAt - Clock.System.now()).inWholeSeconds
+                    val remainingBefore =
+                        (
+                            latestToken.expiredAt -
+                                Clock.System
+                                    .now()
+                        ).inWholeSeconds
                     val result = refresh()
-                    val remainingAfter = (latestToken.expiredAt - Clock.System.now()).inWholeSeconds
+                    val remainingAfter =
+                        (
+                            latestToken.expiredAt -
+                                Clock.System
+                                    .now()
+                        ).inWholeSeconds
 
-                    result.response.accessToken.shouldNotBeBlank()
+                    result.response.accessToken
+                        .shouldNotBeBlank()
                     result.cookie.token shouldBe latestToken.token
-                    result.cookie.maxAge.toLong() shouldBeInRange remainingAfter..remainingBefore
+                    result.cookie.maxAge
+                        .toLong() shouldBeInRange remainingAfter..remainingBefore
                     refreshTokenRepository.findByToken(latestToken.token) shouldBe latestToken
                 }
             }

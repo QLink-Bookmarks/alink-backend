@@ -41,7 +41,14 @@ class CreateFolderInvitationService(
             request.durationDays
                 ?.takeIf { it > 0 }
                 ?.let { days ->
-                    builder.withExpiresAt(Date.from((Clock.System.now() + days.days).toJavaInstant()))
+                    builder.withExpiresAt(
+                        Date.from(
+                            (
+                                Clock.System
+                                    .now() + days.days
+                            ).toJavaInstant(),
+                        ),
+                    )
                 }
 
             CreateFolderInvitationResponse(

@@ -21,7 +21,12 @@ object AiJobs : Table("ai_jobs") {
     val linkId = reference("link_id", Links.id, onDelete = ReferenceOption.CASCADE)
     val userProviderId = reference("user_provider_id", UserProviders.id, onDelete = ReferenceOption.RESTRICT)
     val requestModelId = reference("request_model_id", AvailableModels.id, onDelete = ReferenceOption.RESTRICT)
-    val responseModelId = reference("response_model_id", AvailableModels.id, onDelete = ReferenceOption.SET_NULL).nullable()
+    val responseModelId =
+        reference(
+            "response_model_id",
+            AvailableModels.id,
+            onDelete = ReferenceOption.SET_NULL,
+        ).nullable()
     val requestedUrl = text("requested_url")
     val prompt = text("prompt")
     val fixedFolderId = reference("fixed_folder_id", Folders.id, onDelete = ReferenceOption.SET_NULL).nullable()
@@ -88,11 +93,19 @@ fun UpdateBuilder<*>.fromDomain(aiJob: AiJob) {
     this[AiJobs.status] = aiJob.status
     this[AiJobs.reason] = aiJob.reason
     this[AiJobs.reasonDetail] = aiJob.reasonDetail
-    aiJob.requestedAt?.let { this[AiJobs.requestedAt] = it.toJavaInstant() }
-    this[AiJobs.startedAt] = aiJob.startedAt?.toJavaInstant()
-    this[AiJobs.completedAt] = aiJob.completedAt?.toJavaInstant()
+    aiJob.requestedAt
+        ?.let { this[AiJobs.requestedAt] = it.toJavaInstant() }
+    this[AiJobs.startedAt] =
+        aiJob.startedAt
+            ?.toJavaInstant()
+    this[AiJobs.completedAt] =
+        aiJob.completedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.refreshAiJobUpdatedAt() {
-    this[AiJobs.updatedAt] = Clock.System.now().toJavaInstant()
+    this[AiJobs.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

@@ -47,7 +47,11 @@ class CreateTodoServiceTest :
                     CreateTodoRequest(
                         linkId = link.id!!,
                         title = RandomFixture.randomSentenceWithMax(50),
-                        reminderAt = RandomFixture.futureDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant(),
+                        reminderAt =
+                            RandomFixture
+                                .futureDateTime(3, TimeUnit.DAYS)
+                                .toInstant()
+                                .toKotlinInstant(),
                     )
                 val expectedOwnerId = user.id!!
                 val expected = createTodoService.createTodo(user.id!!, request)
@@ -75,15 +79,24 @@ class CreateTodoServiceTest :
             }
 
             When("반복 설정이 있는 할 일 생성을") {
-                val ignoredReminderAt = RandomFixture.pastDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                val repeatUntil = Clock.System.now().plus(30.days)
+                val ignoredReminderAt =
+                    RandomFixture
+                        .pastDateTime(3, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
+                val repeatUntil =
+                    Clock.System
+                        .now()
+                        .plus(30.days)
                 val request =
                     CreateTodoRequest(
                         linkId = link.id!!,
                         title = RandomFixture.randomSentenceWithMax(50),
                         reminderAt = ignoredReminderAt,
                         repeatUntil = repeatUntil,
-                        repeatDays = RepeatDay.entries.toList(),
+                        repeatDays =
+                            RepeatDay.entries
+                                .toList(),
                         repeatTime = "23:59",
                     )
                 val expected = createTodoService.createTodo(user.id!!, request)
@@ -94,10 +107,15 @@ class CreateTodoServiceTest :
                     actual shouldNotBe null
                     actual!!.reminderAt shouldNotBe ignoredReminderAt
                     actual.reminderAt shouldNotBe null
-                    actual.repeatUntil.truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
-                    actual.repeatDays shouldBe RepeatDay.entries.toList()
-                    actual.repeatTime.toString() shouldBe "23:59"
-                    actual.repeatTimezone?.id shouldBe "UTC"
+                    actual.repeatUntil
+                        .truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
+                    actual.repeatDays shouldBe
+                        RepeatDay.entries
+                            .toList()
+                    actual.repeatTime
+                        .toString() shouldBe "23:59"
+                    actual.repeatTimezone
+                        ?.id shouldBe "UTC"
 
                     val notification =
                         notificationRepository
@@ -115,9 +133,18 @@ class CreateTodoServiceTest :
                     CreateTodoRequest(
                         linkId = link.id!!,
                         title = RandomFixture.randomSentenceWithMax(50),
-                        reminderAt = RandomFixture.pastDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant(),
-                        repeatUntil = Clock.System.now().minus(1.days),
-                        repeatDays = RepeatDay.entries.toList(),
+                        reminderAt =
+                            RandomFixture
+                                .pastDateTime(3, TimeUnit.DAYS)
+                                .toInstant()
+                                .toKotlinInstant(),
+                        repeatUntil =
+                            Clock.System
+                                .now()
+                                .minus(1.days),
+                        repeatDays =
+                            RepeatDay.entries
+                                .toList(),
                         repeatTime = "23:59",
                     )
                 val expected = createTodoService.createTodo(user.id!!, request)
@@ -142,7 +169,10 @@ class CreateTodoServiceTest :
                             CreateTodoRequest(
                                 linkId = link.id!!,
                                 title = RandomFixture.randomSentenceWithMax(50),
-                                reminderAt = Clock.System.now().minus(1.days),
+                                reminderAt =
+                                    Clock.System
+                                        .now()
+                                        .minus(1.days),
                             )
                         createTodoService.createTodo(user.id!!, request)
                     }

@@ -48,7 +48,10 @@ class GetLinksServiceViewHistoryTest :
         val members = koinGet<FolderMemberRepository>()
         val links = koinGet<LinkRepository>()
         val views = koinGet<LinkViewRepository>()
-        val now = Clock.System.now().truncatedToSecond()!!
+        val now =
+            Clock.System
+                .now()
+                .truncatedToSecond()!!
         val fixedTimeRepository =
             object : LinkRepository by links {
                 private val fixedPolicy = LinkTimeWindowPolicy(now)
@@ -79,7 +82,10 @@ class GetLinksServiceViewHistoryTest :
                         sort = sort,
                         cursor = cursor,
                         size = size,
-                        recentSince = fixedPolicy.recentSince().takeIf { recentSince != null },
+                        recentSince =
+                            fixedPolicy
+                                .recentSince()
+                                .takeIf { recentSince != null },
                         frequentViewSince = fixedPolicy.frequentViewSince(),
                         minFrequentViewCount = MIN_FREQUENT_VIEW_COUNT,
                         forgottenSavedAtOrBefore = fixedPolicy.forgottenSavedAtOrBefore(),
@@ -109,7 +115,10 @@ class GetLinksServiceViewHistoryTest :
         val service = koinGet<GetLinksService>(application.koin)
         afterSpec { application.close() }
 
-        suspend fun insertUser() = users.insert(UserFixture.createRandomValidUser()).id!!
+        suspend fun insertUser() =
+            users
+                .insert(UserFixture.createRandomValidUser())
+                .id!!
 
         suspend fun insertLink(
             ownerId: Long,
@@ -132,7 +141,11 @@ class GetLinksServiceViewHistoryTest :
             viewer: Long,
             vararg times: Instant,
         ) {
-            times.forEach { views.insert(LinkViewFixture.createViewOf(linkId = link.id!!, userId = viewer, viewedAt = it)) }
+            times.forEach {
+                views.insert(
+                    LinkViewFixture.createViewOf(linkId = link.id!!, userId = viewer, viewedAt = it),
+                )
+            }
         }
 
         suspend fun listLinks(
@@ -181,37 +194,59 @@ class GetLinksServiceViewHistoryTest :
 
             When("열람 필터 없이 조회하면") {
                 Then("링크마다 최근 열람 수와 마지막 열람 시각을 반환한다") {
-                    val expectedCounts = mapOf(fourViews.id to 4, threeViews.id to 3, twoViews.id to 2, oldViews.id to 0, noViews.id to 0)
+                    val expectedCounts =
+                        mapOf(
+                            fourViews.id to 4,
+                            threeViews.id to 3,
+                            twoViews.id to 2,
+                            oldViews.id to 0,
+                            noViews.id to 0,
+                        )
                     val page = listLinks(owner).contents
                     page.associate { it.id to it.recentViewCount } shouldBe expectedCounts
                     page.forEach { link ->
-                        link.lastViewedAt shouldBe views.findAllByLinkId(link.id).maxOfOrNull { it.viewedAt }
+                        link.lastViewedAt shouldBe
+                            views
+                                .findAllByLinkId(link.id)
+                                .maxOfOrNull { it.viewedAt }
                     }
                 }
             }
 
             When("자주 찾는 링크를 조회하면") {
                 Then("최근에 3번 이상 연 링크만 나온다") {
-                    listLinks(owner, isFrequent = true).contents.map { it.id }.toSet() shouldBe setOf(fourViews.id, threeViews.id)
+                    listLinks(owner, isFrequent = true)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
+                        setOf(fourViews.id, threeViews.id)
                 }
             }
 
             When("자주 찾는 링크를 제외하고 조회하면") {
                 Then("적게 열었거나 오래전에 열었거나 연 적 없는 링크가 나온다") {
-                    listLinks(owner, isFrequent = false).contents.map { it.id }.toSet() shouldBe setOf(twoViews.id, oldViews.id, noViews.id)
+                    listLinks(owner, isFrequent = false)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
+                        setOf(twoViews.id, oldViews.id, noViews.id)
                 }
             }
 
             When("자주 찾는 링크를 최근 열람 수로 정렬하면") {
                 Then("더 많이 연 링크가 앞에 나온다") {
-                    listLinks(owner, isFrequent = true, orderKey = "recent_view_count").contents.map { it.id } shouldBe
+                    listLinks(owner, isFrequent = true, orderKey = "recent_view_count")
+                        .contents
+                        .map { it.id } shouldBe
                         listOf(fourViews.id, threeViews.id)
                 }
             }
 
             When("최근 열람 수가 같은 링크가 있으면") {
                 Then("id가 큰 링크가 앞에 나온다") {
-                    listLinks(owner, orderKey = "recent_view_count").contents.map { it.id } shouldBe
+                    listLinks(owner, orderKey = "recent_view_count")
+                        .contents
+                        .map { it.id } shouldBe
                         listOf(fourViews.id, threeViews.id, twoViews.id, noViews.id, oldViews.id)
                 }
             }
@@ -220,7 +255,10 @@ class GetLinksServiceViewHistoryTest :
                 beforeTest { recordViews(noViews, owner, now - 14.days, now - 14.days + 1.seconds) }
 
                 Then("둘 다 최근 열람 수에 포함한다") {
-                    listLinks(owner).contents.single { it.id == noViews.id }.recentViewCount shouldBe 2
+                    listLinks(owner)
+                        .contents
+                        .single { it.id == noViews.id }
+                        .recentViewCount shouldBe 2
                 }
             }
 
@@ -228,7 +266,10 @@ class GetLinksServiceViewHistoryTest :
                 beforeTest { recordViews(noViews, owner, now - 14.days - 1.seconds) }
 
                 Then("최근 열람 수에 포함하지 않는다") {
-                    listLinks(owner).contents.single { it.id == noViews.id }.recentViewCount shouldBe 0
+                    listLinks(owner)
+                        .contents
+                        .single { it.id == noViews.id }
+                        .recentViewCount shouldBe 0
                 }
             }
 
@@ -239,7 +280,9 @@ class GetLinksServiceViewHistoryTest :
                         List(5) {
                             val page = listLinks(owner, orderKey = "recent_view_count", size = 1, cursor = cursor)
                             cursor = page.nextCursor
-                            page.contents.single().id
+                            page.contents
+                                .single()
+                                .id
                         }
                     ids shouldBe listOf(fourViews.id, threeViews.id, twoViews.id, noViews.id, oldViews.id)
                     cursor shouldBe null
@@ -267,7 +310,9 @@ class GetLinksServiceViewHistoryTest :
                     val get = suspend { listLinks(owner, orderKey = orderKey, order = "desc", cursor = cursor) }
 
                     Then("커서 필드 누락 오류를 반환한다") {
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_FIELD_MISSING.message) { get() }
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.COMMON_CURSOR_FIELD_MISSING.message,
+                        ) { get() }
                     }
                 }
             }
@@ -276,8 +321,12 @@ class GetLinksServiceViewHistoryTest :
                 beforeTest { links.deleteById(fourViews.id!!) }
 
                 Then("삭제한 링크와 그 열람 기록을 조회할 수 없다") {
-                    listLinks(owner, isFrequent = true).contents.map { it.id } shouldBe listOf(threeViews.id)
-                    views.findAllByLinkId(fourViews.id!!).shouldBeEmpty()
+                    listLinks(owner, isFrequent = true)
+                        .contents
+                        .map { it.id } shouldBe listOf(threeViews.id)
+                    views
+                        .findAllByLinkId(fourViews.id!!)
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -301,7 +350,10 @@ class GetLinksServiceViewHistoryTest :
 
             When("열었던 멤버가 자주 찾는 링크를 조회하면") {
                 Then("공유 링크와 자기 열람 수가 나온다") {
-                    val result = listLinks(reader, isFrequent = true).contents.single()
+                    val result =
+                        listLinks(reader, isFrequent = true)
+                            .contents
+                            .single()
                     result.id shouldBe shared.id
                     result.recentViewCount shouldBe 3
                 }
@@ -309,11 +361,16 @@ class GetLinksServiceViewHistoryTest :
 
             When("열지 않았던 멤버가 같은 공유 링크를 조회하면") {
                 Then("열람 횟수 0과 마지막 열람 null이 나오고 자주 찾는 목록에는 없다") {
-                    val result = listLinks(nonReader).contents.single()
+                    val result =
+                        listLinks(nonReader)
+                            .contents
+                            .single()
                     result.id shouldBe shared.id
                     result.recentViewCount shouldBe 0
                     result.lastViewedAt shouldBe null
-                    listLinks(nonReader, isFrequent = true).contents.shouldBeEmpty()
+                    listLinks(nonReader, isFrequent = true)
+                        .contents
+                        .shouldBeEmpty()
                 }
             }
 
@@ -324,7 +381,10 @@ class GetLinksServiceViewHistoryTest :
                             reader,
                             isFrequent = true,
                             orderKey = "recent_view_count",
-                            query = shared.title.take(12).trim(),
+                            query =
+                                shared.title
+                                    .take(12)
+                                    .trim(),
                             folderId = shared.folderId,
                         ).contents.single()
                     result.id shouldBe shared.id
@@ -361,23 +421,37 @@ class GetLinksServiceViewHistoryTest :
 
             When("잊고 있던 링크를 조회하면") {
                 Then("제외하지 않은 오래된 내 링크 중 오랫동안 열지 않은 링크만 나온다") {
-                    listLinks(owner, isForgotten = true).contents.map { it.id }.toSet() shouldBe
+                    listLinks(owner, isForgotten = true)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
                         setOf(unopenedSince100Days.id, opened150DaysAgo.id, unopenedSince120Days.id)
                 }
             }
 
             When("잊고 있던 링크를 제외하고 조회하면") {
                 Then("나머지 링크가 나온다") {
-                    listLinks(owner, isForgotten = false).contents.map { it.id }.toSet() shouldBe
+                    listLinks(owner, isForgotten = false)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
                         setOf(tooNew.id, openedRecently.id, excluded.id, shared.id)
                 }
             }
 
             When("잊고 있던 링크에서 제외한 뒤 조회하면") {
-                beforeTest { links.updateForgottenExclusion(linkId = unopenedSince100Days.id!!, forgottenExcludedAt = now) }
+                beforeTest {
+                    links.updateForgottenExclusion(
+                        linkId = unopenedSince100Days.id!!,
+                        forgottenExcludedAt = now,
+                    )
+                }
 
                 Then("제외한 링크가 목록에서 빠진다") {
-                    listLinks(owner, isForgotten = true).contents.map { it.id }.toSet() shouldBe
+                    listLinks(owner, isForgotten = true)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
                         setOf(opened150DaysAgo.id, unopenedSince120Days.id)
                 }
             }
@@ -386,14 +460,19 @@ class GetLinksServiceViewHistoryTest :
                 beforeTest { links.updateForgottenExclusion(linkId = excluded.id!!, forgottenExcludedAt = null) }
 
                 Then("제외를 해제한 링크가 목록에 다시 나온다") {
-                    listLinks(owner, isForgotten = true).contents.map { it.id }.toSet() shouldBe
+                    listLinks(owner, isForgotten = true)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
                         setOf(unopenedSince100Days.id, opened150DaysAgo.id, unopenedSince120Days.id, excluded.id)
                 }
             }
 
             When("잊고 있던 링크를 마지막 열람 시각으로 정렬하면") {
                 Then("마지막으로 열거나 저장한 시각이 오래된 링크가 앞에 나온다") {
-                    listLinks(owner, isForgotten = true, orderKey = "last_viewed_at").contents.map { it.id } shouldBe
+                    listLinks(owner, isForgotten = true, orderKey = "last_viewed_at")
+                        .contents
+                        .map { it.id } shouldBe
                         listOf(opened150DaysAgo.id, unopenedSince120Days.id, unopenedSince100Days.id)
                 }
             }
@@ -403,9 +482,18 @@ class GetLinksServiceViewHistoryTest :
                     var cursor: String? = null
                     val ids =
                         List(3) {
-                            val page = listLinks(owner, isForgotten = true, orderKey = "last_viewed_at", size = 1, cursor = cursor)
+                            val page =
+                                listLinks(
+                                    owner,
+                                    isForgotten = true,
+                                    orderKey = "last_viewed_at",
+                                    size = 1,
+                                    cursor = cursor,
+                                )
                             cursor = page.nextCursor
-                            page.contents.single().id
+                            page.contents
+                                .single()
+                                .id
                         }
                     ids shouldBe listOf(opened150DaysAgo.id, unopenedSince120Days.id, unopenedSince100Days.id)
                     cursor shouldBe null
@@ -414,7 +502,9 @@ class GetLinksServiceViewHistoryTest :
 
             When("필터 없이 마지막 열람 시각 내림차순으로 조회하면") {
                 Then("마지막으로 열거나 저장한 시각이 최근인 링크부터 id 내림차순으로 이어진다") {
-                    listLinks(owner, orderKey = "last_viewed_at", order = "desc").contents.map { it.id } shouldBe
+                    listLinks(owner, orderKey = "last_viewed_at", order = "desc")
+                        .contents
+                        .map { it.id } shouldBe
                         listOf(
                             openedRecently.id,
                             tooNew.id,
@@ -429,8 +519,13 @@ class GetLinksServiceViewHistoryTest :
 
             When("잊고 있던 링크 필터 없이 전체 또는 즐겨찾기로 조회하면") {
                 Then("제외한 링크도 나온다") {
-                    listLinks(owner).contents.single { it.id == excluded.id }.isFavorite shouldBe true
-                    listLinks(owner, isFavorite = true).contents.map { it.id } shouldBe listOf(excluded.id)
+                    listLinks(owner)
+                        .contents
+                        .single { it.id == excluded.id }
+                        .isFavorite shouldBe true
+                    listLinks(owner, isFavorite = true)
+                        .contents
+                        .map { it.id } shouldBe listOf(excluded.id)
                 }
             }
 
@@ -444,9 +539,19 @@ class GetLinksServiceViewHistoryTest :
                 }
 
                 Then("둘 다 잊고 있던 링크에 나온다") {
-                    val ids = listLinks(owner, isForgotten = true).contents.map { it.id }.toSet()
+                    val ids =
+                        listLinks(owner, isForgotten = true)
+                            .contents
+                            .map { it.id }
+                            .toSet()
                     ids shouldBe
-                        setOf(unopenedSince100Days.id, opened150DaysAgo.id, unopenedSince120Days.id, saveBoundary.id, viewBoundary.id)
+                        setOf(
+                            unopenedSince100Days.id,
+                            opened150DaysAgo.id,
+                            unopenedSince120Days.id,
+                            saveBoundary.id,
+                            viewBoundary.id,
+                        )
                 }
             }
 
@@ -458,7 +563,10 @@ class GetLinksServiceViewHistoryTest :
                 }
 
                 Then("둘 다 잊고 있던 링크에 나오지 않는다") {
-                    listLinks(owner, isForgotten = true).contents.map { it.id }.toSet() shouldBe
+                    listLinks(owner, isForgotten = true)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
                         setOf(unopenedSince100Days.id, opened150DaysAgo.id, unopenedSince120Days.id)
                 }
             }
@@ -466,11 +574,16 @@ class GetLinksServiceViewHistoryTest :
             When("원래 저장일이 120일 전인 북마크를 가져왔으면") {
                 lateinit var imported: Link
                 beforeTest {
-                    imported = links.insert(LinkFixture.createImportedLinkOf(ownerId = owner, createdAt = now - 120.days))
+                    imported =
+                        links.insert(LinkFixture.createImportedLinkOf(ownerId = owner, createdAt = now - 120.days))
                 }
 
                 Then("원래 저장일을 기준으로 잊고 있던 링크에 나온다") {
-                    listLinks(owner, isForgotten = true).contents.single { it.id == imported.id }.lastViewedAt shouldBe null
+                    listLinks(owner, isForgotten = true)
+                        .contents
+                        .single { it.id == imported.id }
+                        .lastViewedAt shouldBe
+                        null
                 }
             }
 
@@ -481,7 +594,9 @@ class GetLinksServiceViewHistoryTest :
                 }
 
                 Then("두 필터를 함께 지정한 목록은 비어 있다") {
-                    listLinks(owner, isFrequent = true, isForgotten = true).contents.shouldBeEmpty()
+                    listLinks(owner, isFrequent = true, isForgotten = true)
+                        .contents
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -491,7 +606,13 @@ class GetLinksServiceViewHistoryTest :
 
             beforeTest {
                 val owner = insertUser()
-                folderId = folders.insert(FolderFixture.createSharedFolderOf(owner).withPublication()).id!!
+                folderId =
+                    folders
+                        .insert(
+                            FolderFixture
+                                .createSharedFolderOf(owner)
+                                .withPublication(),
+                        ).id!!
             }
 
             When("열람 기준 필터를 지정하면") {

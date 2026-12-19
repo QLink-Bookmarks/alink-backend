@@ -26,7 +26,9 @@ class CreateTodoService(
     ): CreateTodoResponse {
         val savedTodo =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
                 linkRepository
                     .findById(request.linkId)
@@ -43,7 +45,9 @@ class CreateTodoService(
                         repeatDays = request.repeatDays,
                         repeatTime = request.repeatTime,
                         repeatTimezone = request.repeatTimezone,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
 
                 todoRepository.insert(todo)

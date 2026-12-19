@@ -35,7 +35,9 @@ class SignOutServiceTest :
 
                 Then("refresh token을 삭제하고 성공한다") {
                     shouldNotThrow<BusinessException> { signOut() }
-                    refreshTokenRepository.findByToken(refreshToken).shouldBeNull()
+                    refreshTokenRepository
+                        .findByToken(refreshToken)
+                        .shouldBeNull()
                 }
             }
 
@@ -66,7 +68,9 @@ class SignOutServiceTest :
 
                 Then("해당 refresh token은 삭제되지 않는다") {
                     shouldNotThrow<BusinessException> { signOut() }
-                    refreshTokenRepository.findByToken(otherToken).shouldNotBeNull()
+                    refreshTokenRepository
+                        .findByToken(otherToken)
+                        .shouldNotBeNull()
                 }
             }
 
@@ -97,7 +101,9 @@ private suspend fun insertRefreshToken(
     refreshTokenRepository: RefreshTokenRepository,
     userId: Long,
 ): RefreshToken {
-    val now = Clock.System.now()
+    val now =
+        Clock.System
+            .now()
     return refreshTokenRepository.insert(
         RefreshToken(
             userId = userId,

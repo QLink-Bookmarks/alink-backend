@@ -25,7 +25,11 @@ class MarkNotificationScheduledServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 val user = userRepository.insert(UserFixture.createRandomValidUser())
-                notificationId = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(userId = user.id!!)).id!!
+                notificationId =
+                    notificationRepository
+                        .insert(
+                            NotificationFixture.createRandomNotificationOf(userId = user.id!!),
+                        ).id!!
             }
 
             When("대기 알림을 예약하면") {
@@ -49,7 +53,9 @@ class MarkNotificationScheduledServiceTest :
 
                 Then("NOTIFICATION_NOT_FOUND가 발생한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.NOTIFICATION_NOT_FOUND.message) { action() }
-                    notificationRepository.findById(notificationId)!!.scheduledAt shouldBe null
+                    notificationRepository
+                        .findById(notificationId)!!
+                        .scheduledAt shouldBe null
                 }
             }
         }

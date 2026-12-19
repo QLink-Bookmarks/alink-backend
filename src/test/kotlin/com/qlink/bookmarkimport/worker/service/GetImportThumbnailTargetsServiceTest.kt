@@ -34,7 +34,10 @@ class GetImportThumbnailTargetsServiceTest :
 
             beforeEach {
                 val user = userRepository.insert(UserFixture.createRandomValidUser())
-                val bookmarkImport = bookmarkImportRepository.insert(ImportFixture.createBookmarkImportOf(ownerId = user.id!!))
+                val bookmarkImport =
+                    bookmarkImportRepository.insert(
+                        ImportFixture.createBookmarkImportOf(ownerId = user.id!!),
+                    )
                 val now = dbNow()
 
                 suspend fun insertRow(
@@ -42,7 +45,10 @@ class GetImportThumbnailTargetsServiceTest :
                     thumbnailStatus: ThumbnailStatus = ThumbnailStatus.PENDING,
                     startedAt: Instant? = null,
                 ): Link {
-                    val link = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id, createdAt = createdAt))
+                    val link =
+                        linkRepository.insert(
+                            LinkFixture.createImportedLinkOf(ownerId = user.id, createdAt = createdAt),
+                        )
                     bookmarkImportRepository.insertLinks(
                         listOf(
                             ImportFixture.createImportLinkOf(
@@ -60,9 +66,20 @@ class GetImportThumbnailTargetsServiceTest :
                 newerTargetLink =
                     insertRow(
                         createdAt = now - 1.days,
-                        startedAt = now - ImportLink.THUMBNAIL_STALE_AFTER - RandomFixture.randomInt(10, 600).minutes,
+                        startedAt =
+                            now - ImportLink.THUMBNAIL_STALE_AFTER -
+                                RandomFixture
+                                    .randomInt(10, 600)
+                                    .minutes,
                     )
-                insertRow(createdAt = now - 2.days, startedAt = now - RandomFixture.randomInt(1, 50).minutes)
+                insertRow(
+                    createdAt = now - 2.days,
+                    startedAt =
+                        now -
+                            RandomFixture
+                                .randomInt(1, 50)
+                                .minutes,
+                )
                 listOf(ThumbnailStatus.DONE, ThumbnailStatus.FAILED, ThumbnailStatus.STOPPED).forEach { status ->
                     insertRow(createdAt = now - 2.days, thumbnailStatus = status)
                 }
@@ -75,7 +92,11 @@ class GetImportThumbnailTargetsServiceTest :
                     val targets = getTargets()
 
                     targets.map { it.url } shouldContainExactly listOf(newerTargetLink.url, olderTargetLink.url)
-                    targets.map { bookmarkImportRepository.findLinkById(it.importLinkId)?.linkId } shouldContainExactly
+                    targets.map {
+                        bookmarkImportRepository
+                            .findLinkById(it.importLinkId)
+                            ?.linkId
+                    } shouldContainExactly
                         listOf(newerTargetLink.id, olderTargetLink.id)
                 }
             }

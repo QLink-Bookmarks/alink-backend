@@ -16,7 +16,9 @@ object LinkContentPlanDomainService {
         when {
             current == null -> {
                 LinkContent.create(
-                    linkId = savedLink.id.requirePresent(ErrorCode.LINK_CONTENT_SAVED_LINK_ID_REQUIRED),
+                    linkId =
+                        savedLink.id
+                            .requirePresent(ErrorCode.LINK_CONTENT_SAVED_LINK_ID_REQUIRED),
                     sourceUrl = savedLink.url,
                     priority = ContentPriority.INTERACTIVE,
                     now = now,

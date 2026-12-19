@@ -20,14 +20,17 @@ class UpdateAvailableModelService(
     ): UpdateAvailableModelResponse =
         tx.required {
             adminValidator.validate(loginId)
-            val model = availableModelRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_NOT_FOUND)
+            val model =
+                availableModelRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_NOT_FOUND)
             val saved =
                 availableModelRepository.update(
                     model.change(
                         priority = request.priority,
                         rpdLimit = request.rpdLimit,
                         tpdLimit = request.tpdLimit,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     ),
                 )
             UpdateAvailableModelResponse(id = saved.id!!, updatedAt = saved.updatedAt!!)

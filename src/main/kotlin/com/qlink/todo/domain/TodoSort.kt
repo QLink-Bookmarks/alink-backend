@@ -57,8 +57,12 @@ class TodoSort private constructor(
         }
 
         private fun ofOrder(order: String): TodoSort =
-            SortDirection.from(order)?.let { TodoSort(orderKey = TodoOrderKey.CREATED_AT, direction = it) }
-                ?: SearchOrder.from(order)?.let { legacyOf(it) }
+            SortDirection
+                .from(order)
+                ?.let { TodoSort(orderKey = TodoOrderKey.CREATED_AT, direction = it) }
+                ?: SearchOrder
+                    .from(order)
+                    ?.let { legacyOf(it) }
                 ?: throw BusinessException(ErrorCode.COMMON_INVALID_SORT_ORDER)
 
         private fun legacyOf(order: SearchOrder): TodoSort? = DEFAULT.takeIf { order == SearchOrder.LATEST }

@@ -66,7 +66,11 @@ class UploadImageService(
         val pageUrl = url?.takeIf(::isAbsoluteHttpUrl) ?: throw BusinessException(ErrorCode.IMAGE_URL_INVALID)
 
         val extraction =
-            previewClient.extract(url = pageUrl, mode = LinkPreviewMode.FAVICON_ONLY, caller = LinkPreviewCaller.FAVICON_UPLOAD)
+            previewClient.extract(
+                url = pageUrl,
+                mode = LinkPreviewMode.FAVICON_ONLY,
+                caller = LinkPreviewCaller.FAVICON_UPLOAD,
+            )
 
         return (extraction as? LinkPreviewExtraction.Success)
             ?.result
@@ -87,6 +91,11 @@ class UploadImageService(
     private fun isAbsoluteHttpUrl(value: String): Boolean =
         runCatching { URI(value) }.getOrNull()?.let {
             it.isAbsolute && it.host != null && it.userInfo == null &&
-                (it.scheme.equals("http", ignoreCase = true) || it.scheme.equals("https", ignoreCase = true))
+                (
+                    it.scheme
+                        .equals("http", ignoreCase = true) ||
+                        it.scheme
+                            .equals("https", ignoreCase = true)
+                )
         } ?: false
 }

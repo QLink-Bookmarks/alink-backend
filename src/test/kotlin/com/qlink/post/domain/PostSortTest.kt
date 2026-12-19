@@ -50,7 +50,11 @@ class PostSortTest :
             }
 
             When("기준·방향을 대소문자를 섞어 보내면") {
-                val actual = PostSort.of(orderKey = RandomFixture.randomCase("created_at"), order = RandomFixture.randomCase("asc"))
+                val actual =
+                    PostSort.of(
+                        orderKey = RandomFixture.randomCase("created_at"),
+                        order = RandomFixture.randomCase("asc"),
+                    )
 
                 Then("소문자로 보낸 것과 같은 정렬이다") {
                     actual.orderKey shouldBe PostOrderKey.CREATED_AT
@@ -125,7 +129,13 @@ class PostSortTest :
             val sort = PostSort.of(orderKey = null, order = null)
 
             When("같은 기준·방향의 커서이면") {
-                val validate = { sort.validateCursor(orderKey = PostOrderKey.CREATED_AT, direction = SortDirection.DESC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = PostOrderKey.CREATED_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
+                }
 
                 Then("예외 없이 통과한다") {
                     shouldNotThrow<BusinessException> { validate() }
@@ -141,7 +151,13 @@ class PostSortTest :
             }
 
             When("방향이 다른 커서이면") {
-                val validate = { sort.validateCursor(orderKey = PostOrderKey.CREATED_AT, direction = SortDirection.ASC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = PostOrderKey.CREATED_AT,
+                        direction = SortDirection.ASC,
+                        order = null,
+                    )
+                }
 
                 Then("예외를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_ORDER_MISMATCH.message) {

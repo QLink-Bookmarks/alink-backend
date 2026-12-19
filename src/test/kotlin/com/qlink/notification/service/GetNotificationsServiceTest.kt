@@ -63,7 +63,9 @@ class GetNotificationsServiceTest :
                             .insert(
                                 NotificationFixture.createRandomNotificationOf(
                                     userId = user.id!!,
-                                    firedAt = Clock.System.now(),
+                                    firedAt =
+                                        Clock.System
+                                            .now(),
                                 ),
                             ).id!!
                     newNotificationId =
@@ -71,14 +73,18 @@ class GetNotificationsServiceTest :
                             .insert(
                                 NotificationFixture.createRandomNotificationOf(
                                     userId = user.id!!,
-                                    firedAt = Clock.System.now(),
+                                    firedAt =
+                                        Clock.System
+                                            .now(),
                                 ),
                             ).id!!
                     notificationRepository.insert(NotificationFixture.createRandomNotificationOf(userId = user.id!!))
                     notificationRepository.insert(
                         NotificationFixture.createRandomNotificationOf(
                             userId = otherUser.id!!,
-                            firedAt = Clock.System.now(),
+                            firedAt =
+                                Clock.System
+                                    .now(),
                         ),
                     )
                 }
@@ -92,7 +98,8 @@ class GetNotificationsServiceTest :
                             scrollRequest = ScrollRequest(size = 30),
                         )
 
-                    response.contents.map { it.id } shouldContainExactly
+                    response.contents
+                        .map { it.id } shouldContainExactly
                         listOf(newNotificationId.toLong(), oldNotificationId.toLong())
                     response.hasNext shouldBe false
                 }
@@ -111,7 +118,9 @@ class GetNotificationsServiceTest :
                                     userId = user.id!!,
                                     title = "title $keyword",
                                     message = RandomFixture.randomSentenceWithMax(200),
-                                    firedAt = Clock.System.now(),
+                                    firedAt =
+                                        Clock.System
+                                            .now(),
                                 ),
                             ).id!!
                     messageMatchedId =
@@ -121,7 +130,9 @@ class GetNotificationsServiceTest :
                                     userId = user.id!!,
                                     title = RandomFixture.randomSentenceWithMax(50),
                                     message = "message $keyword",
-                                    firedAt = Clock.System.now(),
+                                    firedAt =
+                                        Clock.System
+                                            .now(),
                                 ),
                             ).id!!
                     notificationRepository.insert(
@@ -129,7 +140,9 @@ class GetNotificationsServiceTest :
                             userId = user.id!!,
                             title = RandomFixture.randomSentenceWithMax(50),
                             message = RandomFixture.randomSentenceWithMax(200),
-                            firedAt = Clock.System.now(),
+                            firedAt =
+                                Clock.System
+                                    .now(),
                         ),
                     )
                 }
@@ -144,7 +157,8 @@ class GetNotificationsServiceTest :
                             scrollRequest = ScrollRequest(size = 30),
                         )
 
-                    response.contents.map { it.id } shouldContainExactly
+                    response.contents
+                        .map { it.id } shouldContainExactly
                         listOf(messageMatchedId.toLong(), titleMatchedId.toLong())
                 }
             }
@@ -155,7 +169,9 @@ class GetNotificationsServiceTest :
                         notificationRepository.insert(
                             NotificationFixture.createRandomNotificationOf(
                                 userId = user.id!!,
-                                firedAt = Clock.System.now(),
+                                firedAt =
+                                    Clock.System
+                                        .now(),
                             ),
                         )
                     }
@@ -239,19 +255,49 @@ class GetNotificationsServiceTest :
                 }
 
                 val firedLast =
-                    insertNotificationAt(userId = user.id!!, createdHours = 2, firedHours = 5, context = NotificationContext.TODO)
+                    insertNotificationAt(
+                        userId = user.id!!,
+                        createdHours = 2,
+                        firedHours = 5,
+                        context = NotificationContext.TODO,
+                    )
                 val createdLastFiredFirst =
-                    insertNotificationAt(userId = user.id!!, createdHours = 3, firedHours = 1, context = NotificationContext.ANNOUNCE)
+                    insertNotificationAt(
+                        userId = user.id!!,
+                        createdHours = 3,
+                        firedHours = 1,
+                        context = NotificationContext.ANNOUNCE,
+                    )
                 val firedMiddle =
-                    insertNotificationAt(userId = user.id!!, createdHours = 1, firedHours = 3, context = NotificationContext.TODO)
+                    insertNotificationAt(
+                        userId = user.id!!,
+                        createdHours = 1,
+                        firedHours = 3,
+                        context = NotificationContext.TODO,
+                    )
                 val sameCreatedSameFired =
-                    insertNotificationAt(userId = user.id!!, createdHours = 3, firedHours = 3, context = NotificationContext.ANNOUNCE)
+                    insertNotificationAt(
+                        userId = user.id!!,
+                        createdHours = 3,
+                        firedHours = 3,
+                        context = NotificationContext.ANNOUNCE,
+                    )
                 firedIds = listOf(firedLast, createdLastFiredFirst, firedMiddle, sameCreatedSameFired)
                 todoIds = listOf(firedLast, firedMiddle)
                 pendingId =
-                    insertNotificationAt(userId = user.id!!, createdHours = 6, firedHours = null, context = NotificationContext.TODO)
+                    insertNotificationAt(
+                        userId = user.id!!,
+                        createdHours = 6,
+                        firedHours = null,
+                        context = NotificationContext.TODO,
+                    )
                 otherUserId =
-                    insertNotificationAt(userId = otherUser.id!!, createdHours = 4, firedHours = 4, context = NotificationContext.TODO)
+                    insertNotificationAt(
+                        userId = otherUser.id!!,
+                        createdHours = 4,
+                        firedHours = 4,
+                        context = NotificationContext.TODO,
+                    )
             }
 
             suspend fun getNotifications(
@@ -286,7 +332,14 @@ class GetNotificationsServiceTest :
             suspend fun stored(
                 ids: List<Long>,
                 comparator: Comparator<Notification>,
-            ): List<Long> = ids.map { notificationRepository.findById(it).shouldNotBeNull() }.sortedWith(comparator).map { it.id!! }
+            ): List<Long> =
+                ids
+                    .map {
+                        notificationRepository
+                            .findById(it)
+                            .shouldNotBeNull()
+                    }.sortedWith(comparator)
+                    .map { it.id!! }
 
             val createdAtDesc = compareByDescending<Notification> { it.createdAt }.thenByDescending { it.id }
             val firedAtDesc = compareByDescending<Notification> { it.firedAt }.thenByDescending { it.id }
@@ -297,9 +350,14 @@ class GetNotificationsServiceTest :
                 Then("생성 시각과 무관하게 id 내림차순이고 기존 latest와 같은 순서다") {
                     val (actual, legacy) = get()
 
-                    actual.contents.map { it.id } shouldBe firedIds.sortedDescending()
-                    actual.contents.map { it.id } shouldNotBe stored(firedIds, createdAtDesc)
-                    legacy.contents.map { it.id } shouldBe actual.contents.map { it.id }
+                    actual.contents
+                        .map { it.id } shouldBe firedIds.sortedDescending()
+                    actual.contents
+                        .map { it.id } shouldNotBe stored(firedIds, createdAtDesc)
+                    legacy.contents
+                        .map { it.id } shouldBe
+                        actual.contents
+                            .map { it.id }
                 }
             }
 
@@ -307,7 +365,9 @@ class GetNotificationsServiceTest :
                 val get = suspend { getNotifications(orderKey = "created_at", order = "asc") }
 
                 Then("생성 시각과 무관하게 id 오름차순이다") {
-                    get().contents.map { it.id } shouldBe firedIds.sorted()
+                    get()
+                        .contents
+                        .map { it.id } shouldBe firedIds.sorted()
                 }
             }
 
@@ -315,7 +375,10 @@ class GetNotificationsServiceTest :
                 val get = suspend { getNotifications(type = "todo", order = "asc") }
 
                 Then("그 타입의 알림만 생성 시각과 무관하게 id 오름차순으로 나온다") {
-                    val actual = get().contents.map { it.id }
+                    val actual =
+                        get()
+                            .contents
+                            .map { it.id }
 
                     actual shouldBe todoIds.sorted()
                     actual shouldNotBe stored(todoIds, createdAtDesc).reversed()
@@ -326,7 +389,10 @@ class GetNotificationsServiceTest :
                 val get = suspend { getNotifications(orderKey = "fired_at") }
 
                 Then("최근 발송된 알림부터 나온다") {
-                    val actual = get().contents.map { it.id }
+                    val actual =
+                        get()
+                            .contents
+                            .map { it.id }
 
                     actual shouldBe stored(firedIds, firedAtDesc)
                     actual.first() shouldBe firedIds[0]
@@ -337,7 +403,10 @@ class GetNotificationsServiceTest :
                 val get = suspend { getNotifications(orderKey = "fired_at", order = "asc") }
 
                 Then("먼저 발송된 알림부터 나온다") {
-                    val actual = get().contents.map { it.id }
+                    val actual =
+                        get()
+                            .contents
+                            .map { it.id }
 
                     actual shouldBe stored(firedIds, firedAtDesc).reversed()
                     actual.first() shouldBe firedIds[1]
@@ -348,7 +417,10 @@ class GetNotificationsServiceTest :
                 val get = suspend { getNotifications() }
 
                 Then("발송일과 무관하게 id 내림차순이다") {
-                    val actual = get().contents.map { it.id }
+                    val actual =
+                        get()
+                            .contents
+                            .map { it.id }
 
                     actual shouldBe firedIds.sortedDescending()
                     actual shouldNotBe stored(firedIds, firedAtDesc)
@@ -356,14 +428,22 @@ class GetNotificationsServiceTest :
             }
 
             When("발송일 오름차순·내림차순으로 조회하면") {
-                val get = suspend { getNotifications(orderKey = "fired_at", order = "asc") to getNotifications(orderKey = "fired_at") }
+                val get =
+                    suspend {
+                        getNotifications(orderKey = "fired_at", order = "asc") to
+                            getNotifications(orderKey = "fired_at")
+                    }
 
                 Then("같은 발송일끼리는 id가 각각 오름차순·내림차순이다") {
                     val (ascending, descending) = get()
                     val sameFired = listOf(firedIds[2], firedIds[3])
 
-                    ascending.contents.map { it.id }.filter { it in sameFired } shouldBe sameFired.sorted()
-                    descending.contents.map { it.id }.filter { it in sameFired } shouldBe sameFired.sortedDescending()
+                    ascending.contents
+                        .map { it.id }
+                        .filter { it in sameFired } shouldBe sameFired.sorted()
+                    descending.contents
+                        .map { it.id }
+                        .filter { it in sameFired } shouldBe sameFired.sortedDescending()
                 }
             }
 
@@ -373,9 +453,16 @@ class GetNotificationsServiceTest :
                 Then("겹치거나 빠지는 알림이 없고 마지막 페이지는 다음 커서가 없다") {
                     val pages = get()
 
-                    pages.flatMap { page -> page.contents.map { it.id } } shouldBe firedIds.sorted()
-                    pages.last().hasNext shouldBe false
-                    pages.last().nextCursor shouldBe null
+                    pages.flatMap { page ->
+                        page.contents
+                            .map { it.id }
+                    } shouldBe firedIds.sorted()
+                    pages
+                        .last()
+                        .hasNext shouldBe false
+                    pages
+                        .last()
+                        .nextCursor shouldBe null
                 }
             }
 
@@ -386,13 +473,19 @@ class GetNotificationsServiceTest :
                     val pages = get()
                     val expected = stored(firedIds, firedAtDesc)
 
-                    pages.flatMap { page -> page.contents.map { it.id } } shouldBe expected
+                    pages.flatMap { page ->
+                        page.contents
+                            .map { it.id }
+                    } shouldBe expected
                     pages
                         .first()
                         .contents
                         .last()
                         .id shouldBe expected[1]
-                    pages[1].contents.first().id shouldBe expected[2]
+                    pages[1]
+                        .contents
+                        .first()
+                        .id shouldBe expected[2]
                 }
             }
 
@@ -411,7 +504,11 @@ class GetNotificationsServiceTest :
                 Then("커서 알림 다음부터 id 내림차순으로 이어진다") {
                     val (cursorId, actual) = get()
 
-                    actual.contents.map { it.id } shouldBe firedIds.sortedDescending().filter { it < cursorId }
+                    actual.contents
+                        .map { it.id } shouldBe
+                        firedIds
+                            .sortedDescending()
+                            .filter { it < cursorId }
                 }
             }
 
@@ -427,7 +524,12 @@ class GetNotificationsServiceTest :
                                     value =
                                         buildJsonObject {
                                             put("id", cursorId)
-                                            put("createdAt", RandomFixture.randomPastInstant().toString())
+                                            put(
+                                                "createdAt",
+                                                RandomFixture
+                                                    .randomPastInstant()
+                                                    .toString(),
+                                            )
                                         },
                                 ),
                             )
@@ -437,7 +539,11 @@ class GetNotificationsServiceTest :
                 Then("생성 시각은 무시하고 커서 알림 다음부터 id 내림차순으로 이어진다") {
                     val (cursorId, actual) = get()
 
-                    actual.contents.map { it.id } shouldBe firedIds.sortedDescending().filter { it < cursorId }
+                    actual.contents
+                        .map { it.id } shouldBe
+                        firedIds
+                            .sortedDescending()
+                            .filter { it < cursorId }
                 }
             }
 
@@ -467,7 +573,9 @@ class GetNotificationsServiceTest :
                     }
 
                 Then("예외 없이 그 id 다음부터 이어진다") {
-                    get().contents.map { it.id } shouldBe firedIds.sortedDescending()
+                    get()
+                        .contents
+                        .map { it.id } shouldBe firedIds.sortedDescending()
                 }
             }
 
@@ -543,10 +651,18 @@ class GetNotificationsServiceTest :
 
                 Then("호출자의 발송된 알림만 나온다") {
                     get().forEach { page ->
-                        page.contents.map { it.id }.toSet() shouldBe firedIds.toSet()
+                        page.contents
+                            .map { it.id }
+                            .toSet() shouldBe firedIds.toSet()
                     }
-                    notificationRepository.findById(pendingId.toLong()).shouldNotBeNull().firedAt shouldBe null
-                    notificationRepository.findById(otherUserId.toLong()).shouldNotBeNull().userId shouldNotBe user.id
+                    notificationRepository
+                        .findById(pendingId.toLong())
+                        .shouldNotBeNull()
+                        .firedAt shouldBe null
+                    notificationRepository
+                        .findById(otherUserId.toLong())
+                        .shouldNotBeNull()
+                        .userId shouldNotBe user.id
                 }
             }
         }
@@ -584,5 +700,8 @@ private fun updateCreatedAt(
     notificationId: Long,
     createdAt: Instant,
 ) {
-    Notifications.update({ Notifications.id eq notificationId }) { it[Notifications.createdAt] = createdAt.toJavaInstant() }
+    Notifications.update({ Notifications.id eq notificationId }) {
+        it[Notifications.createdAt] =
+            createdAt.toJavaInstant()
+    }
 }

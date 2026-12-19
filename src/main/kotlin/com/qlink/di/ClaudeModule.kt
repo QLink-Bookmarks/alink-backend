@@ -20,12 +20,23 @@ internal fun Module.registerClaude(config: ApplicationConfig) {
     single { claudeConfig }
 
     single<HttpClient> {
-        OkHttpClient.builder().backend(AnthropicBackend.builder().build()).build()
+        OkHttpClient
+            .builder()
+            .backend(
+                AnthropicBackend
+                    .builder()
+                    .build(),
+            ).build()
     }
 
     single<AnthropicClient> { get<ClaudeConfig>().client(get()) } onClose { it?.close() }
 
-    single(named<ClaudeSdkClient>()) { Executors.newVirtualThreadPerTaskExecutor().asCoroutineDispatcher() } onClose { it?.close() }
+    single(named<ClaudeSdkClient>()) {
+        Executors
+            .newVirtualThreadPerTaskExecutor()
+            .asCoroutineDispatcher()
+    } onClose
+        { it?.close() }
 
     single {
         ClaudeSdkClient(

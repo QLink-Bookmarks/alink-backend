@@ -31,27 +31,37 @@ class GetUnreadNotificationCountServiceTest :
                 notificationRepository.insert(
                     NotificationFixture.createRandomNotificationOf(
                         userId = user.id!!,
-                        firedAt = Clock.System.now(),
+                        firedAt =
+                            Clock.System
+                                .now(),
                     ),
                 )
                 notificationRepository.insert(
                     NotificationFixture.createRandomNotificationOf(
                         userId = user.id!!,
-                        firedAt = Clock.System.now(),
-                        readAt = Clock.System.now(),
+                        firedAt =
+                            Clock.System
+                                .now(),
+                        readAt =
+                            Clock.System
+                                .now(),
                     ),
                 )
                 notificationRepository.insert(NotificationFixture.createRandomNotificationOf(userId = user.id!!))
                 notificationRepository.insert(
                     NotificationFixture.createRandomNotificationOf(
                         userId = user.id!!,
-                        failedAt = Clock.System.now(),
+                        failedAt =
+                            Clock.System
+                                .now(),
                     ),
                 )
                 notificationRepository.insert(
                     NotificationFixture.createRandomNotificationOf(
                         userId = otherUser.id!!,
-                        firedAt = Clock.System.now(),
+                        firedAt =
+                            Clock.System
+                                .now(),
                     ),
                 )
             }

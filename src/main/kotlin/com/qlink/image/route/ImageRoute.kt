@@ -40,13 +40,22 @@ fun Route.imageRoutes() {
 }
 
 private suspend fun ApplicationCall.receiveImageBytes(): ByteArray? {
-    if (!request.contentType().match(ContentType.MultiPart.FormData)) return null
+    if (!request
+            .contentType()
+            .match(ContentType.MultiPart.FormData)
+    ) {
+        return null
+    }
 
     var bytes: ByteArray? = null
 
     receiveMultipart().forEachPart { part ->
         if (part is PartData.FileItem && part.name == IMAGE_PART_NAME && bytes == null) {
-            bytes = part.provider().readRemaining().readByteArray()
+            bytes =
+                part
+                    .provider()
+                    .readRemaining()
+                    .readByteArray()
         }
         part.dispose()
     }

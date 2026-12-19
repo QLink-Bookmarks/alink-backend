@@ -28,14 +28,21 @@ internal class GeminiConfig(
             .builder()
             .apiKey("")
             .vertexAI(false)
-            .clientOptions(ClientOptions.builder().customHttpClient(authenticatedTransport(transport)).build())
-            .httpOptions(
+            .clientOptions(
+                ClientOptions
+                    .builder()
+                    .customHttpClient(authenticatedTransport(transport))
+                    .build(),
+            ).httpOptions(
                 HttpOptions
                     .builder()
                     .baseUrl(sdkEndpoint)
                     .apiVersion("")
-                    .retryOptions(HttpRetryOptions.builder().attempts(1))
-                    .build(),
+                    .retryOptions(
+                        HttpRetryOptions
+                            .builder()
+                            .attempts(1),
+                    ).build(),
             ).build()
 
     fun <T> withHttpErrorBody(
@@ -66,11 +73,25 @@ internal class GeminiConfig(
                 ?.get(GEMINI_API_KEY_HEADER)
                 ?: return missingKeyResponse(request)
 
-        val response = chain.proceed(request.newBuilder().header(GEMINI_API_KEY_HEADER, apiKey).build())
+        val response =
+            chain.proceed(
+                request
+                    .newBuilder()
+                    .header(GEMINI_API_KEY_HEADER, apiKey)
+                    .build(),
+            )
         if (!response.isSuccessful) return rejectedResponse(response)
         if (request.method == "GET") {
-            response.use { it.body?.source()?.readAll(blackholeSink()) }
-            return response.newBuilder().body("""{"models":[]}""".toResponseBody("application/json".toMediaType())).build()
+            response.use {
+                it.body
+                    ?.source()
+                    ?.readAll(blackholeSink())
+            }
+            return response
+                .newBuilder()
+                .body(
+                    """{"models":[]}""".toResponseBody("application/json".toMediaType()),
+                ).build()
         }
         return response
     }
@@ -86,7 +107,10 @@ internal class GeminiConfig(
                             .string(),
                     )
             }
-            it.newBuilder().body("".toResponseBody()).build()
+            it
+                .newBuilder()
+                .body("".toResponseBody())
+                .build()
         }
 
     private fun missingKeyResponse(request: Request): Response =

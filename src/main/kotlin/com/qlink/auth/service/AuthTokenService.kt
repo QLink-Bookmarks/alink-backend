@@ -28,7 +28,9 @@ class AuthTokenService(
         userId: Long,
         role: Role,
     ): String {
-        val now = Clock.System.now()
+        val now =
+            Clock.System
+                .now()
 
         return JWT
             .create()
@@ -41,7 +43,10 @@ class AuthTokenService(
 
     fun issueRefreshToken(
         userId: Long,
-        familyId: String = UUID.randomUUID().toString(),
+        familyId: String =
+            UUID
+                .randomUUID()
+                .toString(),
         scope: AuthSessionScope = AuthSessionScope.CHANNEL,
     ): String {
         val jwt =
@@ -50,11 +55,22 @@ class AuthTokenService(
                 .withSubject(userId.toString())
                 .withClaim("familyId", familyId)
                 .withClaim("scope", scope.name)
-                .withJWTId(UUID.randomUUID().toString())
-                .withIssuedAt(Date.from(Clock.System.now().toJavaInstant()))
-                .sign(algorithm)
+                .withJWTId(
+                    UUID
+                        .randomUUID()
+                        .toString(),
+                ).withIssuedAt(
+                    Date.from(
+                        Clock.System
+                            .now()
+                            .toJavaInstant(),
+                    ),
+                ).sign(algorithm)
 
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(jwt.toByteArray(Charsets.UTF_8))
+        return Base64
+            .getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(jwt.toByteArray(Charsets.UTF_8))
     }
 
     fun refreshTokenExpiredAt(issuedAt: Instant): Instant = issuedAt + refreshTokenLifetime
@@ -62,7 +78,12 @@ class AuthTokenService(
     fun verifyRefreshToken(refreshToken: String): RefreshTokenClaims {
         val jwt =
             runCatching {
-                String(Base64.getUrlDecoder().decode(refreshToken), Charsets.UTF_8)
+                String(
+                    Base64
+                        .getUrlDecoder()
+                        .decode(refreshToken),
+                    Charsets.UTF_8,
+                )
             }.getOrElse {
                 throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID, it)
             }
@@ -79,7 +100,9 @@ class AuthTokenService(
                 throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID, exception)
             }
 
-        val userId = decoded.subject?.toLongOrNull() ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID)
+        val userId =
+            decoded.subject
+                ?.toLongOrNull() ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID)
         val familyId =
             decoded
                 .getClaim("familyId")
@@ -92,7 +115,8 @@ class AuthTokenService(
             familyId = familyId,
             scope =
                 decoded.getClaim("scope").asString()?.let {
-                    AuthSessionScope.entries.firstOrNull { scope -> scope.name == it }
+                    AuthSessionScope.entries
+                        .firstOrNull { scope -> scope.name == it }
                         ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID)
                 } ?: AuthSessionScope.CHANNEL,
         )

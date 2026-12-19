@@ -62,7 +62,10 @@ object LegacyAiSummarySpec {
             } else {
                 "Return the fixed folder id given below as `folderId`."
             }
-        val titleSection = title?.let { "## Fixed Title\n- $it" }.orEmpty()
+        val titleSection =
+            title
+                ?.let { "## Fixed Title\n- $it" }
+                .orEmpty()
         val folderSection = folderId?.let { "## Fixed Folder ID\n- $it" } ?: "## Folders\n$foldersJson"
         return formatUserPrompt(
             linkId = linkId.toString(),
@@ -155,14 +158,20 @@ object LegacyAiSummarySpec {
                 }
                 putJsonObject("todos") {
                     put("type", "array")
-                    put("description", "reasonable tasks which the user should do if the URL content includes any task or deadline")
+                    put(
+                        "description",
+                        "reasonable tasks which the user should do if the URL content includes any task or deadline",
+                    )
                     putJsonObject("items") {
                         put("type", "object")
                         putAdditionalProperties(includeAdditionalProperties)
                         putJsonObject("properties") {
                             putJsonObject("title") {
                                 put("type", "string")
-                                put("description", "title of the todo within $TODO_TITLE_MAX_LENGTH characters, including spaces")
+                                put(
+                                    "description",
+                                    "title of the todo within $TODO_TITLE_MAX_LENGTH characters, including spaces",
+                                )
                             }
                             putJsonObject("reminderAt") {
                                 put(

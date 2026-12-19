@@ -17,9 +17,13 @@ class Post(
     val updatedAt: Instant? = null,
 ) {
     init {
-        title.isNotBlank().requireTrue(ErrorCode.POST_TITLE_BLANK)
+        title
+            .isNotBlank()
+            .requireTrue(ErrorCode.POST_TITLE_BLANK)
         title.requireNotOver(MAX_TITLE_LENGTH, ErrorCode.POST_TITLE_OVER_MAX)
-        contents.isNotBlank().requireTrue(ErrorCode.POST_CONTENTS_BLANK)
+        contents
+            .isNotBlank()
+            .requireTrue(ErrorCode.POST_CONTENTS_BLANK)
     }
 
     val isAnnouncement: Boolean

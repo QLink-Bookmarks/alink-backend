@@ -11,7 +11,12 @@ class ImportPlanTest :
             val new = ImportFixture.createNewPlanFolder()
             val links = listOf(existing, new, null).map { ImportFixture.createPlanLinkOf(folder = it) }
             val failure = ImportFixture.createPlanFailureOf(reason = ImportFailureReason.TITLE_INVALID)
-            val plan = ImportFixture.createPlanOf(folders = listOf(existing, new), links = links, failures = listOf(failure))
+            val plan =
+                ImportFixture.createPlanOf(
+                    folders = listOf(existing, new),
+                    links = links,
+                    failures = listOf(failure),
+                )
 
             When("개수를 구하면") {
                 val counts = listOf(plan.linkCount, plan.folderCount, plan.failedCount)

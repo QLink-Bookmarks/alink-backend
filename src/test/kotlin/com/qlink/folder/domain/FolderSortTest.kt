@@ -68,7 +68,11 @@ class FolderSortTest :
             }
 
             When("기준·방향을 대소문자를 섞어 보내면") {
-                val actual = FolderSort.of(orderKey = RandomFixture.randomCase("name"), order = RandomFixture.randomCase("desc"))
+                val actual =
+                    FolderSort.of(
+                        orderKey = RandomFixture.randomCase("name"),
+                        order = RandomFixture.randomCase("desc"),
+                    )
 
                 Then("소문자로 보낸 것과 같은 정렬이다") {
                     actual.orderKey shouldBe FolderOrderKey.NAME
@@ -86,7 +90,13 @@ class FolderSortTest :
             }
 
             When("기존 값 latest·earliest·laxico·similar를 각각 보내면") {
-                val actual = listOf("latest", "earliest", "laxico", "similar").map { FolderSort.of(orderKey = null, order = it) }
+                val actual =
+                    listOf(
+                        "latest",
+                        "earliest",
+                        "laxico",
+                        "similar",
+                    ).map { FolderSort.of(orderKey = null, order = it) }
 
                 Then("생성일 내림차순·생성일 오름차순·이름 오름차순·유사도 내림차순이다") {
                     actual.map { it.orderKey to it.direction } shouldBe
@@ -144,7 +154,13 @@ class FolderSortTest :
             val sort = FolderSort.of(orderKey = null, order = null)
 
             When("같은 기준·방향의 커서이면") {
-                val validate = { sort.validateCursor(orderKey = FolderOrderKey.CREATED_AT, direction = SortDirection.DESC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = FolderOrderKey.CREATED_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
+                }
 
                 Then("예외 없이 통과한다") {
                     shouldNotThrow<BusinessException> { validate() }
@@ -160,7 +176,13 @@ class FolderSortTest :
             }
 
             When("방향이 다른 커서이면") {
-                val validate = { sort.validateCursor(orderKey = FolderOrderKey.CREATED_AT, direction = SortDirection.ASC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = FolderOrderKey.CREATED_AT,
+                        direction = SortDirection.ASC,
+                        order = null,
+                    )
+                }
 
                 Then("예외를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_ORDER_MISMATCH.message) {
@@ -170,7 +192,13 @@ class FolderSortTest :
             }
 
             When("기준이 다른 커서이면") {
-                val validate = { sort.validateCursor(orderKey = FolderOrderKey.NAME, direction = SortDirection.DESC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = FolderOrderKey.NAME,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
+                }
 
                 Then("예외를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_ORDER_MISMATCH.message) {

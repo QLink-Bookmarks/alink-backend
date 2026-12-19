@@ -5,7 +5,11 @@ import java.net.URI
 import java.net.URISyntaxException
 
 internal val claudeBillingErrorCodes =
-    setOf("contract_spend_limit_reached", "linked_organization_billing_unavailable", "linked_organization_spend_limit_reached")
+    setOf(
+        "contract_spend_limit_reached",
+        "linked_organization_billing_unavailable",
+        "linked_organization_spend_limit_reached",
+    )
 
 internal fun isValidClaudeApiKey(apiKey: String): Boolean = apiKey.isNotBlank() && apiKey.all { it in ' '..'~' }
 
@@ -21,6 +25,15 @@ internal fun AiSummaryClientRequest.claudeSource(): URI? {
 }
 
 internal fun claudeTotalTokens(counts: List<Long>): Int? {
-    if (counts.any { it !in 0..Int.MAX_VALUE.toLong() }) return null
-    return counts.sum().takeIf { it <= Int.MAX_VALUE }?.toInt()
+    if (counts.any {
+            it !in 0..Int.MAX_VALUE
+                .toLong()
+        }
+    ) {
+        return null
+    }
+    return counts
+        .sum()
+        .takeIf { it <= Int.MAX_VALUE }
+        ?.toInt()
 }

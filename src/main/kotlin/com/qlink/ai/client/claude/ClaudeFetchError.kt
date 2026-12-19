@@ -16,6 +16,10 @@ internal enum class ClaudeFetchError(
     ;
 
     companion object {
-        fun from(value: String?): ClaudeFetchError = entries.firstOrNull { it.name.lowercase() == value } ?: UNKNOWN
+        fun from(value: String?): ClaudeFetchError =
+            entries.firstOrNull {
+                it.name
+                    .lowercase() == value
+            } ?: UNKNOWN
     }
 }

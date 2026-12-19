@@ -55,10 +55,17 @@ fun UpdateBuilder<*>.fromDomain(link: ImportLink) {
     this[BookmarkImportLinks.url] = link.url
     this[BookmarkImportLinks.title] = link.title
     this[BookmarkImportLinks.thumbnailStatus] = link.thumbnailStatus
-    this[BookmarkImportLinks.startedAt] = link.startedAt?.toJavaInstant()
-    this[BookmarkImportLinks.reversedAt] = link.reversedAt?.toJavaInstant()
+    this[BookmarkImportLinks.startedAt] =
+        link.startedAt
+            ?.toJavaInstant()
+    this[BookmarkImportLinks.reversedAt] =
+        link.reversedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.refreshImportLinkUpdatedAt() {
-    this[BookmarkImportLinks.updatedAt] = Clock.System.now().toJavaInstant()
+    this[BookmarkImportLinks.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

@@ -50,11 +50,17 @@ class CreateImportPreviewServiceTest :
                 otherUser = userRepository.insert(UserFixture.createRandomValidUser())
                 unsharedFolder =
                     folderRepository.insert(
-                        FolderFixture.createFolderWith(ownerId = user.id!!, name = ImportRequestFixture.randomFolderName()),
+                        FolderFixture.createFolderWith(
+                            ownerId = user.id!!,
+                            name = ImportRequestFixture.randomFolderName(),
+                        ),
                     )
                 sharedFolder =
                     folderRepository.insert(
-                        FolderFixture.createSharedFolderOf(ownerId = user.id!!, name = ImportRequestFixture.randomFolderName()),
+                        FolderFixture.createSharedFolderOf(
+                            ownerId = user.id!!,
+                            name = ImportRequestFixture.randomFolderName(),
+                        ),
                     )
                 savedLink =
                     linkRepository.insert(
@@ -86,8 +92,14 @@ class CreateImportPreviewServiceTest :
                                 ImportRequestFixture.createPreviewRequest(
                                     folders =
                                         listOf(
-                                            ImportRequestFixture.createPreviewFolderRequest(key = existingKey, name = unsharedFolder.name),
-                                            ImportRequestFixture.createPreviewFolderRequest(key = sharedKey, name = sharedFolder.name),
+                                            ImportRequestFixture.createPreviewFolderRequest(
+                                                key = existingKey,
+                                                name = unsharedFolder.name,
+                                            ),
+                                            ImportRequestFixture.createPreviewFolderRequest(
+                                                key = sharedKey,
+                                                name = sharedFolder.name,
+                                            ),
                                             ImportRequestFixture.createPreviewFolderRequest(key = newKey),
                                         ),
                                     links = listOf(ImportRequestFixture.createPreviewLinkRequest(key = linkKey)),
@@ -98,16 +110,25 @@ class CreateImportPreviewServiceTest :
                 Then("응답에 폴더 matchType과 링크 status가 담기고, 가져오기 기록·폴더·링크 수는 그대로다") {
                     val response = preview()
 
-                    response.folders.map { it.key to it.matchType } shouldContainExactly
+                    response.folders
+                        .map { it.key to it.matchType } shouldContainExactly
                         listOf(
                             existingKey to ImportFolderMatchType.EXISTING,
                             sharedKey to ImportFolderMatchType.SHARED_CONFLICT,
                             newKey to ImportFolderMatchType.NEW,
                         )
-                    response.folders.first().folderId shouldBe unsharedFolder.id
-                    response.links.map { it.key to it.status } shouldContainExactly listOf(linkKey to ImportPreviewLinkStatus.NEW)
-                    bookmarkImportRepository.search(ownerId = user.id!!, cursor = null, size = 10).shouldBeEmpty()
-                    folderRepository.findAllByOwnerId(user.id!!).map { it.id } shouldContainExactlyInAnyOrder
+                    response.folders
+                        .first()
+                        .folderId shouldBe unsharedFolder.id
+                    response.links
+                        .map { it.key to it.status } shouldContainExactly
+                        listOf(linkKey to ImportPreviewLinkStatus.NEW)
+                    bookmarkImportRepository
+                        .search(ownerId = user.id!!, cursor = null, size = 10)
+                        .shouldBeEmpty()
+                    folderRepository
+                        .findAllByOwnerId(user.id!!)
+                        .map { it.id } shouldContainExactlyInAnyOrder
                         listOf(unsharedFolder.id, sharedFolder.id)
                     linkRepository.findAllUrlsByOwnerId(user.id!!) shouldContainExactly listOf(savedLink.url)
                 }
@@ -119,7 +140,10 @@ class CreateImportPreviewServiceTest :
                 beforeTest {
                     memberFolder =
                         folderRepository.insert(
-                            FolderFixture.createSharedFolderOf(ownerId = otherUser.id!!, name = ImportRequestFixture.randomFolderName()),
+                            FolderFixture.createSharedFolderOf(
+                                ownerId = otherUser.id!!,
+                                name = ImportRequestFixture.randomFolderName(),
+                            ),
                         )
                     folderMemberRepository.insertIfAbsent(
                         FolderMemberFixture.createMember(folderId = memberFolder.id!!, userId = user.id!!),
@@ -132,7 +156,10 @@ class CreateImportPreviewServiceTest :
                             loginId = user.id!!,
                             request =
                                 ImportRequestFixture.createPreviewRequest(
-                                    folders = listOf(ImportRequestFixture.createPreviewFolderRequest(name = memberFolder.name)),
+                                    folders =
+                                        listOf(
+                                            ImportRequestFixture.createPreviewFolderRequest(name = memberFolder.name),
+                                        ),
                                 ),
                         )
                     }
@@ -140,8 +167,12 @@ class CreateImportPreviewServiceTest :
                 Then("그 폴더는 비교 대상이 아니어서 NEW") {
                     val response = preview()
 
-                    response.folders.single().matchType shouldBe ImportFolderMatchType.NEW
-                    response.folders.single().folderId shouldBe null
+                    response.folders
+                        .single()
+                        .matchType shouldBe ImportFolderMatchType.NEW
+                    response.folders
+                        .single()
+                        .folderId shouldBe null
                 }
             }
 
@@ -151,7 +182,10 @@ class CreateImportPreviewServiceTest :
                 beforeTest {
                     otherLink =
                         linkRepository.insert(
-                            LinkFixture.createRandomLinkOf(ownerId = otherUser.id!!, url = ImportFixture.randomUniqueUrl()),
+                            LinkFixture.createRandomLinkOf(
+                                ownerId = otherUser.id!!,
+                                url = ImportFixture.randomUniqueUrl(),
+                            ),
                         )
                 }
 
@@ -167,7 +201,10 @@ class CreateImportPreviewServiceTest :
                     }
 
                 Then("NEW") {
-                    preview().links.single().status shouldBe ImportPreviewLinkStatus.NEW
+                    preview()
+                        .links
+                        .single()
+                        .status shouldBe ImportPreviewLinkStatus.NEW
                 }
             }
 
@@ -189,7 +226,10 @@ class CreateImportPreviewServiceTest :
                     }
 
                 Then("SAVED") {
-                    preview().links.single().status shouldBe ImportPreviewLinkStatus.SAVED
+                    preview()
+                        .links
+                        .single()
+                        .status shouldBe ImportPreviewLinkStatus.SAVED
                 }
             }
         }

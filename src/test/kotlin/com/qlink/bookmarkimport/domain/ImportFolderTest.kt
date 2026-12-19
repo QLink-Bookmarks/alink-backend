@@ -9,7 +9,11 @@ import kotlin.time.Clock
 class ImportFolderTest :
     BehaviorSpec({
         Given("가져오기 폴더 행") {
-            val row = ImportFixture.createImportFolderOf(importId = RandomFixture.randomId(), folderId = RandomFixture.randomId())
+            val row =
+                ImportFixture.createImportFolderOf(
+                    importId = RandomFixture.randomId(),
+                    folderId = RandomFixture.randomId(),
+                )
 
             When("지금 이름이 있으면") {
                 val currentName = RandomFixture.randomSentenceWithMax(100)
@@ -29,8 +33,15 @@ class ImportFolderTest :
             }
 
             When("되돌리기로 지웠으면") {
-                val reversed = row.reverse(Clock.System.now())
-                val state = reversed.reversalState(ImportFixture.createReversalFactsOf(deletedFolderIds = setOf(row.folderId)))
+                val reversed =
+                    row.reverse(
+                        Clock.System
+                            .now(),
+                    )
+                val state =
+                    reversed.reversalState(
+                        ImportFixture.createReversalFactsOf(deletedFolderIds = setOf(row.folderId)),
+                    )
 
                 Then("REVERSED") {
                     state shouldBe ReversalFolderState.REVERSED
@@ -38,7 +49,10 @@ class ImportFolderTest :
             }
 
             When("지워졌으면") {
-                val state = row.reversalState(ImportFixture.createReversalFactsOf(deletedFolderIds = setOf(row.folderId)))
+                val state =
+                    row.reversalState(
+                        ImportFixture.createReversalFactsOf(deletedFolderIds = setOf(row.folderId)),
+                    )
 
                 Then("DELETED") {
                     state shouldBe ReversalFolderState.DELETED
@@ -46,7 +60,10 @@ class ImportFolderTest :
             }
 
             When("공유 중이면") {
-                val state = row.reversalState(ImportFixture.createReversalFactsOf(sharedFolderIds = setOf(row.folderId)))
+                val state =
+                    row.reversalState(
+                        ImportFixture.createReversalFactsOf(sharedFolderIds = setOf(row.folderId)),
+                    )
 
                 Then("SHARED") {
                     state shouldBe ReversalFolderState.SHARED
@@ -76,7 +93,8 @@ class ImportFolderTest :
                         folderId = row.folderId,
                         kind = ImportFolderKind.EXISTING,
                     )
-                val inactiveStates = listOf(ReversalFolderState.SHARED, ReversalFolderState.DELETED, ReversalFolderState.REVERSED)
+                val inactiveStates =
+                    listOf(ReversalFolderState.SHARED, ReversalFolderState.DELETED, ReversalFolderState.REVERSED)
 
                 Then("false") {
                     existing.isRemovable(ReversalFolderState.ACTIVE) shouldBe false
@@ -85,7 +103,9 @@ class ImportFolderTest :
             }
 
             When("되돌리면") {
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val reversed = row.reverse(now)
 
                 Then("reversedAt이 주어진 시각이다") {
@@ -104,7 +124,13 @@ class ImportFolderTest :
             val name = RandomFixture.randomSentenceWithMax(100)
 
             When("만들면") {
-                val row = ImportFolder.create(importId = importId, folderId = folderId, kind = ImportFolderKind.NEW, name = name)
+                val row =
+                    ImportFolder.create(
+                        importId = importId,
+                        folderId = folderId,
+                        kind = ImportFolderKind.NEW,
+                        name = name,
+                    )
 
                 Then("주어진 가져오기·폴더·종류·이름이 담기고 reversedAt은 null") {
                     row.importId shouldBe importId

@@ -49,7 +49,9 @@ class DeleteAccountServiceTest :
 
                 Then("사용자가 삭제된다") {
                     shouldNotThrow<BusinessException> { withdraw() }
-                    userRepository.findById(userId).shouldBeNull()
+                    userRepository
+                        .findById(userId)
+                        .shouldBeNull()
                 }
             }
 
@@ -61,7 +63,9 @@ class DeleteAccountServiceTest :
                 val late = userRepository.insert(UserFixture.createRandomValidUser())
                 val lateId = requireNotNull(late.id)
 
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val folder =
                     folderRepository.insert(
                         FolderFixture.createFolderWith(ownerId = ownerId, sharedAt = now),
@@ -89,16 +93,24 @@ class DeleteAccountServiceTest :
                     delegated.shouldNotBeNull()
                     delegated.ownerId shouldBe nextId
 
-                    folderMemberRepository.findByFolderIdAndUserId(folderId, nextId)!!.role shouldBe MemberRole.OWNER
-                    folderMemberRepository.findByFolderIdAndUserId(folderId, ownerId).shouldBeNull()
-                    userRepository.findById(ownerId).shouldBeNull()
+                    folderMemberRepository
+                        .findByFolderIdAndUserId(folderId, nextId)!!
+                        .role shouldBe MemberRole.OWNER
+                    folderMemberRepository
+                        .findByFolderIdAndUserId(folderId, ownerId)
+                        .shouldBeNull()
+                    userRepository
+                        .findById(ownerId)
+                        .shouldBeNull()
                 }
             }
 
             When("본인만 멤버인 소유 공유 폴더가 있으면") {
                 val owner = userRepository.insert(UserFixture.createRandomValidUser())
                 val ownerId = requireNotNull(owner.id)
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val folder =
                     folderRepository.insert(
                         FolderFixture.createFolderWith(ownerId = ownerId, sharedAt = now),
@@ -116,9 +128,15 @@ class DeleteAccountServiceTest :
                 Then("공유 폴더와 멤버가 삭제된다") {
                     shouldNotThrow<BusinessException> { withdraw() }
 
-                    folderRepository.findById(folderId).shouldBeNull()
-                    folderMemberRepository.findByFolderIdAndUserId(folderId, ownerId).shouldBeNull()
-                    userRepository.findById(ownerId).shouldBeNull()
+                    folderRepository
+                        .findById(folderId)
+                        .shouldBeNull()
+                    folderMemberRepository
+                        .findByFolderIdAndUserId(folderId, ownerId)
+                        .shouldBeNull()
+                    userRepository
+                        .findById(ownerId)
+                        .shouldBeNull()
                 }
             }
 
@@ -144,7 +162,9 @@ class DeleteAccountServiceTest :
                 original = userRepository.insert(UserFixture.createRandomValidUser())
                 next = userRepository.insert(UserFixture.createRandomValidUser())
                 transferred = folderRepository.insert(FolderFixture.createSharedFolderOf(original.id!!))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = transferred.id!!, userId = next.id!!))
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = transferred.id!!, userId = next.id!!),
+                )
                 folderRepository.update(transferred.delegateTo(next.id!!))
                 folderMemberRepository.updateRole(
                     folderId = transferred.id!!,
@@ -156,9 +176,17 @@ class DeleteAccountServiceTest :
                 val withdraw = suspend { service.deleteAccount(original.id!!) }
                 Then("새 소유자 폴더와 멤버는 유지된다") {
                     shouldNotThrow<BusinessException> { withdraw() }
-                    userRepository.findById(original.id!!).shouldBeNull()
-                    folderRepository.findById(transferred.id!!)?.ownerId shouldBe next.id
-                    folderMemberRepository.findByFolderIdAndUserId(folderId = transferred.id!!, userId = next.id!!)?.role shouldBe
+                    userRepository
+                        .findById(original.id!!)
+                        .shouldBeNull()
+                    folderRepository
+                        .findById(transferred.id!!)
+                        ?.ownerId shouldBe next.id
+                    folderMemberRepository
+                        .findByFolderIdAndUserId(
+                            folderId = transferred.id!!,
+                            userId = next.id!!,
+                        )?.role shouldBe
                         MemberRole.OWNER
                 }
             }
@@ -172,7 +200,12 @@ class DeleteAccountServiceTest :
             beforeTest {
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 val loginId = requireNotNull(user.id)
-                val otherUserId = requireNotNull(userRepository.insert(UserFixture.createRandomValidUser()).id)
+                val otherUserId =
+                    requireNotNull(
+                        userRepository
+                            .insert(UserFixture.createRandomValidUser())
+                            .id,
+                    )
                 userTokens =
                     List(2) {
                         StoredRefreshTokenFixture.insertLatest(
@@ -196,7 +229,11 @@ class DeleteAccountServiceTest :
 
                 Then("그 사용자의 refresh token이 모두 삭제되고 다른 사용자의 token은 그대로다") {
                     shouldNotThrow<BusinessException> { withdraw() }
-                    userTokens.forEach { refreshTokenRepository.findByToken(it.token).shouldBeNull() }
+                    userTokens.forEach {
+                        refreshTokenRepository
+                            .findByToken(it.token)
+                            .shouldBeNull()
+                    }
                     refreshTokenRepository.findByToken(otherUserToken.token) shouldBe otherUserToken
                 }
             }

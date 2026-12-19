@@ -71,7 +71,10 @@ class AiProviderAdminServicesTest :
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     val result = action()
-                    val saved = providers.findById(result.id).shouldNotBeNull()
+                    val saved =
+                        providers
+                            .findById(result.id)
+                            .shouldNotBeNull()
                     saved.isActive shouldBe false
                     saved.baseUrl shouldBe "https://generativelanguage.googleapis.com/v1"
                 }
@@ -99,13 +102,18 @@ class AiProviderAdminServicesTest :
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     val result = action()
-                    val saved = providers.findById(provider.id!!).shouldNotBeNull()
+                    val saved =
+                        providers
+                            .findById(provider.id!!)
+                            .shouldNotBeNull()
                     saved.id shouldBe provider.id
                     saved.type shouldBe provider.type
                     saved.baseUrl shouldBe "https://api.openai.com/v2"
                     saved.updatedAt shouldNotBe provider.updatedAt
                     result.updatedAt shouldBe saved.updatedAt
-                    models.findById(model.id!!)!!.providerId shouldBe provider.id
+                    models
+                        .findById(model.id!!)!!
+                        .providerId shouldBe provider.id
                 }
             }
             When("관리자가 경로 중간에 빈 세그먼트가 있는 제공자 주소를 저장하면") {
@@ -116,7 +124,11 @@ class AiProviderAdminServicesTest :
                         request = UpdateAiProviderRequest(baseUrl = "https://api.openai.com/gateway//v1/"),
                     )
 
-                    providers.findById(provider.id!!).shouldNotBeNull().baseUrl shouldBe "https://api.openai.com/gateway//v1"
+                    providers
+                        .findById(provider.id!!)
+                        .shouldNotBeNull()
+                        .baseUrl shouldBe
+                        "https://api.openai.com/gateway//v1"
                 }
             }
             When("활성화·비활성화의 멱등과 id 보존") {
@@ -128,7 +140,14 @@ class AiProviderAdminServicesTest :
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
                     key = keys.insert(AiFixture.createUserProviderOf(userId = normal.id!!, providerId = provider.id!!))
                     link = links.insert(LinkFixture.createRandomLinkOf(ownerId = normal.id!!))
-                    job = jobs.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!))
+                    job =
+                        jobs.insert(
+                            AiFixture.createPendingAiJobOf(
+                                link = link,
+                                userProviderId = key.id!!,
+                                modelId = model.id!!,
+                            ),
+                        )
                     links.updateAiStatus(linkId = link.id!!, status = link.status, lastAiJobId = job.id!!)
                     usage = usages.insert(AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!))
                     normal =
@@ -152,12 +171,24 @@ class AiProviderAdminServicesTest :
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     val first = action()
-                    providers.findById(provider.id!!)!!.isActive shouldBe false
-                    keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
-                    users.findById(normal.id!!)!!.defaultAiProviderId shouldBe provider.id
-                    users.findById(normal.id!!)!!.defaultModelId shouldBe model.id
-                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
-                    jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
+                    providers
+                        .findById(provider.id!!)!!
+                        .isActive shouldBe false
+                    keys
+                        .findById(key.id!!)!!
+                        .apiKey shouldBe key.apiKey
+                    users
+                        .findById(normal.id!!)!!
+                        .defaultAiProviderId shouldBe provider.id
+                    users
+                        .findById(normal.id!!)!!
+                        .defaultModelId shouldBe model.id
+                    links
+                        .findById(link.id!!)!!
+                        .lastAiJobId shouldBe job.id
+                    jobs
+                        .findById(job.id!!)!!
+                        .requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(
                             userProviderId = key.id!!,
@@ -172,16 +203,25 @@ class AiProviderAdminServicesTest :
                             id = provider.id!!,
                             request = UpdateAiActiveRequest(isActive = true),
                         )
-                    providers.findById(provider.id!!)!!.isActive shouldBe true
+                    providers
+                        .findById(provider.id!!)!!
+                        .isActive shouldBe true
                     restored.id shouldBe provider.id
-                    providers.findById(provider.id!!)!!.type shouldBe provider.type
-                    models.findById(model.id!!)!!.providerId shouldBe provider.id
+                    providers
+                        .findById(provider.id!!)!!
+                        .type shouldBe provider.type
+                    models
+                        .findById(model.id!!)!!
+                        .providerId shouldBe provider.id
                 }
             }
             When("실행 어댑터 없는 업체 활성화 차단") {
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
-                    provider = providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false))
+                    provider =
+                        providers.insert(
+                            AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false),
+                        )
                 }
                 val action =
                     suspend {
@@ -193,48 +233,80 @@ class AiProviderAdminServicesTest :
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_CLIENT_MISSING.message) { action() }
-                    providers.findById(provider.id!!)!!.isActive shouldBe false
+                    providers
+                        .findById(provider.id!!)!!
+                        .isActive shouldBe false
                 }
             }
             When("상세에는 비활성 모델도 우선순위·id 순서") {
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
                     models.insert(
-                        AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, isActive = false, priority = model.priority),
+                        AiFixture.createRandomAvailableModelOf(
+                            providerId = provider.id!!,
+                            isActive = false,
+                            priority = model.priority,
+                        ),
                     )
                 }
                 val action = suspend { getProvider.getAiProvider(loginId = admin.id!!, id = provider.id!!) }
                 Then("저장소 상태와 응답을 확인한다") {
                     val response = action()
-                    response.models.map { it.id } shouldBe models.findAllByProviderId(provider.id!!).map { it.id }
-                    response.models.any { !it.isActive } shouldBe true
+                    response.models
+                        .map { it.id } shouldBe
+                        models
+                            .findAllByProviderId(provider.id!!)
+                            .map { it.id }
+                    response.models
+                        .any { !it.isActive } shouldBe true
                     response.baseUrl shouldBe provider.baseUrl
                 }
             }
             When("기본 목록은 활성만·관리자 목록은 모두") {
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
-                    providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false))
+                    providers.insert(
+                        AiFixture.createRandomValidAiProvider(type = AiProviderType.CLAUDE, isActive = false),
+                    )
                     models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, isActive = false))
                 }
                 val action = suspend { getProviders.getAiProviders() }
                 Then("저장소 상태와 응답을 확인한다") {
                     val visible = action()
                     visible.size shouldBe 1
-                    visible.single().modelCount shouldBe 2
-                    visible.single().activeModelCount shouldBe 1
-                    visible.single().isExecutable shouldBe true
+                    visible
+                        .single()
+                        .modelCount shouldBe 2
+                    visible
+                        .single()
+                        .activeModelCount shouldBe 1
+                    visible
+                        .single()
+                        .isExecutable shouldBe true
                     val all = getProviders.getAiProviders(loginId = admin.id, includesInactive = true)
                     all.map { it.type } shouldBe listOf(AiProviderType.CLAUDE, AiProviderType.OPENAI)
                     val withoutModels = all.first { it.type == AiProviderType.CLAUDE }
                     withoutModels.isExecutable shouldBe false
                     withoutModels.modelCount shouldBe 0
                     withoutModels.activeModelCount shouldBe 0
-                    all.first { it.id == provider.id }.updatedAt shouldBe providers.findById(provider.id!!)!!.updatedAt
+                    all
+                        .first { it.id == provider.id }
+                        .updatedAt shouldBe
+                        providers
+                            .findById(provider.id!!)!!
+                            .updatedAt
                 }
             }
             listOf(ErrorCode.AI_ADMIN_REQUIRED, ErrorCode.AI_ADMIN_USER_NOT_FOUND).forEach { errorCode ->
-                val loginId = { if (errorCode == ErrorCode.AI_ADMIN_REQUIRED) normal.id!! else RandomFixture.randomId() }
+                val loginId = {
+                    if (errorCode ==
+                        ErrorCode.AI_ADMIN_REQUIRED
+                    ) {
+                        normal.id!!
+                    } else {
+                        RandomFixture.randomId()
+                    }
+                }
                 val actions: Map<String, suspend () -> Any> =
                     mapOf(
                         "상세" to { getProvider.getAiProvider(loginId = loginId(), id = provider.id!!) },
@@ -273,7 +345,9 @@ class AiProviderAdminServicesTest :
                                 it.activeAt shouldBe provider.activeAt
                                 it.updatedAt shouldBe provider.updatedAt
                             }
-                            providers.findAll().size shouldBe 1
+                            providers
+                                .findAll()
+                                .size shouldBe 1
                             models.findById(model.id!!)!!.let {
                                 it.priority shouldBe model.priority
                                 it.activeAt shouldBe model.activeAt
@@ -286,7 +360,9 @@ class AiProviderAdminServicesTest :
             When("제공자 상세 없음") {
                 val action = suspend { getProvider.getAiProvider(loginId = admin.id!!, id = RandomFixture.randomId()) }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND.message,
+                    ) { action() }
                 }
             }
             When("제공자 변경 없음") {
@@ -299,7 +375,9 @@ class AiProviderAdminServicesTest :
                         )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND.message,
+                    ) { action() }
                 }
             }
             When("제공자 상태 없음") {
@@ -312,7 +390,9 @@ class AiProviderAdminServicesTest :
                         )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND.message,
+                    ) { action() }
                 }
             }
         }

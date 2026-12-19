@@ -60,7 +60,10 @@ suspend fun ApplicationCall.respondError(
                     ErrorDetail(
                         code = errorCode.code,
                         message = errorCode.message,
-                        cause = cause?.javaClass?.name ?: causeName,
+                        cause =
+                            cause
+                                ?.javaClass
+                                ?.name ?: causeName,
                         causeMessage = cause?.message ?: causeMessage,
                         target = target,
                     ),

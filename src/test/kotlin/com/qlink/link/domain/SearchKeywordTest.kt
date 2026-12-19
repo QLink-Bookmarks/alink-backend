@@ -9,7 +9,10 @@ class SearchKeywordTest :
     BehaviorSpec({
         Given("입력 검색어") {
             When("앞뒤 공백과 대문자, NFD 한글이 섞여 있으면") {
-                val latin = RandomFixture.randomSentence(minLength = 3, maxLength = 10).uppercase()
+                val latin =
+                    RandomFixture
+                        .randomSentence(minLength = 3, maxLength = 10)
+                        .uppercase()
                 val raw = "  ${Normalizer.normalize("본문검색", Normalizer.Form.NFD)}$latin \t"
                 val keyword = SearchKeyword.of(raw)
 

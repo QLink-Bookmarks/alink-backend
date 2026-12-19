@@ -40,15 +40,19 @@ internal class GeminiSdkClient(
         val content =
             Content
                 .builder()
-                .parts(Part.builder().text(request.prompt))
-                .build()
+                .parts(
+                    Part
+                        .builder()
+                        .text(request.prompt),
+                ).build()
         val options = summaryConfig(request)
         var errorBody = ""
         val response =
             try {
                 transport.execute {
                     config.withHttpErrorBody(onFailure = { errorBody = it }) {
-                        client.models.generateContent(request.model, content, options)
+                        client.models
+                            .generateContent(request.model, content, options)
                     }
                 }
             } catch (failure: ApiException) {
@@ -85,7 +89,8 @@ internal class GeminiSdkClient(
         return try {
             transport.execute {
                 config.withHttpErrorBody(onFailure = { errorBody = it }) {
-                    client.models.list(options)
+                    client.models
+                        .list(options)
                 }
             }
             AiApiKeyClientResponse.Success
@@ -109,14 +114,35 @@ internal class GeminiSdkClient(
     private fun summaryConfig(request: AiSummaryClientRequest): GenerateContentConfig =
         GenerateContentConfig
             .builder()
-            .systemInstruction(Content.builder().parts(Part.builder().text(request.systemPrompt)))
-            .tools(listOf(Tool.builder().urlContext(UrlContext.builder()).build()))
-            .responseMimeType("application/json")
+            .systemInstruction(
+                Content
+                    .builder()
+                    .parts(
+                        Part
+                            .builder()
+                            .text(request.systemPrompt),
+                    ),
+            ).tools(
+                listOf(
+                    Tool
+                        .builder()
+                        .urlContext(UrlContext.builder())
+                        .build(),
+                ),
+            ).responseMimeType("application/json")
             .responseJsonSchema(mapper.readTree(request.outputSchema))
-            .automaticFunctionCalling(AutomaticFunctionCallingConfig.builder().disable(true))
-            .shouldReturnHttpResponse(true)
+            .automaticFunctionCalling(
+                AutomaticFunctionCallingConfig
+                    .builder()
+                    .disable(true),
+            ).shouldReturnHttpResponse(true)
             .httpOptions(keyOptions(request.apiKey))
             .build()
 
-    private fun keyOptions(apiKey: String): HttpOptions = HttpOptions.builder().headers(mapOf(GEMINI_API_KEY_HEADER to apiKey)).build()
+    private fun keyOptions(apiKey: String): HttpOptions =
+        HttpOptions
+            .builder()
+            .headers(
+                mapOf(GEMINI_API_KEY_HEADER to apiKey),
+            ).build()
 }

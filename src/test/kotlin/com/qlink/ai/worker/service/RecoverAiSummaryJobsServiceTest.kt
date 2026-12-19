@@ -43,7 +43,10 @@ class RecoverAiSummaryJobsServiceTest :
         val linkRepository = koinGet<LinkRepository>()
 
         suspend fun insertJobs(times: List<Pair<Instant, Instant?>>): Pair<Long, List<AiJob>> {
-            val userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+            val userId =
+                userRepository
+                    .insert(UserFixture.createRandomValidUser())
+                    .id!!
             val (key, model) =
                 insertAiContext(
                     userId = userId,
@@ -87,20 +90,38 @@ class RecoverAiSummaryJobsServiceTest :
                     val registry = SimpleMeterRegistry()
                     createAiSummaryWorker(meterRegistry = registry, channel = channel).recover()
 
-                    channel.tryReceive().getOrNull() shouldBe runnable.id
-                    channel.tryReceive().isFailure shouldBe true
+                    channel
+                        .tryReceive()
+                        .getOrNull() shouldBe runnable.id
+                    channel
+                        .tryReceive()
+                        .isFailure shouldBe true
                     registry
                         .get("ai_summary_results")
                         .tag("result", "expired")
                         .counter()
                         .count() shouldBe 2.0
-                    jobs.map { aiJobRepository.findById(it.id!!)!!.status } shouldBe
+                    jobs.map {
+                        aiJobRepository
+                            .findById(it.id!!)!!
+                            .status
+                    } shouldBe
                         listOf(AiJobStatus.F, AiJobStatus.P, AiJobStatus.P, AiJobStatus.F)
-                    jobs.map { aiJobRepository.findById(it.id!!)!!.reasonDetail } shouldBe
+                    jobs.map {
+                        aiJobRepository
+                            .findById(it.id!!)!!
+                            .reasonDetail
+                    } shouldBe
                         listOf(AiFailureDetail.JOB_EXPIRED, null, null, AiFailureDetail.JOB_EXPIRED)
-                    linkRepository.findById(expired.linkId)!!.status shouldBe LinkStatus.F
-                    linkRepository.findById(expiredStarted.linkId)!!.status shouldBe LinkStatus.F
-                    aiJobRepository.findById(inProgress.id!!)!!.startedAt shouldBe inProgress.startedAt
+                    linkRepository
+                        .findById(expired.linkId)!!
+                        .status shouldBe LinkStatus.F
+                    linkRepository
+                        .findById(expiredStarted.linkId)!!
+                        .status shouldBe LinkStatus.F
+                    aiJobRepository
+                        .findById(inProgress.id!!)!!
+                        .startedAt shouldBe inProgress.startedAt
                 }
             }
 
@@ -117,7 +138,14 @@ class RecoverAiSummaryJobsServiceTest :
                                 val inserted = insertJobs(List(3) { stale to null } + (aiJobRepository.now() to null))
                                 userId = inserted.first
                                 jobs = inserted.second
-                                providerId = koinGet<UserProviderRepository>().findById(jobs.first().userProviderId)!!.providerId
+                                providerId =
+                                    koinGet<UserProviderRepository>()
+                                        .findById(
+                                            jobs
+                                                .first()
+                                                .userProviderId,
+                                        )!!
+                                        .providerId
                             }
                         }.await()
                 }
@@ -129,7 +157,12 @@ class RecoverAiSummaryJobsServiceTest :
                             tx.required {
                                 linkRepository.deleteAllByIds(jobs.map { it.linkId })
                                 userRepository.deleteById(userId)
-                                AvailableModels.deleteWhere { id eq jobs.first().requestModelId }
+                                AvailableModels.deleteWhere {
+                                    id eq
+                                        jobs
+                                            .first()
+                                            .requestModelId
+                                }
                                 AiProviders.deleteWhere { id eq providerId }
                             }
                         }.await()
@@ -142,8 +175,18 @@ class RecoverAiSummaryJobsServiceTest :
                     val failingRepository =
                         object : AiJobRepository by aiJobRepository {
                             override suspend fun update(aiJob: AiJob): AiJob {
-                                if (aiJob.id == expiredJobs.last().id) {
-                                    expiredJobs.dropLast(1).map { aiJobRepository.findById(it.id!!)!!.status } shouldBe
+                                if (aiJob.id ==
+                                    expiredJobs
+                                        .last()
+                                        .id
+                                ) {
+                                    expiredJobs
+                                        .dropLast(1)
+                                        .map {
+                                            aiJobRepository
+                                                .findById(it.id!!)!!
+                                                .status
+                                        } shouldBe
                                         listOf(AiJobStatus.F, AiJobStatus.F)
                                     registry
                                         .get("ai_summary_results")
@@ -165,7 +208,9 @@ class RecoverAiSummaryJobsServiceTest :
                     val worker = createAiSummaryWorker(fail = fail, meterRegistry = registry, channel = channel)
                     val recover =
                         suspend {
-                            CoroutineScope(Dispatchers.IO).async { worker.recover() }.await()
+                            CoroutineScope(Dispatchers.IO)
+                                .async { worker.recover() }
+                                .await()
                         }
 
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) { recover() }
@@ -173,7 +218,13 @@ class RecoverAiSummaryJobsServiceTest :
                     val statuses =
                         CoroutineScope(Dispatchers.IO)
                             .async {
-                                tx.readOnly { jobs.map { aiJobRepository.findById(it.id!!)!!.status } }
+                                tx.readOnly {
+                                    jobs.map {
+                                        aiJobRepository
+                                            .findById(it.id!!)!!
+                                            .status
+                                    }
+                                }
                             }.await()
                     statuses shouldBe listOf(AiJobStatus.F, AiJobStatus.F, AiJobStatus.P, AiJobStatus.P)
                     registry
@@ -181,7 +232,9 @@ class RecoverAiSummaryJobsServiceTest :
                         .tag("result", "expired")
                         .counter()
                         .count() shouldBe 2.0
-                    channel.tryReceive().isFailure shouldBe true
+                    channel
+                        .tryReceive()
+                        .isFailure shouldBe true
                 }
             }
         }

@@ -33,7 +33,8 @@ class GetPostServiceTest :
                 if (it.type != TestType.Test) return@beforeTest
                 admin = users.insert(UserFixture.createRandomValidSuperAdmin())
                 author = users.insert(UserFixture.createRandomValidUser())
-                feedback = posts.insert(PostFixture.createRandomPostOf(authorId = author.id!!, type = PostType.FEEDBACK))
+                feedback =
+                    posts.insert(PostFixture.createRandomPostOf(authorId = author.id!!, type = PostType.FEEDBACK))
                 announcement = posts.insert(PostFixture.createRandomPostOf(authorId = author.id!!))
                 posts.insertImages(listOf(PostImage(postId = feedback.id!!, url = imageUrl)))
             }
@@ -50,21 +51,30 @@ class GetPostServiceTest :
                     response.updatedAt shouldBe feedback.updatedAt
                     response.imageUrls shouldBe listOf(imageUrl)
                     service.getPost(postId = feedback.id!!, loginId = admin.id) shouldBe response
-                    posts.findById(feedback.id!!)!!.shouldBeStoredAs(feedback)
-                    posts.findImagesByPostId(feedback.id!!).map { it.url } shouldBe listOf(imageUrl)
+                    posts
+                        .findById(feedback.id!!)!!
+                        .shouldBeStoredAs(feedback)
+                    posts
+                        .findImagesByPostId(feedback.id!!)
+                        .map { it.url } shouldBe listOf(imageUrl)
                 }
             }
             When("현재 일반 사용자가 피드백을 조회하면") {
                 val action = suspend { service.getPost(postId = feedback.id!!, loginId = author.id) }
                 Then("현재 DB 역할로 거절한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_FEEDBACK_FORBIDDEN.message) { action() }
-                    posts.findById(feedback.id!!)!!.shouldBeStoredAs(feedback)
+                    posts
+                        .findById(feedback.id!!)!!
+                        .shouldBeStoredAs(feedback)
                 }
             }
             When("게스트가 공지를 조회하면") {
                 Then("공개 공지를 반환한다") {
                     val response = service.getPost(postId = announcement.id!!, loginId = null)
-                    response.id shouldBe posts.findById(announcement.id!!)!!.id
+                    response.id shouldBe
+                        posts
+                            .findById(announcement.id!!)!!
+                            .id
                     response.imageUrls shouldBe emptyList()
                 }
             }

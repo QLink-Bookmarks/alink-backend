@@ -27,7 +27,9 @@ class UpdateTodoService(
     ): UpdateTodoResponse {
         val updatedTodo =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
                 val todo = todoRepository.findById(todoId) ?: throw BusinessException(ErrorCode.TODO_NOT_FOUND)
                 todo.validateOwner(loginId)
@@ -48,7 +50,9 @@ class UpdateTodoService(
                         repeatDays = request.repeatDays,
                         repeatTime = request.repeatTime,
                         repeatTimezone = request.repeatTimezone,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
 
                 todoRepository.update(updatedTodo)

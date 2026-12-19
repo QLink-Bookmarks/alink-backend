@@ -20,9 +20,13 @@ class RecordLinkViewService(
         loginId: Long,
         linkId: Long,
     ) {
-        val viewedAt = Clock.System.now()
+        val viewedAt =
+            Clock.System
+                .now()
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
             linkRepository
                 .existsReadableByIdAndUserId(linkId = linkId, userId = loginId)
                 .requireTrue(ErrorCode.LINK_NOT_FOUND)

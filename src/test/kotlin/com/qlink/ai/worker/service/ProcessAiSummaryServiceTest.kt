@@ -88,7 +88,9 @@ class ProcessAiSummaryServiceTest :
             outcome: AiSummaryExecutionResult,
             detail: AiFailureDetail,
         ) {
-            outcome.shouldBeInstanceOf<AiSummaryExecutionResult.Failed>().reasonDetail shouldBe detail
+            outcome
+                .shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
+                .reasonDetail shouldBe detail
         }
 
         Given("공용 키와 우선순위가 다른 활성 모델 두 개로 실행할 요약 작업") {
@@ -99,7 +101,10 @@ class ProcessAiSummaryServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 aiClient.reset()
-                val userId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                val userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidSuperAdmin())
+                        .id!!
                 val (key, model) =
                     insertAiContext(
                         userId = userId,
@@ -111,19 +116,32 @@ class ProcessAiSummaryServiceTest :
                 firstModel = model
                 nextModel =
                     modelRepository.insert(
-                        AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = model.priority + 1),
+                        AiFixture.createRandomAvailableModelOf(
+                            providerId = key.providerId,
+                            priority =
+                                model.priority + 1,
+                        ),
                     )
                 val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = userId))
                 job =
                     aiJobRepository.insert(
-                        AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!, startedAt = null),
+                        AiFixture.createPendingAiJobOf(
+                            link = link,
+                            userProviderId = key.id!!,
+                            modelId = model.id!!,
+                            startedAt = null,
+                        ),
                     )
             }
 
             When("첫 모델이 요청 빈도 제한으로 실패하고 다음 모델이 성공하면") {
                 Then("첫 모델의 실패 시도만 저장하고 다음 모델로 완료한다") {
-                    aiClient.failureKindsByModel = mapOf(firstModel.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
-                    val outcome = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    aiClient.failureKindsByModel =
+                        mapOf(firstModel.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
+                    val outcome =
+                        service
+                            .proceed(job.id!!)
+                            .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     completeService.complete(outcome.completion)
 
                     aiClient.requestedModels shouldBe listOf(firstModel.model, nextModel.model)
@@ -142,14 +160,18 @@ class ProcessAiSummaryServiceTest :
             When("두 모델이 제공자 서버 오류로 실패하면") {
                 Then("다섯 바퀴의 모델별 실패를 남기고 마지막 오류를 반환한다") {
                     val models = listOf(firstModel, nextModel)
-                    aiClient.failureKindsByModel = models.associate { it.model to AiSummaryClientFailureKind.PROVIDER_SERVER_ERROR }
+                    aiClient.failureKindsByModel =
+                        models.associate { it.model to AiSummaryClientFailureKind.PROVIDER_SERVER_ERROR }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.PROVIDER_SERVER_ERROR)
 
                     aiClient.requestedModels shouldBe List(5) { models.map { it.model } }.flatten()
                     val recorded = failures(job.id!!)
-                    recorded.map { it.modelId to it.round } shouldBe (1..5).flatMap { round -> models.map { it.id to round } }
-                    recorded.map { it.reasonDetail }.toSet() shouldBe setOf(AiFailureDetail.PROVIDER_SERVER_ERROR)
+                    recorded.map { it.modelId to it.round } shouldBe
+                        (1..5).flatMap { round -> models.map { it.id to round } }
+                    recorded
+                        .map { it.reasonDetail }
+                        .toSet() shouldBe setOf(AiFailureDetail.PROVIDER_SERVER_ERROR)
                 }
             }
 
@@ -198,7 +220,10 @@ class ProcessAiSummaryServiceTest :
             When("두 모델의 요약 응답 모두 JSON 해석에 실패하면") {
                 Then("응답 형식 오류로 분류해 기록하고 재시도한다") {
                     aiClient.answerSummary = {
-                        AiClientReply.Success(text = "{${RandomFixture.randomId()}", usedTokens = RandomFixture.randomInt(1, 100))
+                        AiClientReply.Success(
+                            text = "{${RandomFixture.randomId()}",
+                            usedTokens = RandomFixture.randomInt(1, 100),
+                        )
                     }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.RESPONSE_MALFORMED)
@@ -239,7 +264,9 @@ class ProcessAiSummaryServiceTest :
                         aiClient.answerSummary =
                             { AiClientReply.Success(text = fixture.summaryJson, usedTokens = fixture.usedTokens) }
 
-                        service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                        service
+                            .proceed(job.id!!)
+                            .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
                         aiClient.requestedModels shouldBe listOf(firstModel.model)
                         failures(job.id!!) shouldBe emptyList()
@@ -249,7 +276,12 @@ class ProcessAiSummaryServiceTest :
 
             When("첫 모델이 모르는 원문 접근 상태를 반환하면") {
                 Then("응답 형식 오류를 기록하고 다음 모델의 응답을 사용한다") {
-                    val fixture = GeminiSummaryFixture(RandomFixture.randomId().toString())
+                    val fixture =
+                        GeminiSummaryFixture(
+                            RandomFixture
+                                .randomId()
+                                .toString(),
+                        )
                     aiClient.answerSummary = { request ->
                         if (request.model == firstModel.model) {
                             AiClientReply.Success(text = fixture.summaryJson, usedTokens = fixture.usedTokens)
@@ -258,10 +290,14 @@ class ProcessAiSummaryServiceTest :
                         }
                     }
 
-                    service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    service
+                        .proceed(job.id!!)
+                        .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
                     aiClient.requestedModels shouldBe listOf(firstModel.model, nextModel.model)
-                    failures(job.id!!).single().reasonDetail shouldBe AiFailureDetail.RESPONSE_MALFORMED
+                    failures(job.id!!)
+                        .single()
+                        .reasonDetail shouldBe AiFailureDetail.RESPONSE_MALFORMED
                 }
             }
 
@@ -325,7 +361,10 @@ class ProcessAiSummaryServiceTest :
                 }
 
                 Then("한도가 남은 모델이 대상 링크의 요약을 완료하고 실패 시도를 남기지 않는다") {
-                    val result = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    val result =
+                        service
+                            .proceed(job.id!!)
+                            .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     completeService.complete(result.completion)
 
                     aiClient.requestedModels shouldBe listOf(nextModel.model)
@@ -361,7 +400,9 @@ class ProcessAiSummaryServiceTest :
             When("공용 키 제공자의 모든 모델이 비활성이면") {
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    listOf(firstModel, nextModel).forEach { model -> modelRepository.update(model.copyForTestActive(isActive = false)) }
+                    listOf(firstModel, nextModel).forEach { model ->
+                        modelRepository.update(model.copyForTestActive(isActive = false))
+                    }
                 }
 
                 Then("호출하기 전에 모델 비활성으로 실패한다") {
@@ -414,8 +455,14 @@ class ProcessAiSummaryServiceTest :
                 aiClient.reset()
                 requests.clear()
                 aiClient.beforeSummary = { requests.add(it) }
-                userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                adminId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                adminId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidSuperAdmin())
+                        .id!!
                 fixedFolder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = userId))
                 val suggestedFolder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = userId))
                 aiClient.folderId = suggestedFolder.id
@@ -447,7 +494,9 @@ class ProcessAiSummaryServiceTest :
                 Then("저장된 시스템 프롬프트에 추가·공통 변수를 채워 schema와 함께 클라이언트에 전달한다") {
                     val jobId = requestJob()
 
-                    service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    service
+                        .proceed(jobId)
+                        .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
                     val sent = requests.single()
                     sent.providerType shouldBe AiProviderType.OPENAI
@@ -464,9 +513,14 @@ class ProcessAiSummaryServiceTest :
             When("두 번째 작업이 대기 중일 때 시스템 프롬프트·schema·공통 변수 값을 다시 저장하면") {
                 Then("대기 중이던 작업과 저장 뒤 생성한 작업은 각각 생성 당시의 설정을 보낸다") {
                     val firstJob = requestJob()
-                    service.proceed(firstJob).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    service
+                        .proceed(firstJob)
+                        .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     val nextJob = requestJob()
-                    val queuedPrompt = aiJobRepository.findById(nextJob)!!.prompt
+                    val queuedPrompt =
+                        aiJobRepository
+                            .findById(nextJob)!!
+                            .prompt
                     val updatedPrefix = RandomFixture.randomSentenceWithMax(50)
                     val updatedCommon = PromptFixture.variableRequest(name = common.name)
 
@@ -475,9 +529,13 @@ class ProcessAiSummaryServiceTest :
                         request = UpdateCommonPromptVariablesRequest(variables = listOf(updatedCommon)),
                     )
                     val updatedSchema = saveSpec(prefix = updatedPrefix, folderId = fixedFolder.id!!)
-                    service.proceed(nextJob).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    service
+                        .proceed(nextJob)
+                        .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     val updatedJob = requestJob()
-                    service.proceed(updatedJob).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    service
+                        .proceed(updatedJob)
+                        .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
                     requests.map { it.systemPrompt } shouldBe
                         listOf(
@@ -487,7 +545,9 @@ class ProcessAiSummaryServiceTest :
                         )
                     requests.map { it.outputSchema } shouldBe listOf(outputSchema, outputSchema, updatedSchema)
                     requests[1].prompt shouldBe queuedPrompt
-                    aiJobRepository.findById(nextJob)!!.prompt shouldBe queuedPrompt
+                    aiJobRepository
+                        .findById(nextJob)!!
+                        .prompt shouldBe queuedPrompt
                 }
             }
 
@@ -511,7 +571,9 @@ class ProcessAiSummaryServiceTest :
                 Then("사용자 프롬프트는 보존하고 현재 제공자 설정으로 만든 두 값을 보낸다") {
                     val jobId = legacyJob.id!!
 
-                    service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    service
+                        .proceed(jobId)
+                        .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
                     val job = aiJobRepository.findById(jobId)!!
                     job.systemPrompt shouldBe null
@@ -546,7 +608,10 @@ class ProcessAiSummaryServiceTest :
 
                 Then("현재 설정으로 보충하지 않고 클라이언트 호출 전에 실패한다") {
                     incompleteJobs.forEach { job ->
-                        val result = service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
+                        val result =
+                            service
+                                .proceed(job.id!!)
+                                .shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
                         result.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
                     }
                     requests.size shouldBe 0
@@ -557,16 +622,27 @@ class ProcessAiSummaryServiceTest :
                 Then("요청에 저장된 고정 폴더가 요약 결과에 적용된다") {
                     val jobId = requestJob()
 
-                    val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    val result =
+                        service
+                            .proceed(jobId)
+                            .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     val completion = result.completion
                     completion.candidateFolderId shouldBe fixedFolder.id
                     completeService.complete(completion)
 
                     val job = aiJobRepository.findById(jobId)!!
                     job.fixedFolderId shouldBe fixedFolder.id
-                    job.systemPrompt shouldBe requests.single().systemPrompt
-                    job.outputSchema shouldBe requests.single().outputSchema
-                    linkRepository.findById(result.linkId)!!.folderId shouldBe fixedFolder.id
+                    job.systemPrompt shouldBe
+                        requests
+                            .single()
+                            .systemPrompt
+                    job.outputSchema shouldBe
+                        requests
+                            .single()
+                            .outputSchema
+                    linkRepository
+                        .findById(result.linkId)!!
+                        .folderId shouldBe fixedFolder.id
                 }
             }
 
@@ -575,13 +651,18 @@ class ProcessAiSummaryServiceTest :
                     val jobId = requestJob()
                     folderRepository.deleteById(fixedFolder.id!!)
 
-                    val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    val result =
+                        service
+                            .proceed(jobId)
+                            .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     completeService.complete(result.completion)
 
                     val job = aiJobRepository.findById(jobId)!!
                     job.fixedFolderId shouldBe null
                     job.status shouldBe AiJobStatus.C
-                    linkRepository.findById(result.linkId)!!.folderId shouldBe aiClient.folderId
+                    linkRepository
+                        .findById(result.linkId)!!
+                        .folderId shouldBe aiClient.folderId
                 }
             }
         }
@@ -593,7 +674,10 @@ class ProcessAiSummaryServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 aiClient.reset()
-                val userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 val (userProvider, model) =
                     insertAiContext(
                         userId = userId,
@@ -620,17 +704,28 @@ class ProcessAiSummaryServiceTest :
                 When("현재 제공자에게 $type 프롬프트만 저장된 상태로 작업을 처리하면") {
                     beforeTest {
                         if (it.type != TestType.Test) return@beforeTest
-                        val adminId = userRepository.insert(UserFixture.createRandomValidSuperAdmin()).id!!
-                        promptSpecRepository.insert(spec = PromptFixture.spec(providerId = providerId, type = type), adminId = adminId)
+                        val adminId =
+                            userRepository
+                                .insert(UserFixture.createRandomValidSuperAdmin())
+                                .id!!
+                        promptSpecRepository.insert(
+                            spec = PromptFixture.spec(providerId = providerId, type = type),
+                            adminId = adminId,
+                        )
                     }
 
                     Then("클라이언트를 호출하기 전에 프롬프트 설정 오류를 반환한다") {
                         val jobId = legacyJob.id!!
-                        val result = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
+                        val result =
+                            service
+                                .proceed(jobId)
+                                .shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
 
                         result.reasonDetail shouldBe AiFailureDetail.APP_CONFIG_MISSING
                         aiClient.requestedModels shouldBe emptyList()
-                        aiJobRepository.findById(jobId)!!.startedAt shouldNotBe null
+                        aiJobRepository
+                            .findById(jobId)!!
+                            .startedAt shouldNotBe null
                     }
                 }
             }
@@ -645,8 +740,14 @@ class ProcessAiSummaryServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 aiClient.reset()
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                fixedFolderId = folderRepository.insert(FolderFixture.createFolderWith(ownerId = ownerId)).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                fixedFolderId =
+                    folderRepository
+                        .insert(FolderFixture.createFolderWith(ownerId = ownerId))
+                        .id!!
                 val (userProvider, model) =
                     insertAiContext(
                         userId = ownerId,
@@ -677,7 +778,10 @@ class ProcessAiSummaryServiceTest :
                 }
                 fixedJob = createLegacyJob(folderId = fixedFolderId)
                 autoJob = createLegacyJob(folderId = null)
-                val deletedFolderId = folderRepository.insert(FolderFixture.createFolderWith(ownerId = ownerId)).id!!
+                val deletedFolderId =
+                    folderRepository
+                        .insert(FolderFixture.createFolderWith(ownerId = ownerId))
+                        .id!!
                 deletedFolderJob = createLegacyJob(folderId = deletedFolderId)
                 folderRepository.deleteById(deletedFolderId)
             }
@@ -688,7 +792,9 @@ class ProcessAiSummaryServiceTest :
                     val autoJobId = autoJob.id!!
                     val deletedFolderJobId = deletedFolderJob.id!!
                     val transaction = TransactionManager.current()
-                    transaction.exec("CREATE TEMP TABLE folders ON COMMIT DROP AS SELECT * FROM folders WHERE id = $fixedFolderId")
+                    transaction.exec(
+                        "CREATE TEMP TABLE folders ON COMMIT DROP AS SELECT * FROM folders WHERE id = $fixedFolderId",
+                    )
                     transaction.exec("ALTER TABLE pg_temp.folders ADD PRIMARY KEY (id)")
                     transaction.exec(
                         "CREATE TEMP TABLE ai_jobs ON COMMIT DROP AS SELECT * FROM ai_jobs " +
@@ -697,14 +803,20 @@ class ProcessAiSummaryServiceTest :
                     transaction.exec(
                         "ALTER TABLE pg_temp.ai_jobs DROP COLUMN fixed_folder_id, DROP COLUMN system_prompt, DROP COLUMN output_schema",
                     )
-                    val migration = javaClass.getResource("/db/migration/V21__ai_job_fixed_folder.sql")!!.readText()
+                    val migration =
+                        javaClass
+                            .getResource("/db/migration/V21__ai_job_fixed_folder.sql")!!
+                            .readText()
                     migration
                         .split(';')
                         .map(String::trim)
                         .filter(String::isNotEmpty)
                         .forEach { transaction.exec(it) }
 
-                    val result = service.proceed(fixedJobId).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
+                    val result =
+                        service
+                            .proceed(fixedJobId)
+                            .shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
                     val completion = result.completion
                     completion.candidateFolderId shouldBe fixedFolderId
                     completeService.complete(completion)
@@ -714,9 +826,15 @@ class ProcessAiSummaryServiceTest :
                     migratedJob.prompt shouldBe fixedJob.prompt
                     migratedJob.systemPrompt shouldBe null
                     migratedJob.outputSchema shouldBe null
-                    aiJobRepository.findById(autoJobId)!!.fixedFolderId shouldBe null
-                    aiJobRepository.findById(deletedFolderJobId)!!.fixedFolderId shouldBe null
-                    linkRepository.findById(result.linkId)!!.folderId shouldBe fixedFolderId
+                    aiJobRepository
+                        .findById(autoJobId)!!
+                        .fixedFolderId shouldBe null
+                    aiJobRepository
+                        .findById(deletedFolderJobId)!!
+                        .fixedFolderId shouldBe null
+                    linkRepository
+                        .findById(result.linkId)!!
+                        .folderId shouldBe fixedFolderId
                 }
             }
         }
@@ -727,7 +845,10 @@ class ProcessAiSummaryServiceTest :
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 aiClient.reset()
-                val userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = userId))
                 val (userProvider, model) =
                     insertAiContext(
@@ -738,7 +859,13 @@ class ProcessAiSummaryServiceTest :
                     )
                 requestService.updateLinkAiSummary(
                     loginId = userId,
-                    request = AiSummaryRequest(id = link.id!!, userProviderId = userProvider.id!!, modelId = model.id!!, url = link.url),
+                    request =
+                        AiSummaryRequest(
+                            id = link.id!!,
+                            userProviderId = userProvider.id!!,
+                            modelId = model.id!!,
+                            url = link.url,
+                        ),
                 )
                 jobId = withTimeout(1_000) { commandChannel.receive() }
                 dailyUsageRepository.insert(
@@ -753,7 +880,10 @@ class ProcessAiSummaryServiceTest :
 
             When("당일 요청 한도에 도달한 모델의 작업을 선점하면") {
                 Then("외부 AI 호출 없이 실패 결과를 반환하고 선점 정보가 저장된다") {
-                    val outcome = service.proceed(jobId).shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
+                    val outcome =
+                        service
+                            .proceed(jobId)
+                            .shouldBeInstanceOf<AiSummaryExecutionResult.Failed>()
 
                     outcome.jobId shouldBe jobId
                     aiClient.requestedModels shouldBe emptyList()

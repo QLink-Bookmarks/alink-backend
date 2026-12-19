@@ -505,7 +505,14 @@ fun serviceModule() =
             )
         }
 
-        single { SetLinkPrivacyService(tx = get(), linkRepository = get(), userRepository = get(), folderRepository = get()) }
+        single {
+            SetLinkPrivacyService(
+                tx = get(),
+                linkRepository = get(),
+                userRepository = get(),
+                folderRepository = get(),
+            )
+        }
 
         single {
             UpdateLinkService(

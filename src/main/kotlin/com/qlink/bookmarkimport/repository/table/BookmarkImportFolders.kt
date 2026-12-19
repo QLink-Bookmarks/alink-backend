@@ -43,5 +43,7 @@ fun UpdateBuilder<*>.fromDomain(folder: ImportFolder) {
     this[BookmarkImportFolders.folderId] = folder.folderId
     this[BookmarkImportFolders.kind] = folder.kind
     this[BookmarkImportFolders.name] = folder.name
-    this[BookmarkImportFolders.reversedAt] = folder.reversedAt?.toJavaInstant()
+    this[BookmarkImportFolders.reversedAt] =
+        folder.reversedAt
+            ?.toJavaInstant()
 }

@@ -84,9 +84,11 @@ class GetAiProviderModelsServiceTest :
                     val openAiProvider = insertProvider(AiProviderType.OPENAI)
                     val geminiProviderId = geminiProvider.id!!
                     val openAiProviderId = openAiProvider.id!!
-                    val geminiDefaultModel = insertModel(providerId = geminiProviderId, model = "gemini-default", priority = 1)
+                    val geminiDefaultModel =
+                        insertModel(providerId = geminiProviderId, model = "gemini-default", priority = 1)
                     insertModel(providerId = geminiProviderId, model = "gemini-sub", priority = 2)
-                    val openAiDefaultModel = insertModel(providerId = openAiProviderId, model = "openai-default", priority = 1)
+                    val openAiDefaultModel =
+                        insertModel(providerId = openAiProviderId, model = "openai-default", priority = 1)
                     insertModel(providerId = openAiProviderId, model = "openai-sub", priority = 2)
                     val geminiSuperAdminProvider =
                         insertUserProvider(
@@ -107,13 +109,25 @@ class GetAiProviderModelsServiceTest :
 
                     response shouldHaveSize 2
                     geminiResponse.models shouldHaveSize 1
-                    geminiResponse.models.first().id shouldBe geminiDefaultModel.id
-                    geminiResponse.models.first().model shouldBe "DEFAULT"
-                    geminiResponse.models.first().userProviderId shouldBe geminiSuperAdminProvider.id
+                    geminiResponse.models
+                        .first()
+                        .id shouldBe geminiDefaultModel.id
+                    geminiResponse.models
+                        .first()
+                        .model shouldBe "DEFAULT"
+                    geminiResponse.models
+                        .first()
+                        .userProviderId shouldBe geminiSuperAdminProvider.id
                     openAiResponse.models shouldHaveSize 1
-                    openAiResponse.models.first().id shouldBe openAiDefaultModel.id
-                    openAiResponse.models.first().model shouldBe "DEFAULT"
-                    openAiResponse.models.first().userProviderId shouldBe openAiSuperAdminProvider.id
+                    openAiResponse.models
+                        .first()
+                        .id shouldBe openAiDefaultModel.id
+                    openAiResponse.models
+                        .first()
+                        .model shouldBe "DEFAULT"
+                    openAiResponse.models
+                        .first()
+                        .userProviderId shouldBe openAiSuperAdminProvider.id
                 }
             }
 
@@ -123,9 +137,12 @@ class GetAiProviderModelsServiceTest :
                     val openAiProvider = insertProvider(AiProviderType.OPENAI)
                     val geminiProviderId = geminiProvider.id!!
                     val openAiProviderId = openAiProvider.id!!
-                    val geminiFirstModel = insertModel(providerId = geminiProviderId, model = "gemini-first", priority = 1)
-                    val geminiSecondModel = insertModel(providerId = geminiProviderId, model = "gemini-second", priority = 2)
-                    val openAiDefaultModel = insertModel(providerId = openAiProviderId, model = "openai-default", priority = 1)
+                    val geminiFirstModel =
+                        insertModel(providerId = geminiProviderId, model = "gemini-first", priority = 1)
+                    val geminiSecondModel =
+                        insertModel(providerId = geminiProviderId, model = "gemini-second", priority = 2)
+                    val openAiDefaultModel =
+                        insertModel(providerId = openAiProviderId, model = "openai-default", priority = 1)
                     insertModel(providerId = openAiProviderId, model = "openai-sub", priority = 2)
                     val geminiSuperAdminProvider =
                         insertUserProvider(
@@ -151,16 +168,25 @@ class GetAiProviderModelsServiceTest :
                     val openAiResponse = response.first { it.providerId == openAiProviderId }
 
                     response shouldHaveSize 2
-                    geminiResponse.models.map { it.id } shouldContainExactly
+                    geminiResponse.models
+                        .map { it.id } shouldContainExactly
                         listOf(geminiFirstModel.id, geminiFirstModel.id, geminiSecondModel.id)
-                    geminiResponse.models.map { it.model } shouldContainExactly
+                    geminiResponse.models
+                        .map { it.model } shouldContainExactly
                         listOf("DEFAULT", geminiFirstModel.model, geminiSecondModel.model)
-                    geminiResponse.models.map { it.userProviderId } shouldContainExactly
+                    geminiResponse.models
+                        .map { it.userProviderId } shouldContainExactly
                         listOf(geminiSuperAdminProvider.id, geminiUserProvider.id, geminiUserProvider.id)
                     openAiResponse.models shouldHaveSize 1
-                    openAiResponse.models.first().id shouldBe openAiDefaultModel.id
-                    openAiResponse.models.first().model shouldBe "DEFAULT"
-                    openAiResponse.models.first().userProviderId shouldBe openAiSuperAdminProvider.id
+                    openAiResponse.models
+                        .first()
+                        .id shouldBe openAiDefaultModel.id
+                    openAiResponse.models
+                        .first()
+                        .model shouldBe "DEFAULT"
+                    openAiResponse.models
+                        .first()
+                        .userProviderId shouldBe openAiSuperAdminProvider.id
                 }
             }
 
@@ -170,10 +196,14 @@ class GetAiProviderModelsServiceTest :
                     val openAiProvider = insertProvider(AiProviderType.OPENAI)
                     val geminiProviderId = geminiProvider.id!!
                     val openAiProviderId = openAiProvider.id!!
-                    val geminiFirstModel = insertModel(providerId = geminiProviderId, model = "gemini-first", priority = 1)
-                    val geminiSecondModel = insertModel(providerId = geminiProviderId, model = "gemini-second", priority = 2)
-                    val openAiFirstModel = insertModel(providerId = openAiProviderId, model = "openai-first", priority = 1)
-                    val openAiSecondModel = insertModel(providerId = openAiProviderId, model = "openai-second", priority = 2)
+                    val geminiFirstModel =
+                        insertModel(providerId = geminiProviderId, model = "gemini-first", priority = 1)
+                    val geminiSecondModel =
+                        insertModel(providerId = geminiProviderId, model = "gemini-second", priority = 2)
+                    val openAiFirstModel =
+                        insertModel(providerId = openAiProviderId, model = "openai-first", priority = 1)
+                    val openAiSecondModel =
+                        insertModel(providerId = openAiProviderId, model = "openai-second", priority = 2)
                     insertUserProvider(
                         user = superAdmin,
                         provider = geminiProvider,
@@ -191,16 +221,22 @@ class GetAiProviderModelsServiceTest :
 
                     response shouldHaveSize 2
                     geminiResponse.providerType shouldBe AiProviderType.GEMINI
-                    geminiResponse.models.map { it.id } shouldContainExactly
+                    geminiResponse.models
+                        .map { it.id } shouldContainExactly
                         listOf(geminiFirstModel.id, geminiSecondModel.id)
-                    geminiResponse.models.map { it.model } shouldContainExactly
+                    geminiResponse.models
+                        .map { it.model } shouldContainExactly
                         listOf(geminiFirstModel.model, geminiSecondModel.model)
-                    geminiResponse.models.map { it.priority } shouldContainExactly listOf(1, 2)
-                    geminiResponse.models.map { it.userProviderId } shouldContainExactly listOf(null, null)
+                    geminiResponse.models
+                        .map { it.priority } shouldContainExactly listOf(1, 2)
+                    geminiResponse.models
+                        .map { it.userProviderId } shouldContainExactly listOf(null, null)
                     openAiResponse.providerType shouldBe AiProviderType.OPENAI
-                    openAiResponse.models.map { it.id } shouldContainExactly
+                    openAiResponse.models
+                        .map { it.id } shouldContainExactly
                         listOf(openAiFirstModel.id, openAiSecondModel.id)
-                    openAiResponse.models.map { it.userProviderId } shouldContainExactly listOf(null, null)
+                    openAiResponse.models
+                        .map { it.userProviderId } shouldContainExactly listOf(null, null)
                 }
             }
 
@@ -213,8 +249,13 @@ class GetAiProviderModelsServiceTest :
                     val response = service.getAiProviderModels(loginId = null, isMine = false)
 
                     response shouldHaveSize 1
-                    response.first().providerId shouldBe geminiProviderId
-                    response.first().models.map { it.id } shouldContainExactly listOf(geminiModel.id)
+                    response
+                        .first()
+                        .providerId shouldBe geminiProviderId
+                    response
+                        .first()
+                        .models
+                        .map { it.id } shouldContainExactly listOf(geminiModel.id)
                 }
             }
 

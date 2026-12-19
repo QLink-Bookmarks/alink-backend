@@ -20,7 +20,11 @@ object TodoFixture {
         linkId: Long,
         ownerId: Long,
         title: String = RandomFixture.randomSentenceWithMax(50),
-        reminderAt: Instant? = RandomFixture.randomDateTime().toInstant().toKotlinInstant(),
+        reminderAt: Instant? =
+            RandomFixture
+                .randomDateTime()
+                .toInstant()
+                .toKotlinInstant(),
         repeatUntil: Instant? = null,
         repeatDays: List<RepeatDay>? = null,
         repeatTime: LocalTime? = null,
@@ -50,18 +54,30 @@ object TodoFixture {
             reminderAt = reminderAt,
             repeatUntil = todo.repeatUntil,
             repeatDays = todo.repeatDays,
-            repeatTime = todo.repeatTime?.toString(),
-            repeatTimezone = todo.repeatTimezone?.id,
-            now = Clock.System.now(),
+            repeatTime =
+                todo.repeatTime
+                    ?.toString(),
+            repeatTimezone =
+                todo.repeatTimezone
+                    ?.id,
+            now =
+                Clock.System
+                    .now(),
         )
 
     fun createRepeatingTodoOf(
         linkId: Long,
         ownerId: Long,
         reminderAt: Instant? = RandomFixture.randomPastInstant(),
-        repeatUntil: Instant = Clock.System.now() + 14.days,
-        repeatDays: List<RepeatDay> = listOf(RepeatDay.entries[RandomFixture.randomInt(0, RepeatDay.entries.lastIndex)]),
-        repeatTime: LocalTime = RandomFixture.randomTime().truncatedTo(ChronoUnit.MINUTES),
+        repeatUntil: Instant =
+            Clock.System
+                .now() + 14.days,
+        repeatDays: List<RepeatDay> =
+            listOf(RepeatDay.entries[RandomFixture.randomInt(0, RepeatDay.entries.lastIndex)]),
+        repeatTime: LocalTime =
+            RandomFixture
+                .randomTime()
+                .truncatedTo(ChronoUnit.MINUTES),
         repeatTimezone: ZoneId = ZoneId.of("Asia/Seoul"),
     ): Todo =
         createRandomTodoOf(
@@ -88,7 +104,11 @@ object TodoFixture {
     fun createValidUpdateTodoRequest(
         linkId: Long,
         title: String = RandomFixture.randomSentenceWithMax(50),
-        reminderAt: Instant? = RandomFixture.futureDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant(),
+        reminderAt: Instant? =
+            RandomFixture
+                .futureDateTime(3, TimeUnit.DAYS)
+                .toInstant()
+                .toKotlinInstant(),
         repeatUntil: Instant? = null,
         repeatDays: List<RepeatDay>? = null,
         repeatTime: String? = null,
@@ -124,8 +144,12 @@ object TodoFixture {
             reminderAt = reminderAt,
             repeatUntil = todo.repeatUntil,
             repeatDays = todo.repeatDays,
-            repeatTime = todo.repeatTime?.toString(),
-            repeatTimezone = todo.repeatTimezone?.id,
+            repeatTime =
+                todo.repeatTime
+                    ?.toString(),
+            repeatTimezone =
+                todo.repeatTimezone
+                    ?.id,
         )
 
     fun createCompleteTodoRequest(isCompleted: Boolean): CompleteTodoRequest =

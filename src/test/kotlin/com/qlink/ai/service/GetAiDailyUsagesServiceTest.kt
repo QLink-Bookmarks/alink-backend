@@ -53,7 +53,10 @@ class GetAiDailyUsagesServiceTest :
                 key: UserProvider,
                 model: AvailableModel,
                 date: LocalDate,
-            ): DailyUsage = usages.insert(AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!, usageDate = date))
+            ): DailyUsage =
+                usages.insert(
+                    AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!, usageDate = date),
+                )
 
             suspend fun persistedUsage(usage: DailyUsage): DailyUsage =
                 usages.findByUserIdAndProviderIdAndUsageDate(
@@ -71,23 +74,57 @@ class GetAiDailyUsagesServiceTest :
                 if (it.type != TestType.Test) {
                     return@beforeTest
                 }
-                adminId = users.insert(UserFixture.createRandomValidUser().copyForTestRole(role = Role.ADMIN)).id!!
-                val sharedOwnerId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                adminId =
+                    users
+                        .insert(
+                            UserFixture
+                                .createRandomValidUser()
+                                .copyForTestRole(role = Role.ADMIN),
+                        ).id!!
+                val sharedOwnerId =
+                    users
+                        .insert(UserFixture.createRandomValidSuperAdmin())
+                        .id!!
                 val personalOwner = users.insert(UserFixture.createRandomValidUser())
-                val (firstType, secondType) = AiProviderType.entries.shuffled()
-                val firstProviderId = providers.insert(AiFixture.createRandomValidAiProvider(type = firstType)).id!!
-                val secondProviderId = providers.insert(AiFixture.createRandomValidAiProvider(type = secondType)).id!!
-                secondProviderModel = models.insert(AiFixture.createRandomAvailableModelOf(providerId = secondProviderId))
+                val (firstType, secondType) =
+                    AiProviderType.entries
+                        .shuffled()
+                val firstProviderId =
+                    providers
+                        .insert(AiFixture.createRandomValidAiProvider(type = firstType))
+                        .id!!
+                val secondProviderId =
+                    providers
+                        .insert(AiFixture.createRandomValidAiProvider(type = secondType))
+                        .id!!
+                secondProviderModel =
+                    models.insert(AiFixture.createRandomAvailableModelOf(providerId = secondProviderId))
                 firstModel = models.insert(AiFixture.createRandomAvailableModelOf(providerId = firstProviderId))
-                inactiveModel = models.insert(AiFixture.createRandomAvailableModelOf(providerId = firstProviderId, isActive = false))
-                val personalOnlyModel = models.insert(AiFixture.createRandomAvailableModelOf(providerId = firstProviderId))
+                inactiveModel =
+                    models.insert(
+                        AiFixture.createRandomAvailableModelOf(providerId = firstProviderId, isActive = false),
+                    )
+                val personalOnlyModel =
+                    models.insert(
+                        AiFixture.createRandomAvailableModelOf(providerId = firstProviderId),
+                    )
                 firstSharedKey =
-                    keys.insert(AiFixture.createSharedUserProviderOf(userId = sharedOwnerId, providerId = firstProviderId))
+                    keys.insert(
+                        AiFixture.createSharedUserProviderOf(userId = sharedOwnerId, providerId = firstProviderId),
+                    )
                 val secondSharedKey =
-                    keys.insert(AiFixture.createSharedUserProviderOf(userId = sharedOwnerId, providerId = secondProviderId))
-                val personalKey = keys.insert(AiFixture.createUserProviderOf(userId = personalOwner.id!!, providerId = firstProviderId))
+                    keys.insert(
+                        AiFixture.createSharedUserProviderOf(userId = sharedOwnerId, providerId = secondProviderId),
+                    )
+                val personalKey =
+                    keys.insert(
+                        AiFixture.createUserProviderOf(userId = personalOwner.id!!, providerId = firstProviderId),
+                    )
 
-                startDate = RandomFixture.randomDateTime().toLocalDate()
+                startDate =
+                    RandomFixture
+                        .randomDateTime()
+                        .toLocalDate()
                 endDate = startDate.plusDays(RandomFixture.randomLong(2, 30))
                 sharedUsages =
                     listOf(
@@ -105,13 +142,27 @@ class GetAiDailyUsagesServiceTest :
             When("여러 날짜와 모델의 사용량이 있는 구간을 조회하면") {
                 Then("구간 안 공용 키의 요청 수와 토큰 수만 반환한다") {
                     val expected =
-                        sharedUsages.map { persistedUsage(it) }.groupBy { it.usageDate.toString() }.mapValues { (_, rows) ->
-                            rows.associate { it.modelId to (it.requests.toLong() to it.tokens.toLong()) }
-                        }
+                        sharedUsages
+                            .map { persistedUsage(it) }
+                            .groupBy {
+                                it.usageDate
+                                    .toString()
+                            }.mapValues { (_, rows) ->
+                                rows.associate {
+                                    it.modelId to (
+                                        it.requests
+                                            .toLong() to
+                                            it.tokens
+                                                .toLong()
+                                    )
+                                }
+                            }
                     val result = query()
 
                     result.days.associate { day ->
-                        day.date to day.items.associate { it.modelId to (it.requests to it.tokens) }
+                        day.date to
+                            day.items
+                                .associate { it.modelId to (it.requests to it.tokens) }
                     } shouldBe expected
                 }
             }
@@ -121,8 +172,10 @@ class GetAiDailyUsagesServiceTest :
                     val result = query()
                     val orderedModelIds = listOf(firstModel.id, inactiveModel.id, secondProviderModel.id)
 
-                    result.days.map { it.date } shouldBe listOf(startDate.toString(), endDate.toString())
-                    result.models.map { it.modelId } shouldBe orderedModelIds
+                    result.days
+                        .map { it.date } shouldBe listOf(startDate.toString(), endDate.toString())
+                    result.models
+                        .map { it.modelId } shouldBe orderedModelIds
                     result.days
                         .last()
                         .items
@@ -154,7 +207,8 @@ class GetAiDailyUsagesServiceTest :
 
                     result.startDate shouldBe startDate.toString()
                     result.endDate shouldBe endDate.toString()
-                    result.days.map { it.date } shouldBe listOf(startDate.toString(), endDate.toString())
+                    result.days
+                        .map { it.date } shouldBe listOf(startDate.toString(), endDate.toString())
                 }
             }
 
@@ -166,8 +220,15 @@ class GetAiDailyUsagesServiceTest :
                         return@beforeTest
                     }
                     boundaryUsages =
-                        listOf(Instant.parse("2028-02-29T23:59:59.999999Z"), Instant.parse("2028-03-01T00:00:00Z")).map {
-                            val date = it.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
+                        listOf(
+                            Instant.parse("2028-02-29T23:59:59.999999Z"),
+                            Instant.parse("2028-03-01T00:00:00Z"),
+                        ).map {
+                            val date =
+                                it
+                                    .toJavaInstant()
+                                    .atOffset(ZoneOffset.UTC)
+                                    .toLocalDate()
                             insertUsage(key = firstSharedKey, model = firstModel, date = date)
                         }
                 }
@@ -176,19 +237,35 @@ class GetAiDailyUsagesServiceTest :
                     val expected =
                         boundaryUsages.map { persistedUsage(it) }.map {
                             AiDailyUsageDayResponse(
-                                date = it.usageDate.toString(),
+                                date =
+                                    it.usageDate
+                                        .toString(),
                                 items =
                                     listOf(
                                         AiDailyUsageDayItemResponse(
                                             modelId = it.modelId,
-                                            requests = it.requests.toLong(),
-                                            tokens = it.tokens.toLong(),
+                                            requests =
+                                                it.requests
+                                                    .toLong(),
+                                            tokens =
+                                                it.tokens
+                                                    .toLong(),
                                         ),
                                     ),
                             )
                         }
 
-                    query(start = boundaryUsages.first().usageDate, end = boundaryUsages.last().usageDate).days shouldBe expected
+                    query(
+                        start =
+                            boundaryUsages
+                                .first()
+                                .usageDate,
+                        end =
+                            boundaryUsages
+                                .last()
+                                .usageDate,
+                    ).days shouldBe
+                        expected
                 }
             }
 
@@ -196,7 +273,13 @@ class GetAiDailyUsagesServiceTest :
                 Then("빈 날짜와 사용하지 않은 모델의 항목은 빠진다") {
                     val result = query()
 
-                    result.days.none { it.date == startDate.plusDays(1).toString() } shouldBe true
+                    result.days
+                        .none {
+                            it.date ==
+                                startDate
+                                    .plusDays(1)
+                                    .toString()
+                        } shouldBe true
                     result.days
                         .first()
                         .items
@@ -223,7 +306,9 @@ class GetAiDailyUsagesServiceTest :
                     val result = query()
 
                     model.activeAt shouldBe null
-                    result.models.single { it.modelId == model.id }.model shouldBe model.model
+                    result.models
+                        .single { it.modelId == model.id }
+                        .model shouldBe model.model
                     result.days
                         .last()
                         .items
@@ -242,7 +327,12 @@ class GetAiDailyUsagesServiceTest :
                     modelUsages =
                         owners.map { owner ->
                             val key =
-                                keys.insert(AiFixture.createSharedUserProviderOf(userId = owner.id!!, providerId = firstModel.providerId))
+                                keys.insert(
+                                    AiFixture.createSharedUserProviderOf(
+                                        userId = owner.id!!,
+                                        providerId = firstModel.providerId,
+                                    ),
+                                )
                             usages.insert(
                                 AiFixture.createDailyUsageOf(
                                     userProviderId = key.id!!,
@@ -263,8 +353,16 @@ class GetAiDailyUsagesServiceTest :
                             .items
                             .single { it.modelId == firstModel.id }
 
-                    item.requests shouldBe expected.sumOf { it.requests.toLong() }
-                    item.tokens shouldBe expected.sumOf { it.tokens.toLong() }
+                    item.requests shouldBe
+                        expected.sumOf {
+                            it.requests
+                                .toLong()
+                        }
+                    item.tokens shouldBe
+                        expected.sumOf {
+                            it.tokens
+                                .toLong()
+                        }
                 }
             }
 

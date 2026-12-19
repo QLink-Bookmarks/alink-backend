@@ -42,7 +42,9 @@ class AcceptFolderInvitationService(
                     folderId = folderId,
                     userId = loginId,
                     userName = user.nickname,
-                    joinedAt = Clock.System.now(),
+                    joinedAt =
+                        Clock.System
+                            .now(),
                 ),
             )
 
@@ -62,6 +64,7 @@ class AcceptFolderInvitationService(
                 throw BusinessException(ErrorCode.FOLDER_INVITATION_INVALID, exception)
             }
 
-        return payload.subject?.toLongOrNull() ?: throw BusinessException(ErrorCode.FOLDER_INVITATION_INVALID)
+        return payload.subject
+            ?.toLongOrNull() ?: throw BusinessException(ErrorCode.FOLDER_INVITATION_INVALID)
     }
 }

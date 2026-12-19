@@ -19,14 +19,20 @@ class SetLinkForgottenExclusionService(
         isExcluded: Boolean,
     ) {
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
             val link = linkRepository.findByIdForUpdate(linkId) ?: throw BusinessException(ErrorCode.LINK_NOT_FOUND)
             link.validateOwner(loginId)
 
             link
-                .changeForgottenExclusion(isExcluded = isExcluded, now = Clock.System.now())
-                ?.let {
+                .changeForgottenExclusion(
+                    isExcluded = isExcluded,
+                    now =
+                        Clock.System
+                            .now(),
+                )?.let {
                     linkRepository
                         .updateForgottenExclusion(
                             linkId = linkId,

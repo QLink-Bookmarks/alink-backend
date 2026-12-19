@@ -50,7 +50,10 @@ class FailAiSummaryService(
     }
 
     private fun failedTitle(url: String): String {
-        val host = runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: url
+        val host =
+            runCatching { URI(url).host }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: url
 
         return "AI 생성 실패 - $host"
     }

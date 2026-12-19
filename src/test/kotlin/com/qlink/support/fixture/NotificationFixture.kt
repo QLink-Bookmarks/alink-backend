@@ -14,7 +14,10 @@ object NotificationFixture {
         message: String = RandomFixture.randomSentenceWithMax(200),
         context: NotificationContext = NotificationContext.TODO,
         contextId: Long = RandomFixture.randomId(),
-        willFireAt: Instant = Clock.System.now().plus(1.days),
+        willFireAt: Instant =
+            Clock.System
+                .now()
+                .plus(1.days),
         firedAt: Instant? = null,
         failedAt: Instant? = null,
         readAt: Instant? = null,

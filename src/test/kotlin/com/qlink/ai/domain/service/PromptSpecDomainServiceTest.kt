@@ -29,7 +29,12 @@ class PromptSpecDomainServiceTest :
                 commonVariables: List<PromptVariable> = listOf(common),
             ) = PromptSpecDomainService.validateProviderPrompts(
                 systemPrompt = PromptFixture.spec(providerId = providerId, content = systemContent),
-                userPrompt = PromptFixture.spec(providerId = providerId, type = PromptSpecType.USER, content = userContent),
+                userPrompt =
+                    PromptFixture.spec(
+                        providerId = providerId,
+                        type = PromptSpecType.USER,
+                        content = userContent,
+                    ),
                 variables = variables,
                 commonVariables = commonVariables,
             )
@@ -50,7 +55,12 @@ class PromptSpecDomainServiceTest :
 
             When("두 프롬프트에 추가 변수와 저장된 공통 변수를 넣으면") {
                 val placeholders = "{{tone}} {{common.language}}"
-                val validatePrompts = { validate(systemContent = placeholders, userContent = "$template $placeholders") }
+                val validatePrompts = {
+                    validate(
+                        systemContent = placeholders,
+                        userContent = "$template $placeholders",
+                    )
+                }
                 Then("두 프롬프트를 허용한다") {
                     shouldNotThrow<BusinessException> { validatePrompts() }
                 }
@@ -70,7 +80,8 @@ class PromptSpecDomainServiceTest :
                 val validatePrompts = { validate(systemContent = prompt.content, commonVariables = listOf(sameName)) }
                 Then("두 이름을 허용하고 각각의 값으로 바꾼다") {
                     shouldNotThrow<BusinessException> { validatePrompts() }
-                    prompt.render(variables = listOf(own), commonVariables = listOf(sameName)) shouldBe "${own.value} ${sameName.value}"
+                    prompt.render(variables = listOf(own), commonVariables = listOf(sameName)) shouldBe
+                        "${own.value} ${sameName.value}"
                 }
             }
 
@@ -79,31 +90,38 @@ class PromptSpecDomainServiceTest :
             val invalidCases =
                 listOf<Pair<String, Pair<ErrorCode, () -> Unit>>>(
                     "시스템 프롬프트가 서버 변수를 쓰면" to (
-                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_SERVER_VARIABLE to { validate(systemContent = "{{url}}") }
+                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_SERVER_VARIABLE to
+                            { validate(systemContent = "{{url}}") }
                     ),
                     "시스템 프롬프트가 없는 추가 변수를 쓰면" to (
-                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE to { validate(systemContent = "{{brand}}") }
+                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE to
+                            { validate(systemContent = "{{brand}}") }
                     ),
                     "시스템 프롬프트가 없는 공통 변수를 쓰면" to (
-                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE to { validate(systemContent = "{{common.brand}}") }
+                        ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE to
+                            { validate(systemContent = "{{common.brand}}") }
                     ),
                     "틀에 필수 서버 변수가 빠졌으면" to (
                         ErrorCode.AI_PROMPT_SPEC_REQUIRED_VARIABLE_MISSING to { validate(userContent = missingUrl) }
                     ),
                     "틀에 없는 추가 변수를 쓰면" to (
-                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to { validate(userContent = "$template {{brand}}") }
+                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to
+                            { validate(userContent = "$template {{brand}}") }
                     ),
                     "틀에 없는 공통 변수를 쓰면" to (
-                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to { validate(userContent = "$template {{common.brand}}") }
+                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to
+                            { validate(userContent = "$template {{common.brand}}") }
                     ),
                     "틀이 서버 변수 이름으로 저장되지 않은 공통 변수를 쓰면" to (
-                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to { validate(userContent = "$template {{common.url}}") }
+                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to
+                            { validate(userContent = "$template {{common.url}}") }
                     ),
                     "추가 변수 이름이 서버 변수 이름과 같으면" to (
                         ErrorCode.AI_PROMPT_VARIABLE_NAME_RESERVED to { validate(variables = listOf(reserved)) }
                     ),
                     "추가 변수 이름이 서버 변수와 같고 시스템 프롬프트에도 서버 변수가 있으면" to (
-                        ErrorCode.AI_PROMPT_VARIABLE_NAME_RESERVED to { validate(systemContent = "{{url}}", variables = listOf(reserved)) }
+                        ErrorCode.AI_PROMPT_VARIABLE_NAME_RESERVED to
+                            { validate(systemContent = "{{url}}", variables = listOf(reserved)) }
                     ),
                     "두 프롬프트에 모두 모르는 변수가 있으면" to (
                         ErrorCode.AI_PROMPT_SPEC_SYSTEM_PROMPT_UNKNOWN_VARIABLE to {
@@ -111,7 +129,8 @@ class PromptSpecDomainServiceTest :
                         }
                     ),
                     "사용자 프롬프트 틀에 모르는 변수가 있고 필수 변수도 빠졌으면" to (
-                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to { validate(userContent = "$missingUrl {{brand}}") }
+                        ErrorCode.AI_PROMPT_SPEC_USER_PROMPT_UNKNOWN_VARIABLE to
+                            { validate(userContent = "$missingUrl {{brand}}") }
                     ),
                 )
             invalidCases.forEach { (scenario, failure) ->
@@ -140,7 +159,8 @@ class PromptSpecDomainServiceTest :
                 val invalidCases =
                     listOf(
                         "변수가 21개면" to (
-                            List(21) { PromptFixture.variable(providerId = owner) } to ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX
+                            List(21) { PromptFixture.variable(providerId = owner) } to
+                                ErrorCode.AI_PROMPT_VARIABLE_COUNT_OVER_MAX
                         ),
                         "이름이 같으면" to (listOf(duplicate, duplicate) to ErrorCode.AI_PROMPT_VARIABLE_NAME_DUPLICATE),
                     )
@@ -156,7 +176,11 @@ class PromptSpecDomainServiceTest :
             }
 
             When("추가 변수 이름이 대소문자만 다르면") {
-                val variables = listOf("tone", "Tone").map { PromptFixture.variable(name = it, providerId = providerId) }
+                val variables =
+                    listOf(
+                        "tone",
+                        "Tone",
+                    ).map { PromptFixture.variable(name = it, providerId = providerId) }
                 val validate = { PromptSpecDomainService.validateVariables(variables) }
                 Then("서로 다른 이름으로 허용한다") {
                     shouldNotThrow<BusinessException> { validate() }
@@ -191,7 +215,9 @@ class PromptSpecDomainServiceTest :
                 When(scenario) {
                     val validate = { PromptSpecDomainService.validateOutputFields(invalid) }
                     Then("목록 불일치 오류가 난다") {
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH.message) { validate() }
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELDS_MISMATCH.message,
+                        ) { validate() }
                     }
                 }
             }
@@ -207,7 +233,11 @@ class PromptSpecDomainServiceTest :
                 variables: List<PromptVariable>,
                 prompts: List<PromptSpec> = listOf(prompt),
             ) = PromptSpecDomainService.validateCommonVariableRemoval(
-                removedNames = currentNames - variables.map { it.name }.toSet(),
+                removedNames =
+                    currentNames -
+                        variables
+                            .map { it.name }
+                            .toSet(),
                 prompts = prompts,
             )
 

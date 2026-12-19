@@ -53,7 +53,9 @@ class CreateImportService(
         request: CreateImportRequest,
     ): ImportSummary {
         bookmarkImportRepository.lockOwner(loginId)
-        userRepository.emptyById(loginId).requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
+        userRepository
+            .emptyById(loginId)
+            .requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
 
         return findSummary(loginId, request.clientRequestId) ?: insertImport(loginId, request)
     }
@@ -70,7 +72,9 @@ class CreateImportService(
         loginId: Long,
         request: CreateImportRequest,
     ): ImportSummary {
-        val now = Clock.System.now()
+        val now =
+            Clock.System
+                .now()
         val plan =
             ImportPlanDomainService.plan(
                 source = request.toSource(),
@@ -81,8 +85,13 @@ class CreateImportService(
             )
         val publicFolderIds =
             folderRepository
-                .findAllByIdsForKeyShare(plan.links.mapNotNull { it.folder?.folderId })
-                .filter { it.isOwnedBy(loginId) && it.isPublished }
+                .findAllByIdsForKeyShare(
+                    plan.links
+                        .mapNotNull {
+                            it.folder
+                                ?.folderId
+                        },
+                ).filter { it.isOwnedBy(loginId) && it.isPublished }
                 .mapNotNull { it.id }
                 .toSet()
         val bookmarkImport =
@@ -105,7 +114,9 @@ class CreateImportService(
                     plan = plan,
                     savedNewFolders = savedFolders,
                     publicFolderIds = publicFolderIds,
-                    now = Clock.System.now(),
+                    now =
+                        Clock.System
+                            .now(),
                 ),
             )
         linkContentRepository.insertAll(
@@ -123,15 +134,26 @@ class CreateImportService(
                 ImportPlanDomainService.importFolders(plan = plan, importId = importId, savedNewFolders = savedFolders),
             )
         bookmarkImportRepository.insertLinks(
-            ImportPlanDomainService.importLinks(importId = importId, savedLinks = savedLinks, savedImportFolders = savedImportFolders),
+            ImportPlanDomainService.importLinks(
+                importId = importId,
+                savedLinks = savedLinks,
+                savedImportFolders = savedImportFolders,
+            ),
         )
-        bookmarkImportRepository.insertFailures(plan.failures.map { ImportFailure.create(importId = importId, failure = it) })
+        bookmarkImportRepository.insertFailures(
+            plan.failures
+                .map { ImportFailure.create(importId = importId, failure = it) },
+        )
 
         return summaryOf(bookmarkImport)
     }
 
     private suspend fun summaryOf(bookmarkImport: BookmarkImport): ImportSummary =
-        bookmarkImport.toSummary(bookmarkImportRepository.countItems(listOf(bookmarkImport.id!!)).single())
+        bookmarkImport.toSummary(
+            bookmarkImportRepository
+                .countItems(listOf(bookmarkImport.id!!))
+                .single(),
+        )
 
     private fun CreateImportRequest.toSource(): ImportSource =
         ImportSource(
@@ -141,7 +163,13 @@ class CreateImportService(
                 },
             links =
                 links.map {
-                    ImportSourceLink(key = it.key, url = it.url, title = it.title, folderKey = it.folderKey, createdAt = it.createdAt)
+                    ImportSourceLink(
+                        key = it.key,
+                        url = it.url,
+                        title = it.title,
+                        folderKey = it.folderKey,
+                        createdAt = it.createdAt,
+                    )
                 },
         )
 

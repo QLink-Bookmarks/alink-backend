@@ -59,15 +59,25 @@ class AdminAuthServicesTest :
                 engine.respondJson(GoogleTestKeys.jwks())
                 admin = users.insert(UserFixture.createRandomValidSuperAdmin())
                 normal = users.insert(UserFixture.createRandomValidUser())
-                subject = RandomFixture.randomId().toString()
-                providers.insert(AuthProvider(userId = admin.id!!, providerType = AuthProviderType.GOOGLE, providerId = subject))
-                val now = Clock.System.now()
+                subject =
+                    RandomFixture
+                        .randomId()
+                        .toString()
+                providers.insert(
+                    AuthProvider(userId = admin.id!!, providerType = AuthProviderType.GOOGLE, providerId = subject),
+                )
+                val now =
+                    Clock.System
+                        .now()
                 val adminValue = tokenService.issueRefreshToken(userId = admin.id!!, scope = AuthSessionScope.ADMIN)
                 adminToken =
                     tokens.insert(
                         UserRefreshTokenFixture.createForUser(
                             userId = admin.id!!,
-                            familyId = tokenService.verifyRefreshToken(adminValue).familyId,
+                            familyId =
+                                tokenService
+                                    .verifyRefreshToken(adminValue)
+                                    .familyId,
                             token = adminValue,
                             issuedAt = now,
                         ),
@@ -83,7 +93,10 @@ class AdminAuthServicesTest :
                     tokens.insert(
                         UserRefreshTokenFixture.createForUser(
                             userId = admin.id!!,
-                            familyId = tokenService.verifyRefreshToken(channelValue).familyId,
+                            familyId =
+                                tokenService
+                                    .verifyRefreshToken(channelValue)
+                                    .familyId,
                             token = channelValue,
                             issuedAt = now,
                         ),
@@ -98,7 +111,9 @@ class AdminAuthServicesTest :
                                 token =
                                     GoogleTestKeys.idToken(
                                         subject = subject,
-                                        audience = googleConfig.adminClientIds.single(),
+                                        audience =
+                                            googleConfig.adminClientIds
+                                                .single(),
                                     ),
                             ),
                         )
@@ -107,10 +122,16 @@ class AdminAuthServicesTest :
                     val userIds = users.findAllIds()
                     val folders = koinGet<FolderRepository>().findAllByOwnerId(admin.id!!)
                     val result = action()
-                    tokenService.verifyRefreshToken(result.refreshToken.token).scope shouldBe AuthSessionScope.ADMIN
-                    tokens.findByToken(result.refreshToken.token).shouldNotBeNull()
+                    tokenService
+                        .verifyRefreshToken(result.refreshToken.token)
+                        .scope shouldBe AuthSessionScope.ADMIN
+                    tokens
+                        .findByToken(result.refreshToken.token)
+                        .shouldNotBeNull()
                     users.findAllIds() shouldBe userIds
-                    providers.findAllByUserId(admin.id!!).size shouldBe 1
+                    providers
+                        .findAllByUserId(admin.id!!)
+                        .size shouldBe 1
                     koinGet<FolderRepository>().findAllByOwnerId(admin.id!!) shouldBe folders
                 }
             }
@@ -124,11 +145,21 @@ class AdminAuthServicesTest :
                         signIn.signIn(
                             AdminSignInRequest(
                                 provider = "GOOGLE",
-                                token = GoogleTestKeys.idToken(subject = subject, audience = googleConfig.adminClientIds.single()),
+                                token =
+                                    GoogleTestKeys.idToken(
+                                        subject = subject,
+                                        audience =
+                                            googleConfig.adminClientIds
+                                                .single(),
+                                    ),
                             ),
                         )
-                    tokenService.verifyRefreshToken(result.refreshToken.token).scope shouldBe AuthSessionScope.ADMIN
-                    tokens.findByToken(result.refreshToken.token).shouldNotBeNull()
+                    tokenService
+                        .verifyRefreshToken(result.refreshToken.token)
+                        .scope shouldBe AuthSessionScope.ADMIN
+                    tokens
+                        .findByToken(result.refreshToken.token)
+                        .shouldNotBeNull()
                 }
             }
             When("연동되지 않은 계정은 가입·토큰 없이 거절") {
@@ -139,8 +170,13 @@ class AdminAuthServicesTest :
                                 provider = "GOOGLE",
                                 token =
                                     GoogleTestKeys.idToken(
-                                        subject = RandomFixture.randomId().toString(),
-                                        audience = googleConfig.adminClientIds.single(),
+                                        subject =
+                                            RandomFixture
+                                                .randomId()
+                                                .toString(),
+                                        audience =
+                                            googleConfig.adminClientIds
+                                                .single(),
                                     ),
                             ),
                         )
@@ -149,7 +185,9 @@ class AdminAuthServicesTest :
                     val before = users.findAllIds()
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_REQUIRED.message) { action() }
                     users.findAllIds() shouldBe before
-                    providers.findAllByUserId(admin.id!!).size shouldBe 1
+                    providers
+                        .findAllByUserId(admin.id!!)
+                        .size shouldBe 1
                 }
             }
             When("연동된 일반 역할은 거절") {
@@ -165,32 +203,43 @@ class AdminAuthServicesTest :
                                 token =
                                     GoogleTestKeys.idToken(
                                         subject = subject,
-                                        audience = googleConfig.adminClientIds.single(),
+                                        audience =
+                                            googleConfig.adminClientIds
+                                                .single(),
                                     ),
                             ),
                         )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_REQUIRED.message) { action() }
-                    tokens.findLatestByUserIdAndFamilyId(userId = admin.id!!, familyId = adminToken.familyId) shouldBe adminToken
+                    tokens.findLatestByUserIdAndFamilyId(userId = admin.id!!, familyId = adminToken.familyId) shouldBe
+                        adminToken
                 }
             }
             When("Google 외 제공자 거절") {
                 val action =
                     suspend {
-                        signIn.signIn(AdminSignInRequest(provider = "KAKAO", token = RandomFixture.randomFixedSentence(30)))
+                        signIn.signIn(
+                            AdminSignInRequest(provider = "KAKAO", token = RandomFixture.randomFixedSentence(30)),
+                        )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_PROVIDER_NOT_SUPPORTED.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AUTH_ADMIN_PROVIDER_NOT_SUPPORTED.message,
+                    ) { action() }
                 }
             }
             When("다른 audience ID 토큰 거절") {
                 val action =
                     suspend {
-                        signIn.signIn(AdminSignInRequest(provider = "GOOGLE", token = GoogleTestKeys.idToken(subject = subject)))
+                        signIn.signIn(
+                            AdminSignInRequest(provider = "GOOGLE", token = GoogleTestKeys.idToken(subject = subject)),
+                        )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AUTH_PROVIDER_TOKEN_INVALID.message,
+                    ) { action() }
                     tokens.findByToken(adminToken.token) shouldBe adminToken
                 }
             }
@@ -201,22 +250,33 @@ class AdminAuthServicesTest :
                 }
                 val action =
                     suspend {
-                        signIn.signIn(AdminSignInRequest(provider = "GOOGLE", token = GoogleTestKeys.idToken(subject = subject)))
+                        signIn.signIn(
+                            AdminSignInRequest(provider = "GOOGLE", token = GoogleTestKeys.idToken(subject = subject)),
+                        )
                     }
                 Then("저장소 상태와 응답을 확인한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AUTH_PROVIDER_TOKEN_INVALID.message,
+                    ) { action() }
                 }
             }
             When("관리자 토큰 회전·유예 재사용은 최신 토큰 유지") {
-                val action = suspend { refresh.refresh(refreshToken = adminToken.token, scope = AuthSessionScope.ADMIN) }
+                val action =
+                    suspend { refresh.refresh(refreshToken = adminToken.token, scope = AuthSessionScope.ADMIN) }
                 Then("저장소 상태와 응답을 확인한다") {
                     val first = action()
                     first.refreshToken.token shouldNotBe adminToken.token
                     val second = action()
                     second.refreshToken.token shouldBe first.refreshToken.token
-                    tokenService.verifyRefreshToken(first.refreshToken.token).scope shouldBe AuthSessionScope.ADMIN
-                    tokens.findByToken(adminToken.token).shouldBeNull()
-                    tokens.findByToken(first.refreshToken.token).shouldNotBeNull()
+                    tokenService
+                        .verifyRefreshToken(first.refreshToken.token)
+                        .scope shouldBe AuthSessionScope.ADMIN
+                    tokens
+                        .findByToken(adminToken.token)
+                        .shouldBeNull()
+                    tokens
+                        .findByToken(first.refreshToken.token)
+                        .shouldNotBeNull()
                 }
             }
             When("유예 이후 재사용은 family 제거") {
@@ -234,14 +294,21 @@ class AdminAuthServicesTest :
                             userId = admin.id!!,
                             familyId = adminToken.familyId,
                             token = latest,
-                            issuedAt = Clock.System.now() - 2.minutes,
+                            issuedAt =
+                                Clock.System
+                                    .now() - 2.minutes,
                         ),
                     )
                 }
-                val action = suspend { refresh.refresh(refreshToken = adminToken.token, scope = AuthSessionScope.ADMIN) }
+                val action =
+                    suspend { refresh.refresh(refreshToken = adminToken.token, scope = AuthSessionScope.ADMIN) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_REFRESH_TOKEN_REUSED.message) { action() }
-                    tokens.findLatestByUserIdAndFamilyId(userId = admin.id!!, familyId = adminToken.familyId).shouldBeNull()
+                    tokens
+                        .findLatestByUserIdAndFamilyId(
+                            userId = admin.id!!,
+                            familyId = adminToken.familyId,
+                        ).shouldBeNull()
                     tokens.findByToken(channelToken.token) shouldBe channelToken
                 }
             }
@@ -250,15 +317,21 @@ class AdminAuthServicesTest :
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
                     users.update(admin.copyForTestRole(Role.NORMAL))
                 }
-                val action = suspend { refresh.refresh(refreshToken = adminToken.token, scope = AuthSessionScope.ADMIN) }
+                val action =
+                    suspend { refresh.refresh(refreshToken = adminToken.token, scope = AuthSessionScope.ADMIN) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_REQUIRED.message) { action() }
-                    tokens.findLatestByUserIdAndFamilyId(userId = admin.id!!, familyId = adminToken.familyId).shouldBeNull()
+                    tokens
+                        .findLatestByUserIdAndFamilyId(
+                            userId = admin.id!!,
+                            familyId = adminToken.familyId,
+                        ).shouldBeNull()
                     tokens.findByToken(channelToken.token) shouldBe channelToken
                 }
             }
             When("채널 토큰으로 관리자 갱신 거절·보존") {
-                val action = suspend { refresh.refresh(refreshToken = channelToken.token, scope = AuthSessionScope.ADMIN) }
+                val action =
+                    suspend { refresh.refresh(refreshToken = channelToken.token, scope = AuthSessionScope.ADMIN) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_REFRESH_TOKEN_INVALID.message) { action() }
                     tokens.findByToken(channelToken.token) shouldBe channelToken
@@ -275,9 +348,15 @@ class AdminAuthServicesTest :
                 val action = suspend { refresh.refresh(refreshToken = channelToken.token) }
                 Then("저장소 상태와 응답을 확인한다") {
                     val result = action()
-                    tokenService.verifyRefreshToken(result.refreshToken.token).scope shouldBe AuthSessionScope.CHANNEL
-                    tokens.findByToken(result.refreshToken.token).shouldNotBeNull()
-                    tokens.findByToken(channelToken.token).shouldBeNull()
+                    tokenService
+                        .verifyRefreshToken(result.refreshToken.token)
+                        .scope shouldBe AuthSessionScope.CHANNEL
+                    tokens
+                        .findByToken(result.refreshToken.token)
+                        .shouldNotBeNull()
+                    tokens
+                        .findByToken(channelToken.token)
+                        .shouldBeNull()
                 }
             }
             When("쿠키 토큰 없음") {
@@ -290,7 +369,9 @@ class AdminAuthServicesTest :
                 val action = suspend { signOut.signOut(loginId = admin.id!!, refreshToken = adminToken.token) }
                 Then("저장소 상태와 응답을 확인한다") {
                     shouldNotThrowAny { action() }
-                    tokens.findByToken(adminToken.token).shouldBeNull()
+                    tokens
+                        .findByToken(adminToken.token)
+                        .shouldBeNull()
                     tokens.findByToken(channelToken.token) shouldBe channelToken
                 }
             }

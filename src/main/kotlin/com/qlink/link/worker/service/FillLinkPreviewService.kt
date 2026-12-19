@@ -18,10 +18,20 @@ class FillLinkPreviewService(
         val link = tx.readOnly { linkRepository.findById(linkId) } ?: return
         if (link.hasPreview) return
 
-        val extraction = previewClient.extract(url = link.url, mode = LinkPreviewMode.PREVIEW, caller = LinkPreviewCaller.LINK_FILL)
+        val extraction =
+            previewClient.extract(
+                url = link.url,
+                mode = LinkPreviewMode.PREVIEW,
+                caller = LinkPreviewCaller.LINK_FILL,
+            )
         val preview = (extraction as? LinkPreviewExtraction.Success)?.result ?: return
-        val thumbnailUrl = preview.thumbnailKey?.let(urlResolver::previewUrl)
-        val faviconUrl = preview.faviconKey?.takeIf { thumbnailUrl == null }?.let(urlResolver::faviconUrl)
+        val thumbnailUrl =
+            preview.thumbnailKey
+                ?.let(urlResolver::previewUrl)
+        val faviconUrl =
+            preview.faviconKey
+                ?.takeIf { thumbnailUrl == null }
+                ?.let(urlResolver::faviconUrl)
         if (thumbnailUrl == null && faviconUrl == null) return
 
         tx.required {

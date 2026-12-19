@@ -105,7 +105,10 @@ class AiSdkServiceTest :
         val notificationRepository = koinGet<NotificationRepository>()
 
         fun providerApplication(overrides: MapApplicationConfig): KoinApplication {
-            val config = ServiceTestEnvironment.applicationConfig().mergeWith(overrides)
+            val config =
+                ServiceTestEnvironment
+                    .applicationConfig()
+                    .mergeWith(overrides)
             return koinApplication {
                 modules(
                     module { single { database } },
@@ -134,7 +137,8 @@ class AiSdkServiceTest :
                         app.close()
                     }
                 transport.client.dispatcher.executorService.isShutdown shouldBe true
-                transport.client.connectionPool.connectionCount() shouldBe 0
+                transport.client.connectionPool
+                    .connectionCount() shouldBe 0
             }
 
             When("두 공급자에 이전 비활성 값을 지정하면") {
@@ -146,7 +150,12 @@ class AiSdkServiceTest :
             for (path in listOf("ai.openai.useSdk", "ai.gemini.useSdk")) {
                 When("$path 값이 비어 있거나 불리언이 아니면") {
                     Then("세 SDK 싱글턴으로 라우팅한다") {
-                        for (value in listOf("", RandomFixture.randomId().toString())) {
+                        for (value in listOf(
+                            "",
+                            RandomFixture
+                                .randomId()
+                                .toString(),
+                        )) {
                             verifySdkClients(MapApplicationConfig(path to value))
                         }
                     }
@@ -216,7 +225,10 @@ class AiSdkServiceTest :
                         model = "model-${RandomFixture.randomId()}",
                         prompt = RandomFixture.randomSentenceWithMax(100),
                         systemPrompt = RandomFixture.randomSentenceWithMax(100),
-                        outputSchema = PromptFixture.legacyOutputSchema(providerType).toString(),
+                        outputSchema =
+                            PromptFixture
+                                .legacyOutputSchema(providerType)
+                                .toString(),
                     )
 
                 When("모델 목록 GET이 빈 본문 또는 다음 페이지 토큰을 포함하거나 해석할 수 없는 2xx를 반환하면") {
@@ -236,14 +248,21 @@ class AiSdkServiceTest :
                             val saved = userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!)!!
                             saved.apiKey shouldNotBe apiKey
                             cipher.decrypt(saved.apiKey) shouldBe apiKey
-                            assertAuthentication(request = server.requests.last(), providerType = providerType, key = apiKey)
+                            assertAuthentication(
+                                request =
+                                    server.requests
+                                        .last(),
+                                providerType = providerType,
+                                key = apiKey,
+                            )
                         }
                         server.requests
                             .map { it.remotePort }
                             .distinct()
                             .size shouldBe 1
                         priorIds.size shouldBe 1
-                        server.requests.map { it.method to it.path } shouldBe List(4) { "GET" to "$basePath/models" }
+                        server.requests
+                            .map { it.method to it.path } shouldBe List(4) { "GET" to "$basePath/models" }
                     }
                 }
 
@@ -280,7 +299,9 @@ class AiSdkServiceTest :
                                             } else {
                                                 "malformed provider response echoed $rejectedKey"
                                             },
-                                        location = destination.baseUrl.takeIf { status == 307 },
+                                        location =
+                                            destination.baseUrl
+                                                .takeIf { status == 307 },
                                         retryAfter = "0".takeIf { status == 503 },
                                     )
                                 }
@@ -293,14 +314,18 @@ class AiSdkServiceTest :
                                 saved.id shouldBe previous.id
                                 saved.apiKey shouldBe previous.apiKey
                             }
-                            server.requests.map { it.method to it.path } shouldBe List(errors.size + 1) { "GET" to "$basePath/models" }
+                            server.requests
+                                .map { it.method to it.path } shouldBe
+                                List(errors.size + 1) { "GET" to "$basePath/models" }
                             server.reply = {
                                 AiProviderServer.Reply(status = 307, body = "{}", location = destination.baseUrl)
                             }
                             val router = koinGet<AiClientRouter>(application.koin)
                             val failure = router.summarize(summaryRequest(previousKey))
-                            failure shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_REQUEST_REJECTED)
-                            server.requests.count { it.method == "POST" } shouldBe 1
+                            failure shouldBe
+                                AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_REQUEST_REJECTED)
+                            server.requests
+                                .count { it.method == "POST" } shouldBe 1
                             destination.requests shouldBe emptyList()
                         }
                     }
@@ -361,8 +386,13 @@ class AiSdkServiceTest :
                                         apiKey = koinGet<ApiKeyCipher>(application.koin).encrypt(apiKey),
                                     ),
                                 )
-                            model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 1))
-                            modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 2))
+                            model =
+                                modelRepository.insert(
+                                    AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 1),
+                                )
+                            modelRepository.insert(
+                                AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 2),
+                            )
                             link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                         }
 
@@ -374,7 +404,11 @@ class AiSdkServiceTest :
                                     }
 
                                     status == 200 -> {
-                                        summaryEnvelope(providerType = providerType, text = "not-json: model echoed $apiKey", tokens = 0)
+                                        summaryEnvelope(
+                                            providerType = providerType,
+                                            text = "not-json: model echoed $apiKey",
+                                            tokens = 0,
+                                        )
                                     }
 
                                     else -> {
@@ -389,7 +423,12 @@ class AiSdkServiceTest :
                                 )
                             }
                             val request =
-                                AiSummaryRequest(id = link.id!!, userProviderId = key.id!!, modelId = model.id!!, url = link.url)
+                                AiSummaryRequest(
+                                    id = link.id!!,
+                                    userProviderId = key.id!!,
+                                    modelId = model.id!!,
+                                    url = link.url,
+                                )
                             koinGet<UpdateLinkAiSummaryService>(
                                 application.koin,
                             ).updateLinkAiSummary(loginId = user.id!!, request = request)
@@ -405,7 +444,9 @@ class AiSdkServiceTest :
                             saved.status shouldBe LinkStatus.F
                             job.reasonDetail shouldBe expectedReason
                             saved.summary shouldBe link.summary
-                            val captured = server.requests.single()
+                            val captured =
+                                server.requests
+                                    .single()
                             captured.method shouldBe "POST"
                             assertAuthentication(request = captured, providerType = providerType, key = apiKey)
                         }
@@ -416,11 +457,20 @@ class AiSdkServiceTest :
                     When("OpenAI가 invalid_prompt를 반환하면") {
                         val summarize =
                             suspend {
-                                server.reply = { AiProviderServer.Reply(status = 400, body = """{"error":{"code":"invalid_prompt"}}""") }
-                                koinGet<AiClientRouter>(application.koin).summarize(summaryRequest("test-${RandomFixture.randomId()}"))
+                                server.reply =
+                                    {
+                                        AiProviderServer.Reply(
+                                            status = 400,
+                                            body = """{"error":{"code":"invalid_prompt"}}""",
+                                        )
+                                    }
+                                koinGet<AiClientRouter>(
+                                    application.koin,
+                                ).summarize(summaryRequest("test-${RandomFixture.randomId()}"))
                             }
                         Then("요약 입력 차단으로 분류한다") {
-                            summarize() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROMPT_BLOCKED)
+                            summarize() shouldBe
+                                AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROMPT_BLOCKED)
                         }
                     }
                 }
@@ -446,17 +496,33 @@ class AiSdkServiceTest :
                                     apiKey = koinGet<ApiKeyCipher>(application.koin).encrypt(apiKey),
                                 ),
                             )
-                        primary = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 1))
-                        fallback = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 2))
+                        primary =
+                            modelRepository.insert(
+                                AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 1),
+                            )
+                        fallback =
+                            modelRepository.insert(
+                                AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 2),
+                            )
                         link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                     }
 
                     Then("후보별 POST가 한 번씩 전송되고 성공 모델과 요약 결과가 저장된다") {
                         val request =
-                            AiSummaryRequest(id = link.id!!, userProviderId = key.id!!, modelId = primary.id!!, url = link.url)
-                        koinGet<UpdateLinkAiSummaryService>(application.koin).updateLinkAiSummary(loginId = user.id!!, request = request)
+                            AiSummaryRequest(
+                                id = link.id!!,
+                                userProviderId = key.id!!,
+                                modelId = primary.id!!,
+                                url = link.url,
+                            )
+                        koinGet<UpdateLinkAiSummaryService>(
+                            application.koin,
+                        ).updateLinkAiSummary(loginId = user.id!!, request = request)
                         val jobId = withTimeout(2_000) { koinGet<Channel<Long>>(application.koin).receive() }
-                        val prompt = jobRepository.findById(jobId)!!.prompt
+                        val prompt =
+                            jobRepository
+                                .findById(jobId)!!
+                                .prompt
                         val title = RandomFixture.randomSentenceWithMax(30)
                         val summary = RandomFixture.randomSentenceWithMax(100)
                         val tag = RandomFixture.randomSentenceWithMax(8)
@@ -486,7 +552,11 @@ class AiSdkServiceTest :
                         val success = summaryEnvelope(providerType = providerType, text = text, tokens = tokens)
                         server.reply = {
                             if (requestModel(request = it, providerType = providerType) == primary.model) {
-                                AiProviderServer.Reply(status = 503, body = """{"error":{"message":"unavailable"}}""", retryAfter = "0")
+                                AiProviderServer.Reply(
+                                    status = 503,
+                                    body = """{"error":{"message":"unavailable"}}""",
+                                    retryAfter = "0",
+                                )
                             } else {
                                 AiProviderServer.Reply(body = success)
                             }
@@ -495,11 +565,17 @@ class AiSdkServiceTest :
                         val proceed = suspend { koinGet<AiSummaryWorker>(application.koin).proceed(jobId) }
                         shouldNotThrow<BusinessException> { proceed() }
 
-                        server.requests.map { requestModel(request = it, providerType = providerType) } shouldBe
+                        server.requests
+                            .map { requestModel(request = it, providerType = providerType) } shouldBe
                             listOf(primary.model, fallback.model)
                         for (captured in server.requests) {
                             assertAuthentication(request = captured, providerType = providerType, key = apiKey)
-                            assertSummaryRequest(request = captured, providerType = providerType, basePath = basePath, prompt = prompt)
+                            assertSummaryRequest(
+                                request = captured,
+                                providerType = providerType,
+                                basePath = basePath,
+                                prompt = prompt,
+                            )
                         }
                         val job = jobRepository.findById(jobId)!!
                         job.status shouldBe AiJobStatus.C
@@ -510,10 +586,16 @@ class AiSdkServiceTest :
                         savedLink.summary shouldBe summary
                         savedLink.tags shouldBe listOf(tag)
                         savedLink.folderId shouldBe null
-                        val savedTodo = todoRepository.findAllByLinkId(link.id!!).single()
+                        val savedTodo =
+                            todoRepository
+                                .findAllByLinkId(link.id!!)
+                                .single()
                         savedTodo.title shouldBe todoTitle
                         savedTodo.reminderAt shouldBe null
-                        notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = savedTodo.id!!) shouldBe
+                        notificationRepository.findPendingByContext(
+                            context = NotificationContext.TODO,
+                            contextId = savedTodo.id!!,
+                        ) shouldBe
                             emptyList()
                         val usage =
                             usageRepository.findByUserIdAndProviderIdAndUsageDate(
@@ -530,12 +612,20 @@ class AiSdkServiceTest :
                     When("Gemini 응답에 액션 알림 시각이 있으면") {
                         lateinit var request: AiSummaryRequest
                         val todoTitle = RandomFixture.randomSentenceWithMax(30)
-                        val reminderAt = Instant.fromEpochSeconds(RandomFixture.randomFutureInstantAfterTomorrow().epochSeconds)
+                        val reminderAt =
+                            Instant.fromEpochSeconds(
+                                RandomFixture
+                                    .randomFutureInstantAfterTomorrow()
+                                    .epochSeconds,
+                            )
 
                         beforeTest {
                             if (it.type != TestType.Test) return@beforeTest
                             val key = register(RandomFixture.randomFixedSentence(40))
-                            val model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
+                            val model =
+                                modelRepository.insert(
+                                    AiFixture.createRandomAvailableModelOf(providerId = provider.id!!),
+                                )
                             val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                             request =
                                 AiSummaryRequest(
@@ -552,7 +642,10 @@ class AiSdkServiceTest :
                                     put("folderId", JsonNull)
                                     put("title", link.title)
                                     put("summary", RandomFixture.randomSentenceWithMax(100))
-                                    put("tags", buildJsonArray { add(JsonPrimitive(RandomFixture.randomSentenceWithMax(8))) })
+                                    put(
+                                        "tags",
+                                        buildJsonArray { add(JsonPrimitive(RandomFixture.randomSentenceWithMax(8))) },
+                                    )
                                     put(
                                         "todos",
                                         buildJsonArray {
@@ -585,12 +678,20 @@ class AiSdkServiceTest :
                         Then("응답에 담긴 시각에 액션 알림을 저장한다") {
                             shouldNotThrow<BusinessException> { proceed() }
 
-                            val savedTodo = todoRepository.findAllByLinkId(request.id!!).single()
+                            val savedTodo =
+                                todoRepository
+                                    .findAllByLinkId(request.id!!)
+                                    .single()
                             savedTodo.title shouldBe todoTitle
                             savedTodo.reminderAt shouldBe reminderAt
                             val pending =
-                                notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = savedTodo.id!!)
-                            pending.single().willFireAt shouldBe reminderAt
+                                notificationRepository.findPendingByContext(
+                                    context = NotificationContext.TODO,
+                                    contextId = savedTodo.id!!,
+                                )
+                            pending
+                                .single()
+                                .willFireAt shouldBe reminderAt
                         }
                     }
                 }
@@ -607,9 +708,14 @@ class AiSdkServiceTest :
                         }
                         val registered = register("test-${RandomFixture.randomId()}")
                         key = userProviderRepository.findById(registered.id)!!
-                        first = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 1))
+                        first =
+                            modelRepository.insert(
+                                AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 1),
+                            )
                         replacement =
-                            modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 2))
+                            modelRepository.insert(
+                                AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = 2),
+                            )
                         link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                     }
 
@@ -631,12 +737,23 @@ class AiSdkServiceTest :
                             server.reply =
                                 {
                                     AiProviderServer.Reply(
-                                        body = summaryEnvelope(providerType = providerType, text = output, tokens = tokens),
+                                        body =
+                                            summaryEnvelope(
+                                                providerType = providerType,
+                                                text = output,
+                                                tokens = tokens,
+                                            ),
                                     )
                                 }
                             service.updateLinkAiSummary(
                                 loginId = user.id!!,
-                                request = AiSummaryRequest(id = link.id!!, userProviderId = key.id!!, modelId = model.id!!, url = url),
+                                request =
+                                    AiSummaryRequest(
+                                        id = link.id!!,
+                                        userProviderId = key.id!!,
+                                        modelId = model.id!!,
+                                        url = url,
+                                    ),
                             )
                             val jobId = withTimeout(2_000) { channel.receive() }
                             val proceed = suspend { worker.proceed(jobId) }
@@ -659,7 +776,9 @@ class AiSdkServiceTest :
                             usage.requests shouldBe 1
                             usage.tokens shouldBe tokens
                         }
-                        server.requests.filter { it.method == "POST" }.map { requestModel(it, providerType) } shouldBe
+                        server.requests
+                            .filter { it.method == "POST" }
+                            .map { requestModel(it, providerType) } shouldBe
                             listOf(first.model, replacement.model)
                     }
                 }
@@ -693,7 +812,9 @@ class AiSdkServiceTest :
                         result.title shouldBe title
                         result.summary shouldBe summary
                         result.usedTokens shouldBe 0
-                        server.requests.single().method shouldBe "POST"
+                        server.requests
+                            .single()
+                            .method shouldBe "POST"
                     }
                 }
 
@@ -728,7 +849,10 @@ class AiSdkServiceTest :
                             envelope to 0,
                         )) {
                             server.reply = { AiProviderServer.Reply(body = JsonObject(fields).toString()) }
-                            val result = router.summarize(request).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                            val result =
+                                router
+                                    .summarize(request)
+                                    .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
                             result.usedTokens shouldBe expected
                             result.linkId shouldBe linkId
                             result.rawResponse shouldBe output
@@ -739,12 +863,18 @@ class AiSdkServiceTest :
                             summaryEnvelope(providerType = providerType, text = "  ", tokens = 0, laterText = null),
                         )) {
                             server.reply = { AiProviderServer.Reply(body = body) }
-                            router.summarize(request) shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
+                            router.summarize(request) shouldBe
+                                AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
                         }
 
                         server.reply =
-                            { AiProviderServer.Reply(body = summaryEnvelope(providerType = providerType, text = "{invalid", tokens = 0)) }
-                        router.summarize(request) shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+                            {
+                                AiProviderServer.Reply(
+                                    body = summaryEnvelope(providerType = providerType, text = "{invalid", tokens = 0),
+                                )
+                            }
+                        router.summarize(request) shouldBe
+                            AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
                     }
                 }
 
@@ -761,7 +891,9 @@ class AiSdkServiceTest :
                             }.toString()
                         server.reply = {
                             if (it.method == "POST") {
-                                AiProviderServer.Reply(body = summaryEnvelope(providerType = providerType, text = output, tokens = 0))
+                                AiProviderServer.Reply(
+                                    body = summaryEnvelope(providerType = providerType, text = output, tokens = 0),
+                                )
                             } else {
                                 AiProviderServer.Reply()
                             }
@@ -771,14 +903,26 @@ class AiSdkServiceTest :
                         coroutineScope {
                             val summaries = listOf(first, second).map { request -> async { router.summarize(request) } }
                             router.checkApiKey(
-                                AiApiKeyClientRequest(providerType = providerType, baseUrl = provider.baseUrl, apiKey = otherKey),
+                                AiApiKeyClientRequest(
+                                    providerType = providerType,
+                                    baseUrl = provider.baseUrl,
+                                    apiKey = otherKey,
+                                ),
                             ) shouldBe AiApiKeyClientResponse.Success
-                            summaries.awaitAll().map { it.shouldBeInstanceOf<AiSummaryClientResponse.Success>().title } shouldBe
+                            summaries
+                                .awaitAll()
+                                .map {
+                                    it
+                                        .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                                        .title
+                                } shouldBe
                                 List(2) { title }
                         }
                         server.requests.size shouldBe 3
                         assertAuthentication(
-                            request = server.requests.single { it.method == "GET" },
+                            request =
+                                server.requests
+                                    .single { it.method == "GET" },
                             providerType = providerType,
                             key = otherKey,
                         )
@@ -803,9 +947,15 @@ class AiSdkServiceTest :
                                 requestsArrived.countDown()
                                 requestsArrived.await(5, TimeUnit.SECONDS) shouldBe true
                                 if (request.method == "GET") {
-                                    AiProviderServer.Reply(status = 400, body = invalidKeyError(providerType = providerType, key = key))
+                                    AiProviderServer.Reply(
+                                        status = 400,
+                                        body = invalidKeyError(providerType = providerType, key = key),
+                                    )
                                 } else {
-                                    AiProviderServer.Reply(status = 429, body = quotaError(providerType = providerType, key = key))
+                                    AiProviderServer.Reply(
+                                        status = 429,
+                                        body = quotaError(providerType = providerType, key = key),
+                                    )
                                 }
                             }
                             coroutineScope {
@@ -813,12 +963,17 @@ class AiSdkServiceTest :
                                 val keyCheck =
                                     async {
                                         router.checkApiKey(
-                                            AiApiKeyClientRequest(providerType = providerType, baseUrl = provider.baseUrl, apiKey = key),
+                                            AiApiKeyClientRequest(
+                                                providerType = providerType,
+                                                baseUrl = provider.baseUrl,
+                                                apiKey = key,
+                                            ),
                                         )
                                     }
                                 summary.await() shouldBe
                                     AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_QUOTA_EXHAUSTED)
-                                keyCheck.await() shouldBe AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.API_KEY_INVALID)
+                                keyCheck.await() shouldBe
+                                    AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.API_KEY_INVALID)
                             }
                         }
                     }
@@ -832,16 +987,26 @@ class AiSdkServiceTest :
                             if (it.type != TestType.Test) {
                                 return@beforeTest
                             }
-                            model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
+                            model =
+                                modelRepository.insert(
+                                    AiFixture.createRandomAvailableModelOf(providerId = provider.id!!),
+                                )
                         }
 
                         Then("키 등록이 명시적 진단을 반환하고 기존 키를 유지한다") {
-                            val app = providerApplication(MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)))
+                            val app =
+                                providerApplication(
+                                    MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)),
+                                )
                             try {
                                 val service = koinGet<PutAiUserProviderService>(app.koin)
                                 val existingKey = "test-${RandomFixture.randomId()}"
                                 service.putAiUserProvider(loginId = user.id!!, request = registration(existingKey))
-                                val previous = userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!)!!
+                                val previous =
+                                    userProviderRepository.findByUserIdAndProviderId(
+                                        user.id!!,
+                                        provider.id!!,
+                                    )!!
                                 val invalidKey = "test-${RandomFixture.randomId()}"
                                 val invalidKeyBody = invalidKeyError(providerType = providerType, key = invalidKey)
                                 val summaryOnlyError = """{"error":{"code":"context_length_exceeded"}}"""
@@ -853,7 +1018,11 @@ class AiSdkServiceTest :
                                             quotaError(providerType = providerType, key = invalidKey),
                                             ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED,
                                         ),
-                                        Triple(429, """{"error":{"message":"$invalidKey"}}""", ErrorCode.AI_VENDOR_RATE_LIMITED),
+                                        Triple(
+                                            429,
+                                            """{"error":{"message":"$invalidKey"}}""",
+                                            ErrorCode.AI_VENDOR_RATE_LIMITED,
+                                        ),
                                         Triple(
                                             503,
                                             """{"error":{"message":"$invalidKey"}}""",
@@ -869,30 +1038,45 @@ class AiSdkServiceTest :
                                     server.reply = { AiProviderServer.Reply(status = status, body = body) }
                                     val replace =
                                         suspend {
-                                            service.putAiUserProvider(loginId = user.id!!, request = registration(invalidKey))
+                                            service.putAiUserProvider(
+                                                loginId = user.id!!,
+                                                request = registration(invalidKey),
+                                            )
                                         }
 
-                                    val error = shouldThrowWithMessage<BusinessException>(expected.message) { replace() }
+                                    val error =
+                                        shouldThrowWithMessage<BusinessException>(expected.message) { replace() }
                                     error.errorCode shouldBe expected
                                     error.cause shouldBe null
-                                    val saved = userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!)!!
+                                    val saved =
+                                        userProviderRepository.findByUserIdAndProviderId(
+                                            user.id!!,
+                                            provider.id!!,
+                                        )!!
                                     saved.id shouldBe previous.id
                                     saved.apiKey shouldBe previous.apiKey
                                 }
                                 val path = "$basePath/models"
-                                server.requests.map { it.method to it.path } shouldBe List(errors.size + 1) { "GET" to path }
+                                server.requests
+                                    .map { it.method to it.path } shouldBe
+                                    List(errors.size + 1) { "GET" to path }
                             } finally {
                                 app.close()
                             }
                         }
 
                         Then("빈 프롬프트는 전송하지 않고 워커는 진단별 실패를 저장한다") {
-                            val app = providerApplication(MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)))
+                            val app =
+                                providerApplication(
+                                    MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)),
+                                )
                             try {
                                 val apiKey = "test-${RandomFixture.randomId()}"
                                 val router = koinGet<AiClientRouter>(app.koin)
-                                val summarizeBlank = suspend { router.summarize(summaryRequest(apiKey).copy(prompt = "  ")) }
-                                summarizeBlank() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
+                                val summarizeBlank =
+                                    suspend { router.summarize(summaryRequest(apiKey).copy(prompt = "  ")) }
+                                summarizeBlank() shouldBe
+                                    AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
                                 server.requests shouldBe emptyList()
                                 val registered =
                                     koinGet<PutAiUserProviderService>(app.koin)
@@ -905,7 +1089,8 @@ class AiSdkServiceTest :
                                         put("summary", summary)
                                     }.toString()
                                 val tokens = RandomFixture.randomInt(1, 50)
-                                val success = summaryEnvelope(providerType = providerType, text = output, tokens = tokens)
+                                val success =
+                                    summaryEnvelope(providerType = providerType, text = output, tokens = tokens)
                                 server.reply = { AiProviderServer.Reply(body = success) }
                                 router
                                     .summarize(
@@ -943,7 +1128,10 @@ class AiSdkServiceTest :
                                     summaryText = output,
                                     echoedKey = apiKey,
                                 )) {
-                                    val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
+                                    val link =
+                                        linkRepository.insert(
+                                            LinkFixture.createRandomLinkOf(ownerId = user.id!!),
+                                        )
                                     val linkId = link.id!!
                                     server.reply = { reply }
                                     koinGet<UpdateLinkAiSummaryService>(app.koin).updateLinkAiSummary(
@@ -988,11 +1176,17 @@ class AiSdkServiceTest :
                             if (it.type != TestType.Test) return@beforeTest
                             PromptFixture.migrateRegisteredProviders()
                             link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                            model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
+                            model =
+                                modelRepository.insert(
+                                    AiFixture.createRandomAvailableModelOf(providerId = provider.id!!),
+                                )
                         }
 
                         Then("기존 시스템 프롬프트와 출력 schema를 제공자 요청에 그대로 담는다") {
-                            val app = providerApplication(MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)))
+                            val app =
+                                providerApplication(
+                                    MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)),
+                                )
                             try {
                                 val apiKey = "test-${RandomFixture.randomId()}"
                                 val output =
@@ -1006,7 +1200,8 @@ class AiSdkServiceTest :
                                             }.toString(),
                                         tokens = RandomFixture.randomInt(1, 50),
                                     )
-                                server.reply = { AiProviderServer.Reply(body = if (it.method == "POST") output else "{}") }
+                                server.reply =
+                                    { AiProviderServer.Reply(body = if (it.method == "POST") output else "{}") }
                                 val savedKey =
                                     koinGet<PutAiUserProviderService>(app.koin)
                                         .putAiUserProvider(loginId = user.id!!, request = registration(apiKey))
@@ -1026,12 +1221,16 @@ class AiSdkServiceTest :
                                 koinGet<AiSummaryWorker>(app.koin).proceed(jobId)
 
                                 assertSummaryRequest(
-                                    request = server.requests.single { it.method == "POST" },
+                                    request =
+                                        server.requests
+                                            .single { it.method == "POST" },
                                     providerType = providerType,
                                     basePath = basePath,
                                     prompt = job.prompt,
                                 )
-                                jobRepository.findById(jobId)!!.status shouldBe AiJobStatus.C
+                                jobRepository
+                                    .findById(jobId)!!
+                                    .status shouldBe AiJobStatus.C
                             } finally {
                                 app.close()
                             }
@@ -1040,7 +1239,10 @@ class AiSdkServiceTest :
 
                     When("SDK 클라이언트로 키를 등록하고 요약하면") {
                         Then("설정된 주소로 요청하고 결과와 사용량을 반환한다") {
-                            val app = providerApplication(MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)))
+                            val app =
+                                providerApplication(
+                                    MapApplicationConfig("$configPrefix.sdkEndpoint" to (server.baseUrl + basePath)),
+                                )
                             try {
                                 val router = koinGet<AiClientRouter>(app.koin)
                                 val apiKey = "test-${RandomFixture.randomId()}"
@@ -1056,7 +1258,12 @@ class AiSdkServiceTest :
                                         AiProviderServer.Reply()
                                     } else {
                                         AiProviderServer.Reply(
-                                            body = summaryEnvelope(providerType = providerType, text = output, tokens = tokens),
+                                            body =
+                                                summaryEnvelope(
+                                                    providerType = providerType,
+                                                    text = output,
+                                                    tokens = tokens,
+                                                ),
                                         )
                                     }
                                 }
@@ -1066,7 +1273,11 @@ class AiSdkServiceTest :
                                 val saved = userProviderRepository.findById(result.id)!!
                                 koinGet<ApiKeyCipher>(app.koin).decrypt(saved.apiKey) shouldBe apiKey
                                 val request = summaryRequest(apiKey)
-                                val response = router.summarize(request).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                                val response =
+                                    router
+                                        .summarize(
+                                            request,
+                                        ).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
                                 response.title shouldBe title
                                 response.usedTokens shouldBe tokens
                                 val summaryPath =
@@ -1077,7 +1288,8 @@ class AiSdkServiceTest :
                                     } else {
                                         "models/${request.model}:generateContent"
                                     }
-                                server.requests.map { it.method to it.path } shouldBe
+                                server.requests
+                                    .map { it.method to it.path } shouldBe
                                     listOf("GET" to "$basePath/models", "POST" to "$basePath/$summaryPath")
                                 for (captured in server.requests) {
                                     assertAuthentication(request = captured, providerType = providerType, key = apiKey)
@@ -1094,8 +1306,11 @@ class AiSdkServiceTest :
                         Then("한 번의 호출만 하고 키를 등록하지 않는다") {
                             server.reply = { AiProviderServer.Reply(body = "{", afterBodyPrefix = {}) }
                             val register = suspend { register("test-${RandomFixture.randomId()}") }
-                            shouldThrowWithMessage<BusinessException>(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE.message) { register() }
-                            server.requests.map { it.method } shouldBe listOf("GET")
+                            shouldThrowWithMessage<BusinessException>(
+                                ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE.message,
+                            ) { register() }
+                            server.requests
+                                .map { it.method } shouldBe listOf("GET")
                             userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!) shouldBe null
                         }
                     }
@@ -1123,9 +1338,13 @@ class AiSdkServiceTest :
                                 } finally {
                                     release.countDown()
                                 }
-                                withContext(Dispatchers.IO) { server.writes.poll(3, TimeUnit.SECONDS) } shouldBe false
+                                withContext(Dispatchers.IO) {
+                                    server.writes
+                                        .poll(3, TimeUnit.SECONDS)
+                                } shouldBe false
                             }
-                            server.requests.map { it.method } shouldBe listOf("GET", "POST")
+                            server.requests
+                                .map { it.method } shouldBe listOf("GET", "POST")
                             userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!) shouldBe null
                         }
                     }
@@ -1157,7 +1376,10 @@ class AiSdkServiceTest :
                                 } finally {
                                     release.countDown()
                                 }
-                                withContext(Dispatchers.IO) { server.writes.poll(3, TimeUnit.SECONDS) } shouldBe false
+                                withContext(Dispatchers.IO) {
+                                    server.writes
+                                        .poll(3, TimeUnit.SECONDS)
+                                } shouldBe false
                             }
 
                             cancelDuringBody { register(apiKey) }
@@ -1171,17 +1393,27 @@ class AiSdkServiceTest :
                                         apiKey = koinGet<ApiKeyCipher>(application.koin).encrypt(apiKey),
                                     ),
                                 )
-                            val model = modelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
+                            val model =
+                                modelRepository.insert(
+                                    AiFixture.createRandomAvailableModelOf(providerId = provider.id!!),
+                                )
                             val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                             koinGet<UpdateLinkAiSummaryService>(application.koin).updateLinkAiSummary(
                                 loginId = user.id!!,
-                                request = AiSummaryRequest(id = link.id!!, userProviderId = key.id!!, modelId = model.id!!, url = link.url),
+                                request =
+                                    AiSummaryRequest(
+                                        id = link.id!!,
+                                        userProviderId = key.id!!,
+                                        modelId = model.id!!,
+                                        url = link.url,
+                                    ),
                             )
                             val jobId = withTimeout(2_000) { koinGet<Channel<Long>>(application.koin).receive() }
                             val worker = koinGet<AiSummaryWorker>(application.koin)
                             cancelDuringBody { worker.proceed(jobId) }
 
-                            server.requests.map { it.method } shouldBe listOf("GET", "POST")
+                            server.requests
+                                .map { it.method } shouldBe listOf("GET", "POST")
                             val job = jobRepository.findById(jobId)!!
                             job.status shouldBe AiJobStatus.P
                             job.startedAt shouldNotBe null
@@ -1203,7 +1435,10 @@ class AiSdkServiceTest :
                             val release = CountDownLatch(1)
                             server.reply = { request ->
                                 if (request.method == "GET") {
-                                    AiProviderServer.Reply(body = "{", afterBodyPrefix = { release.await(30, TimeUnit.SECONDS) })
+                                    AiProviderServer.Reply(
+                                        body = "{",
+                                        afterBodyPrefix = { release.await(30, TimeUnit.SECONDS) },
+                                    )
                                 } else {
                                     release.await(30, TimeUnit.SECONDS)
                                     AiProviderServer.Reply()
@@ -1214,13 +1449,20 @@ class AiSdkServiceTest :
                             try {
                                 withTimeout(20_000) {
                                     val summary =
-                                        async { koinGet<AiClientRouter>(application.koin).summarize(summaryRequest(key)) }
+                                        async {
+                                            koinGet<AiClientRouter>(
+                                                application.koin,
+                                            ).summarize(summaryRequest(key))
+                                        }
                                     shouldThrowWithMessage<BusinessException>(
                                         ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE.message,
                                     ) { register() }
-                                    summary.await() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_TIMEOUT)
+                                    summary.await() shouldBe
+                                        AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_TIMEOUT)
                                 }
-                                server.requests.map { it.method }.sorted() shouldBe listOf("GET", "POST")
+                                server.requests
+                                    .map { it.method }
+                                    .sorted() shouldBe listOf("GET", "POST")
                                 userProviderRepository.findByUserIdAndProviderId(user.id!!, provider.id!!) shouldBe null
                             } finally {
                                 release.countDown()
@@ -1232,15 +1474,21 @@ class AiSdkServiceTest :
                         val summarize =
                             suspend {
                                 val closedEndpoint = AiProviderServer().use { it.baseUrl + basePath }
-                                val app = providerApplication(MapApplicationConfig("$configPrefix.sdkEndpoint" to closedEndpoint))
+                                val app =
+                                    providerApplication(
+                                        MapApplicationConfig("$configPrefix.sdkEndpoint" to closedEndpoint),
+                                    )
                                 try {
-                                    koinGet<AiClientRouter>(app.koin).summarize(summaryRequest("test-${RandomFixture.randomId()}"))
+                                    koinGet<AiClientRouter>(
+                                        app.koin,
+                                    ).summarize(summaryRequest("test-${RandomFixture.randomId()}"))
                                 } finally {
                                     app.close()
                                 }
                             }
                         Then("연결 실패로 분류한다") {
-                            summarize() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED)
+                            summarize() shouldBe
+                                AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED)
                         }
                     }
                 }
@@ -1281,7 +1529,9 @@ private fun requestModel(
             .getValue("model")
             .jsonPrimitive.content
     } else {
-        request.path.substringAfterLast("/").substringBefore(":")
+        request.path
+            .substringAfterLast("/")
+            .substringBefore(":")
     }
 
 private fun assertSummaryRequest(
@@ -1294,31 +1544,51 @@ private fun assertSummaryRequest(
     val body = request.body!!
     if (providerType == AiProviderType.OPENAI) {
         request.path shouldBe "$basePath/responses"
-        body["instructions"]!!.jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
-        val message = body["input"]!!.jsonArray.single().jsonObject
-        message["role"]!!.jsonPrimitive.content shouldBe "user"
-        val content = message["content"]!!.jsonArray.single().jsonObject
-        content["type"]!!.jsonPrimitive.content shouldBe "input_text"
-        content["text"]!!.jsonPrimitive.content shouldBe prompt
+        body["instructions"]!!
+            .jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
+        val message =
+            body["input"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+        message["role"]!!
+            .jsonPrimitive.content shouldBe "user"
+        val content =
+            message["content"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+        content["type"]!!
+            .jsonPrimitive.content shouldBe "input_text"
+        content["text"]!!
+            .jsonPrimitive.content shouldBe prompt
         body["tools"]!!
             .jsonArray
             .single()
             .jsonObject["type"]!!
             .jsonPrimitive.content shouldBe "web_search"
-        val format = body["text"]!!.jsonObject["format"]!!.jsonObject
-        format["type"]!!.jsonPrimitive.content shouldBe "json_schema"
-        format["name"]!!.jsonPrimitive.content shouldBe LegacyAiSummarySpec.RESPONSE_SCHEMA_NAME
-        format["strict"]!!.jsonPrimitive.content shouldBe "true"
+        val format =
+            body["text"]!!
+                .jsonObject["format"]!!
+                .jsonObject
+        format["type"]!!
+            .jsonPrimitive.content shouldBe "json_schema"
+        format["name"]!!
+            .jsonPrimitive.content shouldBe LegacyAiSummarySpec.RESPONSE_SCHEMA_NAME
+        format["strict"]!!
+            .jsonPrimitive.content shouldBe "true"
         format["schema"] shouldBe LegacyAiSummarySpec.openAiJsonSchema
     } else {
-        request.path shouldBe "$basePath/models/${requestModel(request = request, providerType = providerType)}:generateContent"
+        request.path shouldBe
+            "$basePath/models/${requestModel(request = request, providerType = providerType)}:generateContent"
         val system =
             body["systemInstruction"]!!
                 .jsonObject["parts"]!!
                 .jsonArray
                 .single()
                 .jsonObject
-        system["text"]!!.jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
+        system["text"]!!
+            .jsonPrimitive.content shouldBe LegacyAiSummarySpec.systemInstruction
         val content =
             body["contents"]!!
                 .jsonArray
@@ -1327,10 +1597,15 @@ private fun assertSummaryRequest(
                 .jsonArray
                 .single()
                 .jsonObject
-        content["text"]!!.jsonPrimitive.content shouldBe prompt
-        body["tools"]!!.jsonArray.single().jsonObject["urlContext"] shouldBe JsonObject(emptyMap())
+        content["text"]!!
+            .jsonPrimitive.content shouldBe prompt
+        body["tools"]!!
+            .jsonArray
+            .single()
+            .jsonObject["urlContext"] shouldBe JsonObject(emptyMap())
         val config = body["generationConfig"]!!.jsonObject
-        config["responseMimeType"]!!.jsonPrimitive.content shouldBe "application/json"
+        config["responseMimeType"]!!
+            .jsonPrimitive.content shouldBe "application/json"
         config["responseJsonSchema"] shouldBe LegacyAiSummarySpec.geminiResponseSchema
     }
 }
@@ -1365,7 +1640,10 @@ private fun vendorSummaryFailures(
     summaryText: String,
     echoedKey: String,
 ): List<Pair<AiProviderServer.Reply, AiFailureDetail>> {
-    val envelope = Json.parseToJsonElement(success).jsonObject
+    val envelope =
+        Json
+            .parseToJsonElement(success)
+            .jsonObject
     val openAi = providerType == AiProviderType.OPENAI
     val usageField =
         if (openAi) {
@@ -1408,7 +1686,9 @@ private fun vendorSummaryFailures(
             val serverFailure = """{"status":"failed","error":{"code":"server_error","message":"$echoedKey"}}"""
             val wrongRegion = """{"status":"failed","error":{"code":"data_residency_mismatch","message":"$echoedKey"}}"""
             val partial = """{"output":[
-                {"type":"message","status":"incomplete","content":[{"type":"output_text","text":${JsonPrimitive(summaryText)}}]}
+                {"type":"message","status":"incomplete","content":[{"type":"output_text","text":${JsonPrimitive(
+                summaryText,
+            )}}]}
             ]}"""
             val unfinishedLegacy =
                 listOf("incomplete", "in_progress").map { status ->

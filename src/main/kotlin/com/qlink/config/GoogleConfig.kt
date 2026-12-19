@@ -12,7 +12,10 @@ data class GoogleConfig(
             env: Map<String, String> = System.getenv(),
         ): GoogleConfig =
             GoogleConfig(
-                adminClientIds = env.clientIdsOrNull("GOOGLE_ADMIN_CLIENT_IDS") ?: config.optionalStringList("google.adminClientIds"),
+                adminClientIds =
+                    env.clientIdsOrNull(
+                        "GOOGLE_ADMIN_CLIENT_IDS",
+                    ) ?: config.optionalStringList("google.adminClientIds"),
                 clientIds =
                     env.clientIdsOrNull("GOOGLE_CLIENT_IDS")
                         ?: config.optionalStringList("google.clientIds"),

@@ -43,11 +43,17 @@ class CollectLinkContentServiceRegressionTest :
                     LinkContentFixture.createPendingContentOf(
                         linkId = link.id!!,
                         sourceUrl = sourceUrl,
-                        nextAttemptAt = now - RandomFixture.randomInt(1, 60).minutes,
+                        nextAttemptAt =
+                            now -
+                                RandomFixture
+                                    .randomInt(1, 60)
+                                    .minutes,
                     ),
                 ),
             )
-            return linkContentRepository.findByLinkId(link.id).shouldNotBeNull()
+            return linkContentRepository
+                .findByLinkId(link.id)
+                .shouldNotBeNull()
         }
 
         Given("가짜 클라이언트의 호출 중 훅으로 끼어드는 변경") {
@@ -69,10 +75,17 @@ class CollectLinkContentServiceRegressionTest :
                 val collect =
                     suspend {
                         client.onInvoke = {
-                            val reclaimedAt = now + LinkContent.STALE_AFTER + RandomFixture.randomInt(1, 60).minutes
+                            val reclaimedAt =
+                                now + LinkContent.STALE_AFTER +
+                                    RandomFixture
+                                        .randomInt(1, 60)
+                                        .minutes
                             linkContentRepository
-                                .claim(contentId = content.id!!, staleAfter = LinkContent.STALE_AFTER, now = reclaimedAt)
-                                .shouldNotBeNull()
+                                .claim(
+                                    contentId = content.id!!,
+                                    staleAfter = LinkContent.STALE_AFTER,
+                                    now = reclaimedAt,
+                                ).shouldNotBeNull()
                         }
                         service.collect(contentId = content.id!!, now = now)
                     }
@@ -81,10 +94,14 @@ class CollectLinkContentServiceRegressionTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.COLLECTED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.COLLECTED
                     actual.sourceUrl shouldBe link.url
-                    actual.page?.text shouldBe text
+                    actual.page
+                        ?.text shouldBe text
                     actual.claimCount shouldBe content.claimCount + 2
                 }
             }

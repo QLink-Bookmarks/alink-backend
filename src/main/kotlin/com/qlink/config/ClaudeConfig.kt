@@ -22,7 +22,8 @@ class ClaudeConfig(
 ) {
     val sdkEndpoint: String? by lazy {
         runCatching {
-            config.optionalString("ai.claude.sdkEndpoint") ?: System.getenv("AI_CLAUDE_SDK_ENDPOINT") ?: DEFAULT_BASE_URL
+            config.optionalString("ai.claude.sdkEndpoint") ?: System.getenv("AI_CLAUDE_SDK_ENDPOINT")
+                ?: DEFAULT_BASE_URL
         }.getOrNull()?.takeIf(AiProviderType.CLAUDE::isAllowedBaseUrl)
     }
 
@@ -38,8 +39,12 @@ class ClaudeConfig(
             .maxUses(WEB_FETCH_MAX_USES)
             .addAllowedCaller(WebFetchTool20260318.AllowedCaller.DIRECT)
             .addAllowedDomain(sourceHost)
-            .citations(CitationsConfigParam.builder().enabled(WEB_FETCH_CITATIONS).build())
-            .build()
+            .citations(
+                CitationsConfigParam
+                    .builder()
+                    .enabled(WEB_FETCH_CITATIONS)
+                    .build(),
+            ).build()
 
     fun client(transport: HttpClient): AnthropicClient =
         AnthropicClientImpl(
@@ -57,7 +62,11 @@ class ClaudeConfig(
 
     private val sameOriginRedirect =
         Interceptor.syncOnly { client, request, options ->
-            val safeOptions = options.toBuilder().followRedirects(false).build()
+            val safeOptions =
+                options
+                    .toBuilder()
+                    .followRedirects(false)
+                    .build()
             val response = client.execute(request, safeOptions)
             val statuses =
                 if (request.method == HttpMethod.GET) {
@@ -65,11 +74,19 @@ class ClaudeConfig(
                 } else {
                     setOf(307, 308)
                 }
-            if (response.statusCode() !in statuses || request.body().getOrNull()?.repeatable() == false) {
+            if (response.statusCode() !in statuses || request
+                    .body()
+                    .getOrNull()
+                    ?.repeatable() == false
+            ) {
                 return@syncOnly response
             }
 
-            val location = response.headers().values("Location").singleOrNull() ?: return@syncOnly response
+            val location =
+                response
+                    .headers()
+                    .values("Location")
+                    .singleOrNull() ?: return@syncOnly response
             val target = claudeRedirectTarget(URI(request.url()), location) ?: return@syncOnly response
             response.close()
             client.execute(
@@ -77,8 +94,11 @@ class ClaudeConfig(
                     .toBuilder()
                     .baseUrl(target.toASCIIString())
                     .replaceAllPathSegments()
-                    .queryParams(QueryParams.builder().build())
-                    .build(),
+                    .queryParams(
+                        QueryParams
+                            .builder()
+                            .build(),
+                    ).build(),
                 safeOptions,
             )
         }
@@ -107,7 +127,8 @@ internal fun claudeRedirectTarget(
         }
     return target.takeIf {
         it.scheme == "https" &&
-            it.host.equals(origin.host, ignoreCase = true) &&
+            it.host
+                .equals(origin.host, ignoreCase = true) &&
             it.port in listOf(-1, 443) &&
             it.rawUserInfo == null &&
             it.rawFragment == null

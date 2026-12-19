@@ -10,7 +10,9 @@ import kotlin.time.Duration.Companion.seconds
 class AuthProviderTest :
     StringSpec({
         "creates an auth provider domain model" {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val authProvider =
                 AuthProvider(
                     id = 1,
@@ -30,6 +32,9 @@ class AuthProviderTest :
             authProvider.copy(createdAt = now + 1.seconds) shouldNotBe authProvider
             authProvider.copy(updatedAt = now + 2.seconds) shouldNotBe authProvider
             authProvider.equals("auth") shouldBe false
-            authProvider.hashCode() shouldBe authProvider.copy().hashCode()
+            authProvider.hashCode() shouldBe
+                authProvider
+                    .copy()
+                    .hashCode()
         }
     })

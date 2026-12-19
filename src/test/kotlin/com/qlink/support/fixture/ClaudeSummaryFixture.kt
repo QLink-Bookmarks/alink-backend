@@ -17,7 +17,10 @@ class ClaudeSummaryFixture(
     val sourceUrl: String = "https://claude-source.example/${RandomFixture.randomId()}",
     val title: String = RandomFixture.randomSentenceWithMax(100),
     val summary: String = RandomFixture.randomSentenceWithMax(200),
-    val tag: String = RandomFixture.randomSentenceWithMax(10).trim(),
+    val tag: String =
+        RandomFixture
+            .randomSentenceWithMax(10)
+            .trim(),
     val scheduledAction: String = RandomFixture.randomSentenceWithMax(30),
     val unscheduledAction: String = RandomFixture.randomSentenceWithMax(30),
     val reminderAt: Instant = RandomFixture.randomFutureInstantAfterTomorrow(),
@@ -113,8 +116,23 @@ class ClaudeSummaryFixture(
                 }
             }
         }.let { response ->
-            val content = editContent?.let { JsonArray(it(response.getValue("content").jsonArray)) } ?: response.getValue("content")
-            val usage = editUsage?.invoke(response.getValue("usage").jsonObject) ?: response.getValue("usage")
+            val content =
+                editContent?.let {
+                    JsonArray(
+                        it(
+                            response
+                                .getValue("content")
+                                .jsonArray,
+                        ),
+                    )
+                }
+                    ?: response.getValue("content")
+            val usage =
+                editUsage?.invoke(
+                    response
+                        .getValue("usage")
+                        .jsonObject,
+                ) ?: response.getValue("usage")
             JsonObject(response + mapOf("content" to content, "usage" to usage)).toString()
         }
 

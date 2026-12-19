@@ -22,17 +22,27 @@ class SetLinkPrivacyService(
         isPublic: Boolean,
     ): LinkPrivacyResponse =
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
             val link = linkRepository.findByIdForUpdate(linkId) ?: throw BusinessException(ErrorCode.LINK_NOT_FOUND)
             link.validateOwner(loginId)
 
-            val folderIsPublic = link.folderId?.let { folderRepository.findById(it)?.isPublished } == true
+            val folderIsPublic =
+                link.folderId
+                    ?.let {
+                        folderRepository
+                            .findById(it)
+                            ?.isPublished
+                    } == true
             val turnsPublicAt =
                 link.resolveUpdatedVisibility(
                     sourceIsPublic = folderIsPublic,
                     targetIsPublic = folderIsPublic,
                     isPublic = isPublic,
-                    now = Clock.System.now(),
+                    now =
+                        Clock.System
+                            .now(),
                 )
             if (turnsPublicAt != link.turnsPublicAt) {
                 linkRepository.updateVisibility(linkId = linkId, turnsPublicAt = turnsPublicAt)

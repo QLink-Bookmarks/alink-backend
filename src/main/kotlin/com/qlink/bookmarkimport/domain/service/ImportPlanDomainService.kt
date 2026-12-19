@@ -26,11 +26,21 @@ object ImportPlanDomainService {
         myUrls: List<String>,
     ): ImportPreview {
         val owned = OwnedFolders(myFolders)
-        val numberedNames = NumberedFolderNames(myFolders.map { it.name } + source.folders.map { it.name })
+        val numberedNames =
+            NumberedFolderNames(
+                myFolders.map { it.name } +
+                    source.folders
+                        .map { it.name },
+            )
 
         return ImportPreview(
-            folders = source.folders.map { previewFolder(it, owned, numberedNames) },
-            links = source.previewLinkStatuses(myUrls).map { (key, status) -> ImportPreviewLink(key = key, status = status) },
+            folders =
+                source.folders
+                    .map { previewFolder(it, owned, numberedNames) },
+            links =
+                source.previewLinkStatuses(myUrls).map { (key, status) ->
+                    ImportPreviewLink(key = key, status = status)
+                },
         )
     }
 
@@ -41,26 +51,53 @@ object ImportPlanDomainService {
         myUrls: List<String>,
         now: Instant,
     ): ImportPlan {
-        val failures = source.links.mapNotNull { link -> link.planFailureReason(ownerId = ownerId, now = now)?.let { link to it } }
-        val createdLinks = source.newLinks(failedKeys = failures.mapTo(HashSet()) { (link, _) -> link.key }, myUrls = myUrls)
+        val failures =
+            source.links.mapNotNull { link ->
+                link.planFailureReason(ownerId = ownerId, now = now)?.let {
+                    link to
+                        it
+                }
+            }
+        val createdLinks =
+            source.newLinks(
+                failedKeys = failures.mapTo(HashSet()) { (link, _) -> link.key },
+                myUrls = myUrls,
+            )
         val folderByKey =
-            planFolders(usedFolders = source.foldersOf(createdLinks), myFolders = myFolders, sourceFolders = source.folders, now = now)
+            planFolders(
+                usedFolders = source.foldersOf(createdLinks),
+                myFolders = myFolders,
+                sourceFolders = source.folders,
+                now = now,
+            )
 
         return ImportPlan(
             ownerId = ownerId,
-            folders = folderByKey.values.distinct(),
+            folders =
+                folderByKey.values
+                    .distinct(),
             links =
                 createdLinks.map { link ->
                     ImportPlanLink(
                         url = link.url,
-                        title = link.title.orEmpty(),
+                        title =
+                            link.title
+                                .orEmpty(),
                         createdAt = link.createdAtOr(now),
-                        folder = link.folderKey?.let(folderByKey::getValue),
+                        folder =
+                            link.folderKey
+                                ?.let(folderByKey::getValue),
                     )
                 },
             failures =
                 failures.map { (link, reason) ->
-                    ImportPlanFailure(title = link.title.orEmpty(), url = link.url, reason = reason)
+                    ImportPlanFailure(
+                        title =
+                            link.title
+                                .orEmpty(),
+                        url = link.url,
+                        reason = reason,
+                    )
                 },
             skippedCount = source.links.size - failures.size - createdLinks.size,
         )
@@ -125,7 +162,9 @@ object ImportPlanDomainService {
             ImportLink.create(
                 importId = importId,
                 linkId = link.id!!,
-                importFolderId = link.folderId?.let(importFolderIdByFolderId::get),
+                importFolderId =
+                    link.folderId
+                        ?.let(importFolderIdByFolderId::get),
                 url = link.url,
                 title = link.title,
             )
@@ -137,10 +176,17 @@ object ImportPlanDomainService {
         owned: OwnedFolders,
         numberedNames: NumberedFolderNames,
     ): ImportPreviewFolder {
-        val name = folder.name.trim()
+        val name =
+            folder.name
+                .trim()
 
         return owned.unsharedNamed(name)?.let {
-            ImportPreviewFolder(key = folder.key, matchType = ImportFolderMatchType.EXISTING, folderId = it.id, suggestedName = it.name)
+            ImportPreviewFolder(
+                key = folder.key,
+                matchType = ImportFolderMatchType.EXISTING,
+                folderId = it.id,
+                suggestedName = it.name,
+            )
         } ?: when {
             owned.hasSharedNamed(name) -> {
                 ImportPreviewFolder(
@@ -152,7 +198,12 @@ object ImportPlanDomainService {
             }
 
             else -> {
-                ImportPreviewFolder(key = folder.key, matchType = ImportFolderMatchType.NEW, folderId = null, suggestedName = name)
+                ImportPreviewFolder(
+                    key = folder.key,
+                    matchType = ImportFolderMatchType.NEW,
+                    folderId = null,
+                    suggestedName = name,
+                )
             }
         }
     }

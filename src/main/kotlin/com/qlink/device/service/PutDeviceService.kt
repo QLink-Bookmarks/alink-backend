@@ -20,7 +20,9 @@ class PutDeviceService(
         request: PutDeviceRequest,
     ): PutDeviceResponse =
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
 
             val deviceToken =
                 deviceTokenRepository

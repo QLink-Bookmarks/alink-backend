@@ -94,31 +94,46 @@ private fun ResultRow.toCollectedPageOrNull(): CollectedPage? =
 
 fun UpdateBuilder<*>.fromDomain(content: LinkContent) {
     this[LinkContents.sourceUrl] = content.sourceUrl
-    this[LinkContents.priority] = content.priority.value.toShort()
-    this[LinkContents.claimCount] = content.claimCount.toShort()
+    this[LinkContents.priority] =
+        content.priority.value
+            .toShort()
+    this[LinkContents.claimCount] =
+        content.claimCount
+            .toShort()
     fromCollectResult(content)
 }
 
 fun UpdateBuilder<*>.fromCollectResult(content: LinkContent) {
     val page = content.page
     this[LinkContents.status] = content.status
-    this[LinkContents.attempt] = content.attempt.toShort()
-    this[LinkContents.startedAt] = content.startedAt?.toJavaInstant()
-    this[LinkContents.nextAttemptAt] = content.nextAttemptAt.toJavaInstant()
+    this[LinkContents.attempt] =
+        content.attempt
+            .toShort()
+    this[LinkContents.startedAt] =
+        content.startedAt
+            ?.toJavaInstant()
+    this[LinkContents.nextAttemptAt] =
+        content.nextAttemptAt
+            .toJavaInstant()
     this[LinkContents.failureCode] = content.failureCode
     this[LinkContents.canonicalUrl] = page?.canonicalUrl
     this[LinkContents.finalUrl] = page?.finalUrl
     this[LinkContents.title] = page?.title
     this[LinkContents.siteName] = page?.siteName
     this[LinkContents.author] = page?.author
-    this[LinkContents.publishedAt] = page?.publishedAt?.toJavaInstant()
+    this[LinkContents.publishedAt] =
+        page
+            ?.publishedAt
+            ?.toJavaInstant()
     this[LinkContents.language] = page?.language
     this[LinkContents.contentText] = page?.text
     this[LinkContents.contentLength] = content.contentLength
     this[LinkContents.contentHash] = content.contentHash
     this[LinkContents.isTruncated] = page?.isTruncated ?: false
     this[LinkContents.excerpt] = content.excerpt
-    this[LinkContents.collectedAt] = content.collectedAt?.toJavaInstant()
+    this[LinkContents.collectedAt] =
+        content.collectedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.fromDomainForInsert(content: LinkContent) {
@@ -127,5 +142,8 @@ fun UpdateBuilder<*>.fromDomainForInsert(content: LinkContent) {
 }
 
 fun UpdateBuilder<*>.refreshLinkContentUpdatedAt() {
-    this[LinkContents.updatedAt] = Clock.System.now().toJavaInstant()
+    this[LinkContents.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

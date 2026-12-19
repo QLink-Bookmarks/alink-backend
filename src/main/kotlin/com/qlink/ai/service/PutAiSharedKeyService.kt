@@ -30,7 +30,11 @@ class PutAiSharedKeyService(
     ): PutAiSharedKeyResponse =
         tx.required {
             adminValidator.validate(loginId)
-            (request.apiKey.length > 4 && request.apiKey.isNotBlank()).requireTrue(ErrorCode.AI_API_KEY_INVALID)
+            (
+                request.apiKey.length > 4 &&
+                    request.apiKey
+                        .isNotBlank()
+            ).requireTrue(ErrorCode.AI_API_KEY_INVALID)
             val provider =
                 aiProviderRepository.findById(providerId = providerId, forUpdate = true)
                     ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
@@ -61,6 +65,9 @@ class PutAiSharedKeyService(
                         ),
                     ).requireTrue(ErrorCode.AI_SHARED_KEY_PERSONAL_CONFLICT)
             }
-            PutAiSharedKeyResponse(request.apiKey.takeLast(4))
+            PutAiSharedKeyResponse(
+                request.apiKey
+                    .takeLast(4),
+            )
         }
 }

@@ -11,7 +11,11 @@ enum class SearchOrder {
     ;
 
     companion object {
-        fun from(value: String): SearchOrder? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): SearchOrder? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }
 

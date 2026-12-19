@@ -67,7 +67,8 @@ class DbAiJobRepository : AiJobRepository {
             where = {
                 (AiJobs.id eq aiJobId) and
                     (AiJobs.status eq AiJobStatus.P) and
-                    AiJobs.startedAt.isNull() and
+                    AiJobs.startedAt
+                        .isNull() and
                     (AiJobs.requestedAt greaterEq DbNowMinus(staleAfter))
             },
         ) {
@@ -78,12 +79,18 @@ class DbAiJobRepository : AiJobRepository {
     override suspend fun countNotStarted(): Long =
         AiJobs
             .selectAll()
-            .where { (AiJobs.status eq AiJobStatus.P) and AiJobs.startedAt.isNull() }
-            .count()
+            .where {
+                (AiJobs.status eq AiJobStatus.P) and
+                    AiJobs.startedAt
+                        .isNull()
+            }.count()
 
     override suspend fun now(): Instant =
         TransactionManager.current().exec("SELECT LOCALTIMESTAMP") { result ->
             result.next()
-            result.getTimestamp(1).toInstant().toKotlinInstant()
+            result
+                .getTimestamp(1)
+                .toInstant()
+                .toKotlinInstant()
         }!!
 }

@@ -93,7 +93,11 @@ class CreateImportServiceTest :
         fun countSessionsWaitingOnLock(): Int =
             TransactionManager.current().exec(
                 "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()",
-            ) { it.takeIf { row -> row.next() }?.getInt(1) } ?: 0
+            ) {
+                it
+                    .takeIf { row -> row.next() }
+                    ?.getInt(1)
+            } ?: 0
 
         Given("이미 공개한 가져오기 대상 폴더") {
             val setFolderPrivacy = koinGet<SetFolderPrivacyService>()
@@ -103,9 +107,19 @@ class CreateImportServiceTest :
                     withCommittedUser { owner ->
                         val ownerId = owner.id!!
                         val folder =
-                            tx.required { folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication()) }
+                            tx.required {
+                                folderRepository.insert(
+                                    FolderFixture
+                                        .createValidUnsharedFolder(ownerId)
+                                        .withPublication(),
+                                )
+                            }
                         val folderId = folder.id!!
-                        val selection = ImportRequestFixture.createFolderRequest(folderId = folderId, name = folder.name)
+                        val selection =
+                            ImportRequestFixture.createFolderRequest(
+                                folderId = folderId,
+                                name = folder.name,
+                            )
                         val request =
                             ImportRequestFixture.createImportRequest(
                                 folders = listOf(selection),
@@ -116,17 +130,37 @@ class CreateImportServiceTest :
                             tx = tx,
                             holdLock = { folderRepository.findAllByIdsForUpdate(listOf(folderId)) },
                             afterWaiting = {
-                                setFolderPrivacy.setPrivacy(loginId = ownerId, folderId = folderId, isPublic = false).isPublic shouldBe
+                                setFolderPrivacy
+                                    .setPrivacy(
+                                        loginId = ownerId,
+                                        folderId = folderId,
+                                        isPublic = false,
+                                    ).isPublic shouldBe
                                     false
                             },
                             action = { createImportService.createImport(ownerId, request) },
                         )
 
-                        val stored = tx.readOnly { linkRepository.findAllByFolderIds(listOf(folderId)).single() }
+                        val stored =
+                            tx.readOnly {
+                                linkRepository
+                                    .findAllByFolderIds(listOf(folderId))
+                                    .single()
+                            }
                         stored.sourceType shouldBe SourceType.IMPORT
                         stored.turnsPublicAt shouldBe null
-                        setFolderPrivacy.setPrivacy(loginId = ownerId, folderId = folderId, isPublic = true).isPublic shouldBe true
-                        tx.readOnly { linkRepository.findById(stored.id!!)?.turnsPublicAt } shouldBe null
+                        setFolderPrivacy
+                            .setPrivacy(
+                                loginId = ownerId,
+                                folderId = folderId,
+                                isPublic = true,
+                            ).isPublic shouldBe
+                            true
+                        tx.readOnly {
+                            linkRepository
+                                .findById(stored.id!!)
+                                ?.turnsPublicAt
+                        } shouldBe null
                     }
                 }
             }
@@ -167,13 +201,19 @@ class CreateImportServiceTest :
 
                 beforeTest {
                     existingFolderRequest =
-                        ImportRequestFixture.createFolderRequest(folderId = existingFolder.id, name = existingFolder.name)
+                        ImportRequestFixture.createFolderRequest(
+                            folderId = existingFolder.id,
+                            name = existingFolder.name,
+                        )
                     request =
                         ImportRequestFixture.createImportRequest(
                             folders = listOf(newFolder, existingFolderRequest),
                             links =
                                 ImportRequestFixture.createLinkRequestsIn(folder = newFolder, count = 2) +
-                                    ImportRequestFixture.createLinkRequestsIn(folder = existingFolderRequest, count = 1) +
+                                    ImportRequestFixture.createLinkRequestsIn(
+                                        folder = existingFolderRequest,
+                                        count = 1,
+                                    ) +
                                     ImportRequestFixture.createLinkRequestsIn(folder = null, count = 1),
                         )
                 }
@@ -198,21 +238,46 @@ class CreateImportServiceTest :
                     saved.skippedCount shouldBe 0
                     saved.failedCount shouldBe 0
 
-                    val createdFolder = folderRepository.findAllByOwnerId(user.id!!).single { it.name == newFolder.name }
+                    val createdFolder =
+                        folderRepository
+                            .findAllByOwnerId(
+                                user.id!!,
+                            ).single { it.name == newFolder.name }
                     val importFolders = bookmarkImportRepository.findFoldersByImportId(saved.id!!)
                     importFolders.map { it.folderId to it.kind } shouldContainExactlyInAnyOrder
-                        listOf(createdFolder.id!! to ImportFolderKind.NEW, existingFolder.id!! to ImportFolderKind.EXISTING)
+                        listOf(
+                            createdFolder.id!! to ImportFolderKind.NEW,
+                            existingFolder.id!! to ImportFolderKind.EXISTING,
+                        )
 
                     val importLinks = bookmarkImportRepository.findLinksByImportId(saved.id)
-                    importLinks.map { it.thumbnailStatus }.toSet() shouldBe setOf(ThumbnailStatus.PENDING)
+                    importLinks
+                        .map { it.thumbnailStatus }
+                        .toSet() shouldBe setOf(ThumbnailStatus.PENDING)
                     val importFolderIdByFolderId = importFolders.associate { it.folderId to it.id }
-                    val folderIdByKey = mapOf(newFolder.key to createdFolder.id, existingFolderRequest.key to existingFolder.id)
+                    val folderIdByKey =
+                        mapOf(
+                            newFolder.key to createdFolder.id,
+                            existingFolderRequest.key to existingFolder.id,
+                        )
                     val links = linkRepository.findAllByIds(importLinks.map { it.linkId })
                     links.map { it.url to it.folderId } shouldContainExactlyInAnyOrder
-                        request.links.map { it.url to it.folderKey?.let(folderIdByKey::getValue) }
-                    links.map { it.sourceType }.toSet() shouldBe setOf(SourceType.IMPORT)
+                        request.links
+                            .map {
+                                it.url to
+                                    it.folderKey
+                                        ?.let(folderIdByKey::getValue)
+                            }
+                    links
+                        .map { it.sourceType }
+                        .toSet() shouldBe setOf(SourceType.IMPORT)
                     importLinks.map { it.url to it.importFolderId } shouldContainExactlyInAnyOrder
-                        request.links.map { it.url to it.folderKey?.let(folderIdByKey::getValue)?.let(importFolderIdByFolderId::getValue) }
+                        request.links.map {
+                            it.url to
+                                it.folderKey
+                                    ?.let(folderIdByKey::getValue)
+                                    ?.let(importFolderIdByFolderId::getValue)
+                        }
                 }
             }
 
@@ -233,13 +298,19 @@ class CreateImportServiceTest :
                 Then("저장된 created_at·updated_at이 그 값이다") {
                     val importId = create().id
 
-                    val savedFolder = folderRepository.findAllByOwnerId(user.id!!).single { it.name == folder.name }
+                    val savedFolder =
+                        folderRepository
+                            .findAllByOwnerId(user.id!!)
+                            .single { it.name == folder.name }
                     savedFolder.createdAt shouldBe folderCreatedAt
                     savedFolder.updatedAt shouldBe folderCreatedAt
                     val savedLinkRow =
                         linkRepository
                             .findById(
-                                bookmarkImportRepository.findLinksByImportId(importId).single().linkId,
+                                bookmarkImportRepository
+                                    .findLinksByImportId(importId)
+                                    .single()
+                                    .linkId,
                             ).shouldNotBeNull()
                     savedLinkRow.createdAt shouldBe linkCreatedAt
                     savedLinkRow.updatedAt shouldBe linkCreatedAt
@@ -270,9 +341,17 @@ class CreateImportServiceTest :
                 Then("링크가 그 폴더에 저장되고 그 폴더의 created_at은 그대로다") {
                     create()
 
-                    linkRepository.findAllByFolderIds(listOf(existingFolder.id!!)).map { it.url } shouldContainExactly listOf(link.url)
-                    folderRepository.findById(existingFolder.id!!)?.createdAt shouldBe existingFolder.createdAt
-                    folderRepository.findAllByOwnerId(user.id!!).map { it.id } shouldContainExactly listOf(existingFolder.id)
+                    linkRepository
+                        .findAllByFolderIds(listOf(existingFolder.id!!))
+                        .map { it.url } shouldContainExactly
+                        listOf(link.url)
+                    folderRepository
+                        .findById(existingFolder.id!!)
+                        ?.createdAt shouldBe existingFolder.createdAt
+                    folderRepository
+                        .findAllByOwnerId(user.id!!)
+                        .map { it.id } shouldContainExactly
+                        listOf(existingFolder.id)
                 }
             }
 
@@ -285,9 +364,14 @@ class CreateImportServiceTest :
                 beforeTest {
                     publicFolder =
                         folderRepository.insert(
-                            FolderFixture.createValidUnsharedFolder(user.id!!).withPublication(),
+                            FolderFixture
+                                .createValidUnsharedFolder(user.id!!)
+                                .withPublication(),
                         )
-                    duplicate = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = publicFolder.id))
+                    duplicate =
+                        linkRepository.insert(
+                            LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = publicFolder.id),
+                        )
                     val publicTarget = ImportRequestFixture.createFolderRequest(folderId = publicFolder.id)
                     val privateTarget = ImportRequestFixture.createFolderRequest(folderId = existingFolder.id)
                     request =
@@ -295,24 +379,38 @@ class CreateImportServiceTest :
                             folders = listOf(publicTarget, privateTarget),
                             links =
                                 listOf(
-                                    ImportRequestFixture.createLinkRequest(folderKey = publicTarget.key, createdAt = originalCreatedAt),
+                                    ImportRequestFixture.createLinkRequest(
+                                        folderKey = publicTarget.key,
+                                        createdAt = originalCreatedAt,
+                                    ),
                                     ImportRequestFixture.createLinkRequest(folderKey = privateTarget.key),
-                                    ImportRequestFixture.createLinkRequest(folderKey = publicTarget.key, url = duplicate.url),
+                                    ImportRequestFixture.createLinkRequest(
+                                        folderKey = publicTarget.key,
+                                        url = duplicate.url,
+                                    ),
                                 ),
                         )
                 }
 
                 Then("공개 폴더의 새 링크만 공개되고 건너뛴 링크는 이전 상태를 유지한다") {
                     val result = createImportService.createImport(user.id!!, request)
-                    val rows = bookmarkImportRepository.findLinksByImportId(result.id).map { linkRepository.findById(it.linkId)!! }
+                    val rows =
+                        bookmarkImportRepository
+                            .findLinksByImportId(
+                                result.id,
+                            ).map { linkRepository.findById(it.linkId)!! }
 
                     rows.size shouldBe 2
                     val publicLink = rows.single { it.folderId == publicFolder.id }
                     publicLink.createdAt shouldBe originalCreatedAt
                     (publicLink.turnsPublicAt!! >= publicFolder.turnsPublicAt!!) shouldBe true
                     (publicLink.turnsPublicAt!! > publicLink.createdAt!!) shouldBe true
-                    rows.single { it.folderId == existingFolder.id }.turnsPublicAt shouldBe null
-                    linkRepository.findById(duplicate.id!!)!!.turnsPublicAt shouldBe null
+                    rows
+                        .single { it.folderId == existingFolder.id }
+                        .turnsPublicAt shouldBe null
+                    linkRepository
+                        .findById(duplicate.id!!)!!
+                        .turnsPublicAt shouldBe null
                 }
             }
 
@@ -338,10 +436,20 @@ class CreateImportServiceTest :
                 Then("그 폴더는 그대로이고 name으로 내 폴더가 정해진다") {
                     create()
 
-                    linkRepository.findAllByFolderIds(listOf(otherFolder.id!!)).shouldBeEmpty()
-                    folderRepository.findById(otherFolder.id!!)?.name shouldBe otherFolder.name
-                    val myFolder = folderRepository.findAllByOwnerId(user.id!!).single { it.name == folder.name }
-                    linkRepository.findAllByFolderIds(listOf(myFolder.id!!)).map { it.url } shouldContainExactly listOf(link.url)
+                    linkRepository
+                        .findAllByFolderIds(listOf(otherFolder.id!!))
+                        .shouldBeEmpty()
+                    folderRepository
+                        .findById(otherFolder.id!!)
+                        ?.name shouldBe otherFolder.name
+                    val myFolder =
+                        folderRepository
+                            .findAllByOwnerId(user.id!!)
+                            .single { it.name == folder.name }
+                    linkRepository
+                        .findAllByFolderIds(listOf(myFolder.id!!))
+                        .map { it.url } shouldContainExactly
+                        listOf(link.url)
                 }
             }
 
@@ -378,8 +486,12 @@ class CreateImportServiceTest :
                             ).shouldNotBeNull()
                     saved.skippedCount shouldBe 1
                     saved.linkCount shouldBe 1
-                    bookmarkImportRepository.findLinksByImportId(saved.id!!).map { it.url } shouldContainExactly listOf(newLink.url)
-                    linkRepository.findAllUrlsByOwnerId(user.id!!) shouldContainExactlyInAnyOrder listOf(savedLink.url, newLink.url)
+                    bookmarkImportRepository
+                        .findLinksByImportId(saved.id!!)
+                        .map { it.url } shouldContainExactly
+                        listOf(newLink.url)
+                    linkRepository.findAllUrlsByOwnerId(user.id!!) shouldContainExactlyInAnyOrder
+                        listOf(savedLink.url, newLink.url)
                 }
             }
 
@@ -434,7 +546,9 @@ class CreateImportServiceTest :
                     before shouldBe 1L
                     countLinkContentsOf(user.id!!) shouldBe before
                     second.links.forEach { requested ->
-                        linkRepository.findAllUrlsByOwnerId(user.id!!).contains(requested.url) shouldBe false
+                        linkRepository
+                            .findAllUrlsByOwnerId(user.id!!)
+                            .contains(requested.url) shouldBe false
                     }
                 }
             }
@@ -447,7 +561,10 @@ class CreateImportServiceTest :
                     request =
                         ImportRequestFixture.createImportRequest(
                             folders = listOf(folder),
-                            links = listOf(ImportRequestFixture.createLinkRequest(url = savedLink.url, folderKey = folder.key)),
+                            links =
+                                listOf(
+                                    ImportRequestFixture.createLinkRequest(url = savedLink.url, folderKey = folder.key),
+                                ),
                         )
                 }
 
@@ -463,9 +580,18 @@ class CreateImportServiceTest :
                         }
                     }
 
-                    bookmarkImportRepository.findByOwnerIdAndClientRequestId(user.id!!, request.clientRequestId) shouldBe null
-                    bookmarkImportRepository.search(ownerId = user.id!!, cursor = null, size = 10).shouldBeEmpty()
-                    folderRepository.findAllByOwnerId(user.id!!).map { it.id } shouldContainExactly listOf(existingFolder.id)
+                    bookmarkImportRepository.findByOwnerIdAndClientRequestId(
+                        user.id!!,
+                        request.clientRequestId,
+                    ) shouldBe
+                        null
+                    bookmarkImportRepository
+                        .search(ownerId = user.id!!, cursor = null, size = 10)
+                        .shouldBeEmpty()
+                    folderRepository
+                        .findAllByOwnerId(user.id!!)
+                        .map { it.id } shouldContainExactly
+                        listOf(existingFolder.id)
                     linkRepository.findAllUrlsByOwnerId(user.id!!) shouldContainExactly listOf(savedLink.url)
                 }
             }
@@ -473,11 +599,18 @@ class CreateImportServiceTest :
             When("일부 링크가 검증에 실패하면") {
                 val validLink = ImportRequestFixture.createLinkRequest()
                 val blankTitleLink = ImportRequestFixture.createLinkRequest(title = " ")
-                val notHttpLink = ImportRequestFixture.createLinkRequest(url = "ftp://example-${RandomFixture.randomId()}.com/file")
+                val notHttpLink =
+                    ImportRequestFixture.createLinkRequest(
+                        url = "ftp://example-${RandomFixture.randomId()}.com/file",
+                    )
                 val tooLongUrlLink =
-                    ImportRequestFixture.createLinkRequest(url = "${ImportFixture.randomUniqueUrl()}/${"a".repeat(2048)}")
+                    ImportRequestFixture.createLinkRequest(
+                        url = "${ImportFixture.randomUniqueUrl()}/${"a".repeat(2048)}",
+                    )
                 val request =
-                    ImportRequestFixture.createImportRequest(links = listOf(validLink, blankTitleLink, notHttpLink, tooLongUrlLink))
+                    ImportRequestFixture.createImportRequest(
+                        links = listOf(validLink, blankTitleLink, notHttpLink, tooLongUrlLink),
+                    )
 
                 val create =
                     suspend {
@@ -496,7 +629,10 @@ class CreateImportServiceTest :
                     saved.status shouldBe ImportStatus.PARTIALLY_FAILED
                     saved.linkCount shouldBe 1
                     saved.failedCount shouldBe 3
-                    bookmarkImportRepository.findLinksByImportId(saved.id!!).map { it.url } shouldContainExactly listOf(validLink.url)
+                    bookmarkImportRepository
+                        .findLinksByImportId(saved.id!!)
+                        .map { it.url } shouldContainExactly
+                        listOf(validLink.url)
                     bookmarkImportRepository
                         .findFailuresByImportId(
                             saved.id,
@@ -523,7 +659,9 @@ class CreateImportServiceTest :
                 Then("3,000개 링크와 항목 행이 모두 저장된다") {
                     val importId = create().id
 
-                    bookmarkImportRepository.findById(importId)?.linkCount shouldBe 3000
+                    bookmarkImportRepository
+                        .findById(importId)
+                        ?.linkCount shouldBe 3000
                     bookmarkImportRepository.findLinksByImportId(importId) shouldHaveSize 3000
                     linkRepository.findAllUrlsByOwnerId(user.id!!) shouldHaveSize 3001
                 }
@@ -552,8 +690,15 @@ class CreateImportServiceTest :
                         withCommittedUser { owner ->
                             suspendTransaction(db = db, transactionIsolation = Connection.TRANSACTION_REPEATABLE_READ) {
                                 try {
-                                    createImportService.createImport(owner.id!!, ImportRequestFixture.createImportRequest())
-                                    exec("SHOW transaction_isolation") { it.takeIf { row -> row.next() }?.getString(1) }
+                                    createImportService.createImport(
+                                        owner.id!!,
+                                        ImportRequestFixture.createImportRequest(),
+                                    )
+                                    exec("SHOW transaction_isolation") {
+                                        it
+                                            .takeIf { row -> row.next() }
+                                            ?.getString(1)
+                                    }
                                 } finally {
                                     rollback()
                                 }
@@ -578,18 +723,32 @@ class CreateImportServiceTest :
 
                 val createTwice =
                     suspend {
-                        createImportService.createImport(user.id!!, first) to createImportService.createImport(user.id!!, second)
+                        createImportService.createImport(user.id!!, first) to
+                            createImportService.createImport(user.id!!, second)
                     }
 
                 Then("기록·폴더·링크가 늘지 않고 처음 기록의 요약을 돌려준다") {
                     val (firstSummary, secondSummary) = createTwice()
 
                     secondSummary shouldBe firstSummary
-                    bookmarkImportRepository.search(ownerId = user.id!!, cursor = null, size = 10).map { it.id } shouldContainExactly
+                    bookmarkImportRepository
+                        .search(
+                            ownerId = user.id!!,
+                            cursor = null,
+                            size = 10,
+                        ).map { it.id } shouldContainExactly
                         listOf(firstSummary.id)
-                    folderRepository.findAllByOwnerId(user.id!!).map { it.id } shouldContainExactly listOf(existingFolder.id)
+                    folderRepository
+                        .findAllByOwnerId(user.id!!)
+                        .map { it.id } shouldContainExactly
+                        listOf(existingFolder.id)
                     linkRepository.findAllUrlsByOwnerId(user.id!!) shouldContainExactlyInAnyOrder
-                        listOf(savedLink.url, first.links.single().url)
+                        listOf(
+                            savedLink.url,
+                            first.links
+                                .single()
+                                .url,
+                        )
                 }
             }
 
@@ -611,8 +770,18 @@ class CreateImportServiceTest :
                 Then("각자의 기록이 따로 저장된다") {
                     createForBoth()
 
-                    val mine = bookmarkImportRepository.findByOwnerIdAndClientRequestId(user.id!!, clientRequestId).shouldNotBeNull()
-                    val others = bookmarkImportRepository.findByOwnerIdAndClientRequestId(otherUser.id!!, clientRequestId).shouldNotBeNull()
+                    val mine =
+                        bookmarkImportRepository
+                            .findByOwnerIdAndClientRequestId(
+                                user.id!!,
+                                clientRequestId,
+                            ).shouldNotBeNull()
+                    val others =
+                        bookmarkImportRepository
+                            .findByOwnerIdAndClientRequestId(
+                                otherUser.id!!,
+                                clientRequestId,
+                            ).shouldNotBeNull()
                     mine.id shouldNotBe others.id
                 }
             }
@@ -638,7 +807,12 @@ class CreateImportServiceTest :
                 Then("새 기록이 저장된다") {
                     retry()
 
-                    bookmarkImportRepository.findByOwnerIdAndClientRequestId(user.id!!, clientRequestId)?.fileName shouldBe valid.fileName
+                    bookmarkImportRepository
+                        .findByOwnerIdAndClientRequestId(
+                            user.id!!,
+                            clientRequestId,
+                        )?.fileName shouldBe
+                        valid.fileName
                 }
             }
 
@@ -660,14 +834,33 @@ class CreateImportServiceTest :
                         withCommittedUser { owner ->
                             val results =
                                 coroutineScope {
-                                    requests.map { async { runCatching { createImportService.createImport(owner.id!!, it) } } }.awaitAll()
+                                    requests
+                                        .map {
+                                            async {
+                                                runCatching {
+                                                    createImportService.createImport(
+                                                        owner.id!!,
+                                                        it,
+                                                    )
+                                                }
+                                            }
+                                        }.awaitAll()
                                 }
                             results to
                                 tx.readOnly {
                                     Triple(
-                                        bookmarkImportRepository.search(ownerId = owner.id!!, cursor = null, size = 10).size,
-                                        folderRepository.findAllByOwnerId(owner.id).count { it.name == folderName },
-                                        linkRepository.findAllUrlsByOwnerId(owner.id).count { it == url },
+                                        bookmarkImportRepository
+                                            .search(
+                                                ownerId = owner.id!!,
+                                                cursor = null,
+                                                size = 10,
+                                            ).size,
+                                        folderRepository
+                                            .findAllByOwnerId(owner.id)
+                                            .count { it.name == folderName },
+                                        linkRepository
+                                            .findAllUrlsByOwnerId(owner.id)
+                                            .count { it == url },
                                     )
                                 }
                         }
@@ -677,7 +870,11 @@ class CreateImportServiceTest :
                     val (results, counts) = importConcurrently()
 
                     results.count { it.isSuccess } shouldBe 1
-                    results.mapNotNull { it.exceptionOrNull()?.message } shouldContainExactly
+                    results.mapNotNull {
+                        it
+                            .exceptionOrNull()
+                            ?.message
+                    } shouldContainExactly
                         listOf(ErrorCode.IMPORT_NOTHING_TO_IMPORT.message)
                     counts shouldBe Triple(1, 1, 1)
                 }
@@ -719,10 +916,19 @@ class CreateImportServiceTest :
 
                                 Triple(
                                     competing.id,
-                                    summary.await().id,
+                                    summary
+                                        .await()
+                                        .id,
                                     tx.readOnly {
-                                        bookmarkImportRepository.search(ownerId = owner.id!!, cursor = null, size = 10).size to
-                                            linkRepository.findAllUrlsByOwnerId(owner.id).size
+                                        bookmarkImportRepository
+                                            .search(
+                                                ownerId = owner.id!!,
+                                                cursor = null,
+                                                size = 10,
+                                            ).size to
+                                            linkRepository
+                                                .findAllUrlsByOwnerId(owner.id)
+                                                .size
                                     },
                                 )
                             }
@@ -742,7 +948,10 @@ class CreateImportServiceTest :
             When("가져오기를 보내면") {
                 val create =
                     suspend {
-                        createImportService.createImport(RandomFixture.randomId(), ImportRequestFixture.createImportRequest())
+                        createImportService.createImport(
+                            RandomFixture.randomId(),
+                            ImportRequestFixture.createImportRequest(),
+                        )
                     }
 
                 Then("예외를 반환한다") {

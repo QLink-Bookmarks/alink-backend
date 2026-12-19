@@ -62,9 +62,16 @@ class GetLinksService(
         includeTodos: Boolean = true,
     ): ScrollResponse<GetLinksContentResponse>? =
         tx.required {
-            val linkStatus = status?.let { LinkStatus.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
+            val linkStatus =
+                status?.let {
+                    LinkStatus.from(it)
+                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+                }
             val listFilters = LinkListFiltersQuery(status = linkStatus, isOwner = isOwner)
-            val folder = folderId?.takeUnless { it == 0L }?.let { folderAccessValidator.lockForRead(it) }
+            val folder =
+                folderId
+                    ?.takeUnless { it == 0L }
+                    ?.let { folderAccessValidator.lockForRead(it) }
             if (folder == null || folderAccessValidator.canReadAsMember(folder, viewerId)) {
                 readMemberLinks(
                     loginId = viewerId,
@@ -102,9 +109,16 @@ class GetLinksService(
         viewerId: Long? = null,
     ): ScrollResponse<PublicFolderLinkResponse> =
         tx.required {
-            val linkStatus = status?.let { LinkStatus.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
+            val linkStatus =
+                status?.let {
+                    LinkStatus.from(it)
+                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+                }
             val listFilters = LinkListFiltersQuery(status = linkStatus, isOwner = isOwner)
-            folderAccessValidator.lockForRead(folderId).isPublished.requireTrue(ErrorCode.FOLDER_NOT_FOUND)
+            folderAccessValidator
+                .lockForRead(folderId)
+                .isPublished
+                .requireTrue(ErrorCode.FOLDER_NOT_FOUND)
             (query == null && isFavorite == null && isRecent != true && isFrequent == null && isForgotten == null)
                 .requireTrue(ErrorCode.COMMON_INVALID_FILTER)
             readPublicLinks(
@@ -148,7 +162,12 @@ class GetLinksService(
                     listFilters = listFilters,
                     sort = sort,
                     cursor = cursor,
-                    limit = (size.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                    limit =
+                        (size.toLong() + 1)
+                            .coerceAtMost(
+                                Int.MAX_VALUE
+                                    .toLong(),
+                            ).toInt(),
                 )
             }
         val hasNext = rows.size > size
@@ -163,8 +182,12 @@ class GetLinksService(
                         value =
                             LinkSearchCursorValue(
                                 id = last.id,
-                                createdAt = last.createdAt.takeIf { sort.orderKey == LinkOrderKey.CREATED_AT },
-                                title = last.title.takeIf { sort.orderKey == LinkOrderKey.TITLE },
+                                createdAt =
+                                    last.createdAt
+                                        .takeIf { sort.orderKey == LinkOrderKey.CREATED_AT },
+                                title =
+                                    last.title
+                                        .takeIf { sort.orderKey == LinkOrderKey.TITLE },
                             ),
                     ),
                 )
@@ -206,10 +229,15 @@ class GetLinksService(
         listFilters: LinkListFiltersQuery,
         includeTodos: Boolean,
     ): ScrollResponse<GetLinksContentResponse> {
-        userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+        userRepository
+            .emptyById(loginId)
+            .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
         val sort = LinkSort.of(orderKey = orderKey, order = order)
-        val keyword = SearchKeyword.of(query).takeUnless { it.isBlank }
+        val keyword =
+            SearchKeyword
+                .of(query)
+                .takeUnless { it.isBlank }
         val now =
             Clock.System
                 .now()
@@ -243,12 +271,18 @@ class GetLinksService(
                                 linkId = decoded.value.id,
                                 listFilters = listFilters,
                             ).singleOrNull() ?: throw BusinessException(ErrorCode.COMMON_CURSOR_MALFORMED)
-                    decoded.copy(value = decoded.value.copy(createdAt = anchor.createdAt))
+                    decoded.copy(
+                        value =
+                            decoded.value
+                                .copy(createdAt = anchor.createdAt),
+                    )
                 } else {
                     decoded
                 }
             }
-        val size = scrollRequest.size.takeIf { it > 0 } ?: DEFAULT_SCROLL_SIZE
+        val size =
+            scrollRequest.size
+                .takeIf { it > 0 } ?: DEFAULT_SCROLL_SIZE
         val queries =
             linkRepository.search(
                 ownerId = loginId,
@@ -271,7 +305,9 @@ class GetLinksService(
         val contents = queries.take(size)
         val todosByLinkId =
             if (includeTodos) {
-                todoRepository.findAllByLinkIds(contents.map { it.id }).groupBy { it.linkId }
+                todoRepository
+                    .findAllByLinkIds(contents.map { it.id })
+                    .groupBy { it.linkId }
             } else {
                 emptyMap()
             }
@@ -296,7 +332,10 @@ class GetLinksService(
                         createdAt = queryRow.createdAt,
                         recentViewCount = queryRow.recentViewCount,
                         lastViewedAt = queryRow.lastViewedAt,
-                        todoCounts = todosByLinkId[queryRow.id].orEmpty().toCounts(now),
+                        todoCounts =
+                            todosByLinkId[queryRow.id]
+                                .orEmpty()
+                                .toCounts(now),
                         isFavorite = queryRow.favoriteAt != null,
                         contentExcerpt = queryRow.contentExcerpt,
                         matchedFields = queryRow.matchedFields(),
@@ -376,18 +415,44 @@ class GetLinksService(
                 value =
                     LinkSearchCursorValue(
                         id = query.id,
-                        createdAt = query.createdAt.takeIf { sort.orderKey == LinkOrderKey.CREATED_AT },
-                        title = query.title.takeIf { sort.orderKey == LinkOrderKey.TITLE },
-                        score = query.score.takeIf { bySimilarity },
-                        titleScore = query.titleScore.takeIf { bySimilarity },
-                        urlScore = query.urlScore.takeIf { bySimilarity },
-                        tagsScore = query.tagsScore.takeIf { bySimilarity },
-                        summaryScore = query.summaryScore.takeIf { bySimilarity },
-                        memoScore = query.memoScore.takeIf { bySimilarity },
-                        isMetadataMatched = query.isMetadataMatched.takeIf { hasKeyword },
-                        contentScore = query.contentScore.takeIf { hasKeyword && bySimilarity },
-                        recentViewCount = query.recentViewCount.takeIf { sort.orderKey == LinkOrderKey.RECENT_VIEW_COUNT },
-                        lastViewedAt = (query.lastViewedAt ?: query.createdAt).takeIf { sort.orderKey == LinkOrderKey.LAST_VIEWED_AT },
+                        createdAt =
+                            query.createdAt
+                                .takeIf { sort.orderKey == LinkOrderKey.CREATED_AT },
+                        title =
+                            query.title
+                                .takeIf { sort.orderKey == LinkOrderKey.TITLE },
+                        score =
+                            query.score
+                                .takeIf { bySimilarity },
+                        titleScore =
+                            query.titleScore
+                                .takeIf { bySimilarity },
+                        urlScore =
+                            query.urlScore
+                                .takeIf { bySimilarity },
+                        tagsScore =
+                            query.tagsScore
+                                .takeIf { bySimilarity },
+                        summaryScore =
+                            query.summaryScore
+                                .takeIf { bySimilarity },
+                        memoScore =
+                            query.memoScore
+                                .takeIf { bySimilarity },
+                        isMetadataMatched =
+                            query.isMetadataMatched
+                                .takeIf { hasKeyword },
+                        contentScore =
+                            query.contentScore
+                                .takeIf { hasKeyword && bySimilarity },
+                        recentViewCount =
+                            query.recentViewCount
+                                .takeIf { sort.orderKey == LinkOrderKey.RECENT_VIEW_COUNT },
+                        lastViewedAt =
+                            (query.lastViewedAt ?: query.createdAt).takeIf {
+                                sort.orderKey ==
+                                    LinkOrderKey.LAST_VIEWED_AT
+                            },
                     ),
             ),
         )
@@ -395,12 +460,18 @@ class GetLinksService(
 
     private fun SearchLinksQuery.matchedFields(): List<MatchedField> =
         listOfNotNull(
-            MatchedField.TITLE.takeIf { titleMatched },
-            MatchedField.URL.takeIf { urlMatched },
-            MatchedField.TAGS.takeIf { tagsMatched },
-            MatchedField.SUMMARY.takeIf { summaryMatched },
-            MatchedField.MEMO.takeIf { memoMatched },
-            MatchedField.CONTENT.takeIf { contentMatched },
+            MatchedField.TITLE
+                .takeIf { titleMatched },
+            MatchedField.URL
+                .takeIf { urlMatched },
+            MatchedField.TAGS
+                .takeIf { tagsMatched },
+            MatchedField.SUMMARY
+                .takeIf { summaryMatched },
+            MatchedField.MEMO
+                .takeIf { memoMatched },
+            MatchedField.CONTENT
+                .takeIf { contentMatched },
         )
 
     private fun SearchLinksQuery.toSnippetResponse(keyword: SearchKeyword): SnippetResponse? =
@@ -415,7 +486,9 @@ class GetLinksService(
                 )
             SnippetResponse(
                 text = snippet.text,
-                highlights = snippet.highlights.map { HighlightRange(start = it.start, end = it.end) },
+                highlights =
+                    snippet.highlights
+                        .map { HighlightRange(start = it.start, end = it.end) },
             )
         }
 

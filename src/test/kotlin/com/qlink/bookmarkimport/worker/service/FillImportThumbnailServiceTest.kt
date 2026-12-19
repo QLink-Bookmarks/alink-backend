@@ -46,7 +46,10 @@ class FillImportThumbnailServiceTest :
             startedAt: Instant? = null,
             reversedAt: Instant? = null,
         ): ImportLink {
-            val bookmarkImport = bookmarkImportRepository.insert(ImportFixture.createBookmarkImportOf(ownerId = link.ownerId))
+            val bookmarkImport =
+                bookmarkImportRepository.insert(
+                    ImportFixture.createBookmarkImportOf(ownerId = link.ownerId),
+                )
             val inserted =
                 bookmarkImportRepository.insertLinks(
                     listOf(
@@ -61,7 +64,11 @@ class FillImportThumbnailServiceTest :
                         ),
                     ),
                 )
-            return bookmarkImportRepository.findLinkById(inserted.single().id!!)!!
+            return bookmarkImportRepository.findLinkById(
+                inserted
+                    .single()
+                    .id!!,
+            )!!
         }
 
         suspend fun insertImportedLink(): Link {
@@ -97,14 +104,22 @@ class FillImportThumbnailServiceTest :
                 Then("링크 thumbnail_url·is_video가 채워지고 제목은 그대로, 행은 DONE, started_at이 채워진다") {
                     fill()
 
-                    val actualLink = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actualLink =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actualLink.thumbnailUrl shouldBe "$PUBLIC_BASE_URL/$thumbnailKey"
                     actualLink.isVideo shouldBe isVideo
                     actualLink.title shouldBe link.title
-                    val actualRow = bookmarkImportRepository.findLinkById(row.id!!).shouldNotBeNull()
+                    val actualRow =
+                        bookmarkImportRepository
+                            .findLinkById(row.id!!)
+                            .shouldNotBeNull()
                     actualRow.thumbnailStatus shouldBe ThumbnailStatus.DONE
-                    actualRow.startedAt.shouldNotBeNull()
-                    client.callers.single() shouldBe LinkPreviewCaller.IMPORT_THUMBNAIL
+                    actualRow.startedAt
+                        .shouldNotBeNull()
+                    client.callers
+                        .single() shouldBe LinkPreviewCaller.IMPORT_THUMBNAIL
                 }
             }
 
@@ -113,7 +128,10 @@ class FillImportThumbnailServiceTest :
                 val fill =
                     suspend {
                         client.respond(
-                            LinkPreviewResult(thumbnailKey = thumbnailKey, faviconKey = LinkPreviewFixture.key(kind = "favicon")),
+                            LinkPreviewResult(
+                                thumbnailKey = thumbnailKey,
+                                faviconKey = LinkPreviewFixture.key(kind = "favicon"),
+                            ),
                         )
                         service.fill(row.id!!)
                     }
@@ -121,7 +139,10 @@ class FillImportThumbnailServiceTest :
                 Then("썸네일만 채워지고 favicon_url은 비어 있다") {
                     fill()
 
-                    val actualLink = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actualLink =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actualLink.thumbnailUrl shouldBe "$PUBLIC_BASE_URL/$thumbnailKey"
                     actualLink.faviconUrl shouldBe null
                 }
@@ -138,10 +159,15 @@ class FillImportThumbnailServiceTest :
                 Then("favicon_url이 채워진다") {
                     fill()
 
-                    val actualLink = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actualLink =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actualLink.thumbnailUrl shouldBe null
                     actualLink.faviconUrl shouldBe "$PUBLIC_BASE_URL/$faviconKey"
-                    bookmarkImportRepository.findLinkById(row.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.DONE
+                    bookmarkImportRepository
+                        .findLinkById(row.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.DONE
                 }
             }
 
@@ -155,8 +181,13 @@ class FillImportThumbnailServiceTest :
                 Then("행은 FAILED, 링크는 그대로다") {
                     fill()
 
-                    bookmarkImportRepository.findLinkById(row.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.FAILED
-                    val actualLink = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    bookmarkImportRepository
+                        .findLinkById(row.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.FAILED
+                    val actualLink =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actualLink.thumbnailUrl shouldBe null
                     actualLink.faviconUrl shouldBe null
                     actualLink.isVideo shouldBe link.isVideo
@@ -175,7 +206,9 @@ class FillImportThumbnailServiceTest :
                     fillTwice()
 
                     client.calls.size shouldBe 1
-                    bookmarkImportRepository.findLinkById(row.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.FAILED
+                    bookmarkImportRepository
+                        .findLinkById(row.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.FAILED
                 }
             }
 
@@ -189,10 +222,16 @@ class FillImportThumbnailServiceTest :
                 Then("행은 PENDING, started_at은 null, 링크는 그대로다") {
                     fill()
 
-                    val actualRow = bookmarkImportRepository.findLinkById(row.id!!).shouldNotBeNull()
+                    val actualRow =
+                        bookmarkImportRepository
+                            .findLinkById(row.id!!)
+                            .shouldNotBeNull()
                     actualRow.thumbnailStatus shouldBe ThumbnailStatus.PENDING
                     actualRow.startedAt shouldBe null
-                    val actualLink = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actualLink =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actualLink.thumbnailUrl shouldBe null
                     actualLink.faviconUrl shouldBe null
                 }
@@ -214,8 +253,12 @@ class FillImportThumbnailServiceTest :
                 Then("사용자 값이 덮어써지지 않고 행은 DONE이다") {
                     fill()
 
-                    linkRepository.findById(link.id!!)?.thumbnailUrl shouldBe userThumbnailUrl
-                    bookmarkImportRepository.findLinkById(row.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.DONE
+                    linkRepository
+                        .findById(link.id!!)
+                        ?.thumbnailUrl shouldBe userThumbnailUrl
+                    bookmarkImportRepository
+                        .findLinkById(row.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.DONE
                 }
             }
 
@@ -230,7 +273,9 @@ class FillImportThumbnailServiceTest :
                 Then("행은 STOPPED다") {
                     fill() shouldBe ThumbnailStatus.STOPPED
 
-                    bookmarkImportRepository.findLinkById(row.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
+                    bookmarkImportRepository
+                        .findLinkById(row.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
                 }
             }
 
@@ -252,11 +297,17 @@ class FillImportThumbnailServiceTest :
                 Then("행과 링크가 그대로이고 결과는 null이다") {
                     fill() shouldBe null
 
-                    val actualRow = bookmarkImportRepository.findLinkById(row.id!!).shouldNotBeNull()
+                    val actualRow =
+                        bookmarkImportRepository
+                            .findLinkById(row.id!!)
+                            .shouldNotBeNull()
                     actualRow.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
                     actualRow.reversedAt shouldBe reversed.reversedAt
                     actualRow.startedAt shouldBe reversed.startedAt
-                    val actualLink = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val actualLink =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
                     actualLink.thumbnailUrl shouldBe null
                     actualLink.faviconUrl shouldBe null
                 }
@@ -285,7 +336,9 @@ class FillImportThumbnailServiceTest :
                     fillConcurrently()
 
                     client.calls.size shouldBe 1
-                    bookmarkImportRepository.findLinkById(row.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.DONE
+                    bookmarkImportRepository
+                        .findLinkById(row.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.DONE
                 }
             }
         }
@@ -306,7 +359,9 @@ class FillImportThumbnailServiceTest :
                 Then("행은 STOPPED, Lambda를 호출하지 않는다") {
                     fill()
 
-                    bookmarkImportRepository.findLinkById(row.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
+                    bookmarkImportRepository
+                        .findLinkById(row.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
                     client.calls.size shouldBe 0
                 }
             }
@@ -319,7 +374,10 @@ class FillImportThumbnailServiceTest :
                         val user = userRepository.insert(UserFixture.createRandomValidUser())
                         links =
                             listOf(
-                                LinkFixture.createRandomLinkOf(ownerId = user.id!!, thumbnailUrl = RandomFixture.randomUrl()),
+                                LinkFixture.createRandomLinkOf(
+                                    ownerId = user.id!!,
+                                    thumbnailUrl = RandomFixture.randomUrl(),
+                                ),
                                 LinkFixture.createRandomLinkOf(
                                     ownerId = user.id,
                                     thumbnailUrl = null,
@@ -333,9 +391,17 @@ class FillImportThumbnailServiceTest :
                 Then("행은 DONE, 링크는 그대로, Lambda를 호출하지 않는다") {
                     fill()
 
-                    rows.forEach { bookmarkImportRepository.findLinkById(it.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.DONE }
+                    rows.forEach {
+                        bookmarkImportRepository
+                            .findLinkById(it.id!!)
+                            ?.thumbnailStatus shouldBe
+                            ThumbnailStatus.DONE
+                    }
                     links.forEach { link ->
-                        val actual = linkRepository.findById(link.id!!).shouldNotBeNull()
+                        val actual =
+                            linkRepository
+                                .findById(link.id!!)
+                                .shouldNotBeNull()
                         actual.thumbnailUrl shouldBe link.thumbnailUrl
                         actual.faviconUrl shouldBe link.faviconUrl
                     }
@@ -359,7 +425,10 @@ class FillImportThumbnailServiceTest :
                 Then("그대로이고 Lambda를 호출하지 않는다") {
                     fill()
 
-                    val actual = bookmarkImportRepository.findLinkById(row.id!!).shouldNotBeNull()
+                    val actual =
+                        bookmarkImportRepository
+                            .findLinkById(row.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
                     actual.startedAt shouldBe null
                     client.calls.size shouldBe 0
@@ -370,7 +439,11 @@ class FillImportThumbnailServiceTest :
                 lateinit var row: ImportLink
                 val fill =
                     suspend {
-                        val startedAt = dbNow() - RandomFixture.randomInt(1, 50).minutes
+                        val startedAt =
+                            dbNow() -
+                                RandomFixture
+                                    .randomInt(1, 50)
+                                    .minutes
                         row = insertImportRowOf(link = insertImportedLink(), startedAt = startedAt)
                         service.fill(row.id!!)
                     }
@@ -378,7 +451,10 @@ class FillImportThumbnailServiceTest :
                 Then("건너뛰고 Lambda를 호출하지 않는다") {
                     fill()
 
-                    val actual = bookmarkImportRepository.findLinkById(row.id!!).shouldNotBeNull()
+                    val actual =
+                        bookmarkImportRepository
+                            .findLinkById(row.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailStatus shouldBe ThumbnailStatus.PENDING
                     actual.startedAt shouldBe row.startedAt
                     client.calls.size shouldBe 0
@@ -390,7 +466,11 @@ class FillImportThumbnailServiceTest :
                 val fill =
                     suspend {
                         client.respond(LinkPreviewResult(thumbnailKey = LinkPreviewFixture.key(kind = "preview")))
-                        val startedAt = dbNow() - ImportLink.THUMBNAIL_STALE_AFTER - RandomFixture.randomInt(10, 600).minutes
+                        val startedAt =
+                            dbNow() - ImportLink.THUMBNAIL_STALE_AFTER -
+                                RandomFixture
+                                    .randomInt(10, 600)
+                                    .minutes
                         row = insertImportRowOf(link = insertImportedLink(), startedAt = startedAt)
                         service.fill(row.id!!)
                     }
@@ -398,9 +478,13 @@ class FillImportThumbnailServiceTest :
                 Then("다시 잡아 처리한다") {
                     fill()
 
-                    val actual = bookmarkImportRepository.findLinkById(row.id!!).shouldNotBeNull()
+                    val actual =
+                        bookmarkImportRepository
+                            .findLinkById(row.id!!)
+                            .shouldNotBeNull()
                     actual.thumbnailStatus shouldBe ThumbnailStatus.DONE
-                    actual.startedAt.shouldNotBeNull() shouldBeGreaterThan row.startedAt!!
+                    actual.startedAt
+                        .shouldNotBeNull() shouldBeGreaterThan row.startedAt!!
                     client.calls.size shouldBe 1
                 }
             }

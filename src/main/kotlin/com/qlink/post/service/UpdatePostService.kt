@@ -22,10 +22,20 @@ class UpdatePostService(
     ): UpdatePostResponse =
         tx.required {
             val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.POST_AUTHOR_NOT_FOUND)
-            PostType.ANNOUNCEMENT.validateManageable(user.role.isAdmin)
+            PostType.ANNOUNCEMENT
+                .validateManageable(user.role.isAdmin)
             val post = postRepository.findById(id) ?: throw BusinessException(ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND)
             post.validateEditable()
-            val saved = postRepository.update(post.change(title = request.title, contents = request.contents, now = Clock.System.now()))
+            val saved =
+                postRepository.update(
+                    post.change(
+                        title = request.title,
+                        contents = request.contents,
+                        now =
+                            Clock.System
+                                .now(),
+                    ),
+                )
             UpdatePostResponse(id = saved.id!!, updatedAt = saved.updatedAt!!)
         }
 }

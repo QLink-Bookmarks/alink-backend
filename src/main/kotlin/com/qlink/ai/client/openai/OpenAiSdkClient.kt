@@ -50,7 +50,14 @@ internal class OpenAiSdkClient(
                 .role(EasyInputMessage.Role.USER)
                 .type(JsonMissing.of())
                 .contentOfResponseInputMessageContentList(
-                    listOf(ResponseInputContent.ofInputText(ResponseInputText.builder().text(request.prompt).build())),
+                    listOf(
+                        ResponseInputContent.ofInputText(
+                            ResponseInputText
+                                .builder()
+                                .text(request.prompt)
+                                .build(),
+                        ),
+                    ),
                 ).build()
         val params =
             ResponseCreateParams
@@ -69,7 +76,12 @@ internal class OpenAiSdkClient(
                         .responses()
                         .withRawResponse()
                         .create(params)
-                        .use { it.body().bufferedReader(Charsets.UTF_8).readText() }
+                        .use {
+                            it
+                                .body()
+                                .bufferedReader(Charsets.UTF_8)
+                                .readText()
+                        }
                 }
             } catch (failure: OpenAIServiceException) {
                 currentCoroutineContext().ensureActive()
@@ -90,7 +102,11 @@ internal class OpenAiSdkClient(
     }
 
     override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
-        val params = ModelListParams.builder().putAdditionalHeader("Authorization", "Bearer ${request.apiKey}").build()
+        val params =
+            ModelListParams
+                .builder()
+                .putAdditionalHeader("Authorization", "Bearer ${request.apiKey}")
+                .build()
         return try {
             transport.execute {
                 client
@@ -123,7 +139,9 @@ internal class OpenAiSdkClient(
     }
 
     private fun textConfig(outputSchema: String): ResponseTextConfig {
-        val schema = ResponseFormatTextJsonSchemaConfig.Schema.builder()
+        val schema =
+            ResponseFormatTextJsonSchemaConfig.Schema
+                .builder()
         mapper.readTree(outputSchema).properties().forEach { (key, value) ->
             schema.putAdditionalProperty(key, JsonValue.fromJsonNode(value))
         }
@@ -141,8 +159,16 @@ internal class OpenAiSdkClient(
 
     private fun diagnostics(failure: OpenAIServiceException): List<String> =
         listOfNotNull(
-            readDiagnostic { failure.code().orElse(null) },
-            readDiagnostic { failure.type().orElse(null) },
+            readDiagnostic {
+                failure
+                    .code()
+                    .orElse(null)
+            },
+            readDiagnostic {
+                failure
+                    .type()
+                    .orElse(null)
+            },
         )
 
     private fun readDiagnostic(read: () -> String?): String? =

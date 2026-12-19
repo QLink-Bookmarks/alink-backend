@@ -207,13 +207,21 @@ private fun expoClient(
 ): ExpoPushClient {
     val engine =
         MockEngine { request ->
-            requestedUrls.add(request.url.toString())
+            requestedUrls.add(
+                request.url
+                    .toString(),
+            )
             authHeaders.add(request.headers[HttpHeaders.Authorization])
 
             respond(
                 content = responseBody,
                 status = statuses.removeFirst(),
-                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                headers =
+                    headersOf(
+                        HttpHeaders.ContentType,
+                        ContentType.Application.Json
+                            .toString(),
+                    ),
             )
         }
 

@@ -22,7 +22,8 @@ class CreateAvailableModelService(
     ): CreateAiResourceResponse =
         tx.required {
             adminValidator.validate(loginId)
-            aiProviderRepository.findById(request.providerId) ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND)
+            aiProviderRepository.findById(request.providerId)
+                ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND)
             val model =
                 AvailableModel.create(
                     providerId = request.providerId,
@@ -30,7 +31,9 @@ class CreateAvailableModelService(
                     priority = request.priority,
                     rpdLimit = request.rpdLimit,
                     tpdLimit = request.tpdLimit,
-                    now = Clock.System.now(),
+                    now =
+                        Clock.System
+                            .now(),
                 )
             if (availableModelRepository.findAllByProviderId(request.providerId).any {
                     it.model == request.model

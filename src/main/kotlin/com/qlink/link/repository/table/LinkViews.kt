@@ -35,5 +35,7 @@ fun ResultRow.toLinkViewDomain(): LinkView =
 fun UpdateBuilder<*>.fromDomain(view: LinkView) {
     this[LinkViews.linkId] = view.linkId
     this[LinkViews.userId] = view.userId
-    this[LinkViews.viewedAt] = view.viewedAt.toJavaInstant()
+    this[LinkViews.viewedAt] =
+        view.viewedAt
+            .toJavaInstant()
 }

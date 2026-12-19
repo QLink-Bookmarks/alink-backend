@@ -35,8 +35,10 @@ enum class ImageType(
                     ImageIO
                         .getImageReaders(input)
                         .asSequence()
-                        .firstOrNull { reader -> reader.originatingProvider.formatNames.any { it.equals(formatName, ignoreCase = true) } }
-                        ?.let { reader ->
+                        .firstOrNull { reader ->
+                            reader.originatingProvider.formatNames
+                                .any { it.equals(formatName, ignoreCase = true) }
+                        }?.let { reader ->
                             try {
                                 reader.input = input
                                 reader.decodesWithoutWarning()
@@ -58,7 +60,9 @@ enum class ImageType(
 
         private fun ByteArray.startsWith(vararg signature: Int): Boolean {
             if (size < signature.size) return false
-            return signature.withIndex().all { (index, expected) -> this[index].toInt() and 0xFF == expected }
+            return signature
+                .withIndex()
+                .all { (index, expected) -> this[index].toInt() and 0xFF == expected }
         }
 
         private fun ByteArray.isWebp(): Boolean =

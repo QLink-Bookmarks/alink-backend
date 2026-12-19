@@ -42,11 +42,14 @@ internal enum class OpenAiDiagnostic(
 
     companion object {
         fun summaryKind(diagnostics: List<String>): AiSummaryClientFailureKind? =
-            entries.firstOrNull { diagnostic -> diagnostics.any { it in diagnostic.codes } }?.summary
+            entries
+                .firstOrNull { diagnostic -> diagnostics.any { it in diagnostic.codes } }
+                ?.summary
 
         fun apiKeyFailure(diagnostics: List<String>): AiApiKeyClientFailureKind? =
             entries.firstNotNullOfOrNull { diagnostic ->
-                diagnostic.validation?.takeIf { diagnostics.any { it in diagnostic.codes } }
+                diagnostic.validation
+                    ?.takeIf { diagnostics.any { it in diagnostic.codes } }
             }
     }
 }

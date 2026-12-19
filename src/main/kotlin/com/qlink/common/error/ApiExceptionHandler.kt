@@ -23,7 +23,10 @@ class ApiExceptionHandler(
         }
 
         status(HttpStatusCode.NotFound) { call, _ ->
-            logUrlNotFound(call.request.path())
+            logUrlNotFound(
+                call.request
+                    .path(),
+            )
             call.respondError(
                 errorCode = ErrorCode.COMMON_URL_NOT_FOUND,
             )
@@ -48,10 +51,22 @@ class ApiExceptionHandler(
         target: String? = null,
     ) {
         val format = "[API_ERROR] code={} status={} message={} cause={} causeMessage={} target={}"
-        val causeName = cause?.javaClass?.name
+        val causeName =
+            cause
+                ?.javaClass
+                ?.name
         val causeMessage = cause?.message
         if (errorCode.status >= HttpStatusCode.InternalServerError.value) {
-            log.error(format, errorCode.code, errorCode.status, errorCode.message, causeName, causeMessage, target, cause)
+            log.error(
+                format,
+                errorCode.code,
+                errorCode.status,
+                errorCode.message,
+                causeName,
+                causeMessage,
+                target,
+                cause,
+            )
         } else {
             log.warn(format, errorCode.code, errorCode.status, errorCode.message, causeName, causeMessage, target)
         }
@@ -59,7 +74,13 @@ class ApiExceptionHandler(
 
     private fun logUrlNotFound(path: String) {
         ErrorCode.COMMON_URL_NOT_FOUND.let { errorCode ->
-            log.warn("[API_ERROR] code={} status={} message={} path={}", errorCode.code, errorCode.status, errorCode.message, path)
+            log.warn(
+                "[API_ERROR] code={} status={} message={} path={}",
+                errorCode.code,
+                errorCode.status,
+                errorCode.message,
+                path,
+            )
         }
     }
 }

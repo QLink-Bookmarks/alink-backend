@@ -81,20 +81,51 @@ class DbDailyUsageRepository : DailyUsageRepository {
         firstDayStart: Instant,
         lastDayStart: Instant,
     ): List<AiDailyUsageQuery> {
-        val startDate = firstDayStart.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
-        val endDate = lastDayStart.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
-        val requests = DailyUsages.requests.castTo<Long>(LongColumnType()).sum()
-        val tokens = DailyUsages.tokens.castTo<Long>(LongColumnType()).sum()
+        val startDate =
+            firstDayStart
+                .toJavaInstant()
+                .atOffset(ZoneOffset.UTC)
+                .toLocalDate()
+        val endDate =
+            lastDayStart
+                .toJavaInstant()
+                .atOffset(ZoneOffset.UTC)
+                .toLocalDate()
+        val requests =
+            DailyUsages.requests
+                .castTo<Long>(LongColumnType())
+                .sum()
+        val tokens =
+            DailyUsages.tokens
+                .castTo<Long>(LongColumnType())
+                .sum()
         val sharedKeys = sharedKeysQuery().alias("shared_keys")
         return DailyUsages
             .join(sharedKeys, JoinType.INNER, DailyUsages.userProviderId, sharedKeys[UserProviders.id])
             .join(AiProviders, JoinType.INNER, sharedKeys[UserProviders.providerId], AiProviders.id)
             .join(AvailableModels, JoinType.INNER, DailyUsages.modelId, AvailableModels.id)
-            .select(DailyUsages.usageDate, AiProviders.id, AiProviders.type, AvailableModels.id, AvailableModels.model, requests, tokens)
-            .where { DailyUsages.usageDate.between(startDate, endDate) }
-            .groupBy(DailyUsages.usageDate, AiProviders.id, AiProviders.type, AvailableModels.id, AvailableModels.model)
-            .orderBy(DailyUsages.usageDate to SortOrder.ASC, AiProviders.id to SortOrder.ASC, AvailableModels.id to SortOrder.ASC)
-            .map { it.toAiDailyUsageQuery(requests = requests, tokens = tokens) }
+            .select(
+                DailyUsages.usageDate,
+                AiProviders.id,
+                AiProviders.type,
+                AvailableModels.id,
+                AvailableModels.model,
+                requests,
+                tokens,
+            ).where {
+                DailyUsages.usageDate
+                    .between(startDate, endDate)
+            }.groupBy(
+                DailyUsages.usageDate,
+                AiProviders.id,
+                AiProviders.type,
+                AvailableModels.id,
+                AvailableModels.model,
+            ).orderBy(
+                DailyUsages.usageDate to SortOrder.ASC,
+                AiProviders.id to SortOrder.ASC,
+                AvailableModels.id to SortOrder.ASC,
+            ).map { it.toAiDailyUsageQuery(requests = requests, tokens = tokens) }
     }
 
     private fun sharedKeysQuery(): Query =

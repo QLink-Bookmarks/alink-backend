@@ -66,15 +66,28 @@ fun UpdateBuilder<*>.fromDomain(notification: Notification) {
     this[Notifications.message] = notification.message
     this[Notifications.context] = notification.context
     this[Notifications.contextId] = notification.contextId
-    this[Notifications.willFireAt] = notification.willFireAt.toJavaInstant()
-    this[Notifications.scheduledAt] = notification.scheduledAt?.toJavaInstant()
-    this[Notifications.firedAt] = notification.firedAt?.toJavaInstant()
-    this[Notifications.failedAt] = notification.failedAt?.toJavaInstant()
-    this[Notifications.readAt] = notification.readAt?.toJavaInstant()
+    this[Notifications.willFireAt] =
+        notification.willFireAt
+            .toJavaInstant()
+    this[Notifications.scheduledAt] =
+        notification.scheduledAt
+            ?.toJavaInstant()
+    this[Notifications.firedAt] =
+        notification.firedAt
+            ?.toJavaInstant()
+    this[Notifications.failedAt] =
+        notification.failedAt
+            ?.toJavaInstant()
+    this[Notifications.readAt] =
+        notification.readAt
+            ?.toJavaInstant()
     this[Notifications.successCount] = notification.successCount
     this[Notifications.failureCount] = notification.failureCount
 }
 
 fun UpdateBuilder<*>.refreshNotificationUpdatedAt() {
-    this[Notifications.updatedAt] = Clock.System.now().toJavaInstant()
+    this[Notifications.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

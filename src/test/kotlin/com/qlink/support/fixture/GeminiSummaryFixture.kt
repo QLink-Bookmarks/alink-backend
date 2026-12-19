@@ -11,7 +11,10 @@ class GeminiSummaryFixture(
 ) {
     val sourceUrl = RandomFixture.randomUrl()
     val summary = RandomFixture.randomSentenceWithMax(200)
-    val usedTokens = RandomFixture.randomId().toInt()
+    val usedTokens =
+        RandomFixture
+            .randomId()
+            .toInt()
     val summaryJson =
         buildJsonObject {
             put("title", RandomFixture.randomSentenceWithMax(50))

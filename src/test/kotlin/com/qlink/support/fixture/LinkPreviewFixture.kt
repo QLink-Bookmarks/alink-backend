@@ -49,8 +49,11 @@ object LinkPreviewFixture {
         val hash =
             MessageDigest
                 .getInstance("SHA-256")
-                .digest(RandomFixture.randomUrl().encodeToByteArray())
-                .joinToString("") { "%02x".format(it) }
+                .digest(
+                    RandomFixture
+                        .randomUrl()
+                        .encodeToByteArray(),
+                ).joinToString("") { "%02x".format(it) }
         return "$environment-$kind-$hash.$extension"
     }
 }

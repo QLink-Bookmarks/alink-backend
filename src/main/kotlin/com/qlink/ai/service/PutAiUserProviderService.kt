@@ -28,7 +28,9 @@ class PutAiUserProviderService(
         request: PutAiUserProviderRequest,
     ): PutAiUserProviderResponse =
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
             val provider =
                 aiProviderRepository.findById(request.providerId)
                     ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)

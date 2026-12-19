@@ -68,7 +68,10 @@ class UpdateLinkServiceTest :
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 val source = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
                 targetFolder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
                 val (provider, model) =
@@ -90,9 +93,23 @@ class UpdateLinkServiceTest :
                             status = LinkStatus.F,
                         ),
                     )
-                val pending = AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!)
-                val failed = pending.fail(completedAt = Clock.System.now(), reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED)
-                jobId = koinGet<AiJobRepository>().insert(failed).id!!
+                val pending =
+                    AiFixture.createPendingAiJobOf(
+                        link = link,
+                        userProviderId = provider.id!!,
+                        modelId = model.id!!,
+                    )
+                val failed =
+                    pending.fail(
+                        completedAt =
+                            Clock.System
+                                .now(),
+                        reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED,
+                    )
+                jobId =
+                    koinGet<AiJobRepository>()
+                        .insert(failed)
+                        .id!!
                 linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = jobId)
             }
 
@@ -113,7 +130,10 @@ class UpdateLinkServiceTest :
                             isVideo = before.isVideo,
                         )
                     updateLinkService.updateLink(loginId = link.ownerId, linkId = linkId, request = request)
-                    val saved = linkRepository.findById(linkId).shouldNotBeNull()
+                    val saved =
+                        linkRepository
+                            .findById(linkId)
+                            .shouldNotBeNull()
 
                     saved.title shouldBe request.title
                     saved.url shouldBe request.url
@@ -126,8 +146,11 @@ class UpdateLinkServiceTest :
                     saved.thumbnailUrl shouldBe before.thumbnailUrl
                     saved.faviconUrl shouldBe before.faviconUrl
                     saved.isVideo shouldBe before.isVideo
-                    linkDetail.getMemberLinkDetail(loginId = link.ownerId, linkId = linkId).aiFailure shouldBe
-                        before.aiFailure.shouldNotBeNull()
+                    linkDetail
+                        .getMemberLinkDetail(loginId = link.ownerId, linkId = linkId)
+                        .aiFailure shouldBe
+                        before.aiFailure
+                            .shouldNotBeNull()
                 }
             }
         }
@@ -138,11 +161,19 @@ class UpdateLinkServiceTest :
             var otherId = 0L
 
             beforeTest {
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                otherId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 folder =
                     folderRepository.insert(
-                        FolderFixture.createValidUnsharedFolder(ownerId).withPublication(),
+                        FolderFixture
+                            .createValidUnsharedFolder(ownerId)
+                            .withPublication(),
                     )
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folder.id))
                 todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
@@ -158,11 +189,16 @@ class UpdateLinkServiceTest :
 
                     setPrivacy(true).isPublic shouldBe true
                     val title = RandomFixture.randomSentenceWithMax(300)
-                    updateLinkService.updateLink(link.ownerId, linkId, request.copy(title = title)).isPublic shouldBe true
+                    updateLinkService
+                        .updateLink(link.ownerId, linkId, request.copy(title = title))
+                        .isPublic shouldBe
+                        true
                     val stored = linkRepository.findById(linkId)!!
                     stored.isPublishedIn(folder.isPublished) shouldBe true
                     stored.title shouldBe title
-                    linkDetail.getMemberLinkDetail(loginId = link.ownerId, linkId = linkId).isPublic shouldBe true
+                    linkDetail
+                        .getMemberLinkDetail(loginId = link.ownerId, linkId = linkId)
+                        .isPublic shouldBe true
                     publicLinks
                         .getPublicLinks(folder.id!!, null, null, ScrollRequest())
                         .contents
@@ -170,12 +206,21 @@ class UpdateLinkServiceTest :
                         .title shouldBe title
                     val guestDetail = linkDetail.getPublicLinkDetail(linkId)
                     guestDetail.todos shouldBe null
-                    todoRepository.findAllByLinkId(linkId).single().ownerId shouldBe link.ownerId
+                    todoRepository
+                        .findAllByLinkId(linkId)
+                        .single()
+                        .ownerId shouldBe link.ownerId
 
                     setPrivacy(false).isPublic shouldBe false
-                    linkRepository.findById(linkId)!!.turnsPublicAt shouldBe null
-                    linkDetail.getMemberLinkDetail(loginId = link.ownerId, linkId = linkId).isPublic shouldBe false
-                    publicLinks.getPublicLinks(folder.id!!, null, null, ScrollRequest()).contents shouldBe emptyList()
+                    linkRepository
+                        .findById(linkId)!!
+                        .turnsPublicAt shouldBe null
+                    linkDetail
+                        .getMemberLinkDetail(loginId = link.ownerId, linkId = linkId)
+                        .isPublic shouldBe false
+                    publicLinks
+                        .getPublicLinks(folder.id!!, null, null, ScrollRequest())
+                        .contents shouldBe emptyList()
                 }
             }
 
@@ -188,7 +233,9 @@ class UpdateLinkServiceTest :
 
                 Then("링크 소유자 오류가 발생하고 링크는 비공개다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_DIFFERENT_OWNER.message) { update() }
-                    linkRepository.findById(link.id!!)!!.turnsPublicAt shouldBe null
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .turnsPublicAt shouldBe null
                 }
             }
 
@@ -200,13 +247,23 @@ class UpdateLinkServiceTest :
                         setLinkPrivacyService.setPrivacy(loginId = link.ownerId, linkId = id, isPublic = isPublic)
 
                     setPrivacy(true).isPublic shouldBe true
-                    val first = linkRepository.findById(id)!!.turnsPublicAt.shouldNotBeNull()
+                    val first =
+                        linkRepository
+                            .findById(id)!!
+                            .turnsPublicAt
+                            .shouldNotBeNull()
                     setPrivacy(true).isPublic shouldBe true
-                    linkRepository.findById(id)!!.turnsPublicAt shouldBe first
+                    linkRepository
+                        .findById(id)!!
+                        .turnsPublicAt shouldBe first
                     setPrivacy(false).isPublic shouldBe false
                     setPrivacy(false).isPublic shouldBe false
                     setPrivacy(true).isPublic shouldBe true
-                    val next = linkRepository.findById(id)!!.turnsPublicAt.shouldNotBeNull()
+                    val next =
+                        linkRepository
+                            .findById(id)!!
+                            .turnsPublicAt
+                            .shouldNotBeNull()
                     (next > first) shouldBe true
                     val stored = linkRepository.findById(id)!!
                     stored.turnsPublicAt shouldBe next
@@ -216,11 +273,14 @@ class UpdateLinkServiceTest :
             }
 
             When("다른 사용자가 전용 설정으로 링크를 공개하면") {
-                val update = suspend { setLinkPrivacyService.setPrivacy(loginId = otherId, linkId = link.id!!, isPublic = true) }
+                val update =
+                    suspend { setLinkPrivacyService.setPrivacy(loginId = otherId, linkId = link.id!!, isPublic = true) }
 
                 Then("링크 소유자 오류가 발생하고 링크는 비공개다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_DIFFERENT_OWNER.message) { update() }
-                    linkRepository.findById(link.id!!)!!.turnsPublicAt shouldBe null
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .turnsPublicAt shouldBe null
                 }
             }
         }
@@ -294,7 +354,9 @@ class UpdateLinkServiceTest :
                 Then("성공한다") {
                     val (link, request, response) = update()
                     val actual = linkRepository.findById(link.id!!)
-                    val expectedTags = request.tags.distinct()
+                    val expectedTags =
+                        request.tags
+                            .distinct()
 
                     response.folderId shouldBe request.folderId
                     response.url shouldBe request.url
@@ -421,7 +483,11 @@ class UpdateLinkServiceTest :
             When("요청 폴더가 다른 사용자 소유이면") {
                 val update =
                     suspend {
-                        updateLinkService.updateLink(user.id!!, linkWithOtherUserFolderRequest.id!!, otherUserFolderRequest)
+                        updateLinkService.updateLink(
+                            user.id!!,
+                            linkWithOtherUserFolderRequest.id!!,
+                            otherUserFolderRequest,
+                        )
                     }
 
                 Then("예외를 반환한다") {
@@ -440,7 +506,8 @@ class UpdateLinkServiceTest :
             beforeTest {
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                content = LinkContentFixture.insertCollected(linkContentRepository, linkId = link.id!!, sourceUrl = link.url)
+                content =
+                    LinkContentFixture.insertCollected(linkContentRepository, linkId = link.id!!, sourceUrl = link.url)
             }
 
             When("URL을 바꾸면") {
@@ -450,7 +517,9 @@ class UpdateLinkServiceTest :
                         updateLinkService.updateLink(
                             user.id!!,
                             link.id!!,
-                            LinkFixture.createUpdateLinkRequestFrom(link).copy(url = newUrl),
+                            LinkFixture
+                                .createUpdateLinkRequestFrom(link)
+                                .copy(url = newUrl),
                         )
                     }
 
@@ -477,7 +546,10 @@ class UpdateLinkServiceTest :
                         updateLinkService.updateLink(
                             user.id!!,
                             link.id!!,
-                            LinkFixture.createUpdateLinkRequestFrom(link).copy(title = RandomFixture.randomSentenceWithMax(300)),
+                            LinkFixture
+                                .createUpdateLinkRequestFrom(
+                                    link,
+                                ).copy(title = RandomFixture.randomSentenceWithMax(300)),
                         )
                     }
 
@@ -520,7 +592,9 @@ class UpdateLinkServiceTest :
                         updateLinkService.updateLink(
                             user.id!!,
                             link.id!!,
-                            LinkFixture.createUpdateLinkRequestFrom(link).copy(url = newUrl),
+                            LinkFixture
+                                .createUpdateLinkRequestFrom(link)
+                                .copy(url = newUrl),
                         )
                     }
 
@@ -551,7 +625,9 @@ class UpdateLinkServiceTest :
                         updateLinkService.updateLink(
                             user.id!!,
                             link.id!!,
-                            LinkFixture.createUpdateLinkRequestFrom(link).copy(url = newUrl),
+                            LinkFixture
+                                .createUpdateLinkRequestFrom(link)
+                                .copy(url = newUrl),
                         )
                     }
 
@@ -577,20 +653,29 @@ class UpdateLinkServiceTest :
                                     tx.required {
                                         val owner = userRepository.insert(UserFixture.createRandomValidUser())
                                         owner to
-                                            linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, favoriteAt = null))
+                                            linkRepository.insert(
+                                                LinkFixture.createRandomLinkOf(ownerId = owner.id!!, favoriteAt = null),
+                                            )
                                     }
                                 try {
                                     runWhileLinkLocked(
                                         tx = tx,
                                         holdLock = {
                                             linkRepository.findByIdForUpdate(link.id!!)
-                                            linkRepository.updateFavorite(linkId = link.id!!, favoriteAt = Clock.System.now())
+                                            linkRepository.updateFavorite(
+                                                linkId = link.id!!,
+                                                favoriteAt =
+                                                    Clock.System
+                                                        .now(),
+                                            )
                                         },
                                         action = {
                                             updateLinkService.updateLink(
                                                 owner.id!!,
                                                 link.id!!,
-                                                LinkFixture.createUpdateLinkRequestFrom(link).copy(title = newTitle),
+                                                LinkFixture
+                                                    .createUpdateLinkRequestFrom(link)
+                                                    .copy(title = newTitle),
                                             )
                                         },
                                     )
@@ -604,7 +689,8 @@ class UpdateLinkServiceTest :
                 Then("잠금을 기다린 뒤 먼저 커밋된 즐겨찾기를 지키고 제목만 바꾼다") {
                     val actual = updateDuringFavoriteWrite()
 
-                    actual.favoriteAt.shouldNotBeNull()
+                    actual.favoriteAt
+                        .shouldNotBeNull()
                     actual.title shouldBe newTitle
                 }
             }
@@ -620,7 +706,9 @@ class UpdateLinkServiceTest :
                                     tx.required {
                                         val owner = userRepository.insert(UserFixture.createRandomValidUser())
                                         folderRepository.insert(FolderFixture.createValidUnsharedFolder(owner.id!!)) to
-                                            linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, favoriteAt = null))
+                                            linkRepository.insert(
+                                                LinkFixture.createRandomLinkOf(ownerId = owner.id!!, favoriteAt = null),
+                                            )
                                     }
                                 try {
                                     runWhileFolderLocked(
@@ -628,13 +716,21 @@ class UpdateLinkServiceTest :
                                         holdLock = { folderRepository.findAllByIdsForUpdate(listOf(folder.id!!)) },
                                         afterWaiting = {
                                             linkRepository.findByIdForUpdate(link.id!!)
-                                            linkRepository.updateFavorite(linkId = link.id!!, favoriteAt = Clock.System.now())
+                                            linkRepository.updateFavorite(
+                                                linkId = link.id!!,
+                                                favoriteAt =
+                                                    Clock.System
+                                                        .now(),
+                                            )
                                         },
                                         action = {
                                             updateLinkService.updateLink(
                                                 link.ownerId,
                                                 link.id!!,
-                                                LinkFixture.createUpdateLinkRequestFrom(link).copy(folderId = folder.id),
+                                                LinkFixture
+                                                    .createUpdateLinkRequestFrom(
+                                                        link,
+                                                    ).copy(folderId = folder.id),
                                             )
                                         },
                                     )
@@ -649,7 +745,8 @@ class UpdateLinkServiceTest :
                     val (folder, actual) = updateDuringFolderLock()
 
                     actual.folderId shouldBe folder.id
-                    actual.favoriteAt.shouldNotBeNull()
+                    actual.favoriteAt
+                        .shouldNotBeNull()
                 }
             }
         }

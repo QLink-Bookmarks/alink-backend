@@ -20,8 +20,15 @@ class UpdateAvailableModelActiveService(
     ): UpdateAiActiveResponse =
         tx.required {
             adminValidator.validate(loginId)
-            val model = availableModelRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_NOT_FOUND)
-            val changed = model.changeActive(isActive = request.isActive, now = Clock.System.now())
+            val model =
+                availableModelRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_NOT_FOUND)
+            val changed =
+                model.changeActive(
+                    isActive = request.isActive,
+                    now =
+                        Clock.System
+                            .now(),
+                )
             val saved = if (changed === model) model else availableModelRepository.update(changed)
             UpdateAiActiveResponse(id = saved.id!!, isActive = saved.isActive, updatedAt = saved.updatedAt!!)
         }

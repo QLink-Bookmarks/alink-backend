@@ -45,10 +45,19 @@ class GetAiDailyUsagesService(
                         date = date,
                         items =
                             rows.map {
-                                AiDailyUsageDayItemResponse(modelId = it.modelId, requests = it.requests, tokens = it.tokens)
+                                AiDailyUsageDayItemResponse(
+                                    modelId = it.modelId,
+                                    requests = it.requests,
+                                    tokens = it.tokens,
+                                )
                             },
                     )
                 }
-            AiDailyUsagesResponse(startDate = requestedStartDate, endDate = requestedEndDate, models = models, days = days)
+            AiDailyUsagesResponse(
+                startDate = requestedStartDate,
+                endDate = requestedEndDate,
+                models = models,
+                days = days,
+            )
         }
 }

@@ -67,7 +67,9 @@ class FakeAiClient : AiClient {
         requestedModels.add(request.model)
         requestedApiKeys.add(request.apiKey)
         beforeSummary?.invoke(request)
-        answerSummary?.invoke(request)?.let { return it }
+        answerSummary
+            ?.invoke(request)
+            ?.let { return it }
         failureKindsByModel[request.model]?.let { return AiClientReply.Failure(it) }
 
         val text =

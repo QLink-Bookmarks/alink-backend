@@ -36,7 +36,9 @@ class DeleteFolderService(
     ) {
         val result =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.FOLDER_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.FOLDER_OWNER_NOT_FOUND)
 
                 val discoveredSource =
                     folderRepository.findById(folderId)
@@ -47,7 +49,9 @@ class DeleteFolderService(
                 val folders =
                     folderRepository
                         .findAllByIdsForUpdate(
-                            listOfNotNull(folderId, options.targetFolderId).distinct().sorted(),
+                            listOfNotNull(folderId, options.targetFolderId)
+                                .distinct()
+                                .sorted(),
                         ).associateBy { it.id!! }
                 val source =
                     folders[folderId]
@@ -61,7 +65,11 @@ class DeleteFolderService(
                             folderId = targetId,
                             userId = loginId,
                         )
-                    FolderDeleteTargetDomainService.validateWritable(target = target, member = member, loginId = loginId)
+                    FolderDeleteTargetDomainService.validateWritable(
+                        target = target,
+                        member = member,
+                        loginId = loginId,
+                    )
                 }
 
                 val links = linkRepository.findAllByFolderIdForUpdate(folderId)
@@ -78,7 +86,9 @@ class DeleteFolderService(
                         context = NotificationContext.TODO,
                         ids = todos.map { it.id!! },
                     )
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 linkRepository.assignFolderByIds(
                     linkIds = plan.moveLinkIds,
                     folderId = options.targetFolderId,
@@ -90,6 +100,7 @@ class DeleteFolderService(
                 folderRepository.deleteById(folderId)
                 FolderDeletionResult(cancelNotificationIds = cancelNotificationIds)
             }
-        result.cancelNotificationIds.forEach(taskScheduler::cancel)
+        result.cancelNotificationIds
+            .forEach(taskScheduler::cancel)
     }
 }

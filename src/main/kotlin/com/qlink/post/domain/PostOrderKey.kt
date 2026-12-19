@@ -9,6 +9,10 @@ enum class PostOrderKey(
     ;
 
     companion object {
-        fun from(value: String): PostOrderKey? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): PostOrderKey? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

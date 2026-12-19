@@ -38,5 +38,7 @@ class FolderAccessValidator(
         userId: Long,
     ): Boolean =
         folder.isShared && !folder.isOwnedBy(userId) &&
-            folderMemberRepository.findByFolderIdAndUserId(folder.id!!, userId)?.canWriteLink() == true
+            folderMemberRepository
+                .findByFolderIdAndUserId(folder.id!!, userId)
+                ?.canWriteLink() == true
 }
