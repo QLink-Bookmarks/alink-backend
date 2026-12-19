@@ -1,9 +1,9 @@
 package com.qlink.ai.service
 
 import com.qlink.ai.client.AiClientRouter
-import com.qlink.ai.client.ClaudeSdkClient
-import com.qlink.ai.client.GeminiSdkClient
-import com.qlink.ai.client.OpenAiSdkClient
+import com.qlink.ai.client.claude.ClaudeSdkClient
+import com.qlink.ai.client.gemini.GeminiSdkClient
+import com.qlink.ai.client.openai.OpenAiSdkClient
 import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProvider

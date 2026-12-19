@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.gemini
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.genai.Client
@@ -12,7 +12,10 @@ import com.google.genai.types.ListModelsConfig
 import com.google.genai.types.Part
 import com.google.genai.types.Tool
 import com.google.genai.types.UrlContext
+import com.qlink.ai.client.AiClient
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.client.AiClientReply.Failure
+import com.qlink.ai.client.summaryTransportFailure
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyClientFailureKind
 import com.qlink.ai.dto.AiApiKeyClientRequest

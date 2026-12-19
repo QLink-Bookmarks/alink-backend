@@ -1,7 +1,7 @@
 package com.qlink.ai.domain
 
 import com.qlink.ai.client.AiClientReply
-import com.qlink.ai.client.geminiSummaryReply
+import com.qlink.ai.client.gemini.geminiSummaryReply
 import com.qlink.ai.client.parseSummaryResponse
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientResponse

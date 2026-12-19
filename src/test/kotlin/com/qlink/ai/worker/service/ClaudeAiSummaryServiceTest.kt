@@ -6,7 +6,7 @@ import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
 import com.qlink.ai.client.AiClient
 import com.qlink.ai.client.AiClientRouter
-import com.qlink.ai.client.ClaudeSdkClient
+import com.qlink.ai.client.claude.ClaudeSdkClient
 import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus

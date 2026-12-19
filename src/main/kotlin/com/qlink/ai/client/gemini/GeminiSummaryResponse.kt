@@ -1,9 +1,15 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.gemini
 
 import com.google.genai.types.BlockedReason
 import com.google.genai.types.FinishReason
 import com.google.genai.types.UrlRetrievalStatus
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.client.AiClientReply.Failure
+import com.qlink.ai.client.AiVendorHttpFailure
+import com.qlink.ai.client.apiKeyHttpFailure
+import com.qlink.ai.client.errorString
+import com.qlink.ai.client.summaryReply
+import com.qlink.ai.client.vendorErrorObject
 import com.qlink.ai.dto.AiApiKeyClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.GeminiSummaryResponse

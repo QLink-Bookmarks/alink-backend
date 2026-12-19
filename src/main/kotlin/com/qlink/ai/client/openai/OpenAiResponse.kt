@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.openai
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.DeserializationFeature
@@ -8,7 +8,11 @@ import com.openai.errors.OpenAIInvalidDataException
 import com.openai.models.responses.Response
 import com.openai.models.responses.ResponseOutputMessage
 import com.openai.models.responses.ResponseStatus
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.client.AiClientReply.Failure
+import com.qlink.ai.client.AiVendorHttpFailure
+import com.qlink.ai.client.apiKeyHttpFailure
+import com.qlink.ai.client.summaryReply
 import com.qlink.ai.dto.AiApiKeyClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 import kotlin.jvm.optionals.getOrNull

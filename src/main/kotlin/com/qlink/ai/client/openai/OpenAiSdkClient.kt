@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.openai
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.openai.client.OpenAIClient
@@ -16,7 +16,10 @@ import com.openai.models.responses.ResponseInputItem
 import com.openai.models.responses.ResponseInputText
 import com.openai.models.responses.ResponseTextConfig
 import com.openai.models.responses.WebSearchTool
+import com.qlink.ai.client.AiClient
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.client.AiClientReply.Failure
+import com.qlink.ai.client.summaryTransportFailure
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyClientFailureKind
 import com.qlink.ai.dto.AiApiKeyClientRequest

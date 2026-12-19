@@ -6,9 +6,9 @@ import aws.sdk.kotlin.services.s3.S3Client
 import aws.smithy.kotlin.runtime.auth.awscredentials.Credentials
 import aws.smithy.kotlin.runtime.net.url.Url
 import com.qlink.ai.client.AiClientRouter
-import com.qlink.ai.client.ClaudeSdkClient
-import com.qlink.ai.client.GeminiSdkClient
-import com.qlink.ai.client.OpenAiSdkClient
+import com.qlink.ai.client.claude.ClaudeSdkClient
+import com.qlink.ai.client.gemini.GeminiSdkClient
+import com.qlink.ai.client.openai.OpenAiSdkClient
 import com.qlink.auth.client.AppleAuthResourceClient
 import com.qlink.auth.client.AuthResourceClientRouter
 import com.qlink.auth.client.GoogleAuthResourceClient

@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.openai
 
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 

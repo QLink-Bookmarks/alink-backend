@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.claude
 
 import com.anthropic.client.AnthropicClient
 import com.anthropic.core.JsonObject
@@ -15,7 +15,12 @@ import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.Usage
 import com.anthropic.models.models.ModelListParams
 import com.fasterxml.jackson.databind.json.JsonMapper
+import com.qlink.ai.client.AiClient
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.client.AiClientReply.Failure
+import com.qlink.ai.client.AiVendorHttpFailure
+import com.qlink.ai.client.apiKeyHttpFailure
+import com.qlink.ai.client.summaryTransportFailure
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.dto.AiApiKeyClientFailureKind
 import com.qlink.ai.dto.AiApiKeyClientRequest

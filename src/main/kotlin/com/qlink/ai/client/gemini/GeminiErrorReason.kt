@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.gemini
 
 internal enum class GeminiErrorReason(
     val isQuota: Boolean,
