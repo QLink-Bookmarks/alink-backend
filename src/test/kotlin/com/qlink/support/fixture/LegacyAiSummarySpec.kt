@@ -51,8 +51,8 @@ object LegacyAiSummarySpec {
             }
         val todoInstruction =
             if (generateTodo) {
-                "If the URL contents include any task with a deadline after today, add reasonable tasks which the user " +
-                    "should do, including the final task for the deadline."
+                "If the URL contents include any task with a deadline after today, " +
+                    "add reasonable tasks which the user should do, including the final task for the deadline."
             } else {
                 "Do not generate any tasks. Return an empty `todos` array."
             }
@@ -136,7 +136,9 @@ object LegacyAiSummarySpec {
                     put("type", "string")
                     put(
                         key = "description",
-                        value = "one-liner-summary of the url contents for the user who wants to see important information quickly",
+                        value =
+                            "one-liner-summary of the url contents for the user " +
+                                "who wants to see important information quickly",
                     )
                 }
                 putJsonObject("folderId") {

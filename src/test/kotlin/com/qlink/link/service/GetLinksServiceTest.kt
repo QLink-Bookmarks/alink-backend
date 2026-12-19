@@ -2243,7 +2243,11 @@ class GetLinksServiceTest :
                         }
                     }
                 val current =
-                    listOf("created_at" to "desc", "created_at" to "asc", "similarity" to "desc").map { (orderKey, order) ->
+                    listOf(
+                        "created_at" to "desc",
+                        "created_at" to "asc",
+                        "similarity" to "desc",
+                    ).map { (orderKey, order) ->
                         listLinks(ownerId = ownerId, orderKey = orderKey, order = order)
                             .contents
                             .map { it.id }

@@ -10,5 +10,9 @@ internal fun summaryTransportFailure(failure: Throwable): AiSummaryClientFailure
         generateSequence(failure, Throwable::cause).any {
             it is InterruptedIOException || it is HttpRequestTimeoutException || it is ConnectTimeoutException
         }
-    return if (timedOut) AiSummaryClientFailureKind.PROVIDER_TIMEOUT else AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED
+    return if (timedOut) {
+        AiSummaryClientFailureKind.PROVIDER_TIMEOUT
+    } else {
+        AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED
+    }
 }

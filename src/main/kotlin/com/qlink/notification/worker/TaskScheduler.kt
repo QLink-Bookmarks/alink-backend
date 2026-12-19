@@ -134,8 +134,8 @@ class TaskScheduler(
         when (exception) {
             is BusinessException -> {
                 log.warn(
-                    "[TASK_SCHEDULER] Failed to send notification by business exception. notificationId=$notificationId, " +
-                        "errorCode=${exception.errorCode.code}",
+                    "[TASK_SCHEDULER] Failed to send notification by business exception. " +
+                        "notificationId=$notificationId, errorCode=${exception.errorCode.code}",
                     exception,
                 )
             }

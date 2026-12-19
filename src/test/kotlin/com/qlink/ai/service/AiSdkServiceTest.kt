@@ -797,7 +797,9 @@ class AiSdkServiceTest :
                             if (providerType == AiProviderType.OPENAI) {
                                 """{"output":[{"content":[{"text":$text}]}],"usage":{}}"""
                             } else {
-                                val candidate = """{"content":{"parts":[{"text":$text},{"text":"later"}]},"tokenCount":"ignored"}"""
+                                val candidate =
+                                    """{"content":{"parts":[{"text":$text},{"text":"later"}]},""" +
+                                        """"tokenCount":"ignored"}"""
                                 """{"candidates":[$candidate],"usageMetadata":{}}"""
                             }
                         server.reply = { AiProviderServer.Reply(body = body) }
@@ -1679,12 +1681,15 @@ private fun vendorSummaryFailures(
         ) + invalidUsage
     val diagnostics =
         if (openAi) {
-            val refusal = """{"status":"completed","output":[{"type":"message","content":[{"type":"refusal","refusal":"$echoedKey"}]}]}"""
+            val refusal =
+                """{"status":"completed","output":[{"type":"message","content":[""" +
+                    """{"type":"refusal","refusal":"$echoedKey"}]}]}"""
             val limit = buildJsonObject { put("reason", "max_output_tokens") }
             val incomplete = JsonObject(envelope + ("incomplete_details" to limit)).toString()
             val filtered = """{"status":"incomplete","incomplete_details":{"reason":"content_filter"}}"""
             val serverFailure = """{"status":"failed","error":{"code":"server_error","message":"$echoedKey"}}"""
-            val wrongRegion = """{"status":"failed","error":{"code":"data_residency_mismatch","message":"$echoedKey"}}"""
+            val wrongRegion =
+                """{"status":"failed","error":{"code":"data_residency_mismatch","message":"$echoedKey"}}"""
             val partial = """{"output":[
                 {"type":"message","status":"incomplete","content":[{"type":"output_text","text":${JsonPrimitive(
                 summaryText,

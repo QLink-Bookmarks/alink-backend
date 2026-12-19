@@ -735,7 +735,8 @@ class ServerTest :
                             bearerAuth(token(owner))
                             contentType(ContentType.Application.Json)
                             setBody(
-                                """{"folderId":$folder,"url":"$privateUrl","title":"$privateTitle","tags":[],"sourceType":"INPUT",""" +
+                                """{"folderId":$folder,"url":"$privateUrl","title":"$privateTitle",""" +
+                                    """"tags":[],"sourceType":"INPUT",""" +
                                     """"memo":"비공개 메모","isPublic":false,"todos":[{"title":"$privateAction"}]}""",
                             )
                         }

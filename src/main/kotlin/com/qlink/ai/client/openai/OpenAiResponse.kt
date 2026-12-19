@@ -165,19 +165,31 @@ private fun Response.completionFailure(): AiSummaryClientFailureKind? {
             ?.code()
             ?.asString()
     return when {
-        error != null -> OpenAiDiagnostic.summaryKind(listOf(error)) ?: AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        error != null -> {
+            OpenAiDiagnostic.summaryKind(listOf(error)) ?: AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        }
 
-        reason == Response.IncompleteDetails.Reason.MAX_OUTPUT_TOKENS -> AiSummaryClientFailureKind.RESPONSE_OUTPUT_LIMIT
+        reason == Response.IncompleteDetails.Reason.MAX_OUTPUT_TOKENS -> {
+            AiSummaryClientFailureKind.RESPONSE_OUTPUT_LIMIT
+        }
 
-        reason == Response.IncompleteDetails.Reason.CONTENT_FILTER -> AiSummaryClientFailureKind.OUTPUT_BLOCKED
+        reason == Response.IncompleteDetails.Reason.CONTENT_FILTER -> {
+            AiSummaryClientFailureKind.OUTPUT_BLOCKED
+        }
 
-        reason != null -> AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        reason != null -> {
+            AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        }
 
         status()
             .getOrNull()
-            ?.let { it != ResponseStatus.COMPLETED } == true -> AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+            ?.let { it != ResponseStatus.COMPLETED } == true -> {
+            AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
+        }
 
-        else -> null
+        else -> {
+            null
+        }
     }
 }
 

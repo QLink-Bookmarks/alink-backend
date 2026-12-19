@@ -218,7 +218,9 @@ class CreateImportPreviewServiceTest :
                                     links =
                                         listOf(
                                             ImportRequestFixture.createPreviewLinkRequest(
-                                                url = "HTTPS://EXAMPLE-$savedLinkSeed.COM/path-$savedLinkSeed/?b=1#section",
+                                                url =
+                                                    "HTTPS://EXAMPLE-$savedLinkSeed.COM/" +
+                                                        "path-$savedLinkSeed/?b=1#section",
                                             ),
                                         ),
                                 ),

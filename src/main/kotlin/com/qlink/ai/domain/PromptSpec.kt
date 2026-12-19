@@ -65,8 +65,8 @@ class PromptSpec(
             }
         val todoInstruction =
             if (generateTodo) {
-                "If the URL contents include any task with a deadline after today, add reasonable tasks which the user " +
-                    "should do, including the final task for the deadline."
+                "If the URL contents include any task with a deadline after today, " +
+                    "add reasonable tasks which the user should do, including the final task for the deadline."
             } else {
                 "Do not generate any tasks. Return an empty `todos` array."
             }

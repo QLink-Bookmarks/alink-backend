@@ -154,7 +154,10 @@ class PutAiUserProviderServiceTest :
             }
 
             When("vendor가 인증 실패를 반환하면") {
-                mapOf(401 to ErrorCode.AI_API_KEY_INVALID, 403 to ErrorCode.AI_VENDOR_PERMISSION_DENIED).forEach { (statusCode, code) ->
+                mapOf(
+                    401 to ErrorCode.AI_API_KEY_INVALID,
+                    403 to ErrorCode.AI_VENDOR_PERMISSION_DENIED,
+                ).forEach { (statusCode, code) ->
                     Then("$statusCode 상태를 ${code.name} 예외로 반환한다") {
                         fakeAiClient.validationStatusCode = statusCode
                         val register =
