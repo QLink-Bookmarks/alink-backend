@@ -321,6 +321,13 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                     "공개 폴더의 외부 열람자가 false를 지정하면 빈 목록을 반환해요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
             }
+            queryParameter<Boolean?>("includeTodos") {
+                description =
+                    "액션 집계 포함 여부. 소문자 true 또는 false를 한 번만 보내요. 기본값은 true예요. " +
+                    "false면 개인·멤버 목록의 todoCounts에 있는 모든 개수가 0이에요. " +
+                    "공개 폴더 외부 열람 응답에는 액션 집계가 없어요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
+            }
             queryParameter<String?>("cursor") {
                 description =
                     "같은 정렬에서 다음 페이지를 읽는 커서. 요청한 권한과 필터가 적용된 결과에서 경계 이후를 읽어요."

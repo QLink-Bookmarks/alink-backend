@@ -30,6 +30,7 @@ import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkViewFiltersQuery
 import com.qlink.link.dto.SearchLinksQuery
+import com.qlink.link.dto.TodoCountsResponse
 import com.qlink.link.repository.LinkRepository
 import com.qlink.linkcontent.repository.LinkContentRepository
 import com.qlink.support.BaseServiceTest
@@ -46,6 +47,7 @@ import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getMemberLinks
 import com.qlink.support.koinGet
 import com.qlink.support.truncatedToSecond
+import com.qlink.todo.domain.Todo
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
@@ -104,6 +106,76 @@ class GetLinksServiceTest :
 
                 Then("잘못된 필터 오류를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
+                }
+            }
+        }
+
+        Given("액션이 저장된 링크가 있는 사용자") {
+            lateinit var link: Link
+            val requestedLinkIds = mutableListOf<List<Long>>()
+            val recordingTodoRepository =
+                object : TodoRepository by todoRepository {
+                    override suspend fun findAllByLinkIds(linkIds: List<Long>): List<Todo> {
+                        requestedLinkIds.add(linkIds)
+                        return todoRepository.findAllByLinkIds(linkIds)
+                    }
+                }
+            val application =
+                koinApplication {
+                    modules(
+                        module {
+                            single {
+                                GetLinksService(
+                                    tx = koinGet(),
+                                    linkRepository = linkRepository,
+                                    todoRepository = recordingTodoRepository,
+                                    userRepository = userRepository,
+                                    folderAccessValidator = koinGet<FolderAccessValidator>(),
+                                )
+                            }
+                        },
+                    )
+                }
+            val service = koinGet<GetLinksService>(application.koin)
+            afterSpec { application.close() }
+
+            beforeTest {
+                requestedLinkIds.clear()
+                val owner = userRepository.insert(UserFixture.createRandomValidUser())
+                link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
+                todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = link.ownerId, reminderAt = null))
+            }
+
+            suspend fun getLinks(includeTodos: Boolean) =
+                service
+                    .getMemberLinksOrNull(
+                        viewerId = link.ownerId,
+                        query = null,
+                        folderId = null,
+                        isFavorite = null,
+                        orderKey = null,
+                        order = null,
+                        scrollRequest = ScrollRequest(),
+                        includeTodos = includeTodos,
+                    )!!
+                    .contents
+                    .single()
+
+            When("includeTodos가 true면") {
+                Then("액션 저장소를 호출하고 저장된 액션 개수를 반환한다") {
+                    val content = getLinks(includeTodos = true)
+                    val linkIds = listOf(link.id!!)
+                    requestedLinkIds shouldBe listOf(linkIds)
+                    content.todoCounts.open shouldBe todoRepository.findAllByLinkIds(linkIds).size
+                }
+            }
+
+            When("includeTodos가 false면") {
+                Then("액션 저장소 호출 없이 모든 액션 개수를 0으로 반환한다") {
+                    val content = getLinks(includeTodos = false)
+                    requestedLinkIds.shouldBeEmpty()
+                    content.id shouldBe link.id
+                    content.todoCounts shouldBe TodoCountsResponse(open = 0, dueSoon = 0, overdue = 0, completed = 0)
                 }
             }
         }

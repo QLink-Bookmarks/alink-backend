@@ -113,6 +113,12 @@ fun Route.linkRoutes() {
                     name = "isOwner",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
+            val includeTodos =
+                call.validateBooleanQueryParameter(
+                    value = resource.includeTodos,
+                    name = "includeTodos",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                ) ?: true
             val status = resource.status
             val statusValues = call.request.queryParameters.getAll("status")
             if (status != null && statusValues?.size != 1) {
@@ -135,6 +141,7 @@ fun Route.linkRoutes() {
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,
+                        includeTodos = includeTodos,
                     )
                 }
             if (member != null) {

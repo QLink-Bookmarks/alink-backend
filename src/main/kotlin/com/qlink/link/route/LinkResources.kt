@@ -17,6 +17,7 @@ class LinkResources(
     val isForgotten: Boolean? = null,
     val status: String? = null,
     val isOwner: Boolean? = null,
+    val includeTodos: Boolean? = null,
 ) {
     @Resource("ai")
     class Ai(
