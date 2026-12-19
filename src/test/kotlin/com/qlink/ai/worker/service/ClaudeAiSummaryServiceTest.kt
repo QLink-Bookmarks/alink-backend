@@ -891,7 +891,7 @@ class ClaudeAiSummaryServiceTest :
                             it.summary shouldBe fixture.summary
                             it.tags shouldBe listOf(fixture.tag)
                             it.folderId shouldBe folder.id.takeIf { includeCache }
-                            it.workModelId shouldBe model.id
+                            it.lastAiJobId shouldBe job.id
                         }
                         val savedTodos = todos.findAllByLinkId(job.linkId).associateBy { it.title }
                         savedTodos.keys shouldBe setOf(fixture.scheduledAction, fixture.unscheduledAction)
@@ -1119,7 +1119,7 @@ class ClaudeAiSummaryServiceTest :
                         it.requestModelId shouldBe model.id
                         it.responseModelId shouldBe fallback.id
                     }
-                    links.findById(job.linkId)!!.workModelId shouldBe fallback.id
+                    links.findById(job.linkId)!!.lastAiJobId shouldBe job.id
                     recordedUsage(job) shouldBe null
                     usage
                         .findByUserIdAndProviderIdAndUsageDate(

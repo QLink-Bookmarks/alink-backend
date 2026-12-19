@@ -648,7 +648,7 @@ class AiSdkServiceTest :
                             savedLink.url shouldBe url
                             savedLink.title shouldBe title
                             savedLink.summary shouldBe summary
-                            savedLink.workModelId shouldBe model.id
+                            savedLink.lastAiJobId shouldBe savedJob.id
                             savedLink.status shouldBe LinkStatus.A
                             val usage =
                                 usageRepository.findByUserIdAndProviderIdAndUsageDate(
