@@ -127,8 +127,9 @@ class AiProviderAdminServicesTest :
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
                     key = keys.insert(AiFixture.createUserProviderOf(userId = normal.id!!, providerId = provider.id!!))
-                    link = links.insert(LinkFixture.createRandomLinkOf(ownerId = normal.id!!, workModelId = model.id))
+                    link = links.insert(LinkFixture.createRandomLinkOf(ownerId = normal.id!!))
                     job = jobs.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!))
+                    links.updateAiStatus(linkId = link.id!!, status = link.status, lastAiJobId = job.id!!)
                     usage = usages.insert(AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!))
                     normal =
                         users.update(
@@ -155,7 +156,7 @@ class AiProviderAdminServicesTest :
                     keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
                     users.findById(normal.id!!)!!.defaultAiProviderId shouldBe provider.id
                     users.findById(normal.id!!)!!.defaultModelId shouldBe model.id
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
+                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
                     jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(

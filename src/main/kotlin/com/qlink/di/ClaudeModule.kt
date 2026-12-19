@@ -4,7 +4,7 @@ import com.anthropic.backends.AnthropicBackend
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.OkHttpClient
 import com.anthropic.core.http.HttpClient
-import com.qlink.ai.client.ClaudeSdkClient
+import com.qlink.ai.client.claude.ClaudeSdkClient
 import com.qlink.config.ClaudeConfig
 import io.ktor.server.config.ApplicationConfig
 import kotlinx.coroutines.ExecutorCoroutineDispatcher

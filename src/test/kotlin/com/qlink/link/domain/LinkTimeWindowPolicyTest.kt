@@ -3,6 +3,7 @@ package com.qlink.link.domain
 import com.qlink.support.fixture.RandomFixture
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
 class LinkTimeWindowPolicyTest :
@@ -27,6 +28,20 @@ class LinkTimeWindowPolicyTest :
                 Then("기준 시각을 적용하지 않는다") {
                     policy.recentSince(isRecent = false) shouldBe null
                     policy.recentSince(isRecent = null) shouldBe null
+                }
+            }
+
+            When("자주 찾는 링크의 기준을 조회하면") {
+                Then("기준 시각은 14일 전이고 최소 열람 수는 3회다") {
+                    policy.frequentViewSince() shouldBe now - 14.days
+                    MIN_FREQUENT_VIEW_COUNT shouldBe 3L
+                }
+            }
+
+            When("잊고 있던 링크의 기준을 조회하면") {
+                Then("저장 기준 시각은 90일 전이고 열람 기준 시각은 60일 전이다") {
+                    policy.forgottenSavedAtOrBefore() shouldBe now - 90.days
+                    policy.forgottenViewedAtOrBefore() shouldBe now - 60.days
                 }
             }
         }

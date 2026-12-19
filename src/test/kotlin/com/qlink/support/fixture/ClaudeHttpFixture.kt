@@ -7,21 +7,17 @@ import com.anthropic.core.http.HttpClient
 import com.anthropic.core.http.HttpRequest
 import com.anthropic.core.http.HttpResponse
 import com.anthropic.errors.AnthropicIoException
-import com.qlink.config.configureClaudeCurl
 import com.sun.net.httpserver.Headers
 import com.sun.net.httpserver.HttpServer
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.URLProtocol
 import kotlinx.coroutines.channels.Channel
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import io.ktor.client.HttpClient as KtorHttpClient
 
 class ClaudeHttpFixture : AutoCloseable {
     data class Request(
@@ -34,7 +30,6 @@ class ClaudeHttpFixture : AutoCloseable {
 
     val requests = CopyOnWriteArrayList<Request>()
     val sdkRequestUrls = CopyOnWriteArrayList<URI>()
-    val curlRequestUrls = CopyOnWriteArrayList<URI>()
 
     @Volatile var modelsStatus: HttpStatusCode? = HttpStatusCode.OK
 
@@ -62,7 +57,7 @@ class ClaudeHttpFixture : AutoCloseable {
 
     @Volatile var heldPath: String? = null
 
-    @Volatile var failKtorPipeline = false
+    @Volatile var sdkIoFailure: IOException? = null
 
     fun releaseResponses() = responseGate.countDown()
 
@@ -133,25 +128,6 @@ class ClaudeHttpFixture : AutoCloseable {
             }
             start()
         }
-    private val curlClient =
-        lazy {
-            KtorHttpClient(CIO) { configureClaudeCurl() }.apply {
-                requestPipeline.intercept(HttpRequestPipeline.Before) {
-                    if (failKtorPipeline) {
-                        throw AssertionError(TRANSPORT_MARKER)
-                    }
-                    val url = URI(context.url.buildString())
-                    assertClaudeOrigin(url)
-                    curlRequestUrls.add(url)
-                    context.url.protocol = URLProtocol.HTTP
-                    context.url.host = "127.0.0.1"
-                    context.url.port = server.address.port
-                }
-            }
-        }
-
-    val ktorTransport: KtorHttpClient get() = curlClient.value
-
     val transport: HttpClient by lazy {
         val client = OkHttpClient.builder().backend(AnthropicBackend.builder().build()).build()
         object : HttpClient by client {
@@ -162,6 +138,7 @@ class ClaudeHttpFixture : AutoCloseable {
                 val url = URI(request.url())
                 assertClaudeOrigin(url)
                 sdkRequestUrls.add(url)
+                sdkIoFailure?.let { throw AnthropicIoException(TRANSPORT_MARKER, IOException(TRANSPORT_MARKER, it)) }
                 val base = URI(request.baseUrl)
                 val localBase =
                     "http://127.0.0.1:${server.address.port}${base.rawPath}" +
@@ -184,9 +161,6 @@ class ClaudeHttpFixture : AutoCloseable {
 
     override fun close() {
         releaseResponses()
-        if (curlClient.isInitialized()) {
-            curlClient.value.close()
-        }
         server.stop(0)
         serverExecutor.close()
         heldRequests.close()

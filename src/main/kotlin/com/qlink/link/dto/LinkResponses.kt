@@ -2,6 +2,7 @@
 
 package com.qlink.link.dto
 
+import com.qlink.ai.domain.AiFailureReason
 import com.qlink.link.domain.LinkAccess
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.MatchedField
@@ -39,11 +40,18 @@ data class GetLinkDetailResponse(
     val folderEmoji: String?,
     val todos: List<LinkDetailTodoQuery>,
     val workModel: String?,
+    val aiFailure: AiFailureResponse?,
     val isFavorite: Boolean,
     val content: LinkContentResponse?,
     val isPublic: Boolean,
     val isOwner: Boolean,
     val access: LinkAccess,
+)
+
+@Serializable
+data class AiFailureResponse(
+    val reason: AiFailureReason,
+    val providerId: Long?,
 )
 
 @Serializable
@@ -71,6 +79,8 @@ data class GetLinksContentResponse(
     val status: LinkStatus,
     val tags: List<String>,
     val createdAt: Instant,
+    val recentViewCount: Int,
+    val lastViewedAt: Instant?,
     val workModel: String?,
     val todoCounts: TodoCountsResponse,
     val isFavorite: Boolean,

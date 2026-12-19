@@ -1,5 +1,7 @@
 package com.qlink.link.service
 
+import com.qlink.ai.domain.AiFailureDetail
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.scroll.ScrollRequest
@@ -8,6 +10,7 @@ import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.image.service.PreviewImageUrlResolver
 import com.qlink.link.domain.Link
+import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.dto.UpdateLinkResponse
 import com.qlink.link.repository.LinkRepository
@@ -17,6 +20,7 @@ import com.qlink.linkcontent.domain.ContentStatus
 import com.qlink.linkcontent.domain.LinkContent
 import com.qlink.linkcontent.repository.LinkContentRepository
 import com.qlink.support.BaseServiceTest
+import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.LinkContentFixture
 import com.qlink.support.fixture.LinkFixture
@@ -26,6 +30,7 @@ import com.qlink.support.fixture.UserFixture
 import com.qlink.support.fixture.withPublication
 import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getPublicLinks
+import com.qlink.support.insertAiContext
 import com.qlink.support.koinGet
 import com.qlink.support.runWhileFolderLocked
 import com.qlink.support.runWhileLinkLocked
@@ -33,6 +38,7 @@ import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -54,6 +60,77 @@ class UpdateLinkServiceTest :
         val todoRepository = koinGet<TodoRepository>()
         val publicLinks = koinGet<GetLinksService>()
         val linkDetail = koinGet<GetLinkDetailService>()
+
+        Given("실패 사유가 저장된 영상 링크") {
+            lateinit var link: Link
+            lateinit var targetFolder: Folder
+            var jobId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val source = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
+                targetFolder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
+                val (provider, model) =
+                    insertAiContext(
+                        userId = ownerId,
+                        aiProviderRepository = koinGet(),
+                        availableModelRepository = koinGet(),
+                        userProviderRepository = koinGet(),
+                    )
+                link =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = ownerId,
+                            folderId = source.id,
+                            memo = RandomFixture.randomSentenceWithMax(200),
+                            thumbnailUrl = LinkFixture.validPreviewUrlOf(urlResolver),
+                            faviconUrl = LinkFixture.validPreviewUrlOf(urlResolver, kind = "favicon"),
+                            isVideo = true,
+                            status = LinkStatus.F,
+                        ),
+                    )
+                val pending = AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!)
+                val failed = pending.fail(completedAt = Clock.System.now(), reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED)
+                jobId = koinGet<AiJobRepository>().insert(failed).id!!
+                linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = jobId)
+            }
+
+            When("상세의 이미지와 영상 설정, 태그, 메모를 다시 보내며 제목·URL·요약·폴더를 저장하면") {
+                Then("수정값을 저장하고 실패 상태와 실패 정보 및 나머지 상세 값을 유지한다") {
+                    val linkId = link.id!!
+                    val before = linkDetail.getMemberLinkDetail(loginId = link.ownerId, linkId = linkId)
+                    val request =
+                        LinkFixture.createUpdateLinkRequestFrom(link).copy(
+                            folderId = targetFolder.id,
+                            url = RandomFixture.randomUrl(),
+                            title = RandomFixture.randomSentenceWithMax(100),
+                            summary = RandomFixture.randomSentenceWithMax(200),
+                            tags = before.tags,
+                            memo = before.memo,
+                            thumbnailUrl = before.thumbnailUrl,
+                            faviconUrl = before.faviconUrl,
+                            isVideo = before.isVideo,
+                        )
+                    updateLinkService.updateLink(loginId = link.ownerId, linkId = linkId, request = request)
+                    val saved = linkRepository.findById(linkId).shouldNotBeNull()
+
+                    saved.title shouldBe request.title
+                    saved.url shouldBe request.url
+                    saved.summary shouldBe request.summary
+                    saved.folderId shouldBe targetFolder.id
+                    saved.status shouldBe LinkStatus.F
+                    saved.lastAiJobId shouldBe jobId
+                    saved.tags shouldBe before.tags
+                    saved.memo shouldBe before.memo
+                    saved.thumbnailUrl shouldBe before.thumbnailUrl
+                    saved.faviconUrl shouldBe before.faviconUrl
+                    saved.isVideo shouldBe before.isVideo
+                    linkDetail.getMemberLinkDetail(loginId = link.ownerId, linkId = linkId).aiFailure shouldBe
+                        before.aiFailure.shouldNotBeNull()
+                }
+            }
+        }
 
         Given("비공개 링크와 액션이 있는 공개 폴더") {
             lateinit var folder: Folder

@@ -106,6 +106,7 @@ object AiFixture {
         link: Link,
         userProviderId: Long,
         modelId: Long,
+        startedAt: Instant? = RandomFixture.randomPastInstant(),
     ): AiJob =
         AiJob(
             linkId = link.id!!,
@@ -113,7 +114,7 @@ object AiFixture {
             requestModelId = modelId,
             requestedUrl = link.url,
             prompt = RandomFixture.randomSentenceWithMax(1000),
-            startedAt = RandomFixture.randomPastInstant(),
+            startedAt = startedAt,
         )
 
     fun createAiSummaryCompletionOf(
@@ -131,7 +132,7 @@ object AiFixture {
             responseModelId = job.requestModelId,
             candidateFolderId = candidateFolderId,
             response =
-                AiSummaryClientResponse(
+                AiSummaryClientResponse.Success(
                     linkId = link.id,
                     folderId = candidateFolderId,
                     rawResponse = RandomFixture.randomSentenceWithMax(1000),

@@ -27,11 +27,12 @@ class Link(
     val isVideo: Boolean = false,
     val sourceType: SourceType,
     val status: LinkStatus = LinkStatus.C,
-    val workModelId: Long? = null,
+    val lastAiJobId: Long? = null,
     val favoriteAt: Instant? = null,
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
     val turnsPublicAt: Instant? = null,
+    val forgottenExcludedAt: Instant? = null,
 ) {
     val tags: List<String> = tags.distinct()
 
@@ -129,11 +130,12 @@ class Link(
             isVideo = isVideo,
             sourceType = sourceType,
             status = status,
-            workModelId = workModelId,
+            lastAiJobId = lastAiJobId,
             favoriteAt = favoriteAt,
             createdAt = createdAt,
             updatedAt = updatedAt,
             turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = forgottenExcludedAt,
         )
     }
 
@@ -220,14 +222,44 @@ class Link(
                     isVideo = isVideo,
                     sourceType = sourceType,
                     status = status,
-                    workModelId = workModelId,
+                    lastAiJobId = lastAiJobId,
                     favoriteAt = resolveFavoriteAt(isFavorite, now),
                     createdAt = createdAt,
                     updatedAt = updatedAt,
                     turnsPublicAt = turnsPublicAt,
+                    forgottenExcludedAt = forgottenExcludedAt,
                 )
             }
         }
+
+    fun changeForgottenExclusion(
+        isExcluded: Boolean,
+        now: Instant,
+    ): Link? {
+        if (isExcluded == (forgottenExcludedAt != null)) return null
+
+        return Link(
+            id = id,
+            ownerId = ownerId,
+            folderId = folderId,
+            url = url,
+            title = title,
+            summary = summary,
+            memo = memo,
+            tags = tags,
+            thumbnailUrl = thumbnailUrl,
+            faviconUrl = faviconUrl,
+            isVideo = isVideo,
+            sourceType = sourceType,
+            status = status,
+            lastAiJobId = lastAiJobId,
+            favoriteAt = favoriteAt,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+            turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = now.takeIf { isExcluded },
+        )
+    }
 
     fun isEditedFrom(
         url: String,
@@ -261,18 +293,19 @@ class Link(
                     isVideo = isVideo,
                     sourceType = sourceType,
                     status = status,
-                    workModelId = workModelId,
+                    lastAiJobId = lastAiJobId,
                     favoriteAt = favoriteAt,
                     createdAt = createdAt,
                     updatedAt = updatedAt,
                     turnsPublicAt = turnsPublicAt,
+                    forgottenExcludedAt = forgottenExcludedAt,
                 )
             }
         }
 
     fun copyAiStatus(
         status: LinkStatus,
-        workModelId: Long?,
+        lastAiJobId: Long?,
     ): Link =
         Link(
             id = id,
@@ -288,11 +321,12 @@ class Link(
             isVideo = isVideo,
             sourceType = sourceType,
             status = status,
-            workModelId = workModelId,
+            lastAiJobId = lastAiJobId,
             favoriteAt = favoriteAt,
             createdAt = createdAt,
             updatedAt = updatedAt,
             turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = forgottenExcludedAt,
         )
 
     private fun resolveFavoriteAt(

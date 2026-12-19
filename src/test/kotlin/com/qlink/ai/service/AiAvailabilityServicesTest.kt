@@ -90,8 +90,9 @@ class AiAvailabilityServicesTest :
                             apiKey = koinGet<ApiKeyCipher>().encrypt(RandomFixture.randomFixedSentence(30)),
                         ),
                     )
-                link = links.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, workModelId = model.id))
+                link = links.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                 job = jobs.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!))
+                links.updateAiStatus(linkId = link.id!!, status = link.status, lastAiJobId = job.id!!)
                 usage =
                     usages.insert(
                         DailyUsage(
@@ -288,7 +289,7 @@ class AiAvailabilityServicesTest :
                     saved.model shouldBe model.model
                     saved.providerId shouldBe provider.id
                     users.findById(user.id!!)!!.defaultModelId shouldBe model.id
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
+                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
                     jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(
@@ -313,7 +314,7 @@ class AiAvailabilityServicesTest :
                     users.findById(user.id!!)!!.defaultModelId shouldBe model.id
                     users.findById(user.id!!)!!.defaultAiProviderId shouldBe provider.id
                     keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
+                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
                     jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(
@@ -339,7 +340,7 @@ class AiAvailabilityServicesTest :
                     users.findById(user.id!!)!!.defaultModelId shouldBe model.id
                     users.findById(user.id!!)!!.defaultAiProviderId shouldBe provider.id
                     keys.findById(key.id!!)!!.apiKey shouldBe key.apiKey
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
+                    links.findById(link.id!!)!!.lastAiJobId shouldBe job.id
                     jobs.findById(job.id!!)!!.requestModelId shouldBe model.id
                     usages
                         .findByUserIdAndProviderIdAndUsageDate(

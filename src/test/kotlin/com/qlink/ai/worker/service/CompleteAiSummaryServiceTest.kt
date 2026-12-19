@@ -1,5 +1,6 @@
 package com.qlink.ai.worker.service
 
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.dto.AiSummaryCompletion
@@ -22,6 +23,7 @@ import com.qlink.image.service.PreviewImageUrlResolver
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.service.GetLinkDetailService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.notification.domain.Notification
@@ -39,6 +41,7 @@ import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.fixture.withPublication
+import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getPublicLinks
 import com.qlink.support.insertAiContext
 import com.qlink.support.koinGet
@@ -79,6 +82,57 @@ class CompleteAiSummaryServiceTest :
         val publicLinks = koinGet<GetLinksService>()
         val setLinkPrivacy = koinGet<SetLinkPrivacyService>()
 
+        Given("실패한 뒤 다시 정리 중인 링크") {
+            lateinit var link: Link
+            lateinit var completion: AiSummaryCompletion
+            lateinit var responseModel: String
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val models = koinGet<AvailableModelRepository>()
+                val (provider, requestModel) =
+                    insertAiContext(
+                        userId = ownerId,
+                        aiProviderRepository = koinGet(),
+                        availableModelRepository = models,
+                        userProviderRepository = koinGet(),
+                    )
+                val fallback = models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.providerId, priority = 2))
+                responseModel = fallback.model
+                link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, status = LinkStatus.F))
+                val failed =
+                    AiFixture
+                        .createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = requestModel.id!!)
+                        .fail(completedAt = Clock.System.now(), reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED)
+                val failedJob = jobRepository.insert(failed)
+                linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = failedJob.id!!)
+                val retry =
+                    jobRepository.insert(
+                        AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = requestModel.id!!),
+                    )
+                linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.G, lastAiJobId = retry.id!!)
+                completion =
+                    AiFixture
+                        .createAiSummaryCompletionOf(job = retry, link = link, candidateFolderId = null)
+                        .copy(responseModelId = fallback.id!!)
+            }
+
+            When("요청 모델과 다른 모델의 정리 결과를 저장하면") {
+                Then("성공한 작업을 기록하고 상세에 응답 모델을 반환한다") {
+                    service.complete(completion)
+                    val saved = linkRepository.findById(link.id!!)!!
+                    val detail = koinGet<GetLinkDetailService>().getMemberLinkDetail(link.ownerId, link.id!!)
+
+                    saved.status shouldBe LinkStatus.A
+                    saved.lastAiJobId shouldBe completion.snapshot.jobId
+                    jobRepository.findById(completion.snapshot.jobId)!!.reason shouldBe null
+                    detail.workModel shouldBe responseModel
+                    detail.aiFailure shouldBe null
+                }
+            }
+        }
+
         Given("커밋된 공개 링크와 공개 AI 추천 폴더") {
             val tx = koinGet<TransactionRunner>()
             lateinit var link: Link
@@ -108,7 +162,6 @@ class CompleteAiSummaryServiceTest :
                                         ownerId = ownerId,
                                         folderId = source.id,
                                         status = LinkStatus.G,
-                                        workModelId = model.id,
                                         isPublic = true,
                                     ),
                                 )
@@ -195,7 +248,6 @@ class CompleteAiSummaryServiceTest :
                             ownerId = user.id!!,
                             folderId = source.id,
                             status = LinkStatus.G,
-                            workModelId = model.id,
                             thumbnailUrl = LinkFixture.validPreviewUrlOf(resolver),
                         ),
                     )
@@ -283,7 +335,7 @@ class CompleteAiSummaryServiceTest :
                 actual.memo shouldBe link.memo
                 actual.thumbnailUrl shouldBe link.thumbnailUrl
                 actual.status shouldBe LinkStatus.A
-                actual.workModelId shouldBe completion.responseModelId
+                actual.lastAiJobId shouldBe completion.snapshot.jobId
                 searchTextOf(link.id!!) shouldBe
                     listOf(
                         completion.response.title,
@@ -534,7 +586,6 @@ class CompleteAiSummaryServiceTest :
                             ownerId = user.id!!,
                             memo = RandomFixture.randomSentenceWithMax(1000),
                             status = LinkStatus.G,
-                            workModelId = model.id,
                             thumbnailUrl = LinkFixture.validPreviewUrlOf(resolver),
                         ),
                     )

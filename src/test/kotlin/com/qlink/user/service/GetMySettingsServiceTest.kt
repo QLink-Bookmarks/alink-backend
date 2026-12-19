@@ -32,6 +32,37 @@ class GetMySettingsServiceTest :
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val authProviderRepository = koinGet<AuthProviderRepository>()
 
+        Given("확인창 생략을 저장한 적 없는 사용자") {
+            lateinit var user: User
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser())
+            }
+
+            When("설정을 조회하면") {
+                Then("확인창 생략 값은 false다") {
+                    getMySettingsService.getMySettings(user.id!!).behavior.isForgottenExclusionConfirmSkipped shouldBe false
+                }
+            }
+        }
+
+        Given("확인창 생략을 켠 사용자와 다른 사용자") {
+            lateinit var user: User
+            lateinit var otherUser: User
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser(isForgottenExclusionConfirmSkipped = true))
+                otherUser = userRepository.insert(UserFixture.createRandomValidUser())
+            }
+
+            When("각자 설정을 조회하면") {
+                Then("설정을 켠 사용자만 true를 반환한다") {
+                    getMySettingsService.getMySettings(user.id!!).behavior.isForgottenExclusionConfirmSkipped shouldBe true
+                    getMySettingsService.getMySettings(otherUser.id!!).behavior.isForgottenExclusionConfirmSkipped shouldBe false
+                }
+            }
+        }
+
         Given("기본 진입 화면을 저장한 적 없는 사용자") {
             lateinit var user: User
 

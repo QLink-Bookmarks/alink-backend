@@ -30,11 +30,12 @@ object LinkFixture {
         isVideo: Boolean = false,
         sourceType: SourceType = SourceType.entries[Random.nextInt(SourceType.entries.size)],
         status: LinkStatus = LinkStatus.C,
-        workModelId: Long? = null,
+        lastAiJobId: Long? = null,
         favoriteAt: Instant? = null,
         createdAt: Instant? = null,
         isPublic: Boolean = false,
         turnsPublicAt: Instant? = if (isPublic) RandomFixture.randomPastInstant() else null,
+        forgottenExcludedAt: Instant? = null,
     ): Link =
         Link(
             id = id,
@@ -49,12 +50,13 @@ object LinkFixture {
             isVideo = isVideo,
             sourceType = sourceType,
             status = status,
-            workModelId = workModelId,
+            lastAiJobId = lastAiJobId,
             favoriteAt = favoriteAt,
             tags = tags,
             createdAt = createdAt,
             updatedAt = createdAt,
             turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = forgottenExcludedAt,
         )
 
     fun createValidLinkRequest(

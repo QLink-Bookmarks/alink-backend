@@ -20,7 +20,9 @@ internal fun getMyHomeDocs(): RouteConfig.() -> Unit =
         summary = "내 홈 요약 조회 API"
         response {
             code(HttpStatusCode.OK) {
-                description = "전체 링크, 즐겨찾기, 최근에 저장한 링크, 오늘의 액션 개수 조회 성공"
+                description =
+                    "전체 링크, 즐겨찾기, 최근에 저장한 링크, 오늘의 액션, 자주 찾는 링크, 잊고 있던 링크 개수 조회 성공. " +
+                    "failedLinkCount는 로그인한 사용자가 소유한 링크 중 AI 정리에 실패한 링크의 개수예요."
                 body<ApiResponse<GetMyHomeResponse>>()
             }
             authErrorResponse()
@@ -139,6 +141,7 @@ internal fun updateMySettingsDocs(): RouteConfig.() -> Unit =
                 description = "사용자 설정 변경 요청 유효성 검증 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
                         ErrorCode.USER_THEME_NOT_SUPPORTED,
                         ErrorCode.USER_ACCENT_NOT_SUPPORTED,
                         ErrorCode.USER_ENTRY_SCREEN_NOT_SUPPORTED,

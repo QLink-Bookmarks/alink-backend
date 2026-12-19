@@ -11,9 +11,46 @@ import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import kotlin.time.Duration.Companion.days
 
 class LinkTest :
     BehaviorSpec({
+        Given("잊고 있던 링크에서 제외하지 않은 링크") {
+            val link = LinkFixture.createRandomLinkOf(ownerId = RandomFixture.randomId())
+            val now = RandomFixture.randomPastInstant()
+
+            When("제외하면") {
+                Then("제외 시각이 채워진 링크를 돌려준다") {
+                    link.changeForgottenExclusion(isExcluded = true, now = now)!!.forgottenExcludedAt shouldBe now
+                }
+            }
+
+            When("제외하지 않음으로 설정하면") {
+                Then("저장할 변경이 없다") {
+                    link.changeForgottenExclusion(isExcluded = false, now = now) shouldBe null
+                }
+            }
+        }
+
+        Given("잊고 있던 링크에서 이미 제외한 링크") {
+            val excludedAt = RandomFixture.randomPastInstant()
+            val link = LinkFixture.createRandomLinkOf(ownerId = RandomFixture.randomId(), forgottenExcludedAt = excludedAt)
+            val now = excludedAt + 1.days
+
+            When("다시 제외하면") {
+                Then("저장할 변경이 없고 처음 제외 시각을 유지한다") {
+                    link.changeForgottenExclusion(isExcluded = true, now = now) shouldBe null
+                    link.forgottenExcludedAt shouldBe excludedAt
+                }
+            }
+
+            When("제외하지 않음으로 설정하면") {
+                Then("제외 시각이 비워진 링크를 돌려준다") {
+                    link.changeForgottenExclusion(isExcluded = false, now = now)!!.forgottenExcludedAt shouldBe null
+                }
+            }
+        }
+
         Given("폴더의 현재 공개 상태와 링크의 공개 상태") {
             val link =
                 LinkFixture.createRandomLinkOf(

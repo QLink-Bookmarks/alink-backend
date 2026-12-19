@@ -20,6 +20,7 @@ import com.qlink.link.dto.LinkPrivacyResponse
 import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.dto.PatchLinkResponse
 import com.qlink.link.dto.SetLinkFavoriteRequest
+import com.qlink.link.dto.SetLinkForgottenExclusionRequest
 import com.qlink.link.dto.SetLinkPrivacyRequest
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.dto.UpdateLinkResponse
@@ -155,6 +156,9 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
             "로그인은 선택이에요. 소유자와 멤버의 응답은 access가 MEMBER예요. " +
             "본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
             "로그인한 사용자가 링크를 소유하면 isOwner가 true예요. " +
+            "소유자와 멤버에게는 status가 F일 때 aiFailure가 실패 대분류(reason)와 제공자 ID(providerId)를 제공해요. " +
+            "사유가 기록되지 않았으면 reason은 LEGACY이고, 작업이 없으면 providerId는 null이에요. " +
+            "다른 상태에서는 aiFailure가 null이에요. " +
             "외부 열람 응답은 access가 PUBLIC이고 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공해요. " +
             "todos는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
@@ -259,11 +263,13 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크 검색 API"
         description =
-            "query가 있으면 본문까지 찾고 메타데이터가 일치한 링크를 먼저 둬요. " +
+            "query가 있으면 본문까지 찾아요. 저장일·제목·유사도 정렬에서는 메타데이터가 일치한 링크를 먼저 둬요. " +
             "%·_·역슬래시는 글자 그대로 찾고, 1자 검색어는 본문을 찾지 않아요. " +
             "폴더 범위에서는 현재 폴더 소유자와 멤버만 기존 목록 응답을 받아요. " +
-            "공개 폴더 열람에는 로그인이 선택이에요. 외부 열람은 folderId와 created_at·title 정렬(asc / desc)을 지원해요. " +
-            "전체 개인 목록은 인증이 필요해요. " +
+            "공개 폴더 열람에는 로그인이 선택이에요. 외부 열람은 folderId와 created_at·title 정렬(asc / desc), " +
+            "isPublic·status·isOwner 필터를 지원해요. " +
+            "전체 개인 목록은 인증이 필요해요. 개인·멤버 목록은 요청한 사용자의 최근 14일 열람 수(recentViewCount, 없으면 0)와 " +
+            "마지막 열람 시각(lastViewedAt, 없으면 null)을 제공해요. " +
             "외부 열람 목록 항목은 id, title, url, thumbnailUrl, faviconUrl, isVideo, contentExcerpt를 제공해요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
         protected = false
@@ -278,10 +284,31 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                     "false 또는 미지정이면 저장일 필터를 적용하지 않아요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
             }
+            queryParameter<String?>("status") {
+                description =
+                    "링크 상태 필터. G·A·C·F 중 하나를 대소문자 구분 없이 한 번만 보내요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER를 반환해요."
+            }
+            queryParameter<Boolean?>("isOwner") {
+                description =
+                    "소유자 필터. 소문자 true면 내 링크만, false면 읽을 수 있는 다른 사용자의 링크만 조회해요. " +
+                    "로그인하지 않은 외부 열람에서는 true면 빈 목록을, false면 읽을 수 있는 공개 링크를 반환해요. " +
+                    "한 번만 보낼 수 있으며 잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER를 반환해요."
+            }
+            queryParameter<Boolean?>("isFrequent") {
+                description = "최근 14일 동안 3번 이상 연 링크를 골라요. false면 그 밖의 링크를 조회해요. " +
+                    "소문자 true 또는 false를 한 번만 보내요. 공개 폴더 외부 열람에서는 지정할 수 없어요."
+            }
+            queryParameter<Boolean?>("isForgotten") {
+                description = "저장한 지 90일 이상이고 60일 이상 열지 않은 내 링크 중 제외하지 않은 링크를 골라요. " +
+                    "false면 그 밖의 링크를 조회해요. 소문자 true 또는 false를 한 번만 보내요. " +
+                    "공개 폴더 외부 열람에서는 지정할 수 없어요."
+            }
             queryParameter<String?>("orderKey") {
                 description =
                     "정렬 기준 (created_at: 기본 desc / title: 기본 asc / similarity: desc만), 기본값: created_at. " +
-                    "같은 값이면 id를 같은 방향으로 이어 정렬해요"
+                    "개인·멤버 목록에서는 recent_view_count(desc만)와 last_viewed_at(기본 asc)도 지원해요. " +
+                    "last_viewed_at은 열람 기록이 없으면 저장 시각을 써요. 같은 값이면 id를 같은 방향으로 이어 정렬해요."
             }
             queryParameter<String?>("order") {
                 description =
@@ -292,6 +319,13 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                 description =
                     "공개 필터. 소문자 true 또는 false를 한 번만 보내요. " +
                     "공개 폴더의 외부 열람자가 false를 지정하면 빈 목록을 반환해요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
+            }
+            queryParameter<Boolean?>("includeTodos") {
+                description =
+                    "액션 집계 포함 여부. 소문자 true 또는 false를 한 번만 보내요. 기본값은 true예요. " +
+                    "false면 개인·멤버 목록의 todoCounts에 있는 모든 개수가 0이에요. " +
+                    "공개 폴더 외부 열람 응답에는 액션 집계가 없어요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
             }
             queryParameter<String?>("cursor") {
@@ -514,6 +548,52 @@ internal fun setLinkFavoriteDocs(): RouteConfig.() -> Unit =
                         ErrorCode.LINK_NOT_FOUND,
                     )
                 }
+            }
+        }
+    }
+
+internal fun recordLinkViewDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "링크 원본 열람 기록 API"
+        request {
+            pathParameter<Long>("id") { description = "열람한 링크 ID" }
+        }
+        response {
+            code(HttpStatusCode.Created) {
+                description = "링크 열람 기록 성공"
+                body<EmptySuccessResponse>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.NotFound) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.LINK_OWNER_NOT_FOUND, ErrorCode.LINK_NOT_FOUND) }
+            }
+        }
+    }
+
+internal fun setLinkForgottenExclusionDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "잊고 있던 링크 제외 설정 API"
+        request {
+            pathParameter<Long>("id") { description = "링크 ID" }
+            body<SetLinkForgottenExclusionRequest>()
+        }
+        response {
+            code(HttpStatusCode.OK) {
+                description = "잊고 있던 링크 제외 설정 성공"
+                body<EmptySuccessResponse>()
+            }
+            code(HttpStatusCode.BadRequest) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
+            }
+            authErrorResponse()
+            code(HttpStatusCode.Forbidden) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.LINK_DIFFERENT_OWNER) }
+            }
+            code(HttpStatusCode.NotFound) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.LINK_OWNER_NOT_FOUND, ErrorCode.LINK_NOT_FOUND) }
             }
         }
     }

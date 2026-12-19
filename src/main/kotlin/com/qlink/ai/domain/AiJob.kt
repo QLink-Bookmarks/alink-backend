@@ -22,9 +22,13 @@ class AiJob(
     val completedAt: Instant? = null,
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
+    val reasonDetail: AiFailureDetail? = null,
 ) {
     val isPending: Boolean
         get() = status == AiJobStatus.P
+
+    val reason: AiFailureReason?
+        get() = reasonDetail?.reason
 
     fun complete(
         responseModelId: Long,
@@ -36,12 +40,17 @@ class AiJob(
             response = response,
             status = AiJobStatus.C,
             completedAt = completedAt,
+            reasonDetail = null,
         )
 
-    fun fail(completedAt: Instant): AiJob =
+    fun fail(
+        completedAt: Instant,
+        reasonDetail: AiFailureDetail,
+    ): AiJob =
         copy(
             status = AiJobStatus.F,
             completedAt = completedAt,
+            reasonDetail = reasonDetail,
         )
 
     fun recoveryAction(now: Instant): AiJobRecoveryAction =
@@ -57,6 +66,7 @@ class AiJob(
         response: String? = this.response,
         status: AiJobStatus = this.status,
         completedAt: Instant? = this.completedAt,
+        reasonDetail: AiFailureDetail?,
     ): AiJob =
         AiJob(
             id = id,
@@ -76,10 +86,10 @@ class AiJob(
             completedAt = completedAt,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            reasonDetail = reasonDetail,
         )
 
     companion object {
-        internal const val DEFAULT_FAILURE_MESSAGE = "AI summary generation failed"
         val STALE_AFTER: Duration = 1.hours
     }
 }

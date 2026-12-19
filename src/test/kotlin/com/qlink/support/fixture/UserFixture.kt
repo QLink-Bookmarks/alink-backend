@@ -8,6 +8,7 @@ object UserFixture {
     fun createRandomValidUser(
         allowsReminder: Boolean = true,
         entryScreen: UserEntryScreen = UserEntryScreen.HOME,
+        isForgottenExclusionConfirmSkipped: Boolean = false,
     ): User =
         User(
             id = RandomFixture.randomId(),
@@ -17,6 +18,7 @@ object UserFixture {
             avatarEmoji = RandomFixture.randomEmoji(),
             allowsReminder = allowsReminder,
             entryScreen = entryScreen,
+            isForgottenExclusionConfirmSkipped = isForgottenExclusionConfirmSkipped,
         )
 
     fun createRandomValidSuperAdmin(): User = createRandomValidUser().copyForTestRole(role = Role.SUPER_ADMIN)
@@ -38,4 +40,5 @@ fun User.copyForTestRole(role: Role): User =
         createdAt = createdAt,
         updatedAt = updatedAt,
         entryScreen = entryScreen,
+        isForgottenExclusionConfirmSkipped = isForgottenExclusionConfirmSkipped,
     )

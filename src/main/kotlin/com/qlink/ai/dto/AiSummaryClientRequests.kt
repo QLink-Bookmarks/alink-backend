@@ -17,8 +17,3 @@ data class AiSummaryClientRequest(
     val outputSchema: String,
     val requestedUrl: String? = null,
 )
-
-data class AiApiKeyValidationRequest(
-    val baseUrl: String,
-    val apiKey: String,
-)

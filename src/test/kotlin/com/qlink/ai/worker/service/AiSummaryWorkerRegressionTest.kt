@@ -2,14 +2,15 @@ package com.qlink.ai.worker.service
 
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
-import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
-import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.ai.client.AiClientReply
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.domain.UserProvider
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
@@ -39,8 +40,8 @@ import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import io.ktor.serialization.JsonConvertException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -50,7 +51,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import org.slf4j.LoggerFactory
-import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -149,27 +149,25 @@ class AiSummaryWorkerRegressionTest :
 
                 val action = suspend { worker.proceed(jobId) }
 
-                Then("시작 기록을 남기고 외부 호출과 완료·실패를 생략한다") {
+                Then("외부 호출 없이 문맥 손실로 바로 실패 처리한다") {
                     shouldNotThrow<BusinessException> { action() }
 
                     val saved = aiJobRepository.findById(jobId)!!
                     (saved.startedAt != null) shouldBe true
-                    saved.completedAt shouldBe null
-                    saved.status shouldBe AiJobStatus.P
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.G
+                    (saved.completedAt != null) shouldBe true
+                    saved.status shouldBe AiJobStatus.F
+                    saved.reasonDetail shouldBe AiFailureDetail.JOB_CONTEXT_LOST
+                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
                     fakeAiClient.requestedModels shouldBe emptyList()
                 }
             }
 
             When("일반 사용자의 요청 모델이 실패하면") {
-                lateinit var reason: String
-
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue()
                     availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    reason = RandomFixture.randomSentenceWithMax(100)
-                    fakeAiClient.failuresByModel = mapOf(model.model to IllegalStateException(reason))
+                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                 }
 
                 val action = suspend { worker.proceed(jobId) }
@@ -178,22 +176,45 @@ class AiSummaryWorkerRegressionTest :
                     shouldNotThrow<BusinessException> { action() }
 
                     fakeAiClient.requestedModels shouldBe listOf(model.model)
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                    linkRepository.findById(link.id!!)!!.summary shouldBe reason
+                    val saved = aiJobRepository.findById(jobId)!!
+                    saved.status shouldBe AiJobStatus.F
+                    saved.reasonDetail shouldBe AiFailureDetail.PROVIDER_RATE_LIMITED
+                    linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                }
+            }
+
+            When("요약 응답은 받았지만 제목을 저장할 수 없으면") {
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    enqueue()
+                    fakeAiClient.title = ""
+                }
+
+                val action = suspend { worker.proceed(jobId) }
+
+                Then("요약 시도는 한 번 하고 작업은 저장 실패로 끝난다") {
+                    shouldNotThrow<BusinessException> { action() }
+
+                    fakeAiClient.requestedModels shouldBe listOf(model.model)
+                    val saved = aiJobRepository.findById(jobId)!!
+                    saved.status shouldBe AiJobStatus.F
+                    saved.reasonDetail shouldBe AiFailureDetail.SAVE_FAILED
+                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
                 }
             }
 
             listOf(
-                ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE to { detail: String -> IOException(detail) },
-                ErrorCode.AI_EMPTY_RESPONSE to { detail: String -> JsonConvertException(detail) },
-            ).forEach { (error, failure) ->
+                AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED,
+                AiSummaryClientFailureKind.RESPONSE_MALFORMED,
+            ).forEach { failure ->
+                val error = failure.reasonDetail
                 When("레거시 공급자가 ${error.name}에 해당하는 전송 또는 응답 오류를 반환하면") {
                     beforeTest {
                         if (it.type != TestType.Test) {
                             return@beforeTest
                         }
                         enqueue()
-                        fakeAiClient.failuresByModel = mapOf(model.model to failure(RandomFixture.randomSentenceWithMax(100)))
+                        fakeAiClient.failureKindsByModel = mapOf(model.model to failure)
                     }
 
                     val action = suspend { worker.proceed(jobId) }
@@ -201,8 +222,10 @@ class AiSummaryWorkerRegressionTest :
                     Then("일반 사용자의 모델을 한 번 호출하고 정제된 실패를 저장한다") {
                         shouldNotThrow<BusinessException> { action() }
                         fakeAiClient.requestedModels shouldBe listOf(model.model)
-                        aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        linkRepository.findById(link.id!!)!!.summary shouldBe error.message
+                        val saved = aiJobRepository.findById(jobId)!!
+                        saved.status shouldBe AiJobStatus.F
+                        saved.reasonDetail shouldBe error
+                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
                     }
                 }
             }
@@ -218,9 +241,9 @@ class AiSummaryWorkerRegressionTest :
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
                         availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.beforeSummary = {
-                        parseSummaryResponse(
-                            rawResponse = """{"title":"$rawMarker","summary":}""",
+                    fakeAiClient.answerSummary = {
+                        AiClientReply.Success(
+                            text = """{"title":"$rawMarker","summary":}""",
                             usedTokens = RandomFixture.randomInt(1, 100),
                         )
                     }
@@ -235,11 +258,14 @@ class AiSummaryWorkerRegressionTest :
                     try {
                         shouldNotThrow<BusinessException> { action() }
                         fakeAiClient.requestedModels shouldBe List(5) { listOf(model.model, fallback.model) }.flatten()
-                        aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        linkRepository.findById(link.id!!)!!.summary shouldBe ErrorCode.AI_EMPTY_RESPONSE.message
-                        val failure = appender.list.single { it.formattedMessage == "AI summary failed. jobId=$jobId" }
-                        failure.throwableProxy.message shouldBe ErrorCode.AI_EMPTY_RESPONSE.message
-                        ThrowableProxyUtil.asString(failure.throwableProxy) shouldNotContain rawMarker
+                        val saved = aiJobRepository.findById(jobId)!!
+                        saved.status shouldBe AiJobStatus.F
+                        saved.reasonDetail shouldBe AiFailureDetail.RESPONSE_MALFORMED
+                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
+                        val failure = appender.list.single { it.formattedMessage.startsWith("AI summary failed. jobId=$jobId,") }
+                        failure.formattedMessage shouldContain AiFailureDetail.RESPONSE_MALFORMED.name
+                        failure.formattedMessage shouldNotContain rawMarker
+                        failure.throwableProxy shouldBe null
                     } finally {
                         logger.detachAppender(appender)
                         appender.stop()
@@ -255,7 +281,7 @@ class AiSummaryWorkerRegressionTest :
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
                         availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.failuresByModel = mapOf(model.model to IllegalStateException(RandomFixture.randomSentenceWithMax(100)))
+                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                 }
 
                 val action = suspend { worker.proceed(jobId) }
@@ -298,18 +324,16 @@ class AiSummaryWorkerRegressionTest :
 
             When("슈퍼 관리자의 두 모델이 계속 실패하면") {
                 lateinit var fallback: AvailableModel
-                lateinit var reason: String
 
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
                         availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    reason = RandomFixture.randomSentenceWithMax(100)
-                    fakeAiClient.failuresByModel =
+                    fakeAiClient.failureKindsByModel =
                         mapOf(
-                            model.model to IllegalStateException(RandomFixture.randomSentenceWithMax(100)),
-                            fallback.model to IllegalStateException(reason),
+                            model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED,
+                            fallback.model to AiSummaryClientFailureKind.REFUSED,
                         )
                 }
 
@@ -319,8 +343,10 @@ class AiSummaryWorkerRegressionTest :
                     shouldNotThrow<BusinessException> { action() }
 
                     fakeAiClient.requestedModels shouldBe List(5) { listOf(model.model, fallback.model) }.flatten()
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                    linkRepository.findById(link.id!!)!!.summary shouldBe reason
+                    val saved = aiJobRepository.findById(jobId)!!
+                    saved.status shouldBe AiJobStatus.F
+                    saved.reasonDetail shouldBe AiFailureDetail.REFUSED
+                    linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
                 }
             }
 
@@ -330,8 +356,7 @@ class AiSummaryWorkerRegressionTest :
                     enqueue(Role.SUPER_ADMIN)
                     availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
                     val provider = aiProviderRepository.findById(key.providerId)!!
-                    fakeAiClient.failuresByModel =
-                        mapOf(model.model to IllegalStateException(RandomFixture.randomSentenceWithMax(100)))
+                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                     fakeAiClient.beforeSummary = {
                         aiProviderRepository.update(provider.copyForTestActive(isActive = false))
                     }
@@ -363,8 +388,10 @@ class AiSummaryWorkerRegressionTest :
                 Then("작업에 링크 불일치를 남기고 응답이 가리킨 링크는 보존한다") {
                     shouldNotThrow<BusinessException> { action() }
 
-                    aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                    linkRepository.findById(link.id!!)!!.summary shouldBe ErrorCode.AI_SUMMARY_LINK_MISMATCH.message
+                    val failedJob = aiJobRepository.findById(jobId)!!
+                    failedJob.status shouldBe AiJobStatus.F
+                    failedJob.reasonDetail shouldBe AiFailureDetail.RESPONSE_LINK_MISMATCH
+                    linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
                     val saved = linkRepository.findById(otherLink.id!!)!!
                     saved.status shouldBe otherLink.status
                     saved.summary shouldBe otherLink.summary
@@ -383,6 +410,7 @@ class AiSummaryWorkerRegressionTest :
                         ProcessAiSummaryService(
                             tx = koinGet(),
                             aiJobRepository = aiJobRepository,
+                            aiJobFailureRepository = koinGet(),
                             userProviderRepository = userProviderRepository,
                             availableModelRepository = availableModels,
                             aiProviderRepository = aiProviders,
@@ -450,15 +478,16 @@ class AiSummaryWorkerRegressionTest :
 
                     val action = suspend { workerWithMissingContextRow(errorCode) { true }.proceed(jobId) }
 
-                    Then("선점 기록만 남고 외부 요약은 호출하지 않는다") {
+                    Then("외부 요약을 호출하지 않고 문맥 손실로 실패 처리한다") {
                         shouldNotThrow<BusinessException> { action() }
 
                         fakeAiClient.requestedModels shouldBe emptyList()
                         val saved = aiJobRepository.findById(jobId)!!
                         (saved.startedAt != null) shouldBe true
-                        saved.completedAt shouldBe null
-                        saved.status shouldBe AiJobStatus.P
-                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.G
+                        (saved.completedAt != null) shouldBe true
+                        saved.status shouldBe AiJobStatus.F
+                        saved.reasonDetail shouldBe AiFailureDetail.JOB_CONTEXT_LOST
+                        linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.F
                     }
                 }
 
@@ -480,8 +509,10 @@ class AiSummaryWorkerRegressionTest :
                         shouldNotThrow<BusinessException> { action() }
 
                         fakeAiClient.requestedModels shouldBe emptyList()
-                        aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        linkRepository.findById(link.id!!)!!.summary shouldBe errorCode.message
+                        val saved = aiJobRepository.findById(jobId)!!
+                        saved.status shouldBe AiJobStatus.F
+                        saved.reasonDetail shouldBe AiFailureDetail.MODEL_INACTIVE
+                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
                     }
                 }
 
@@ -492,8 +523,7 @@ class AiSummaryWorkerRegressionTest :
                         if (it.type != TestType.Test) return@beforeTest
                         enqueue(Role.SUPER_ADMIN)
                         firstCallStarted = false
-                        fakeAiClient.failuresByModel =
-                            mapOf(model.model to IllegalStateException(RandomFixture.randomSentenceWithMax(100)))
+                        fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                         fakeAiClient.beforeSummary = { firstCallStarted = true }
                     }
 
@@ -503,8 +533,10 @@ class AiSummaryWorkerRegressionTest :
                         shouldNotThrow<BusinessException> { action() }
 
                         fakeAiClient.requestedModels shouldBe listOf(model.model)
-                        aiJobRepository.findById(jobId)!!.status shouldBe AiJobStatus.F
-                        linkRepository.findById(link.id!!)!!.summary shouldBe errorCode.message
+                        val saved = aiJobRepository.findById(jobId)!!
+                        saved.status shouldBe AiJobStatus.F
+                        saved.reasonDetail shouldBe AiFailureDetail.MODEL_INACTIVE
+                        linkRepository.findById(link.id!!)!!.summary shouldBe link.summary
                     }
                 }
             }
