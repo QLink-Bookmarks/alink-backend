@@ -29,6 +29,7 @@ data class ReadableLinkCountsQuery(
     val recentLinkCount: Int,
     val frequentLinkCount: Int,
     val forgottenLinkCount: Int,
+    val failedLinkCount: Int,
 )
 
 fun ResultRow.toReadableLinkCountsQuery(
@@ -37,6 +38,7 @@ fun ResultRow.toReadableLinkCountsQuery(
     recentLinkCount: Expression<Long>,
     frequentLinkCount: Expression<Long>,
     forgottenLinkCount: Expression<Long>,
+    failedLinkCount: Expression<Long>,
 ): ReadableLinkCountsQuery =
     ReadableLinkCountsQuery(
         linkCount = this[linkCount].toInt(),
@@ -44,6 +46,7 @@ fun ResultRow.toReadableLinkCountsQuery(
         recentLinkCount = this[recentLinkCount].toInt(),
         frequentLinkCount = this[frequentLinkCount].toInt(),
         forgottenLinkCount = this[forgottenLinkCount].toInt(),
+        failedLinkCount = this[failedLinkCount].toInt(),
     )
 
 fun ResultRow.toLinkChangeAggregateQuery(
@@ -86,6 +89,11 @@ data class PublicLinkQuery(
 data class LinkViewFiltersQuery(
     val isFrequent: Boolean?,
     val isForgotten: Boolean?,
+)
+
+data class LinkListFiltersQuery(
+    val status: LinkStatus? = null,
+    val isOwner: Boolean? = null,
 )
 
 fun ResultRow.toPublicLinkQuery(): PublicLinkQuery =
