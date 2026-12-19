@@ -43,7 +43,10 @@ class DbPromptSpecRepository : PromptSpecRepository {
         spec: PromptSpec,
         adminId: Long,
     ): PromptSpec {
-        val saved = PromptSpecs.insertReturning { it.fromDomain(spec) }.single()
+        val saved =
+            PromptSpecs
+                .insertReturning { it.fromDomain(spec) }
+                .single()
         PromptSpecsHistory.insert { it.fromSavedPromptSpec(row = saved, adminId = adminId) }
         return saved.toPromptSpecDomain()
     }
@@ -52,20 +55,32 @@ class DbPromptSpecRepository : PromptSpecRepository {
         spec: PromptSpec,
         adminId: Long,
     ): PromptSpec {
-        val saved = PromptSpecs.updateReturning(where = { PromptSpecs.id eq spec.id!! }) { it.fromDomain(spec) }.single()
+        val saved =
+            PromptSpecs
+                .updateReturning(
+                    where = { PromptSpecs.id eq spec.id!! },
+                ) { it.fromDomain(spec) }
+                .single()
         PromptSpecsHistory.insert { it.fromSavedPromptSpec(row = saved, adminId = adminId) }
         return saved.toPromptSpecDomain()
     }
 
     override suspend fun findRegisteredQueries(): List<PromptSpecQuery> = findRegistered()
 
-    override suspend fun findRegisteredQueryByProviderId(providerId: Long): PromptSpecQuery? = findRegistered(providerId).singleOrNull()
+    override suspend fun findRegisteredQueryByProviderId(providerId: Long): PromptSpecQuery? =
+        findRegistered(providerId).singleOrNull()
 
     private fun findRegistered(providerId: Long? = null): List<PromptSpecQuery> {
         val system = latestByProvider(PromptSpecType.SYSTEM).alias("system_prompt")
         val user = latestByProvider(PromptSpecType.USER).alias("user_prompt")
-        val variables = PromptVariables.selectLatestVariables().alias("provider_variables")
-        val fields = PromptSpecOutputFields.selectLatestOutputFields().alias("provider_output_fields")
+        val variables =
+            PromptVariables
+                .selectLatestVariables()
+                .alias("provider_variables")
+        val fields =
+            PromptSpecOutputFields
+                .selectLatestOutputFields()
+                .alias("provider_output_fields")
         return AiProviders
             .join(system, JoinType.LEFT, AiProviders.id, system[PromptSpecs.providerId])
             .join(user, JoinType.LEFT, AiProviders.id, user[PromptSpecs.providerId])

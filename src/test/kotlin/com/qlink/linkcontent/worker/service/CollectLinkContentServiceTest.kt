@@ -49,11 +49,17 @@ class CollectLinkContentServiceTest :
                     LinkContentFixture.createPendingContentOf(
                         linkId = link.id!!,
                         sourceUrl = sourceUrl,
-                        nextAttemptAt = now - RandomFixture.randomInt(1, 60).minutes,
+                        nextAttemptAt =
+                            now -
+                                RandomFixture
+                                    .randomInt(1, 60)
+                                    .minutes,
                     ),
                 ),
             )
-            return linkContentRepository.findByLinkId(link.id).shouldNotBeNull()
+            return linkContentRepository
+                .findByLinkId(link.id)
+                .shouldNotBeNull()
         }
 
         suspend fun resetForUrl(
@@ -61,7 +67,10 @@ class CollectLinkContentServiceTest :
             url: String,
             now: Instant,
         ) {
-            val current = linkContentRepository.findByLinkId(linkId).shouldNotBeNull()
+            val current =
+                linkContentRepository
+                    .findByLinkId(linkId)
+                    .shouldNotBeNull()
             linkContentRepository.upsertForLink(current.resetForUrl(sourceUrl = url, now = now))
         }
 
@@ -86,18 +95,27 @@ class CollectLinkContentServiceTest :
                     }
 
                 Then("행이 COLLECTED이고 전체 본문과 발췌가 저장되며 links.updatedAt은 그대로다") {
-                    val before = linkRepository.findById(link.id!!).shouldNotBeNull()
+                    val before =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
 
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.COLLECTED
                     result.status shouldBe ContentStatus.COLLECTED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.COLLECTED
-                    actual.page?.text shouldBe text
+                    actual.page
+                        ?.text shouldBe text
                     actual.collectedAt shouldBe now
                     actual.excerpt shouldBe text.take(LinkContent.EXCERPT_MAX_CHARS) + "…"
-                    linkRepository.findById(link.id!!)?.updatedAt shouldBe before.updatedAt
+                    linkRepository
+                        .findById(link.id!!)
+                        ?.updatedAt shouldBe before.updatedAt
                     client.calls shouldBe listOf(link.url)
                 }
             }
@@ -107,7 +125,10 @@ class CollectLinkContentServiceTest :
                     suspend {
                         client.enqueue(LinkContentFixture.collectedResult(), LinkContentFixture.collectedResult())
                         service.collect(contentId = content.id!!, now = now)
-                        val afterFirst = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                        val afterFirst =
+                            linkContentRepository
+                                .findById(content.id!!)
+                                .shouldNotBeNull()
                         afterFirst to service.collect(contentId = content.id!!, now = now)
                     }
 
@@ -115,10 +136,17 @@ class CollectLinkContentServiceTest :
                     val (afterFirst, second) = collectTwice()
 
                     second.outcome shouldBe CollectOutcome.SKIPPED
-                    second.status.shouldBeNull()
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    second.status
+                        .shouldBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe afterFirst.status
-                    actual.page?.text shouldBe afterFirst.page?.text
+                    actual.page
+                        ?.text shouldBe
+                        afterFirst.page
+                            ?.text
                     actual.excerpt shouldBe afterFirst.excerpt
                     actual.claimCount shouldBe afterFirst.claimCount
                     client.calls.size shouldBe 1
@@ -136,7 +164,9 @@ class CollectLinkContentServiceTest :
                 Then("행의 발췌가 15자 + …이다") {
                     collect()
 
-                    linkContentRepository.findById(content.id!!)?.excerpt shouldBe text.take(15) + "…"
+                    linkContentRepository
+                        .findById(content.id!!)
+                        ?.excerpt shouldBe text.take(15) + "…"
                 }
             }
 
@@ -151,7 +181,9 @@ class CollectLinkContentServiceTest :
                 Then("행의 발췌가 100자 + …이다") {
                     collect()
 
-                    linkContentRepository.findById(content.id!!)?.excerpt shouldBe text.take(100) + "…"
+                    linkContentRepository
+                        .findById(content.id!!)
+                        ?.excerpt shouldBe text.take(100) + "…"
                 }
             }
 
@@ -166,10 +198,14 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.FAILED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.FAILED
                     actual.failureCode shouldBe ContentFailureCode.CONTENT_EMPTY
-                    actual.page.shouldBeNull()
+                    actual.page
+                        .shouldBeNull()
                 }
             }
 
@@ -184,10 +220,15 @@ class CollectLinkContentServiceTest :
                 Then("행이 COLLECTED이고 발췌가 없다") {
                     collect()
 
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.COLLECTED
-                    actual.page?.text shouldBe text
-                    actual.excerpt.shouldBeNull()
+                    actual.page
+                        ?.text shouldBe text
+                    actual.excerpt
+                        .shouldBeNull()
                 }
             }
         }
@@ -205,7 +246,10 @@ class CollectLinkContentServiceTest :
             }
 
             When("재시도 가능한 실패이면") {
-                val code = ContentFailureCode.entries.filter { it.isRetryable && !it.isRateLimited }.random()
+                val code =
+                    ContentFailureCode.entries
+                        .filter { it.isRetryable && !it.isRateLimited }
+                        .random()
                 val collect =
                     suspend {
                         client.enqueue(LinkContentFixture.failedResult(code = code))
@@ -216,12 +260,19 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RETRY_SCHEDULED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
                     actual.attempt shouldBe 1
-                    actual.nextAttemptAt shouldBe now + LinkContent.BACKOFF.first()
-                    actual.startedAt.shouldBeNull()
-                    result.host.shouldBeNull()
+                    actual.nextAttemptAt shouldBe now +
+                        LinkContent.BACKOFF
+                            .first()
+                    actual.startedAt
+                        .shouldBeNull()
+                    result.host
+                        .shouldBeNull()
                 }
             }
 
@@ -242,16 +293,29 @@ class CollectLinkContentServiceTest :
                 Then("결과에 호스트와 쿨다운 초가 담기고 행의 nextAttemptAt이 Retry-After(0~900초로 잘림) 뒤다") {
                     val result = collect()
 
-                    val clamped = minOf(retryAfterSeconds, LinkContent.RETRY_AFTER_MAX.inWholeSeconds.toInt())
+                    val clamped =
+                        minOf(
+                            retryAfterSeconds,
+                            LinkContent.RETRY_AFTER_MAX.inWholeSeconds
+                                .toInt(),
+                        )
                     result.outcome shouldBe CollectOutcome.RETRY_SCHEDULED
-                    result.host shouldBe (link.url.hostOrNull() ?: link.url)
+                    result.host shouldBe (
+                        link.url
+                            .hostOrNull() ?: link.url
+                    )
                     result.cooldownSeconds shouldBe clamped
-                    linkContentRepository.findById(content.id!!)?.nextAttemptAt shouldBe now + clamped.seconds
+                    linkContentRepository
+                        .findById(content.id!!)
+                        ?.nextAttemptAt shouldBe now + clamped.seconds
                 }
             }
 
             When("차단 코드이면") {
-                val code = ContentFailureCode.entries.filter { it.isBlocking }.random()
+                val code =
+                    ContentFailureCode.entries
+                        .filter { it.isBlocking }
+                        .random()
                 val collect =
                     suspend {
                         client.enqueue(LinkContentExtraction.Blocked(code = code))
@@ -262,7 +326,10 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.BLOCKED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.BLOCKED
                     actual.failureCode shouldBe code
                 }
@@ -279,7 +346,10 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RELEASED_THROTTLED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
                     actual.attempt shouldBe content.attempt
                     actual.nextAttemptAt shouldBe now + LinkContent.RELEASE_DELAY
@@ -297,7 +367,10 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RELEASED_ERROR
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
                     actual.attempt shouldBe content.attempt
                     actual.nextAttemptAt shouldBe now + LinkContent.RELEASE_DELAY
@@ -313,7 +386,11 @@ class CollectLinkContentServiceTest :
                 client.reset()
                 now = dbNow()
                 val link = insertLink()
-                val startedAt = now - LinkContent.STALE_AFTER - RandomFixture.randomInt(1, 60).minutes
+                val startedAt =
+                    now - LinkContent.STALE_AFTER -
+                        RandomFixture
+                            .randomInt(1, 60)
+                            .minutes
                 linkContentRepository.insertAll(
                     listOf(
                         LinkContentFixture.createClaimedContentOf(
@@ -324,7 +401,10 @@ class CollectLinkContentServiceTest :
                         ),
                     ),
                 )
-                content = linkContentRepository.findByLinkId(link.id).shouldNotBeNull()
+                content =
+                    linkContentRepository
+                        .findByLinkId(link.id)
+                        .shouldNotBeNull()
             }
 
             When("수집하면") {
@@ -334,10 +414,14 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.GIVE_UP
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.FAILED
                     actual.failureCode shouldBe ContentFailureCode.WORKER_GIVE_UP
-                    client.calls.shouldBeEmpty()
+                    client.calls
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -355,12 +439,19 @@ class CollectLinkContentServiceTest :
                         LinkContentFixture.createClaimedContentOf(
                             linkId = link.id!!,
                             sourceUrl = link.url,
-                            startedAt = now - RandomFixture.randomInt(1, 9).minutes,
+                            startedAt =
+                                now -
+                                    RandomFixture
+                                        .randomInt(1, 9)
+                                        .minutes,
                             nextAttemptAt = now - LinkContent.STALE_AFTER,
                         ),
                     ),
                 )
-                content = linkContentRepository.findByLinkId(link.id).shouldNotBeNull()
+                content =
+                    linkContentRepository
+                        .findByLinkId(link.id)
+                        .shouldNotBeNull()
             }
 
             When("수집하면") {
@@ -370,8 +461,12 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.SKIPPED
-                    client.calls.shouldBeEmpty()
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    client.calls
+                        .shouldBeEmpty()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.claimCount shouldBe content.claimCount
                     actual.startedAt shouldBe content.startedAt
                 }
@@ -404,7 +499,9 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.SKIPPED
-                    linkContentRepository.findById(content.id!!).shouldBeNull()
+                    linkContentRepository
+                        .findById(content.id!!)
+                        .shouldBeNull()
                 }
             }
 
@@ -420,12 +517,18 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.SKIPPED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
                     actual.sourceUrl shouldBe newUrl
-                    actual.page.shouldBeNull()
-                    actual.excerpt.shouldBeNull()
-                    actual.startedAt.shouldBeNull()
+                    actual.page
+                        .shouldBeNull()
+                    actual.excerpt
+                        .shouldBeNull()
+                    actual.startedAt
+                        .shouldBeNull()
                     actual.claimCount shouldBe 0
                 }
             }
@@ -442,7 +545,8 @@ class CollectLinkContentServiceTest :
                                 retryAfterSeconds = retryAfterSeconds,
                             ),
                         )
-                        client.onInvoke = { resetForUrl(linkId = link.id!!, url = RandomFixture.randomUrl(), now = now) }
+                        client.onInvoke =
+                            { resetForUrl(linkId = link.id!!, url = RandomFixture.randomUrl(), now = now) }
                         service.collect(contentId = content.id!!, now = now)
                     }
 
@@ -450,7 +554,10 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.SKIPPED
-                    result.host shouldBe (link.url.hostOrNull() ?: link.url)
+                    result.host shouldBe (
+                        link.url
+                            .hostOrNull() ?: link.url
+                    )
                     result.cooldownSeconds shouldBe retryAfterSeconds
                 }
             }
@@ -470,10 +577,14 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.COLLECTED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.COLLECTED
                     actual.sourceUrl shouldBe link.url
-                    actual.page?.text shouldBe text
+                    actual.page
+                        ?.text shouldBe text
                 }
             }
 
@@ -482,13 +593,23 @@ class CollectLinkContentServiceTest :
                 val collect =
                     suspend {
                         client.onInvoke = {
-                            val reclaimedAt = now + LinkContent.STALE_AFTER + RandomFixture.randomInt(1, 60).minutes
+                            val reclaimedAt =
+                                now + LinkContent.STALE_AFTER +
+                                    RandomFixture
+                                        .randomInt(1, 60)
+                                        .minutes
                             val reclaimed =
                                 linkContentRepository
-                                    .claim(contentId = content.id!!, staleAfter = LinkContent.STALE_AFTER, now = reclaimedAt)
-                                    .shouldNotBeNull()
+                                    .claim(
+                                        contentId = content.id!!,
+                                        staleAfter = LinkContent.STALE_AFTER,
+                                        now = reclaimedAt,
+                                    ).shouldNotBeNull()
                             linkContentRepository.updateCollectResult(
-                                reclaimed.complete(page = LinkContentFixture.createCollectedPage(text = reclaimedText), now = reclaimedAt),
+                                reclaimed.complete(
+                                    page = LinkContentFixture.createCollectedPage(text = reclaimedText),
+                                    now = reclaimedAt,
+                                ),
                             )
                         }
                         service.collect(contentId = content.id!!, now = now)
@@ -498,9 +619,13 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.SKIPPED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.COLLECTED
-                    actual.page?.text shouldBe reclaimedText
+                    actual.page
+                        ?.text shouldBe reclaimedText
                     actual.claimCount shouldBe content.claimCount + 2
                 }
             }
@@ -511,10 +636,17 @@ class CollectLinkContentServiceTest :
                         client.reset()
                         client.enqueue(LinkContentExtraction.Throttled)
                         client.onInvoke = {
-                            val reclaimedAt = now + LinkContent.STALE_AFTER + RandomFixture.randomInt(1, 60).minutes
+                            val reclaimedAt =
+                                now + LinkContent.STALE_AFTER +
+                                    RandomFixture
+                                        .randomInt(1, 60)
+                                        .minutes
                             linkContentRepository
-                                .claim(contentId = content.id!!, staleAfter = LinkContent.STALE_AFTER, now = reclaimedAt)
-                                .shouldNotBeNull()
+                                .claim(
+                                    contentId = content.id!!,
+                                    staleAfter = LinkContent.STALE_AFTER,
+                                    now = reclaimedAt,
+                                ).shouldNotBeNull()
                         }
                         service.collect(contentId = content.id!!, now = now)
                     }
@@ -523,7 +655,10 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RELEASED_THROTTLED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
                     actual.claimCount shouldBe content.claimCount + 2
                 }
@@ -548,10 +683,14 @@ class CollectLinkContentServiceTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.URL_CHANGED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
                     actual.nextAttemptAt shouldBe now + LinkContent.RELEASE_DELAY
-                    client.calls.shouldBeEmpty()
+                    client.calls
+                        .shouldBeEmpty()
                 }
             }
         }

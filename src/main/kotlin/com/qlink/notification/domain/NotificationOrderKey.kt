@@ -10,6 +10,10 @@ enum class NotificationOrderKey(
     ;
 
     companion object {
-        fun from(value: String): NotificationOrderKey? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): NotificationOrderKey? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

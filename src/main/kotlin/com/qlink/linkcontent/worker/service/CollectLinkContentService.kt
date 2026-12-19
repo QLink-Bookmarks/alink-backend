@@ -47,7 +47,10 @@ class CollectLinkContentService(
             )
         val next = content.applyExtraction(extraction = extraction, now = now)
         if (!tx.required { linkContentRepository.updateCollectResult(next) }) {
-            return SKIPPED.copy(host = extraction.rateLimitedHost(content), cooldownSeconds = extraction.cooldownSeconds())
+            return SKIPPED.copy(
+                host = extraction.rateLimitedHost(content),
+                cooldownSeconds = extraction.cooldownSeconds(),
+            )
         }
 
         return CollectResult(
@@ -62,7 +65,9 @@ class CollectLinkContentService(
         contentId: Long,
         now: Instant,
     ): CollectStart? {
-        val claimed = linkContentRepository.claim(contentId = contentId, staleAfter = LinkContent.STALE_AFTER, now = now) ?: return null
+        val claimed =
+            linkContentRepository.claim(contentId = contentId, staleAfter = LinkContent.STALE_AFTER, now = now)
+                ?: return null
         val link = linkRepository.findById(claimed.linkId)
         val preparation = LinkContentCollectDomainService.prepare(claimed = claimed, link = link, now = now)
 
@@ -101,7 +106,9 @@ class CollectLinkContentService(
     ): LinkContent =
         when (extraction) {
             is LinkContentExtraction.Collected -> {
-                extraction.result.toPageOrNull()?.let { complete(page = it, now = now) }
+                extraction.result
+                    .toPageOrNull()
+                    ?.let { complete(page = it, now = now) }
                     ?: fail(code = ContentFailureCode.CONTENT_EMPTY, retryAfterSeconds = null, now = now)
             }
 
@@ -156,10 +163,16 @@ class CollectLinkContentService(
             }
         }
 
-    private fun LinkContentExtraction.isRateLimited(): Boolean = this is LinkContentExtraction.Failed && code.isRateLimited
+    private fun LinkContentExtraction.isRateLimited(): Boolean =
+        this is LinkContentExtraction.Failed && code.isRateLimited
 
     private fun LinkContentExtraction.rateLimitedHost(content: LinkContent): String? =
-        if (isRateLimited()) content.sourceUrl.hostOrNull() ?: content.sourceUrl else null
+        if (isRateLimited()) {
+            content.sourceUrl
+                .hostOrNull() ?: content.sourceUrl
+        } else {
+            null
+        }
 
     private fun LinkContentExtraction.cooldownSeconds(): Int? =
         (this as? LinkContentExtraction.Failed)

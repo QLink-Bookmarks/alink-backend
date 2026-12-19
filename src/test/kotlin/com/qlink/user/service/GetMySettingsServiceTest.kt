@@ -16,6 +16,7 @@ import com.qlink.support.fixture.UserFixture
 import com.qlink.support.koinGet
 import com.qlink.user.domain.User
 import com.qlink.user.domain.UserAccent
+import com.qlink.user.domain.UserEntryScreen
 import com.qlink.user.domain.UserTheme
 import com.qlink.user.dto.UserAuthProviderResponse
 import com.qlink.user.repository.UserRepository
@@ -30,6 +31,80 @@ class GetMySettingsServiceTest :
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val authProviderRepository = koinGet<AuthProviderRepository>()
+
+        Given("확인창 생략을 저장한 적 없는 사용자") {
+            lateinit var user: User
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser())
+            }
+
+            When("설정을 조회하면") {
+                Then("확인창 생략 값은 false다") {
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.isForgottenExclusionConfirmSkipped shouldBe
+                        false
+                }
+            }
+        }
+
+        Given("확인창 생략을 켠 사용자와 다른 사용자") {
+            lateinit var user: User
+            lateinit var otherUser: User
+
+            beforeTest {
+                user =
+                    userRepository.insert(UserFixture.createRandomValidUser(isForgottenExclusionConfirmSkipped = true))
+                otherUser = userRepository.insert(UserFixture.createRandomValidUser())
+            }
+
+            When("각자 설정을 조회하면") {
+                Then("설정을 켠 사용자만 true를 반환한다") {
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.isForgottenExclusionConfirmSkipped shouldBe
+                        true
+                    getMySettingsService
+                        .getMySettings(
+                            otherUser.id!!,
+                        ).behavior.isForgottenExclusionConfirmSkipped shouldBe
+                        false
+                }
+            }
+        }
+
+        Given("기본 진입 화면을 저장한 적 없는 사용자") {
+            lateinit var user: User
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser())
+            }
+
+            When("설정을 조회하면") {
+                Then("HOME을 반환한다") {
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.entryScreen shouldBe "HOME"
+                }
+            }
+        }
+
+        Given("기본 진입 화면을 LINKS로 저장한 사용자") {
+            lateinit var user: User
+
+            beforeTest {
+                user = userRepository.insert(UserFixture.createRandomValidUser(entryScreen = UserEntryScreen.LINKS))
+            }
+
+            When("설정을 조회하면") {
+                Then("LINKS를 반환한다") {
+                    getMySettingsService
+                        .getMySettings(user.id!!)
+                        .behavior.entryScreen shouldBe "LINKS"
+                }
+            }
+        }
 
         Given("내 설정 조회 서비스 테스트") {
             lateinit var provider: AiProvider

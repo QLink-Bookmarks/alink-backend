@@ -22,13 +22,18 @@ class GetFolderMembersService(
     ): GetFolderMembersResponse =
         tx.readOnly {
             userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.FOLDER_MEMBER_OWNER_NOT_FOUND)
-            val folder = folderRepository.findById(folderId) ?: throw BusinessException(ErrorCode.FOLDER_MEMBER_FOLDER_NOT_FOUND)
+            val folder =
+                folderRepository.findById(folderId) ?: throw BusinessException(ErrorCode.FOLDER_MEMBER_FOLDER_NOT_FOUND)
             folder.sharedAt ?: throw BusinessException(ErrorCode.FOLDER_MEMBER_NOT_SHARED_FOLDER)
 
             val memberQueries = folderMemberRepository.findAllByFolderIdOrderByJoinedAtDesc(folderId)
-            memberQueries.any { it.userId == loginId }.requireTrue(ErrorCode.FOLDER_MEMBER_ACCESS_DENIED)
+            memberQueries
+                .any { it.userId == loginId }
+                .requireTrue(ErrorCode.FOLDER_MEMBER_ACCESS_DENIED)
 
-            val owner = userRepository.findById(folder.ownerId) ?: throw BusinessException(ErrorCode.FOLDER_MEMBER_OWNER_NOT_FOUND)
+            val owner =
+                userRepository.findById(folder.ownerId)
+                    ?: throw BusinessException(ErrorCode.FOLDER_MEMBER_OWNER_NOT_FOUND)
             val members =
                 memberQueries.map {
                     GetFolderMemberResponse(

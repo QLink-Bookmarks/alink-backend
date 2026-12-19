@@ -27,10 +27,15 @@ data class TodoSearchCursorValue(
 enum class TodoReminderFilter {
     OVERDUE,
     UPCOMING,
+    DUE,
     ;
 
     companion object {
-        fun from(value: String): TodoReminderFilter? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): TodoReminderFilter? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }
 

@@ -31,15 +31,22 @@ class SignInAdminService(
             val provider =
                 authProviderRepository.findByProvider(providerType = type, providerId = subject)
                     ?: throw BusinessException(ErrorCode.AUTH_ADMIN_REQUIRED)
-            val user = userRepository.findById(provider.userId) ?: throw BusinessException(ErrorCode.AUTH_ADMIN_REQUIRED)
-            user.role.validateAdmin()
-            val now = Clock.System.now()
+            val user =
+                userRepository.findById(provider.userId) ?: throw BusinessException(ErrorCode.AUTH_ADMIN_REQUIRED)
+            user.role
+                .validateAdmin()
+            val now =
+                Clock.System
+                    .now()
             val token = authTokenService.issueRefreshToken(userId = provider.userId, scope = AuthSessionScope.ADMIN)
             val expires = authTokenService.refreshTokenExpiredAt(now)
             refreshTokenRepository.insert(
                 RefreshToken(
                     userId = provider.userId,
-                    familyId = authTokenService.verifyRefreshToken(token).familyId,
+                    familyId =
+                        authTokenService
+                            .verifyRefreshToken(token)
+                            .familyId,
                     token = token,
                     issuedAt = now,
                     expiredAt = expires,
@@ -47,7 +54,14 @@ class SignInAdminService(
             )
             RotatedAuthTokenResult(
                 accessToken = authTokenService.issueAccessToken(userId = provider.userId, role = user.role),
-                refreshToken = IssuedRefreshToken(token = token, maxAge = (expires - now).inWholeSeconds.toInt()),
+                refreshToken =
+                    IssuedRefreshToken(
+                        token = token,
+                        maxAge =
+                            (expires - now)
+                                .inWholeSeconds
+                                .toInt(),
+                    ),
             )
         }
     }

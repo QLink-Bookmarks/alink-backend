@@ -53,7 +53,9 @@ class LinkContentWorker(
     private val clock: Clock = Clock.System,
     private val log: Logger,
 ) {
-    private val dispatcher = Dispatchers.IO.limitedParallelism(config.workerParallelism, DISPATCHER_NAME)
+    private val dispatcher =
+        Dispatchers.IO
+            .limitedParallelism(config.workerParallelism, DISPATCHER_NAME)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val hosts = LinkContentHostGate(minInterval = config.hostMinInterval, clock = clock)
     private val inFlight = AtomicInteger(0)
@@ -114,7 +116,10 @@ class LinkContentWorker(
     }
 
     private suspend fun drain() {
-        val startedAt = sweepStartedAt ?: clock.now().also { sweepStartedAt = it }
+        val startedAt =
+            sweepStartedAt ?: clock
+                .now()
+                .also { sweepStartedAt = it }
         var pages = 0
         var isInterrupted = false
         var isEnd = false
@@ -134,7 +139,11 @@ class LinkContentWorker(
                 pages++
                 isInterrupted = process(targets)
                 isEnd = targets.size < config.workerBatchSize
-                if (!isInterrupted) targets.lastOrNull()?.let { sweepCursor = it.keyset }
+                if (!isInterrupted) {
+                    targets
+                        .lastOrNull()
+                        ?.let { sweepCursor = it.keyset }
+                }
             }
         }
 
@@ -175,9 +184,19 @@ class LinkContentWorker(
         val cooldownEndsAt = hosts.earliestCooldownEnd(clock.now())
 
         when {
-            schedule.due > 0 && !hasErrors && (processed > 0 || skipped == 0L) -> signal.wake()
-            processed == 0L && cooldownEndsAt != null -> scheduleWake(cooldownEndsAt)
-            else -> listOfNotNull(schedule.nextRunnableAt, cooldownEndsAt).minOrNull()?.let(::scheduleWake)
+            schedule.due > 0 && !hasErrors && (processed > 0 || skipped == 0L) -> {
+                signal.wake()
+            }
+
+            processed == 0L && cooldownEndsAt != null -> {
+                scheduleWake(cooldownEndsAt)
+            }
+
+            else -> {
+                listOfNotNull(schedule.nextRunnableAt, cooldownEndsAt)
+                    .minOrNull()
+                    ?.let(::scheduleWake)
+            }
         }
     }
 
@@ -185,11 +204,18 @@ class LinkContentWorker(
         val now = clock.now()
         val (cooled, open) = targets.partition { hosts.isCooling(host = it.host, now = now) }
         val processed = AtomicLong(0)
-        val skipped = AtomicLong(cooled.size.toLong())
+        val skipped =
+            AtomicLong(
+                cooled.size
+                    .toLong(),
+            )
         val errored = ConcurrentHashMap.newKeySet<Long>()
         val isInterrupted = AtomicBoolean(false)
         val groups = Channel<List<LinkContentTargetQuery>>(Channel.UNLIMITED)
-        open.groupBy { it.host }.values.forEach { groups.trySend(it) }
+        open
+            .groupBy { it.host }
+            .values
+            .forEach { groups.trySend(it) }
         groups.close()
 
         coroutineScope {
@@ -218,7 +244,9 @@ class LinkContentWorker(
     }
 
     private suspend fun collect(target: LinkContentTargetQuery): CollectOutcome? {
-        val started = TimeSource.Monotonic.markNow()
+        val started =
+            TimeSource.Monotonic
+                .markNow()
         inFlight.incrementAndGet()
         val result =
             try {
@@ -238,10 +266,17 @@ class LinkContentWorker(
             }
 
         result?.host?.let { host ->
-            val cooldown = result.cooldownSeconds?.takeIf { it > 0 }?.seconds ?: config.hostCooldown
+            val cooldown =
+                result.cooldownSeconds
+                    ?.takeIf { it > 0 }
+                    ?.seconds ?: config.hostCooldown
             hosts.cool(host = host, until = clock.now() + cooldown)
         }
-        val outcome = result?.outcome?.name?.lowercase() ?: OUTCOME_ERROR
+        val outcome =
+            result
+                ?.outcome
+                ?.name
+                ?.lowercase() ?: OUTCOME_ERROR
         Counter
             .builder(RESULT_METRIC)
             .tag("outcome", outcome)
@@ -253,7 +288,9 @@ class LinkContentWorker(
             target.linkId,
             outcome,
             result?.status,
-            started.elapsedNow().inWholeMilliseconds,
+            started
+                .elapsedNow()
+                .inWholeMilliseconds,
         )
         return result?.outcome
     }
@@ -262,7 +299,10 @@ class LinkContentWorker(
         val schedule = getScheduleService.getSchedule(clock.now())
         due.set(schedule.due)
         pending.set(schedule.pending)
-        oldestDueAgeSeconds.set(schedule.oldestDueAge?.inWholeSeconds ?: 0)
+        oldestDueAgeSeconds.set(
+            schedule.oldestDueAge
+                ?.inWholeSeconds ?: 0,
+        )
         return schedule
     }
 

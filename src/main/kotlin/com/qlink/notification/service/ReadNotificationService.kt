@@ -17,14 +17,18 @@ class ReadNotificationService(
         notificationId: Long,
     ) {
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
 
             val notification = notificationRepository.findById(notificationId) ?: return@required
 
             val readNotification =
                 notification.markRead(
                     loginId = loginId,
-                    readAt = Clock.System.now(),
+                    readAt =
+                        Clock.System
+                            .now(),
                 )
             if (readNotification !== notification) {
                 notificationRepository.update(readNotification)

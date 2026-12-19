@@ -40,7 +40,9 @@ class ReadNotificationServiceTest :
                             .insert(
                                 NotificationFixture.createRandomNotificationOf(
                                     userId = user.id!!,
-                                    firedAt = Clock.System.now(),
+                                    firedAt =
+                                        Clock.System
+                                            .now(),
                                 ),
                             ).id!!
                 }
@@ -51,7 +53,9 @@ class ReadNotificationServiceTest :
                         notificationId = notificationId.toLong(),
                     )
 
-                    notificationRepository.findById(notificationId.toLong())!!.readAt shouldNotBe null
+                    notificationRepository
+                        .findById(notificationId.toLong())!!
+                        .readAt shouldNotBe null
                 }
             }
 
@@ -64,8 +68,12 @@ class ReadNotificationServiceTest :
                             .insert(
                                 NotificationFixture.createRandomNotificationOf(
                                     userId = user.id!!,
-                                    firedAt = Clock.System.now(),
-                                    readAt = Clock.System.now(),
+                                    firedAt =
+                                        Clock.System
+                                            .now(),
+                                    readAt =
+                                        Clock.System
+                                            .now(),
                                 ),
                             ).id!!
                 }
@@ -109,7 +117,9 @@ class ReadNotificationServiceTest :
                             .insert(
                                 NotificationFixture.createRandomNotificationOf(
                                     userId = otherUser.id!!,
-                                    firedAt = Clock.System.now(),
+                                    firedAt =
+                                        Clock.System
+                                            .now(),
                                 ),
                             ).id!!
                 }
@@ -126,7 +136,9 @@ class ReadNotificationServiceTest :
                         read()
                     }
 
-                    notificationRepository.findById(notificationId.toLong())!!.readAt shouldBe null
+                    notificationRepository
+                        .findById(notificationId.toLong())!!
+                        .readAt shouldBe null
                 }
             }
 

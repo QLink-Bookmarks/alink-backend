@@ -47,7 +47,9 @@ class PromptVariableTest :
                 When("사용할 수 없는 변수 이름 '$name'을 주면") {
                     val createInvalid = { create(name = name) }
                     Then("변수 이름 오류가 난다") {
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID.message) { createInvalid() }
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID.message,
+                        ) { createInvalid() }
                     }
                 }
             }
@@ -63,7 +65,9 @@ class PromptVariableTest :
                 val value = RandomFixture.randomFixedSentence(2_001)
                 val createInvalid = { create(value = value) }
                 Then("변수 값 길이 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX.message) { createInvalid() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX.message,
+                    ) { createInvalid() }
                 }
             }
         }
@@ -78,7 +82,10 @@ class PromptVariableTest :
             }
 
             When("값을 바꾸면") {
-                val value = PromptFixture.variable().value
+                val value =
+                    PromptFixture
+                        .variable()
+                        .value
                 Then("이름을 유지하고 새 값과 변경 시각을 담는다") {
                     val updated = current.changeValue(value = value, now = now)
                     updated.name shouldBe current.name

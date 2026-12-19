@@ -33,6 +33,11 @@ interface TodoRepository {
 
     suspend fun findAllByOwnerId(ownerId: Long): List<Todo>
 
+    suspend fun countDue(
+        ownerId: Long,
+        now: Instant,
+    ): Int
+
     suspend fun search(
         ownerId: Long,
         query: String?,

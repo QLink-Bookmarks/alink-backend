@@ -29,7 +29,10 @@ enum class PostType {
 
     companion object {
         fun from(value: String): PostType =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
                 ?: throw BusinessException(ErrorCode.POST_TYPE_NOT_SUPPORTED)
     }
 }

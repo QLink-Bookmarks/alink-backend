@@ -1,5 +1,6 @@
 package com.qlink.ai.worker.service
 
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.dto.AiSummaryCompletion
@@ -22,6 +23,7 @@ import com.qlink.image.service.PreviewImageUrlResolver
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.service.GetLinkDetailService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.notification.domain.Notification
@@ -39,6 +41,7 @@ import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.fixture.withPublication
+import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getPublicLinks
 import com.qlink.support.insertAiContext
 import com.qlink.support.koinGet
@@ -79,6 +82,74 @@ class CompleteAiSummaryServiceTest :
         val publicLinks = koinGet<GetLinksService>()
         val setLinkPrivacy = koinGet<SetLinkPrivacyService>()
 
+        Given("실패한 뒤 다시 정리 중인 링크") {
+            lateinit var link: Link
+            lateinit var completion: AiSummaryCompletion
+            lateinit var responseModel: String
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                val models = koinGet<AvailableModelRepository>()
+                val (provider, requestModel) =
+                    insertAiContext(
+                        userId = ownerId,
+                        aiProviderRepository = koinGet(),
+                        availableModelRepository = models,
+                        userProviderRepository = koinGet(),
+                    )
+                val fallback =
+                    models.insert(
+                        AiFixture.createRandomAvailableModelOf(providerId = provider.providerId, priority = 2),
+                    )
+                responseModel = fallback.model
+                link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, status = LinkStatus.F))
+                val failed =
+                    AiFixture
+                        .createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = requestModel.id!!)
+                        .fail(
+                            completedAt =
+                                Clock.System
+                                    .now(),
+                            reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED,
+                        )
+                val failedJob = jobRepository.insert(failed)
+                linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = failedJob.id!!)
+                val retry =
+                    jobRepository.insert(
+                        AiFixture.createPendingAiJobOf(
+                            link = link,
+                            userProviderId = provider.id!!,
+                            modelId = requestModel.id!!,
+                        ),
+                    )
+                linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.G, lastAiJobId = retry.id!!)
+                completion =
+                    AiFixture
+                        .createAiSummaryCompletionOf(job = retry, link = link, candidateFolderId = null)
+                        .copy(responseModelId = fallback.id!!)
+            }
+
+            When("요청 모델과 다른 모델의 정리 결과를 저장하면") {
+                Then("성공한 작업을 기록하고 상세에 응답 모델을 반환한다") {
+                    service.complete(completion)
+                    val saved = linkRepository.findById(link.id!!)!!
+                    val detail = koinGet<GetLinkDetailService>().getMemberLinkDetail(link.ownerId, link.id!!)
+
+                    saved.status shouldBe LinkStatus.A
+                    saved.lastAiJobId shouldBe completion.snapshot.jobId
+                    jobRepository
+                        .findById(completion.snapshot.jobId)!!
+                        .reason shouldBe null
+                    detail.workModel shouldBe responseModel
+                    detail.aiFailure shouldBe null
+                }
+            }
+        }
+
         Given("커밋된 공개 링크와 공개 AI 추천 폴더") {
             val tx = koinGet<TransactionRunner>()
             lateinit var link: Link
@@ -91,9 +162,22 @@ class CompleteAiSummaryServiceTest :
                 CoroutineScope(Dispatchers.IO)
                     .async {
                         tx.required {
-                            val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                            val source = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
-                            target = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
+                            val ownerId =
+                                userRepository
+                                    .insert(UserFixture.createRandomValidUser())
+                                    .id!!
+                            val source =
+                                folderRepository.insert(
+                                    FolderFixture
+                                        .createValidUnsharedFolder(ownerId)
+                                        .withPublication(),
+                                )
+                            target =
+                                folderRepository.insert(
+                                    FolderFixture
+                                        .createValidUnsharedFolder(ownerId)
+                                        .withPublication(),
+                                )
                             val (provider, model) =
                                 insertAiContext(
                                     userId = ownerId,
@@ -108,15 +192,23 @@ class CompleteAiSummaryServiceTest :
                                         ownerId = ownerId,
                                         folderId = source.id,
                                         status = LinkStatus.G,
-                                        workModelId = model.id,
                                         isPublic = true,
                                     ),
                                 )
                             val job =
                                 jobRepository.insert(
-                                    AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!),
+                                    AiFixture.createPendingAiJobOf(
+                                        link = link,
+                                        userProviderId = provider.id!!,
+                                        modelId = model.id!!,
+                                    ),
                                 )
-                            completion = AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = target.id)
+                            completion =
+                                AiFixture.createAiSummaryCompletionOf(
+                                    job = job,
+                                    link = link,
+                                    candidateFolderId = target.id,
+                                )
                         }
                     }.await()
             }
@@ -154,7 +246,12 @@ class CompleteAiSummaryServiceTest :
                                 tx = tx,
                                 holdLock = { linkRepository.findByIdForUpdate(linkId) },
                                 afterWaiting = {
-                                    val response = setLinkPrivacy.setPrivacy(loginId = link.ownerId, linkId = linkId, isPublic = false)
+                                    val response =
+                                        setLinkPrivacy.setPrivacy(
+                                            loginId = link.ownerId,
+                                            linkId = linkId,
+                                            isPublic = false,
+                                        )
                                     response.isPublic shouldBe false
                                 },
                                 action = { service.complete(completion) },
@@ -195,15 +292,19 @@ class CompleteAiSummaryServiceTest :
                             ownerId = user.id!!,
                             folderId = source.id,
                             status = LinkStatus.G,
-                            workModelId = model.id,
                             thumbnailUrl = LinkFixture.validPreviewUrlOf(resolver),
                         ),
                     )
                 val job =
                     jobRepository.insert(
-                        AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!),
+                        AiFixture.createPendingAiJobOf(
+                            link = link,
+                            userProviderId = provider.id!!,
+                            modelId = model.id!!,
+                        ),
                     )
-                completion = AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = candidate.id)
+                completion =
+                    AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = candidate.id)
                 initialUsage =
                     usageRepository.insert(
                         DailyUsage(
@@ -215,7 +316,8 @@ class CompleteAiSummaryServiceTest :
                         ),
                     )
                 unrelatedLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                unrelatedNotification = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!))
+                unrelatedNotification =
+                    notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!))
             }
 
             When("비공개 링크를 AI가 공개 폴더로 분류하면") {
@@ -236,8 +338,13 @@ class CompleteAiSummaryServiceTest :
 
                     stored.folderId shouldBe candidate.id
                     stored.isPublishedIn(targetIsPublic) shouldBe false
-                    todoRepository.findAllByLinkId(link.id!!).size shouldBe completion.response.todos.size
-                    publicLinks.getPublicLinks(candidate.id!!, null, null, ScrollRequest()).contents shouldBe emptyList()
+                    todoRepository
+                        .findAllByLinkId(link.id!!)
+                        .size shouldBe completion.response.todos.size
+                    publicLinks
+                        .getPublicLinks(candidate.id!!, null, null, ScrollRequest())
+                        .contents shouldBe
+                        emptyList()
                 }
             }
 
@@ -283,7 +390,7 @@ class CompleteAiSummaryServiceTest :
                 actual.memo shouldBe link.memo
                 actual.thumbnailUrl shouldBe link.thumbnailUrl
                 actual.status shouldBe LinkStatus.A
-                actual.workModelId shouldBe completion.responseModelId
+                actual.lastAiJobId shouldBe completion.snapshot.jobId
                 searchTextOf(link.id!!) shouldBe
                     listOf(
                         completion.response.title,
@@ -292,24 +399,39 @@ class CompleteAiSummaryServiceTest :
                             .distinct()
                             .joinToString(" "),
                         completion.response.summary,
-                        link.memo.orEmpty(),
+                        link.memo
+                            .orEmpty(),
                     ).joinToString(" ")
                 val job = jobRepository.findById(completion.snapshot.jobId)!!
                 job.status shouldBe AiJobStatus.C
                 job.response shouldBe completion.response.rawResponse
                 val todos = todoRepository.findAllByLinkId(link.id!!)
-                todos.map { it.title } shouldBe completion.response.todos.map { it.title }
+                todos.map { it.title } shouldBe
+                    completion.response.todos
+                        .map { it.title }
                 val todo = todos.single()
                 val pending =
-                    notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!)
+                    notificationRepository.findPendingByContext(
+                        context = NotificationContext.TODO,
+                        contextId = todo.id!!,
+                    )
                 pending.shouldHaveSize(1)
-                pending.single().userId shouldBe link.ownerId
-                pending.single().willFireAt shouldBe todo.reminderAt
+                pending
+                    .single()
+                    .userId shouldBe link.ownerId
+                pending
+                    .single()
+                    .willFireAt shouldBe todo.reminderAt
                 val usage = currentUsage()
                 usage.requests shouldBe initialUsage.requests + 1
                 usage.tokens shouldBe initialUsage.tokens + completion.response.usedTokens
-                linkRepository.findById(unrelatedLink.id!!)!!.title shouldBe unrelatedLink.title
-                notificationRepository.findById(unrelatedNotification.id!!)!!.willFireAt shouldBe unrelatedNotification.willFireAt
+                linkRepository
+                    .findById(unrelatedLink.id!!)!!
+                    .title shouldBe unrelatedLink.title
+                notificationRepository
+                    .findById(unrelatedNotification.id!!)!!
+                    .willFireAt shouldBe
+                    unrelatedNotification.willFireAt
             }
 
             When("시작 folderId와 현재 folderId가 같고 후보가 유효하면") {
@@ -334,7 +456,9 @@ class CompleteAiSummaryServiceTest :
                     todoRepository.findAllByLinkId(link.id!!) shouldHaveSize 0
                     currentUsage().requests shouldBe initialUsage.requests
                     currentUsage().tokens shouldBe initialUsage.tokens
-                    linkRepository.findById(unrelatedLink.id!!)!!.title shouldBe unrelatedLink.title
+                    linkRepository
+                        .findById(unrelatedLink.id!!)!!
+                        .title shouldBe unrelatedLink.title
                     notificationRepository.findById(unrelatedNotification.id!!) shouldNotBe null
                 }
             }
@@ -364,7 +488,13 @@ class CompleteAiSummaryServiceTest :
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     target = folderRepository.insert(FolderFixture.createValidUnsharedFolder(link.ownerId))
-                    linkRepository.assignFolderByIds(linkIds = listOf(link.id!!), folderId = target.id, now = Clock.System.now())
+                    linkRepository.assignFolderByIds(
+                        linkIds = listOf(link.id!!),
+                        folderId = target.id,
+                        now =
+                            Clock.System
+                                .now(),
+                    )
                     folderRepository.deleteById(source.id!!)
                 }
                 val complete = suspend { service.complete(completion) }
@@ -392,8 +522,20 @@ class CompleteAiSummaryServiceTest :
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     val intermediate = folderRepository.insert(FolderFixture.createValidUnsharedFolder(link.ownerId))
-                    linkRepository.assignFolderByIds(linkIds = listOf(link.id!!), folderId = intermediate.id, now = Clock.System.now())
-                    linkRepository.assignFolderByIds(linkIds = listOf(link.id!!), folderId = source.id, now = Clock.System.now())
+                    linkRepository.assignFolderByIds(
+                        linkIds = listOf(link.id!!),
+                        folderId = intermediate.id,
+                        now =
+                            Clock.System
+                                .now(),
+                    )
+                    linkRepository.assignFolderByIds(
+                        linkIds = listOf(link.id!!),
+                        folderId = source.id,
+                        now =
+                            Clock.System
+                                .now(),
+                    )
                     folderRepository.deleteById(intermediate.id!!)
                 }
                 val complete = suspend { service.complete(completion) }
@@ -434,7 +576,9 @@ class CompleteAiSummaryServiceTest :
                     if (it.type != TestType.Test) return@beforeTest
                     val otherUser = userRepository.insert(UserFixture.createRandomValidUser())
                     candidate = folderRepository.insert(FolderFixture.createSharedFolderOf(otherUser.id!!))
-                    memberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = candidate.id!!, userId = link.ownerId))
+                    memberRepository.insertIfAbsent(
+                        FolderMemberFixture.createMember(folderId = candidate.id!!, userId = link.ownerId),
+                    )
                     completion = completion.copy(candidateFolderId = candidate.id)
                 }
                 val complete = suspend { service.complete(completion) }
@@ -459,7 +603,13 @@ class CompleteAiSummaryServiceTest :
             When("시작 이후 이동한 상태에서 AI가 미분류를 선택하면") {
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    linkRepository.assignFolderByIds(linkIds = listOf(link.id!!), folderId = candidate.id, now = Clock.System.now())
+                    linkRepository.assignFolderByIds(
+                        linkIds = listOf(link.id!!),
+                        folderId = candidate.id,
+                        now =
+                            Clock.System
+                                .now(),
+                    )
                     completion = completion.copy(candidateFolderId = null)
                 }
                 val complete = suspend { service.complete(completion) }
@@ -474,7 +624,9 @@ class CompleteAiSummaryServiceTest :
                     if (it.type != TestType.Test) return@beforeTest
                     val otherUser = userRepository.insert(UserFixture.createRandomValidUser())
                     candidate = folderRepository.insert(FolderFixture.createSharedFolderOf(otherUser.id!!))
-                    memberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = candidate.id!!, userId = link.ownerId))
+                    memberRepository.insertIfAbsent(
+                        FolderMemberFixture.createMember(folderId = candidate.id!!, userId = link.ownerId),
+                    )
                     completion = completion.copy(candidateFolderId = candidate.id)
                     memberRepository.deleteByFolderIdAndUserId(folderId = candidate.id!!, userId = link.ownerId)
                 }
@@ -534,7 +686,6 @@ class CompleteAiSummaryServiceTest :
                             ownerId = user.id!!,
                             memo = RandomFixture.randomSentenceWithMax(1000),
                             status = LinkStatus.G,
-                            workModelId = model.id,
                             thumbnailUrl = LinkFixture.validPreviewUrlOf(resolver),
                         ),
                     )
@@ -555,10 +706,15 @@ class CompleteAiSummaryServiceTest :
                 )
                 val job =
                     jobRepository.insert(
-                        AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!),
+                        AiFixture.createPendingAiJobOf(
+                            link = link,
+                            userProviderId = provider.id!!,
+                            modelId = model.id!!,
+                        ),
                     )
                 candidate = folderRepository.insert(FolderFixture.createValidUnsharedFolder(user.id!!))
-                completion = AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = candidate.id)
+                completion =
+                    AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = candidate.id)
             }
 
             fun serviceWith(notificationRepository: NotificationRepository): CompleteAiSummaryService =
@@ -582,13 +738,22 @@ class CompleteAiSummaryServiceTest :
                 )
 
             fun completionWithTodos(todos: List<AiSummaryTodo>): AiSummaryCompletion =
-                completion.copy(response = completion.response.copy(todos = todos))
+                completion.copy(
+                    response =
+                        completion.response
+                            .copy(todos = todos),
+                )
 
             suspend fun inputTodos(): List<Todo> =
-                todoRepository.findAllByLinkId(link.id!!).filter { it.id == reminderTodo.id || it.id == plainTodo.id }
+                todoRepository
+                    .findAllByLinkId(link.id!!)
+                    .filter { it.id == reminderTodo.id || it.id == plainTodo.id }
 
             suspend fun aiTodos(): List<Todo> =
-                todoRepository.findAllByLinkId(link.id!!).filterNot { it.id == reminderTodo.id || it.id == plainTodo.id }
+                todoRepository
+                    .findAllByLinkId(
+                        link.id!!,
+                    ).filterNot { it.id == reminderTodo.id || it.id == plainTodo.id }
 
             suspend fun pendingOf(todo: Todo): List<Notification> =
                 notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!)
@@ -600,7 +765,9 @@ class CompleteAiSummaryServiceTest :
                     val actual = linkRepository.findById(link.id!!)!!
                     actual.title shouldBe completion.response.title
                     actual.summary shouldBe completion.response.summary
-                    actual.tags shouldBe completion.response.tags.distinct()
+                    actual.tags shouldBe
+                        completion.response.tags
+                            .distinct()
                     actual.folderId shouldBe candidate.id
                     actual.status shouldBe LinkStatus.A
                     actual.memo shouldBe link.memo
@@ -618,7 +785,9 @@ class CompleteAiSummaryServiceTest :
                             reminderTodo,
                             plainTodo,
                         ).map { listOf(it.id, it.title, it.reminderAt, it.repeatUntil, it.repeatDays, it.repeatTime) }
-                    aiTodos().map { it.title } shouldBe completion.response.todos.map { it.title }
+                    aiTodos().map { it.title } shouldBe
+                        completion.response.todos
+                            .map { it.title }
                 }
             }
 
@@ -629,7 +798,9 @@ class CompleteAiSummaryServiceTest :
                     }
                 Then("두 액션이 모두 남는다") {
                     service.complete(sameTitleCompletion())
-                    todoRepository.findAllByLinkId(link.id!!).count { it.title == reminderTodo.title } shouldBe 2
+                    todoRepository
+                        .findAllByLinkId(link.id!!)
+                        .count { it.title == reminderTodo.title } shouldBe 2
                 }
             }
 
@@ -639,9 +810,19 @@ class CompleteAiSummaryServiceTest :
                     val result = complete()
                     val pending = pendingOf(reminderTodo)
                     pending shouldHaveSize 1
-                    pending.single().willFireAt shouldBe reminderTodo.reminderAt
-                    pending.single().message shouldBe
-                        Notification.todo(todo = reminderTodo, linkTitle = completion.response.title, linkUrl = link.url)!!.message
+                    pending
+                        .single()
+                        .willFireAt shouldBe reminderTodo.reminderAt
+                    pending
+                        .single()
+                        .message shouldBe
+                        Notification
+                            .todo(
+                                todo = reminderTodo,
+                                linkTitle = completion.response.title,
+                                linkUrl = link.url,
+                            )!!
+                            .message
                     pendingOf(plainTodo) shouldHaveSize 0
                     result.schedulingFailed shouldBe false
                 }
@@ -657,7 +838,10 @@ class CompleteAiSummaryServiceTest :
                                 contextId: Long,
                             ): List<Long> {
                                 replacedTodoIds.add(contextId)
-                                return notificationRepository.deletePendingByContext(context = context, contextId = contextId)
+                                return notificationRepository.deletePendingByContext(
+                                    context = context,
+                                    contextId = contextId,
+                                )
                             }
                         },
                     )
@@ -676,8 +860,16 @@ class CompleteAiSummaryServiceTest :
                 Then("입력한 액션의 대기 알림이 AI 결과 제목으로 다시 만들어진다") {
                     complete()
                     aiTodos() shouldHaveSize 0
-                    pendingOf(reminderTodo).single().message shouldBe
-                        Notification.todo(todo = reminderTodo, linkTitle = completion.response.title, linkUrl = link.url)!!.message
+                    pendingOf(reminderTodo)
+                        .single()
+                        .message shouldBe
+                        Notification
+                            .todo(
+                                todo = reminderTodo,
+                                linkTitle = completion.response.title,
+                                linkUrl = link.url,
+                            )!!
+                            .message
                 }
             }
 
@@ -695,8 +887,12 @@ class CompleteAiSummaryServiceTest :
                 Then("링크 AI 결과와 AI 액션은 저장되고 schedulingFailed가 true다") {
                     val result = complete()
                     result.schedulingFailed shouldBe true
-                    linkRepository.findById(link.id!!)!!.status shouldBe LinkStatus.A
-                    aiTodos().map { it.title } shouldBe completion.response.todos.map { it.title }
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .status shouldBe LinkStatus.A
+                    aiTodos().map { it.title } shouldBe
+                        completion.response.todos
+                            .map { it.title }
                     pendingOf(aiTodos().single()) shouldHaveSize 1
                 }
             }
@@ -709,10 +905,16 @@ class CompleteAiSummaryServiceTest :
                 val complete = suspend { service.complete(completion) }
                 Then("메모와 입력한 액션, 그 대기 알림 문구가 그대로다") {
                     complete()
-                    linkRepository.findById(link.id!!)!!.memo shouldBe link.memo
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .memo shouldBe link.memo
                     inputTodos() shouldHaveSize 2
-                    pendingOf(reminderTodo).single().message shouldBe
-                        Notification.todo(todo = reminderTodo, linkTitle = link.title, linkUrl = link.url)!!.message
+                    pendingOf(reminderTodo)
+                        .single()
+                        .message shouldBe
+                        Notification
+                            .todo(todo = reminderTodo, linkTitle = link.title, linkUrl = link.url)!!
+                            .message
                 }
             }
         }

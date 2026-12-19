@@ -14,7 +14,9 @@ class GetUnreadNotificationCountService(
 ) {
     suspend fun getUnreadCount(loginId: Long): GetUnreadNotificationCountResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
 
             GetUnreadNotificationCountResponse(
                 unreadCount = notificationRepository.countUnread(loginId),

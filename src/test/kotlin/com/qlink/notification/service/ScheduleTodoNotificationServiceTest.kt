@@ -81,7 +81,8 @@ class ScheduleTodoNotificationServiceTest :
                 lateinit var failed: Notification
                 lateinit var changedTodo: Todo
                 beforeTest {
-                    pending = notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todo = upcomingTodo))
+                    pending =
+                        notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todo = upcomingTodo))
                     fired =
                         notificationRepository.insert(
                             NotificationFixture.createTodoNotificationOf(
@@ -110,9 +111,15 @@ class ScheduleTodoNotificationServiceTest :
                 Then("기존 pending만 지우고 이력과 새로운 시각의 pending을 보존한다") {
                     shouldNotThrow<BusinessException> { replace() }
                     notificationRepository.findById(pending.id!!) shouldBe null
-                    notificationsOf(changedTodo).single { it.isPending }.willFireAt shouldBe changedTodo.reminderAt
-                    notificationRepository.findById(fired.id!!)!!.firedAt shouldBe fired.firedAt
-                    notificationRepository.findById(failed.id!!)!!.failedAt shouldBe failed.failedAt
+                    notificationsOf(changedTodo)
+                        .single { it.isPending }
+                        .willFireAt shouldBe changedTodo.reminderAt
+                    notificationRepository
+                        .findById(fired.id!!)!!
+                        .firedAt shouldBe fired.firedAt
+                    notificationRepository
+                        .findById(failed.id!!)!!
+                        .failedAt shouldBe failed.failedAt
                 }
             }
 
@@ -132,14 +139,19 @@ class ScheduleTodoNotificationServiceTest :
                 beforeTest {
                     unrelated = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!))
                     notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todo = upcomingTodo))
-                    notificationRepository.deletePendingByContext(context = NotificationContext.TODO, contextId = upcomingTodo.id!!)
+                    notificationRepository.deletePendingByContext(
+                        context = NotificationContext.TODO,
+                        contextId = upcomingTodo.id!!,
+                    )
                     linkRepository.deleteById(link.id!!)
                 }
                 val replace = suspend { scheduleTodoNotificationService.replaceForTodo(upcomingTodo) }
                 Then("pending을 재생성하지 않고 무관한 알림은 보존한다") {
                     shouldNotThrow<BusinessException> { replace() }
                     notificationsOf(upcomingTodo) shouldBe emptyList()
-                    notificationRepository.findById(unrelated.id!!)!!.willFireAt shouldBe unrelated.willFireAt
+                    notificationRepository
+                        .findById(unrelated.id!!)!!
+                        .willFireAt shouldBe unrelated.willFireAt
                 }
             }
 
@@ -168,7 +180,10 @@ class ScheduleTodoNotificationServiceTest :
                     }
 
                 Then("기존 대기 알림은 지워지고 같은 일정의 대기 알림 1건만 남는다") {
-                    val pending = notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todo = upcomingTodo))
+                    val pending =
+                        notificationRepository.insert(
+                            NotificationFixture.createTodoNotificationOf(todo = upcomingTodo),
+                        )
 
                     shouldNotThrow<BusinessException> {
                         replace()
@@ -252,8 +267,11 @@ class ScheduleTodoNotificationServiceTest :
                     }
 
                     val actual = notificationsOf(upcomingTodo)
-                    actual.map { it.willFireAt } shouldContainExactlyInAnyOrder listOf(fired.willFireAt, upcomingTodo.reminderAt)
-                    actual.single { it.isPending }.willFireAt shouldBe upcomingTodo.reminderAt
+                    actual.map { it.willFireAt } shouldContainExactlyInAnyOrder
+                        listOf(fired.willFireAt, upcomingTodo.reminderAt)
+                    actual
+                        .single { it.isPending }
+                        .willFireAt shouldBe upcomingTodo.reminderAt
                 }
             }
         }

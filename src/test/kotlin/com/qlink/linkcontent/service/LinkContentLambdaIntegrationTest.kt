@@ -62,7 +62,8 @@ class LinkContentLambdaIntegrationTest :
                     .first()
                     .inWholeSeconds
                     .toInt() + 1,
-                LinkContent.RETRY_AFTER_MAX.inWholeSeconds.toInt(),
+                LinkContent.RETRY_AFTER_MAX.inWholeSeconds
+                    .toInt(),
             )
         lateinit var client: LambdaClient
         lateinit var fixtureZip: Path
@@ -132,11 +133,17 @@ class LinkContentLambdaIntegrationTest :
                     LinkContentFixture.createPendingContentOf(
                         linkId = link.id!!,
                         sourceUrl = url,
-                        nextAttemptAt = now - RandomFixture.randomInt(1, 60).minutes,
+                        nextAttemptAt =
+                            now -
+                                RandomFixture
+                                    .randomInt(1, 60)
+                                    .minutes,
                     ),
                 ),
             )
-            return linkContentRepository.findByLinkId(link.id).shouldNotBeNull()
+            return linkContentRepository
+                .findByLinkId(link.id)
+                .shouldNotBeNull()
         }
 
         fun urlOf(case: String): String = "https://site-${RandomFixture.randomId()}.example.com/$case"
@@ -191,7 +198,11 @@ class LinkContentLambdaIntegrationTest :
             client =
                 LambdaClient {
                     region = localStack.region
-                    endpointUrl = Url.parse(localStack.endpoint.toString())
+                    endpointUrl =
+                        Url.parse(
+                            localStack.endpoint
+                                .toString(),
+                        )
                     credentialsProvider = StaticCredentialsProvider(Credentials("test", "test"))
                 }
         }
@@ -219,16 +230,27 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.COLLECTED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.COLLECTED
-                    actual.page?.text shouldBe text
-                    actual.page?.title shouldBe title
-                    actual.page?.siteName shouldBe siteName
-                    actual.page?.publishedAt shouldBe publishedAt
-                    actual.page?.language shouldBe "ko"
-                    actual.page?.canonicalUrl shouldBe content.sourceUrl
-                    actual.page?.finalUrl shouldBe content.sourceUrl
-                    actual.page?.isTruncated shouldBe true
+                    actual.page
+                        ?.text shouldBe text
+                    actual.page
+                        ?.title shouldBe title
+                    actual.page
+                        ?.siteName shouldBe siteName
+                    actual.page
+                        ?.publishedAt shouldBe publishedAt
+                    actual.page
+                        ?.language shouldBe "ko"
+                    actual.page
+                        ?.canonicalUrl shouldBe content.sourceUrl
+                    actual.page
+                        ?.finalUrl shouldBe content.sourceUrl
+                    actual.page
+                        ?.isTruncated shouldBe true
                     actual.excerpt shouldBe text.take(LinkContent.EXCERPT_MAX_CHARS) + "…"
                 }
             }
@@ -244,7 +266,10 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.FAILED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.FAILED
                     actual.failureCode shouldBe ContentFailureCode.UPSTREAM_NOT_FOUND
                 }
@@ -261,9 +286,14 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RETRY_SCHEDULED
-                    result.host shouldBe content.sourceUrl.hostOrNull()
+                    result.host shouldBe
+                        content.sourceUrl
+                            .hostOrNull()
                     result.cooldownSeconds shouldBe retryAfterSeconds
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
                     actual.failureCode shouldBe ContentFailureCode.UPSTREAM_RATE_LIMITED
                     actual.nextAttemptAt shouldBe now + retryAfterSeconds.seconds
@@ -281,7 +311,10 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.BLOCKED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.BLOCKED
                     actual.failureCode shouldBe ContentFailureCode.LOGIN_REQUIRED
                 }
@@ -298,9 +331,13 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RELEASED_ERROR
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
-                    actual.startedAt.shouldBeNull()
+                    actual.startedAt
+                        .shouldBeNull()
                     actual.nextAttemptAt shouldBe now + LinkContent.RELEASE_DELAY
                 }
             }
@@ -316,9 +353,13 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RELEASED_ERROR
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
-                    actual.startedAt.shouldBeNull()
+                    actual.startedAt
+                        .shouldBeNull()
                     actual.nextAttemptAt shouldBe now + LinkContent.RELEASE_DELAY
                 }
             }
@@ -341,9 +382,13 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.RELEASED_THROTTLED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.PENDING
-                    actual.startedAt.shouldBeNull()
+                    actual.startedAt
+                        .shouldBeNull()
                     actual.nextAttemptAt shouldBe now + LinkContent.RELEASE_DELAY
                 }
             }
@@ -359,7 +404,9 @@ class LinkContentLambdaIntegrationTest :
                 lateinit var content: LinkContent
                 beforeEach {
                     val packagePath = Path.of("lambda/link-fetch/build/link-fetch.zip")
-                    check(Files.exists(packagePath)) { "Build the Lambda ZIP with npm run package before running service tests" }
+                    check(
+                        Files.exists(packagePath),
+                    ) { "Build the Lambda ZIP with npm run package before running service tests" }
                     localStack.copyFileToContainer(MountableFile.forHostPath(packagePath), "/tmp/link-fetch.zip")
                     createFunction(
                         name = "content-real",
@@ -376,7 +423,10 @@ class LinkContentLambdaIntegrationTest :
                     val result = collect()
 
                     result.outcome shouldBe CollectOutcome.FAILED
-                    val actual = linkContentRepository.findById(content.id!!).shouldNotBeNull()
+                    val actual =
+                        linkContentRepository
+                            .findById(content.id!!)
+                            .shouldNotBeNull()
                     actual.status shouldBe ContentStatus.FAILED
                     actual.failureCode shouldBe ContentFailureCode.TARGET_DENIED
                 }

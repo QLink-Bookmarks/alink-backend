@@ -30,13 +30,22 @@ fun dataModule(
     single {
         val resolvedDataSourceConfig =
             dataSourceConfig ?: run {
-                val resolvedJdbcUrl = System.getenv("DB_JDBC_URL")?.takeUnless { it.isBlank() } ?: config.string("dataSource.jdbcUrl")
+                val resolvedJdbcUrl =
+                    System
+                        .getenv("DB_JDBC_URL")
+                        ?.takeUnless { it.isBlank() } ?: config.string("dataSource.jdbcUrl")
                 val resolvedUsername =
-                    System.getenv("DB_USERNAME")?.takeUnless { it.isBlank() } ?: config.string("dataSource.username")
+                    System
+                        .getenv("DB_USERNAME")
+                        ?.takeUnless { it.isBlank() } ?: config.string("dataSource.username")
                 val resolvedPassword =
-                    System.getenv("DB_PASSWORD")?.takeUnless { it.isBlank() } ?: config.string("dataSource.password")
+                    System
+                        .getenv("DB_PASSWORD")
+                        ?.takeUnless { it.isBlank() } ?: config.string("dataSource.password")
                 val resolvedDriverClassName =
-                    System.getenv("DB_DRIVER_CLASS_NAME")?.takeUnless { it.isBlank() }
+                    System
+                        .getenv("DB_DRIVER_CLASS_NAME")
+                        ?.takeUnless { it.isBlank() }
                         ?: config.string("dataSource.driverClassName")
 
                 DataSourceConfig(
@@ -49,7 +58,9 @@ fun dataModule(
 
         val configuredJdbcUrl = resolvedDataSourceConfig.jdbcUrl
         val separator = if ('?' in configuredJdbcUrl) "&" else "?"
-        val errorDetailOption = PGProperty.LOG_SERVER_ERROR_DETAIL.getName()
+        val errorDetailOption =
+            PGProperty.LOG_SERVER_ERROR_DETAIL
+                .getName()
 
         HikariConfig().apply {
             jdbcUrl = "$configuredJdbcUrl$separator$errorDetailOption=false"
@@ -87,7 +98,9 @@ fun dataModule(
             .dataSource(get<DataSource>())
             .schemas(flywayConfig.schema)
             .createSchemas(true)
-            .locations(*flywayConfig.locations.toTypedArray())
-            .load()
+            .locations(
+                *flywayConfig.locations
+                    .toTypedArray(),
+            ).load()
     }
 }

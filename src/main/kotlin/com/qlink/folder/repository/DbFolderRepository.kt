@@ -78,16 +78,24 @@ class DbFolderRepository : FolderRepository {
     override suspend fun findAllByIdsForUpdate(ids: List<Long>): List<Folder> =
         Folders
             .selectAll()
-            .where { Folders.id inList ids.distinct().sorted() }
-            .orderBy(Folders.id to SortOrder.ASC)
+            .where {
+                Folders.id inList
+                    ids
+                        .distinct()
+                        .sorted()
+            }.orderBy(Folders.id to SortOrder.ASC)
             .forUpdate()
             .map { it.toFolderDomain() }
 
     override suspend fun findAllByIdsForKeyShare(ids: List<Long>): List<Folder> =
         Folders
             .selectAll()
-            .where { Folders.id inList ids.distinct().sorted() }
-            .orderBy(Folders.id to SortOrder.ASC)
+            .where {
+                Folders.id inList
+                    ids
+                        .distinct()
+                        .sorted()
+            }.orderBy(Folders.id to SortOrder.ASC)
             .forUpdate(ForUpdateOption.PostgreSQL.ForKeyShare)
             .map { it.toFolderDomain() }
 
@@ -130,7 +138,10 @@ class DbFolderRepository : FolderRepository {
             .not()
 
     override suspend fun insert(folder: Folder): Folder =
-        Folders.insertReturning { it.fromDomainForInsert(folder) }.single().toFolderDomain()
+        Folders
+            .insertReturning { it.fromDomainForInsert(folder) }
+            .single()
+            .toFolderDomain()
 
     override suspend fun insertAll(folders: List<Folder>): List<Folder> =
         Folders
@@ -146,12 +157,17 @@ class DbFolderRepository : FolderRepository {
         folderId: Long?,
         isOwner: Boolean?,
     ): List<SearchFoldersQuery> {
-        val normalizedQuery = query?.trim()?.takeIf { it.isNotEmpty() }
+        val normalizedQuery =
+            query
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
         val loweredQuery = normalizedQuery?.lowercase()
         // Read the REAL score as DOUBLE PRECISION so its cursor value round-trips exactly.
         val score =
-            (normalizedQuery?.let { bigmSimilarity(Folders.name, it).castTo<Double>(DoubleColumnType()) } ?: doubleLiteral(0.0))
-                .alias("score")
+            (
+                normalizedQuery?.let { bigmSimilarity(Folders.name, it).castTo<Double>(DoubleColumnType()) }
+                    ?: doubleLiteral(0.0)
+            ).alias("score")
         val ownerUsers = Users.alias("owner_users")
         val ownerNickname = ownerUsers[Users.nickname].alias("owner_nickname")
         val joined =
@@ -185,7 +201,8 @@ class DbFolderRepository : FolderRepository {
                     (Folders.ownerId eq ownerId) or
                         (
                             (FolderMembers.userId eq ownerId) and
-                                Folders.sharedAt.isNotNull()
+                                Folders.sharedAt
+                                    .isNotNull()
                         )
                 }.apply {
                     folderId?.let { andWhere { Folders.id eq it } }
@@ -235,9 +252,24 @@ class DbFolderRepository : FolderRepository {
         return folders.map { folder ->
             val counts = linkCountsByFolder[folder.id]
             folder.copy(
-                shareCounts = if (folder.sharedAt == null) 1 else (memberIdsByFolder[folder.id].orEmpty() + folder.ownerId).distinct().size,
-                linkCounts = counts?.get(linkCount)?.toInt() ?: 0,
-                myLinkCounts = counts?.get(myLinkCount)?.toInt() ?: 0,
+                shareCounts =
+                    if (folder.sharedAt ==
+                        null
+                    ) {
+                        1
+                    } else {
+                        (memberIdsByFolder[folder.id].orEmpty() + folder.ownerId)
+                            .distinct()
+                            .size
+                    },
+                linkCounts =
+                    counts
+                        ?.get(linkCount)
+                        ?.toInt() ?: 0,
+                myLinkCounts =
+                    counts
+                        ?.get(myLinkCount)
+                        ?.toInt() ?: 0,
             )
         }
     }
@@ -265,17 +297,25 @@ class DbFolderRepository : FolderRepository {
     ): Op<Boolean> =
         when (sort.orderKey) {
             FolderOrderKey.CREATED_AT -> {
-                val createdAt = cursorValue.createdAt!!.toJavaInstant()
+                val createdAt =
+                    cursorValue.createdAt!!
+                        .toJavaInstant()
 
-                Folders.createdAt.beyond(createdAt, sort.direction) or
-                    ((Folders.createdAt eq createdAt) and Folders.id.beyond(cursorValue.id!!, sort.direction))
+                Folders.createdAt
+                    .beyond(createdAt, sort.direction) or
+                    (
+                        (Folders.createdAt eq createdAt) and
+                            Folders.id
+                                .beyond(cursorValue.id!!, sort.direction)
+                    )
             }
 
             FolderOrderKey.NAME -> {
                 SortCollated(Folders.name).beyond(cursorValue.name ?: "", sort.direction) or
                     (
                         (SortCollated(Folders.name) eq (cursorValue.name ?: "")) and
-                            Folders.id.beyond(cursorValue.id!!, sort.direction)
+                            Folders.id
+                                .beyond(cursorValue.id!!, sort.direction)
                     )
             }
 
@@ -292,7 +332,9 @@ class DbFolderRepository : FolderRepository {
         sort: FolderSort,
         score: org.jetbrains.exposed.v1.core.ExpressionWithColumnTypeAlias<Double>,
     ): Array<Pair<org.jetbrains.exposed.v1.core.Expression<*>, SortOrder>> {
-        val sortOrder = sort.direction.sortOrder()
+        val sortOrder =
+            sort.direction
+                .sortOrder()
 
         return when (sort.orderKey) {
             FolderOrderKey.CREATED_AT -> arrayOf(Folders.createdAt to sortOrder, Folders.id to sortOrder)

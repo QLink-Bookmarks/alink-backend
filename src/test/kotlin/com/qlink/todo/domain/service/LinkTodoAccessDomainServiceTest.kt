@@ -14,7 +14,13 @@ class LinkTodoAccessDomainServiceTest :
 
             When("링크 주인이 액션을 조회하면") {
                 Then("읽을 수 있다") {
-                    LinkTodoAccessDomainService.isReadable(link, folder = null, isFolderMember = false, userId = ownerId) shouldBe true
+                    LinkTodoAccessDomainService.isReadable(
+                        link,
+                        folder = null,
+                        isFolderMember = false,
+                        userId = ownerId,
+                    ) shouldBe
+                        true
                 }
             }
 
@@ -22,7 +28,13 @@ class LinkTodoAccessDomainServiceTest :
                 val userId = RandomFixture.randomId()
 
                 Then("읽을 수 없다") {
-                    LinkTodoAccessDomainService.isReadable(link, folder = null, isFolderMember = false, userId = userId) shouldBe false
+                    LinkTodoAccessDomainService.isReadable(
+                        link,
+                        folder = null,
+                        isFolderMember = false,
+                        userId = userId,
+                    ) shouldBe
+                        false
                 }
             }
         }
@@ -35,13 +47,25 @@ class LinkTodoAccessDomainServiceTest :
 
             When("공유 폴더의 멤버가 액션을 조회하면") {
                 Then("읽을 수 있다") {
-                    LinkTodoAccessDomainService.isReadable(link, folder, isFolderMember = true, userId = userId) shouldBe true
+                    LinkTodoAccessDomainService.isReadable(
+                        link,
+                        folder,
+                        isFolderMember = true,
+                        userId = userId,
+                    ) shouldBe
+                        true
                 }
             }
 
             When("공유 폴더의 멤버가 아닌 사용자가 액션을 조회하면") {
                 Then("읽을 수 없다") {
-                    LinkTodoAccessDomainService.isReadable(link, folder, isFolderMember = false, userId = userId) shouldBe false
+                    LinkTodoAccessDomainService.isReadable(
+                        link,
+                        folder,
+                        isFolderMember = false,
+                        userId = userId,
+                    ) shouldBe
+                        false
                 }
             }
         }
@@ -54,7 +78,13 @@ class LinkTodoAccessDomainServiceTest :
 
             When("폴더의 멤버 행이 있는 사용자가 액션을 조회하면") {
                 Then("읽을 수 없다") {
-                    LinkTodoAccessDomainService.isReadable(link, folder, isFolderMember = true, userId = userId) shouldBe false
+                    LinkTodoAccessDomainService.isReadable(
+                        link,
+                        folder,
+                        isFolderMember = true,
+                        userId = userId,
+                    ) shouldBe
+                        false
                 }
             }
         }

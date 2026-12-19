@@ -36,5 +36,6 @@ fun UpdateBuilder<*>.fromDomain(value: PromptSpec) {
     this[PromptSpecs.providerId] = value.providerId
     this[PromptSpecs.type] = value.type
     this[PromptSpecs.content] = value.content
-    value.updatedAt?.let { this[PromptSpecs.updatedAt] = it.toJavaInstant() }
+    value.updatedAt
+        ?.let { this[PromptSpecs.updatedAt] = it.toJavaInstant() }
 }

@@ -113,7 +113,10 @@ class DbFolderMemberRepository : FolderMemberRepository {
             },
         ) {
             it[FolderMembers.role] = role.name
-            it[FolderMembers.updatedAt] = Clock.System.now().toJavaInstant()
+            it[FolderMembers.updatedAt] =
+                Clock.System
+                    .now()
+                    .toJavaInstant()
         }
 
     override suspend fun deleteByFolderIdAndUserId(

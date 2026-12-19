@@ -26,8 +26,12 @@ class GetMySettingsService(
     suspend fun getMySettings(loginId: Long): GetMySettingsResponse =
         tx.readOnly {
             val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-            val defaultProvider = user.defaultAiProviderId?.let { aiProviderRepository.findById(it) }
-            val defaultModel = user.defaultModelId?.let { availableModelRepository.findById(it) }
+            val defaultProvider =
+                user.defaultAiProviderId
+                    ?.let { aiProviderRepository.findById(it) }
+            val defaultModel =
+                user.defaultModelId
+                    ?.let { availableModelRepository.findById(it) }
             val authProviders = authProviderRepository.findAllByUserId(loginId)
 
             GetMySettingsResponse(
@@ -39,13 +43,18 @@ class GetMySettingsService(
                 behavior =
                     UserBehaviorSettingsResponse(
                         allowsReminderNotification = user.allowsReminder,
+                        entryScreen = user.entryScreen.name,
+                        isForgottenExclusionConfirmSkipped = user.isForgottenExclusionConfirmSkipped,
                     ),
                 ai =
                     UserAiSettingsResponse(
                         defaultProvider =
                             UserDefaultProviderResponse(
                                 id = defaultProvider?.id,
-                                type = defaultProvider?.type?.name,
+                                type =
+                                    defaultProvider
+                                        ?.type
+                                        ?.name,
                             ),
                         defaultModel =
                             UserDefaultModelResponse(
@@ -56,7 +65,9 @@ class GetMySettingsService(
                 providers =
                     authProviders.map {
                         UserAuthProviderResponse(
-                            id = it.id.requirePresent(ErrorCode.USER_SETTINGS_PROVIDER_ID_REQUIRED),
+                            id =
+                                it.id
+                                    .requirePresent(ErrorCode.USER_SETTINGS_PROVIDER_ID_REQUIRED),
                             type = it.providerType.name,
                         )
                     },

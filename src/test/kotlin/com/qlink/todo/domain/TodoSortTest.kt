@@ -130,7 +130,13 @@ class TodoSortTest :
             val sort = TodoSort.of(orderKey = null, order = null)
 
             When("같은 기준·방향의 커서이면") {
-                val validate = { sort.validateCursor(orderKey = TodoOrderKey.CREATED_AT, direction = SortDirection.DESC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = TodoOrderKey.CREATED_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
+                }
 
                 Then("예외 없이 통과한다") {
                     shouldNotThrow<BusinessException> { validate() }
@@ -156,7 +162,13 @@ class TodoSortTest :
             }
 
             When("기준이 다른 커서이면") {
-                val validate = { sort.validateCursor(orderKey = TodoOrderKey.REMINDER_AT, direction = SortDirection.DESC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = TodoOrderKey.REMINDER_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
+                }
 
                 Then("예외를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_ORDER_MISMATCH.message) {
@@ -166,7 +178,13 @@ class TodoSortTest :
             }
 
             When("방향이 다른 커서이면") {
-                val validate = { sort.validateCursor(orderKey = TodoOrderKey.CREATED_AT, direction = SortDirection.ASC, order = null) }
+                val validate = {
+                    sort.validateCursor(
+                        orderKey = TodoOrderKey.CREATED_AT,
+                        direction = SortDirection.ASC,
+                        order = null,
+                    )
+                }
 
                 Then("예외를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_ORDER_MISMATCH.message) {

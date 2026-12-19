@@ -184,7 +184,11 @@ object ImportFixture {
             folder = folder,
         )
 
-    fun createPlanFailureOf(reason: ImportFailureReason = ImportFailureReason.entries.random()): ImportPlanFailure =
+    fun createPlanFailureOf(
+        reason: ImportFailureReason =
+            ImportFailureReason.entries
+                .random(),
+    ): ImportPlanFailure =
         ImportPlanFailure(
             title = RandomFixture.randomSentenceWithMax(300),
             url = RandomFixture.randomUrl(),
@@ -208,7 +212,9 @@ object ImportFixture {
 
     fun createImportFailureOf(
         importId: Long,
-        reason: ImportFailureReason = ImportFailureReason.entries.random(),
+        reason: ImportFailureReason =
+            ImportFailureReason.entries
+                .random(),
     ): ImportFailure =
         ImportFailure(
             importId = importId,

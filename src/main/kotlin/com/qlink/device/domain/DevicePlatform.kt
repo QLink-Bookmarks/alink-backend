@@ -10,7 +10,10 @@ enum class DevicePlatform {
 
     companion object {
         fun fromName(name: String): DevicePlatform =
-            entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            entries.firstOrNull {
+                it.name
+                    .equals(name, ignoreCase = true)
+            }
                 ?: throw BusinessException(ErrorCode.DEVICE_PLATFORM_NOT_SUPPORTED)
     }
 }

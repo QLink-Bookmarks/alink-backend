@@ -301,7 +301,9 @@ class FolderTest :
             When("소유자가 나가면") {
                 val validate = { folder.validateLeavable(ownerId) }
                 Then("소유자 탈퇴 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_OWNER_CANNOT_LEAVE.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_OWNER_CANNOT_LEAVE.message,
+                    ) { validate() }
                 }
             }
             When("비소유자가 자기 member를 삭제하면") {
@@ -321,7 +323,9 @@ class FolderTest :
             When("공유 source에서 move를 검증하면") {
                 val validate = { folder.validateMoveTarget(RandomFixture.randomId()) }
                 Then("공유 이동 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_MOVE_SHARED.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_DELETE_MOVE_SHARED.message,
+                    ) { validate() }
                 }
             }
         }
@@ -332,13 +336,17 @@ class FolderTest :
             When("다른 사용자에게 위임하면") {
                 val validate = { folder.validateTransferTo(RandomFixture.randomId()) }
                 Then("비공유 위임 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_TRANSFER_NOT_SHARED.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_TRANSFER_NOT_SHARED.message,
+                    ) { validate() }
                 }
             }
             When("소유자가 나가면") {
                 val validate = { folder.validateLeavable(ownerId) }
                 Then("공유 상태와 무관하게 거절한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_OWNER_CANNOT_LEAVE.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_OWNER_CANNOT_LEAVE.message,
+                    ) { validate() }
                 }
             }
             When("다른 폴더로 move를 검증하면") {
@@ -348,7 +356,9 @@ class FolderTest :
             When("source 자신으로 move를 검증하면") {
                 val validate = { folder.validateMoveTarget(folder.id!!) }
                 Then("자기 이동 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_TARGET_SELF.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_DELETE_TARGET_SELF.message,
+                    ) { validate() }
                 }
             }
         }
@@ -418,7 +428,9 @@ class FolderTest :
 
                 Then("비공개 상태가 되고 다시 공개할 수 있다") {
                     updated.turnsPublicAt shouldBe null
-                    updated.setPublic(isPublic = true, now = now).turnsPublicAt shouldBe now
+                    updated
+                        .setPublic(isPublic = true, now = now)
+                        .turnsPublicAt shouldBe now
                 }
             }
         }

@@ -30,7 +30,9 @@ class ContentPriorityTest :
                 val parse = { ContentPriority.from(RandomFixture.randomInt(2, 100)) }
 
                 Then("지원하지 않는 우선순위 예외를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_PRIORITY_NOT_SUPPORTED.message) { parse() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_PRIORITY_NOT_SUPPORTED.message,
+                    ) { parse() }
                 }
             }
         }

@@ -62,7 +62,11 @@ class ConnectAuthProviderService(
                     ),
                 )
 
-            ConnectAuthProviderResponse(id = authProvider.id.requirePresent(ErrorCode.AUTH_CONNECT_PROVIDER_ID_REQUIRED))
+            ConnectAuthProviderResponse(
+                id =
+                    authProvider.id
+                        .requirePresent(ErrorCode.AUTH_CONNECT_PROVIDER_ID_REQUIRED),
+            )
         }
     }
 }

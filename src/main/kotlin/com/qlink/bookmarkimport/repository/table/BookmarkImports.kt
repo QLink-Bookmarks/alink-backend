@@ -62,9 +62,14 @@ fun UpdateBuilder<*>.fromDomain(bookmarkImport: BookmarkImport) {
     this[BookmarkImports.folderCount] = bookmarkImport.folderCount
     this[BookmarkImports.skippedCount] = bookmarkImport.skippedCount
     this[BookmarkImports.failedCount] = bookmarkImport.failedCount
-    this[BookmarkImports.reversedAt] = bookmarkImport.reversedAt?.toJavaInstant()
+    this[BookmarkImports.reversedAt] =
+        bookmarkImport.reversedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.refreshBookmarkImportUpdatedAt() {
-    this[BookmarkImports.updatedAt] = Clock.System.now().toJavaInstant()
+    this[BookmarkImports.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

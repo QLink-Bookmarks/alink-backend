@@ -21,7 +21,16 @@ fun String.truncate(maxLength: Int): String =
     }
 
 fun String.takeKeepingSurrogatePairs(maxLength: Int): String =
-    take(maxLength).let { head -> if (head.lastOrNull()?.isHighSurrogate() == true) head.dropLast(1) else head }
+    take(maxLength).let { head ->
+        if (head
+                .lastOrNull()
+                ?.isHighSurrogate() == true
+        ) {
+            head.dropLast(1)
+        } else {
+            head
+        }
+    }
 
 fun String.toNfc(): String = Normalizer.normalize(this, Normalizer.Form.NFC)
 

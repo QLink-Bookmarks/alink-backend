@@ -12,6 +12,10 @@ enum class FolderOrderKey(
     ;
 
     companion object {
-        fun from(value: String): FolderOrderKey? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): FolderOrderKey? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

@@ -55,7 +55,8 @@ class Todo(
             else -> TodoStatus.ACTIVE
         }
 
-    fun isDueSoon(now: Instant): Boolean = !isCompleted && reminderAt?.let { it >= now && it < now + 24.hours } == true
+    fun isDueSoon(now: Instant): Boolean =
+        !isCompleted && reminderAt?.let { it >= now && it < now + DUE_SOON_WINDOW } == true
 
     fun validateOwner(ownerId: Long) {
         if (this.ownerId != ownerId) {
@@ -80,8 +81,12 @@ class Todo(
             reminderAt = reminderAt ?: this.reminderAt,
             repeatUntil = repeatUntil ?: this.repeatUntil,
             repeatDays = repeatDays ?: this.repeatDays,
-            repeatTime = repeatTime ?: this.repeatTime?.toString(),
-            repeatTimezone = repeatTimezone ?: this.repeatTimezone?.id,
+            repeatTime =
+                repeatTime ?: this.repeatTime
+                    ?.toString(),
+            repeatTimezone =
+                repeatTimezone ?: this.repeatTimezone
+                    ?.id,
             now = now,
         )
 
@@ -122,14 +127,26 @@ class Todo(
         }
 
         val zoneId = repeatTimezone!!
-        val localNow = now.toJavaInstant().atZone(zoneId)
+        val localNow =
+            now
+                .toJavaInstant()
+                .atZone(zoneId)
         val nextReminder =
             repeatDays!!
                 .map { repeatDay ->
                     val daysUntil = (repeatDay.dayOfWeek.value - localNow.dayOfWeek.value + 7) % 7
-                    val candidateDate = localNow.toLocalDate().plusDays(daysUntil.toLong())
-                    val candidate = candidateDate.atTime(repeatTime!!).atZone(zoneId)
-                    val candidateInstant = candidate.toInstant().toKotlinInstant()
+                    val candidateDate =
+                        localNow
+                            .toLocalDate()
+                            .plusDays(daysUntil.toLong())
+                    val candidate =
+                        candidateDate
+                            .atTime(repeatTime!!)
+                            .atZone(zoneId)
+                    val candidateInstant =
+                        candidate
+                            .toInstant()
+                            .toKotlinInstant()
 
                     if (candidateInstant > now) {
                         candidate
@@ -189,7 +206,9 @@ class Todo(
         get() = repeatUntil != null && repeatDays != null && repeatTime != null
 
     private fun validateTitle(title: String) {
-        title.isNotBlank().requireTrue(ErrorCode.TODO_TITLE_BLANK)
+        title
+            .isNotBlank()
+            .requireTrue(ErrorCode.TODO_TITLE_BLANK)
         title.requireNotOver(MAX_TITLE_LENGTH, ErrorCode.TODO_TITLE_OVER_MAX)
     }
 
@@ -197,7 +216,9 @@ class Todo(
         val repeatFieldCount = listOf(repeatUntil, repeatDays, repeatTime).count { it != null }
         (repeatFieldCount == 0 || repeatFieldCount == 3).requireTrue(ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE)
 
-        repeatDays?.isEmpty()?.requireFalse(ErrorCode.TODO_REPEAT_DAYS_EMPTY)
+        repeatDays
+            ?.isEmpty()
+            ?.requireFalse(ErrorCode.TODO_REPEAT_DAYS_EMPTY)
     }
 
     private fun copyWith(reminderAt: Instant?): Todo =
@@ -217,6 +238,8 @@ class Todo(
         )
 
     companion object {
+        val DUE_SOON_WINDOW = 24.hours
+
         fun create(
             id: Long? = null,
             linkId: Long,

@@ -33,18 +33,31 @@ class ExpoPushClient(
                 retryWithExponentialBackoff(
                     maxAttempts = maxAttempts,
                     delayProvider = delayProvider,
-                    shouldRetry = { it.status.isExpoRetryable() },
+                    shouldRetry = {
+                        it.status
+                            .isExpoRetryable()
+                    },
                 ) {
                     httpClient.post(sendUrl) {
-                        accessToken?.takeIf(String::isNotBlank)?.let { bearerAuth(it) }
+                        accessToken
+                            ?.takeIf(String::isNotBlank)
+                            ?.let { bearerAuth(it) }
                         contentType(ContentType.Application.Json)
                         setBody(ExpoPushSendRequest.from(request))
                     }
                 }
-            if (response.status.isSuccess()) {
-                response.body<ExpoPushSendResponse>().toPushNotificationSendResult()
+            if (response.status
+                    .isSuccess()
+            ) {
+                response
+                    .body<ExpoPushSendResponse>()
+                    .toPushNotificationSendResult()
             } else {
-                PushNotificationSendResult.failure(errorMessage = response.status.failureMessage())
+                PushNotificationSendResult.failure(
+                    errorMessage =
+                        response.status
+                            .failureMessage(),
+                )
             }
         }.getOrElse { PushNotificationSendResult.failure(errorMessage = it.message) }
 
@@ -56,18 +69,34 @@ class ExpoPushClient(
                 retryWithExponentialBackoff(
                     maxAttempts = maxAttempts,
                     delayProvider = delayProvider,
-                    shouldRetry = { it.status.isExpoRetryable() },
+                    shouldRetry = {
+                        it.status
+                            .isExpoRetryable()
+                    },
                 ) {
                     httpClient.post(sendUrl) {
-                        accessToken?.takeIf(String::isNotBlank)?.let { bearerAuth(it) }
+                        accessToken
+                            ?.takeIf(String::isNotBlank)
+                            ?.let { bearerAuth(it) }
                         contentType(ContentType.Application.Json)
                         setBody(requests.map { ExpoPushSendRequest.from(it) })
                     }
                 }
-            if (response.status.isSuccess()) {
-                response.body<ExpoPushBatchResponse>().data.map { it.toPushNotificationSendResult() }
+            if (response.status
+                    .isSuccess()
+            ) {
+                response
+                    .body<ExpoPushBatchResponse>()
+                    .data
+                    .map { it.toPushNotificationSendResult() }
             } else {
-                requests.map { PushNotificationSendResult.failure(errorMessage = response.status.failureMessage()) }
+                requests.map {
+                    PushNotificationSendResult.failure(
+                        errorMessage =
+                            response.status
+                                .failureMessage(),
+                    )
+                }
             }
         }.getOrElse { error -> requests.map { PushNotificationSendResult.failure(errorMessage = error.message) } }
     }

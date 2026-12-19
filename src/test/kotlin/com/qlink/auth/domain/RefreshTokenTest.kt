@@ -16,7 +16,9 @@ import kotlin.time.Duration.Companion.seconds
 class RefreshTokenTest :
     BehaviorSpec({
         Given("refresh token 도메인이 있을 때") {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val refreshToken =
                 RefreshTokenFixture.createRandomValidRefreshToken(
                     issuedAt = now,
@@ -70,7 +72,9 @@ class RefreshTokenTest :
                     )
 
                 Then("회전 유예 안이다") {
-                    latest.isWithinRefreshGrace(now = now, duration = 1.minutes).shouldBeTrue()
+                    latest
+                        .isWithinRefreshGrace(now = now, duration = 1.minutes)
+                        .shouldBeTrue()
                 }
             }
 
@@ -82,7 +86,9 @@ class RefreshTokenTest :
                     )
 
                 Then("회전 유예 밖이다") {
-                    latest.isWithinRefreshGrace(now = now, duration = 1.minutes).shouldBeFalse()
+                    latest
+                        .isWithinRefreshGrace(now = now, duration = 1.minutes)
+                        .shouldBeFalse()
                 }
             }
 
@@ -94,7 +100,9 @@ class RefreshTokenTest :
                     )
 
                 Then("회전 유예 밖이다") {
-                    latest.isWithinRefreshGrace(now = now, duration = 1.minutes).shouldBeFalse()
+                    latest
+                        .isWithinRefreshGrace(now = now, duration = 1.minutes)
+                        .shouldBeFalse()
                 }
             }
 

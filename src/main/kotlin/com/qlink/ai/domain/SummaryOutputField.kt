@@ -5,6 +5,7 @@ enum class SummaryOutputField(
     private val defaultType: OutputFieldType,
     val parent: SummaryOutputField? = null,
     val format: String? = null,
+    val allowedValues: List<String> = emptyList(),
 ) {
     ID(path = "id", defaultType = OutputFieldType.NUMBER),
     TITLE(path = "title", defaultType = OutputFieldType.STRING),
@@ -13,14 +14,39 @@ enum class SummaryOutputField(
     TAGS(path = "tags", defaultType = OutputFieldType.STRING_ARRAY),
     TODOS(path = "todos", defaultType = OutputFieldType.OBJECT_ARRAY),
     TODO_TITLE(path = "todos[].title", defaultType = OutputFieldType.STRING, parent = TODOS),
-    TODO_REMINDER_AT(path = "todos[].reminderAt", defaultType = OutputFieldType.STRING, parent = TODOS, format = "date-time"),
+    TODO_REMINDER_AT(
+        path = "todos[].reminderAt",
+        defaultType = OutputFieldType.STRING,
+        parent = TODOS,
+        format = "date-time",
+    ),
+    SOURCE_ACCESS(
+        path = "sourceAccess",
+        defaultType = OutputFieldType.STRING,
+        allowedValues =
+            listOf(
+                "OK",
+                "LOGIN_REQUIRED",
+                "BOT_BLOCKED",
+                "PAYWALL",
+                "UNAVAILABLE",
+                "NOT_FOUND",
+                "UNSUPPORTED_CONTENT",
+            ),
+    ),
     ;
 
     val propertyName: String
         get() = path.substringAfterLast('.')
 
     fun type(provider: AiProviderType): OutputFieldType =
-        if (provider == AiProviderType.CLAUDE && defaultType == OutputFieldType.NUMBER) OutputFieldType.INTEGER else defaultType
+        if (provider == AiProviderType.CLAUDE &&
+            defaultType == OutputFieldType.NUMBER
+        ) {
+            OutputFieldType.INTEGER
+        } else {
+            defaultType
+        }
 
     fun isNullable(): Boolean = this == FOLDER_ID || this == TODO_REMINDER_AT
 }

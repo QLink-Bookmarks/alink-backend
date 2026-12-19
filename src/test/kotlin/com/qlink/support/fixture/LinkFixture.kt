@@ -14,7 +14,10 @@ import kotlin.random.Random
 import kotlin.time.Instant
 
 object LinkFixture {
-    private fun randomDistinctTags(): List<String> = RandomFixture.randomSentenceList().distinct()
+    private fun randomDistinctTags(): List<String> =
+        RandomFixture
+            .randomSentenceList()
+            .distinct()
 
     fun createRandomLinkOf(
         ownerId: Long,
@@ -30,11 +33,12 @@ object LinkFixture {
         isVideo: Boolean = false,
         sourceType: SourceType = SourceType.entries[Random.nextInt(SourceType.entries.size)],
         status: LinkStatus = LinkStatus.C,
-        workModelId: Long? = null,
+        lastAiJobId: Long? = null,
         favoriteAt: Instant? = null,
         createdAt: Instant? = null,
         isPublic: Boolean = false,
         turnsPublicAt: Instant? = if (isPublic) RandomFixture.randomPastInstant() else null,
+        forgottenExcludedAt: Instant? = null,
     ): Link =
         Link(
             id = id,
@@ -49,12 +53,13 @@ object LinkFixture {
             isVideo = isVideo,
             sourceType = sourceType,
             status = status,
-            workModelId = workModelId,
+            lastAiJobId = lastAiJobId,
             favoriteAt = favoriteAt,
             tags = tags,
             createdAt = createdAt,
             updatedAt = createdAt,
             turnsPublicAt = turnsPublicAt,
+            forgottenExcludedAt = forgottenExcludedAt,
         )
 
     fun createValidLinkRequest(
@@ -91,7 +96,10 @@ object LinkFixture {
             updatedAt = createdAt,
         )
 
-    fun randomRequestSourceType(): SourceType = SourceType.entries.filter { it != SourceType.IMPORT }.random()
+    fun randomRequestSourceType(): SourceType =
+        SourceType.entries
+            .filter { it != SourceType.IMPORT }
+            .random()
 
     fun createLinkFromPreviewRequest(
         publicBaseUrl: String = RandomFixture.randomPreviewBaseUrl(),
@@ -120,7 +128,12 @@ object LinkFixture {
     fun validPreviewUrlOf(
         resolver: PreviewImageUrlResolver,
         kind: String = "preview",
-    ): String = RandomFixture.randomPreviewUrl(baseUrl = resolver.publicBaseUrl, environment = resolver.environment, kind = kind)
+    ): String =
+        RandomFixture.randomPreviewUrl(
+            baseUrl = resolver.publicBaseUrl,
+            environment = resolver.environment,
+            kind = kind,
+        )
 
     fun createValidUpdateLinkRequest(
         folderId: Long? = null,

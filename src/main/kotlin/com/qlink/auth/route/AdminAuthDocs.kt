@@ -22,7 +22,9 @@ internal fun adminSignInDocs(): RouteConfig.() -> Unit =
                     examples(ErrorCode.AUTH_PROVIDER_NOT_SUPPORTED, ErrorCode.AUTH_ADMIN_PROVIDER_NOT_SUPPORTED)
                 }
             }
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.UnprocessableEntity) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.AUTH_PROVIDER_COMMUNICATION_FAILED, ErrorCode.AUTH_PROVIDER_TOKEN_INVALID)
@@ -38,7 +40,12 @@ internal fun adminRefreshDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.Created) { body<ApiResponse<WebAuthTokenResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED, ErrorCode.AUTH_CSRF_TOKEN_INVALID) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AUTH_ADMIN_REQUIRED,
+                        ErrorCode.AUTH_CSRF_TOKEN_INVALID,
+                    )
+                }
             }
         }
     }
@@ -49,7 +56,9 @@ internal fun adminSignOutDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<Unit>>() }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_CSRF_TOKEN_INVALID) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_CSRF_TOKEN_INVALID) } }
             code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) } }
         }
     }

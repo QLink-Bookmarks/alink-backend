@@ -13,10 +13,17 @@ class PromptSpecOutputFieldTest :
         Given("출력 필드의 설명") {
             val providerId = RandomFixture.randomId()
             val now = RandomFixture.randomPastInstant()
-            val field = SummaryOutputField.entries.random()
+            val field =
+                SummaryOutputField.entries
+                    .random()
 
             fun create(description: String): PromptSpecOutputField =
-                PromptSpecOutputField.create(providerId = providerId, field = field, description = description, now = now)
+                PromptSpecOutputField.create(
+                    providerId = providerId,
+                    field = field,
+                    description = description,
+                    now = now,
+                )
 
             listOf(
                 "빈 글이면" to "",
@@ -55,7 +62,10 @@ class PromptSpecOutputFieldTest :
             }
 
             When("설명을 바꾸면") {
-                val description = PromptFixture.outputField().description
+                val description =
+                    PromptFixture
+                        .outputField()
+                        .description
                 Then("새 설명과 변경 시각을 담는다") {
                     val updated = current.changeDescription(description = description, now = now)
                     updated.description shouldBe description

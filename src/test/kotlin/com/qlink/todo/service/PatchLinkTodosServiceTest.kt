@@ -65,9 +65,18 @@ class PatchLinkTodosServiceTest :
             }
 
             beforeTest {
-                loginId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                linkId = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = loginId)).id!!
-                val otherLinkId = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = loginId)).id!!
+                loginId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                linkId =
+                    linkRepository
+                        .insert(LinkFixture.createRandomLinkOf(ownerId = loginId))
+                        .id!!
+                val otherLinkId =
+                    linkRepository
+                        .insert(LinkFixture.createRandomLinkOf(ownerId = loginId))
+                        .id!!
                 pastTodo =
                     todoRepository.insert(
                         TodoFixture.createRandomTodoOf(
@@ -82,10 +91,15 @@ class PatchLinkTodosServiceTest :
                             .createRepeatingTodoOf(
                                 linkId = linkId,
                                 ownerId = loginId,
-                            ).setNextReminder(Clock.System.now()),
+                            ).setNextReminder(
+                                Clock.System
+                                    .now(),
+                            ),
                     )
                 todoWithoutReminder =
-                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = loginId, reminderAt = null))
+                    todoRepository.insert(
+                        TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = loginId, reminderAt = null),
+                    )
                 otherLinkTodo =
                     todoRepository.insert(
                         TodoFixture.createRandomTodoOf(
@@ -95,7 +109,11 @@ class PatchLinkTodosServiceTest :
                         ),
                     )
 
-                listOf(pastTodo, repeatingTodo, otherLinkTodo).forEach { scheduleTodoNotificationService.createForTodo(it) }
+                listOf(
+                    pastTodo,
+                    repeatingTodo,
+                    otherLinkTodo,
+                ).forEach { scheduleTodoNotificationService.createForTodo(it) }
                 originalTodos = todoRepository.findAllByLinkIdForLinkDetail(linkId)
                 originalOtherLinkTodos = todoRepository.findAllByLinkIdForLinkDetail(otherLinkId)
                 originalTodoTimestamps = todoTimestamps()
@@ -121,12 +139,20 @@ class PatchLinkTodosServiceTest :
                     updated.title shouldBe update.title
                     updated.reminderAt shouldBe update.reminderAt
                     val created = stored.filter { it.id != pastTodo.id && it.id != todoWithoutReminder.id }
-                    created.map { it.title }.sorted() shouldBe creates.map { it.title }.sorted()
+                    created
+                        .map { it.title }
+                        .sorted() shouldBe
+                        creates
+                            .map { it.title }
+                            .sorted()
                     created.forEach {
                         it.linkId shouldBe linkId
                         it.ownerId shouldBe loginId
                     }
-                    todoRepository.findAllByLinkIdForLinkDetail(linkId).single { it.id == todoWithoutReminder.id } shouldBe
+                    todoRepository
+                        .findAllByLinkIdForLinkDetail(
+                            linkId,
+                        ).single { it.id == todoWithoutReminder.id } shouldBe
                         originalTodos.single { it.id == todoWithoutReminder.id }
                     todoRepository.findAllByLinkIdForLinkDetail(otherLinkTodo.linkId) shouldBe originalOtherLinkTodos
                 }
@@ -137,26 +163,54 @@ class PatchLinkTodosServiceTest :
                     val update =
                         TodoFixture.createUpdateLinkTodoRequest(
                             todo = pastTodo,
-                            reminderAt = RandomFixture.randomFutureInstantAfterTomorrow().truncatedToSecond(),
+                            reminderAt =
+                                RandomFixture
+                                    .randomFutureInstantAfterTomorrow()
+                                    .truncatedToSecond(),
                         )
                     val create =
-                        TodoFixture.createLinkTodoRequest(reminderAt = RandomFixture.randomFutureInstantAfterTomorrow().truncatedToSecond())
+                        TodoFixture.createLinkTodoRequest(
+                            reminderAt =
+                                RandomFixture
+                                    .randomFutureInstantAfterTomorrow()
+                                    .truncatedToSecond(),
+                        )
                     val request =
                         PatchLinkTodosRequest(
                             todosToCreate = listOf(create),
                             todosToUpdate = listOf(update),
                             todoIdsToDelete = listOf(repeatingTodo.id!!),
                         )
-                    notificationRepository.findPendingByContext(NotificationContext.TODO, repeatingTodo.id!!).single().willFireAt shouldBe
+                    notificationRepository
+                        .findPendingByContext(
+                            NotificationContext.TODO,
+                            repeatingTodo.id!!,
+                        ).single()
+                        .willFireAt shouldBe
                         repeatingTodo.reminderAt
 
                     service.patchLinkTodos(loginId, linkId, request)
 
-                    val created = todoRepository.findAllByLinkId(linkId).single { it.id != pastTodo.id && it.id != todoWithoutReminder.id }
-                    notificationRepository.findPendingByContext(NotificationContext.TODO, repeatingTodo.id!!) shouldBe emptyList()
-                    notificationRepository.findPendingByContext(NotificationContext.TODO, pastTodo.id!!).single().willFireAt shouldBe
+                    val created =
+                        todoRepository.findAllByLinkId(linkId).single {
+                            it.id != pastTodo.id &&
+                                it.id != todoWithoutReminder.id
+                        }
+                    notificationRepository.findPendingByContext(NotificationContext.TODO, repeatingTodo.id!!) shouldBe
+                        emptyList()
+                    notificationRepository
+                        .findPendingByContext(
+                            NotificationContext.TODO,
+                            pastTodo.id!!,
+                        ).single()
+                        .willFireAt shouldBe
                         update.reminderAt
-                    notificationRepository.findPendingByContext(NotificationContext.TODO, created.id!!).single().willFireAt shouldBe
+                    notificationRepository
+                        .findPendingByContext(
+                            NotificationContext.TODO,
+                            created.id!!,
+                        ).single()
+                        .willFireAt shouldBe
                         create.reminderAt
                 }
             }
@@ -167,18 +221,32 @@ class PatchLinkTodosServiceTest :
                         TodoFixture.createLinkTodoRequest().copy(
                             repeatUntil = repeatingTodo.repeatUntil,
                             repeatDays = repeatingTodo.repeatDays,
-                            repeatTime = repeatingTodo.repeatTime?.toString(),
-                            repeatTimezone = repeatingTodo.repeatTimezone?.id,
+                            repeatTime =
+                                repeatingTodo.repeatTime
+                                    ?.toString(),
+                            repeatTimezone =
+                                repeatingTodo.repeatTimezone
+                                    ?.id,
                         )
 
-                    val response = service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToCreate = listOf(create)))
+                    val response =
+                        service.patchLinkTodos(
+                            loginId,
+                            linkId,
+                            PatchLinkTodosRequest(todosToCreate = listOf(create)),
+                        )
 
                     val stored = todoRepository.findAllByLinkIdForLinkDetail(linkId)
                     val created = stored.single { todo -> originalTodos.none { it.id == todo.id } }
                     response.todos shouldBe stored
-                    response.todos.map { it.id } shouldBe stored.map { it.id }.sorted()
+                    response.todos
+                        .map { it.id } shouldBe
+                        stored
+                            .map { it.id }
+                            .sorted()
                     created.title shouldBe create.title
-                    created.reminderAt.shouldNotBeNull()
+                    created.reminderAt
+                        .shouldNotBeNull()
                 }
             }
 
@@ -188,7 +256,10 @@ class PatchLinkTodosServiceTest :
 
                     service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToUpdate = listOf(update)))
 
-                    val stored = todoRepository.findById(pastTodo.id!!).shouldNotBeNull()
+                    val stored =
+                        todoRepository
+                            .findById(pastTodo.id!!)
+                            .shouldNotBeNull()
                     stored.title shouldBe update.title
                     stored.reminderAt shouldBe pastTodo.reminderAt
                 }
@@ -200,7 +271,10 @@ class PatchLinkTodosServiceTest :
 
                     service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToUpdate = listOf(update)))
 
-                    val stored = todoRepository.findById(repeatingTodo.id!!).shouldNotBeNull()
+                    val stored =
+                        todoRepository
+                            .findById(repeatingTodo.id!!)
+                            .shouldNotBeNull()
                     stored.title shouldBe update.title
                     stored.repeatUntil shouldBe repeatingTodo.repeatUntil
                     stored.repeatDays shouldBe repeatingTodo.repeatDays
@@ -221,7 +295,10 @@ class PatchLinkTodosServiceTest :
 
                     service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest(todosToUpdate = listOf(update)))
 
-                    val stored = todoRepository.findById(repeatingTodo.id!!).shouldNotBeNull()
+                    val stored =
+                        todoRepository
+                            .findById(repeatingTodo.id!!)
+                            .shouldNotBeNull()
                     stored.title shouldBe update.title
                     stored.hasRepeat shouldBe false
                     stored.reminderAt shouldBe null
@@ -250,7 +327,9 @@ class PatchLinkTodosServiceTest :
                     val once = todoRepository.findAllByLinkIdForLinkDetail(linkId)
                     service.patchLinkTodos(loginId, linkId, request)
 
-                    once.single { it.id == pastTodo.id }.title shouldBe update.title
+                    once
+                        .single { it.id == pastTodo.id }
+                        .title shouldBe update.title
                     todoRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe once
                 }
             }
@@ -264,7 +343,10 @@ class PatchLinkTodosServiceTest :
                                 todosToUpdate =
                                     listOf(
                                         TodoFixture.createUpdateLinkTodoRequest(pastTodo),
-                                        TodoFixture.createUpdateLinkTodoRequest(todo = todoWithoutReminder, title = " "),
+                                        TodoFixture.createUpdateLinkTodoRequest(
+                                            todo = todoWithoutReminder,
+                                            title = " ",
+                                        ),
                                     ),
                                 todoIdsToDelete = listOf(repeatingTodo.id!!),
                             )
@@ -272,7 +354,8 @@ class PatchLinkTodosServiceTest :
                     }
 
                 Then("두 번째 수정의 위치를 반환하고 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) { patch() }
 
                     exception.target shouldBe "todosToUpdate[1]"
                     assertUnchanged()
@@ -293,7 +376,10 @@ class PatchLinkTodosServiceTest :
                     }
 
                 Then("첫 생성 항목의 위치를 반환하고 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_REMINDER_AT_INVALID.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.TODO_REMINDER_AT_INVALID.message,
+                        ) { patch() }
 
                     exception.target shouldBe "todosToCreate[0]"
                     assertUnchanged()
@@ -308,7 +394,8 @@ class PatchLinkTodosServiceTest :
                     }
 
                 Then("첫 삭제 대상이 없다는 오류를 반환하고 두 링크의 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
 
                     exception.target shouldBe "todoIdsToDelete[0]"
                     assertUnchanged()
@@ -318,13 +405,18 @@ class PatchLinkTodosServiceTest :
             When("존재하지 않는 액션을 수정하려 하면") {
                 val patch =
                     suspend {
-                        val update = TodoFixture.createUpdateLinkTodoRequest(pastTodo).copy(id = RandomFixture.randomId())
+                        val update =
+                            TodoFixture
+                                .createUpdateLinkTodoRequest(
+                                    pastTodo,
+                                ).copy(id = RandomFixture.randomId())
                         val request = PatchLinkTodosRequest(todosToUpdate = listOf(update))
                         service.patchLinkTodos(loginId, linkId, request)
                     }
 
                 Then("첫 수정 대상이 없다는 오류를 반환하고 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
 
                     exception.target shouldBe "todosToUpdate[0]"
                     assertUnchanged()
@@ -343,7 +435,8 @@ class PatchLinkTodosServiceTest :
                     }
 
                 Then("먼저 판단한 두 번째 삭제 항목의 위치를 반환하고 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) { patch() }
 
                     exception.target shouldBe "todoIdsToDelete[1]"
                     assertUnchanged()
@@ -359,7 +452,8 @@ class PatchLinkTodosServiceTest :
                     }
 
                 Then("항목 위치 없이 중복 오류를 반환하고 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
 
                     exception.target shouldBe null
                     assertUnchanged()
@@ -375,7 +469,8 @@ class PatchLinkTodosServiceTest :
                     }
 
                 Then("항목 위치 없이 중복 오류를 반환하고 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
 
                     exception.target shouldBe null
                     assertUnchanged()
@@ -394,7 +489,8 @@ class PatchLinkTodosServiceTest :
                     }
 
                 Then("항목 위치 없이 중복 오류를 반환하고 액션과 알림은 그대로다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) { patch() }
 
                     exception.target shouldBe null
                     assertUnchanged()
@@ -407,14 +503,18 @@ class PatchLinkTodosServiceTest :
             val linkId = RandomFixture.randomId()
 
             beforeTest {
-                loginId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                loginId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
             }
 
             When("일괄 저장하면") {
                 val patch = suspend { service.patchLinkTodos(loginId, linkId, PatchLinkTodosRequest()) }
 
                 Then("항목 위치 없이 링크 없음 오류를 반환한다") {
-                    val exception = shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_LINK_NOT_FOUND.message) { patch() }
+                    val exception =
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_LINK_NOT_FOUND.message) { patch() }
 
                     exception.target shouldBe null
                 }

@@ -62,7 +62,10 @@ fun Application.configureDocs() {
                 }
             }
             tagGenerator = { url ->
-                val resource = url.dropWhile { it == API_PREFIX }.firstOrNull()
+                val resource =
+                    url
+                        .dropWhile { it == API_PREFIX }
+                        .firstOrNull()
                 listOfNotNull(apiTags[resource])
             }
         }

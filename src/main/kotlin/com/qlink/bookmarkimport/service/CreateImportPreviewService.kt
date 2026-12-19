@@ -27,7 +27,9 @@ class CreateImportPreviewService(
         request: CreateImportPreviewRequest,
     ): CreateImportPreviewResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.IMPORT_PREVIEW_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.IMPORT_PREVIEW_OWNER_NOT_FOUND)
 
             ImportPlanDomainService
                 .preview(

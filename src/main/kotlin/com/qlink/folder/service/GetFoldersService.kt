@@ -32,11 +32,17 @@ class GetFoldersService(
         isOwner: Boolean? = null,
     ): ScrollResponse<GetFoldersContentResponse> =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.FOLDER_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.FOLDER_OWNER_NOT_FOUND)
 
             val sort = FolderSort.of(orderKey = orderKey, order = order)
-            val cursor = scrollRequest.cursor?.let { decodeCursor(encoded = it, sort = sort) }
-            val size = scrollRequest.size.takeIf { it > 0 } ?: DEFAULT_SCROLL_SIZE
+            val cursor =
+                scrollRequest.cursor
+                    ?.let { decodeCursor(encoded = it, sort = sort) }
+            val size =
+                scrollRequest.size
+                    .takeIf { it > 0 } ?: DEFAULT_SCROLL_SIZE
             val queries =
                 folderRepository.search(
                     ownerId = loginId,
@@ -52,7 +58,11 @@ class GetFoldersService(
             ScrollResponse(
                 isEmpty = contents.isEmpty(),
                 contents = contents.map { it.toFoldersContentResponse() },
-                nextCursor = contents.lastOrNull()?.takeIf { hasNext }?.let { encodeCursor(query = it, sort = sort) },
+                nextCursor =
+                    contents
+                        .lastOrNull()
+                        ?.takeIf { hasNext }
+                        ?.let { encodeCursor(query = it, sort = sort) },
                 hasNext = hasNext,
             )
         }

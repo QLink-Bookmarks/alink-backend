@@ -2,6 +2,8 @@ package com.qlink.ai.service
 
 import com.qlink.ai.client.AiClientRouter
 import com.qlink.ai.domain.UserProvider
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.dto.PutAiUserProviderRequest
 import com.qlink.ai.dto.PutAiUserProviderResponse
 import com.qlink.ai.repository.AiProviderRepository
@@ -26,17 +28,25 @@ class PutAiUserProviderService(
         request: PutAiUserProviderRequest,
     ): PutAiUserProviderResponse =
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
             val provider =
                 aiProviderRepository.findById(request.providerId)
                     ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
 
             provider.validateActive()
-            aiClientRouter.validateApiKey(
-                providerType = provider.type,
-                baseUrl = provider.baseUrl,
-                apiKey = request.apiKey,
-            )
+            val keyCheck =
+                aiClientRouter.checkApiKey(
+                    AiApiKeyClientRequest(
+                        providerType = provider.type,
+                        baseUrl = provider.baseUrl,
+                        apiKey = request.apiKey,
+                    ),
+                )
+            if (keyCheck is AiApiKeyClientResponse.Failure) {
+                throw BusinessException(keyCheck.kind.errorCode)
+            }
 
             val userProvider =
                 UserProvider(

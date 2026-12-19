@@ -1,6 +1,6 @@
 package com.qlink.link.repository.table
 
-import com.qlink.ai.repository.table.AvailableModels
+import com.qlink.ai.repository.table.AiJobs
 import com.qlink.folder.repository.table.Folders
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
@@ -35,10 +35,9 @@ object Links : Table("links") {
     val isVideo = bool("is_video").default(false)
     val sourceType = enumerationByName<SourceType>("source_type", 30)
     val status = enumerationByName<LinkStatus>("status", 1).default(LinkStatus.C)
-    val workModelId =
-        reference("work_model_id", AvailableModels.id, onDelete = ReferenceOption.SET_NULL)
-            .nullable()
+    val lastAiJobId = reference("last_ai_job_id", AiJobs.id, onDelete = ReferenceOption.SET_NULL).nullable()
     val favoriteAt = timestamp("favorite_at").nullable()
+    val forgottenExcludedAt = timestamp("forgotten_excluded_at").nullable()
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)
     val turnsPublicAt = timestamp("turns_public_at").nullable()
@@ -50,7 +49,7 @@ object Links : Table("links") {
         index("links_owner_id_created_at_id_idx", false, ownerId, createdAt, id)
         index("links_folder_id_idx", false, folderId)
         index("links_status_idx", false, status)
-        index("links_work_model_id_idx", false, workModelId)
+        index("links_last_ai_job_id_idx", false, lastAiJobId)
         index("links_tags_idx", false, tags, indexType = "GIN")
     }
 }
@@ -70,17 +69,20 @@ fun ResultRow.toLinkDomain(): Link =
         isVideo = this[Links.isVideo],
         sourceType = this[Links.sourceType],
         status = this[Links.status],
-        workModelId = this[Links.workModelId],
+        lastAiJobId = this[Links.lastAiJobId],
         favoriteAt = this[Links.favoriteAt]?.toKotlinInstant(),
         createdAt = this[Links.createdAt].toKotlinInstant(),
         updatedAt = this[Links.updatedAt].toKotlinInstant(),
         turnsPublicAt = this[Links.turnsPublicAt]?.toKotlinInstant(),
+        forgottenExcludedAt = this[Links.forgottenExcludedAt]?.toKotlinInstant(),
     )
 
 fun UpdateBuilder<*>.fromDomain(link: Link) {
     this[Links.ownerId] = link.ownerId
     this[Links.folderId] = link.folderId
-    this[Links.turnsPublicAt] = link.turnsPublicAt?.toJavaInstant()
+    this[Links.turnsPublicAt] =
+        link.turnsPublicAt
+            ?.toJavaInstant()
     this[Links.url] = link.url
     this[Links.title] = link.title
     this[Links.summary] = link.summary
@@ -92,18 +94,28 @@ fun UpdateBuilder<*>.fromDomain(link: Link) {
     this[Links.isVideo] = link.isVideo
     this[Links.sourceType] = link.sourceType
     this[Links.status] = link.status
-    this[Links.workModelId] = link.workModelId
-    this[Links.favoriteAt] = link.favoriteAt?.toJavaInstant()
+    this[Links.lastAiJobId] = link.lastAiJobId
+    this[Links.favoriteAt] =
+        link.favoriteAt
+            ?.toJavaInstant()
+    this[Links.forgottenExcludedAt] =
+        link.forgottenExcludedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.fromDomainForInsert(link: Link) {
     fromDomain(link)
-    link.createdAt?.let { this[Links.createdAt] = it.toJavaInstant() }
-    link.updatedAt?.let { this[Links.updatedAt] = it.toJavaInstant() }
+    link.createdAt
+        ?.let { this[Links.createdAt] = it.toJavaInstant() }
+    link.updatedAt
+        ?.let { this[Links.updatedAt] = it.toJavaInstant() }
 }
 
 fun UpdateBuilder<*>.refreshUpdatedAt() {
-    this[Links.updatedAt] = Clock.System.now().toJavaInstant()
+    this[Links.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }
 
 private fun Link.searchText(): String =

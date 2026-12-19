@@ -1,13 +1,23 @@
 package com.qlink.ai.domain
 
+import com.qlink.ai.client.AiClientReply
+import com.qlink.ai.client.gemini.geminiSummaryReply
 import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.ai.dto.AiSummaryClientFailureKind
+import com.qlink.ai.dto.AiSummaryClientResponse
+import com.qlink.common.error.BusinessException
+import com.qlink.common.error.ErrorCode
 import com.qlink.support.fixture.AiFixture
+import com.qlink.support.fixture.GeminiSummaryFixture
 import com.qlink.support.fixture.LegacyAiSummarySpec
 import com.qlink.support.fixture.PromptFixture
+import com.qlink.support.fixture.RandomFixture
+import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -24,11 +34,19 @@ class AiSummarySpecTest :
                 val schema = LegacyAiSummarySpec.openAiJsonSchema
                 val todoItem = schema.todoItemSchema()
                 val properties = schema.properties()
-                val reminderAt = todoItem.properties().getValue("reminderAt").jsonObject
+                val reminderAt =
+                    todoItem
+                        .properties()
+                        .getValue("reminderAt")
+                        .jsonObject
 
                 Then("strict structured output에 필요한 제약을 포함한다") {
-                    schema.getValue("additionalProperties").jsonPrimitive.boolean shouldBe false
-                    todoItem.getValue("additionalProperties").jsonPrimitive.boolean shouldBe false
+                    schema
+                        .getValue("additionalProperties")
+                        .jsonPrimitive.boolean shouldBe false
+                    todoItem
+                        .getValue("additionalProperties")
+                        .jsonPrimitive.boolean shouldBe false
                     properties
                         .getValue("tags")
                         .jsonObject
@@ -43,7 +61,9 @@ class AiSummarySpecTest :
                         .getValue("type")
                         .jsonArray shouldBe
                         JsonArray(listOf(JsonPrimitive("number"), JsonPrimitive("null")))
-                    reminderAt.getValue("type").jsonArray shouldBe
+                    reminderAt
+                        .getValue("type")
+                        .jsonArray shouldBe
                         JsonArray(listOf(JsonPrimitive("string"), JsonPrimitive("null")))
                     schema.required() shouldContainAll listOf("id", "title", "summary", "folderId", "tags", "todos")
                     todoItem.required() shouldContainAll listOf("title", "reminderAt")
@@ -55,10 +75,17 @@ class AiSummarySpecTest :
                 val fields = PromptFixture.legacyOutputFields(AiProviderType.GEMINI)
 
                 Then("폴더와 알림 시각의 null을 허용하고 Gemini 형식을 지킨다") {
-                    val schema = Json.parseToJsonElement(provider.renderOutputSchema(fields)).jsonObject
+                    val schema =
+                        Json
+                            .parseToJsonElement(provider.renderOutputSchema(fields))
+                            .jsonObject
                     val todoItem = schema.todoItemSchema()
                     val properties = schema.properties()
-                    val reminderAt = todoItem.properties().getValue("reminderAt").jsonObject
+                    val reminderAt =
+                        todoItem
+                            .properties()
+                            .getValue("reminderAt")
+                            .jsonObject
 
                     schema.containsKey("additionalProperties") shouldBe false
                     todoItem.containsKey("additionalProperties") shouldBe false
@@ -76,9 +103,13 @@ class AiSummarySpecTest :
                         .getValue("type")
                         .jsonArray shouldBe
                         JsonArray(listOf(JsonPrimitive("number"), JsonPrimitive("null")))
-                    reminderAt.getValue("type").jsonArray shouldBe
+                    reminderAt
+                        .getValue("type")
+                        .jsonArray shouldBe
                         JsonArray(listOf(JsonPrimitive("string"), JsonPrimitive("null")))
-                    reminderAt.getValue("format").jsonPrimitive.content shouldBe "date-time"
+                    reminderAt
+                        .getValue("format")
+                        .jsonPrimitive.content shouldBe "date-time"
                     schema.required() shouldContainAll listOf("id", "title", "summary", "folderId", "tags", "todos")
                     todoItem.required() shouldContainAll listOf("title", "reminderAt")
                 }
@@ -101,7 +132,9 @@ class AiSummarySpecTest :
                         .jsonObject
 
                 Then("설명에 50자 제한을 담고 strict 비호환 maxLength는 넣지 않는다") {
-                    title.getValue("description").jsonPrimitive.content shouldContain "within 50 characters"
+                    title
+                        .getValue("description")
+                        .jsonPrimitive.content shouldContain "within 50 characters"
                     title.containsKey("maxLength") shouldBe false
                 }
             }
@@ -115,7 +148,9 @@ class AiSummarySpecTest :
                         .jsonObject
 
                 Then("설명에 50자 제한을 담는다") {
-                    title.getValue("description").jsonPrimitive.content shouldContain "within 50 characters"
+                    title
+                        .getValue("description")
+                        .jsonPrimitive.content shouldContain "within 50 characters"
                 }
             }
 
@@ -129,7 +164,7 @@ class AiSummarySpecTest :
                             ```
                             """.trimIndent(),
                         usedTokens = 831,
-                    )
+                    ).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
 
                 Then("linkId와 토큰을 공통 응답으로 정규화한다") {
                     response.linkId shouldBe 1L
@@ -147,11 +182,116 @@ class AiSummarySpecTest :
                     parseSummaryResponse(
                         rawResponse = """{"id":2,"folderId":null,"title":"제목","summary":"요약","tags":[],"todos":[]}""",
                         usedTokens = 10,
-                    )
+                    ).shouldBeInstanceOf<AiSummaryClientResponse.Success>()
 
                 Then("id를 linkId로 정규화한다") {
                     response.linkId shouldBe 2L
                     response.usedTokens shouldBe 10
+                }
+            }
+
+            mapOf(
+                "OK" to null,
+                "LOGIN_REQUIRED" to AiSummaryClientFailureKind.SOURCE_LOGIN_REQUIRED,
+                "BOT_BLOCKED" to AiSummaryClientFailureKind.SOURCE_BOT_BLOCKED,
+                "PAYWALL" to AiSummaryClientFailureKind.SOURCE_PAYWALL,
+                "UNAVAILABLE" to AiSummaryClientFailureKind.SOURCE_FETCH_FAILED,
+                "NOT_FOUND" to AiSummaryClientFailureKind.SOURCE_NOT_FOUND,
+                "UNSUPPORTED_CONTENT" to AiSummaryClientFailureKind.SOURCE_UNSUPPORTED_TYPE,
+                "FUTURE_STATUS" to AiSummaryClientFailureKind.RESPONSE_MALFORMED,
+            ).forEach { (status, failure) ->
+                When("원문 접근 상태 $status 가 있는 JSON을 파싱하면") {
+                    val fixture = GeminiSummaryFixture(sourceAccess = status)
+                    Then("접근 상태에 해당하는 요약 결과를 반환한다") {
+                        val result =
+                            parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens)
+                        if (failure == null) {
+                            result
+                                .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                                .summary shouldBe
+                                fixture.summary
+                        } else {
+                            result shouldBe AiSummaryClientResponse.Failure(failure)
+                        }
+                    }
+                }
+            }
+
+            When("요약 JSON의 구조가 올바르지 않으면") {
+                val parse = {
+                    parseSummaryResponse(
+                        rawResponse = "{}",
+                        usedTokens =
+                            RandomFixture
+                                .randomId()
+                                .toInt(),
+                    )
+                }
+                Then("응답 형식 오류를 반환한다") {
+                    parse() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
+                }
+            }
+        }
+
+        Given("Gemini의 URL 가져오기 메타데이터가 있는 요약 응답") {
+            val fixture = GeminiSummaryFixture(sourceAccess = "OK")
+            mapOf(
+                "URL_RETRIEVAL_STATUS_ERROR" to AiSummaryClientFailureKind.SOURCE_FETCH_FAILED,
+                "URL_RETRIEVAL_STATUS_PAYWALL" to AiSummaryClientFailureKind.SOURCE_PAYWALL,
+                "URL_RETRIEVAL_STATUS_UNSAFE" to AiSummaryClientFailureKind.SOURCE_RESTRICTED_OTHER,
+            ).forEach { (status, expected) ->
+                When("모델이 OK를 반환해도 요청한 URL의 가져오기 상태가 $status 이면") {
+                    val body = fixture.envelope(status)
+                    val parse = { geminiSummaryReply(body = body, requestedUrl = fixture.sourceUrl) }
+                    Then("URL 가져오기 오류를 반환한다") {
+                        parse() shouldBe AiClientReply.Failure(expected)
+                    }
+                }
+            }
+
+            listOf(
+                "URL_RETRIEVAL_STATUS_SUCCESS",
+                "URL_RETRIEVAL_STATUS_UNSPECIFIED",
+                "FUTURE_STATUS",
+                null,
+            ).forEach { status ->
+                When("요청한 URL의 가져오기 상태가 ${status ?: "없음"}이면") {
+                    val body = fixture.envelope(status)
+                    Then("요약을 반환한다") {
+                        val result = geminiSummaryReply(body = body, requestedUrl = fixture.sourceUrl)
+                        val reply = result.shouldBeInstanceOf<AiClientReply.Success>()
+                        parseSummaryResponse(rawResponse = reply.text, usedTokens = reply.usedTokens)
+                            .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                            .summary shouldBe fixture.summary
+                    }
+                }
+            }
+
+            When("다른 URL을 가져오는 데 실패하면") {
+                val body = fixture.envelope(status = "URL_RETRIEVAL_STATUS_ERROR")
+                Then("요청한 URL의 요약을 반환한다") {
+                    val result = geminiSummaryReply(body = body, requestedUrl = RandomFixture.randomUrl())
+                    val reply = result.shouldBeInstanceOf<AiClientReply.Success>()
+                    parseSummaryResponse(rawResponse = reply.text, usedTokens = reply.usedTokens)
+                        .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                        .summary shouldBe fixture.summary
+                }
+            }
+
+            When("모델은 유료 접근으로 응답했지만 요청 URL 가져오기에 실패하면") {
+                val paywalled = GeminiSummaryFixture(sourceAccess = "PAYWALL")
+                val body = paywalled.envelope(status = "URL_RETRIEVAL_STATUS_ERROR")
+                Then("도구가 반환한 가져오기 실패를 우선한다") {
+                    geminiSummaryReply(body = body, requestedUrl = paywalled.sourceUrl) shouldBe
+                        AiClientReply.Failure(AiSummaryClientFailureKind.SOURCE_FETCH_FAILED)
+                }
+            }
+
+            When("출력이 잘렸고 URL 가져오기에도 실패하면") {
+                val body = fixture.envelope(status = "URL_RETRIEVAL_STATUS_ERROR", finishReason = "MAX_TOKENS")
+                val parse = { geminiSummaryReply(body = body, requestedUrl = fixture.sourceUrl) }
+                Then("출력 한도 오류를 우선한다") {
+                    parse() shouldBe AiClientReply.Failure(AiSummaryClientFailureKind.RESPONSE_OUTPUT_LIMIT)
                 }
             }
         }
@@ -159,7 +299,10 @@ class AiSummarySpecTest :
 
 private fun JsonObject.properties(): JsonObject = getValue("properties").jsonObject
 
-private fun JsonObject.required(): List<String> = getValue("required").jsonArray.map { it.jsonPrimitive.content }
+private fun JsonObject.required(): List<String> =
+    getValue("required")
+        .jsonArray
+        .map { it.jsonPrimitive.content }
 
 private fun JsonObject.todoItemSchema(): JsonObject =
     properties()

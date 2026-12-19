@@ -46,7 +46,9 @@ internal fun getTodosDocs(): RouteConfig.() -> Unit =
             queryParameter<String?>("cursor") { description = "페이지네이션 커서" }
             queryParameter<Int>("size") { description = "페이지 크기, 기본값: 50" }
             queryParameter<Boolean?>("isCompleted") { description = "완료 여부 필터" }
-            queryParameter<String?>("reminderAt") { description = "알림 필터 (overdue / upcoming)" }
+            queryParameter<String?>("reminderAt") {
+                description = "알림 필터 (overdue / upcoming / due). due는 조회 시각부터 24시간 뒤보다 이른 미완료 액션이에요."
+            }
         }
         response {
             code(HttpStatusCode.OK) {

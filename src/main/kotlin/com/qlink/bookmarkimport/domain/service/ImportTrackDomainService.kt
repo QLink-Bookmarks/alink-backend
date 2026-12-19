@@ -32,11 +32,25 @@ object ImportTrackDomainService {
         val importFolderById = folders.associateBy { it.id }
         val importFolderByFolderId = folders.associateBy { it.folderId }
         val importedLinkIds = links.mapTo(HashSet()) { it.linkId }
-        val facts = reversalFacts(folders = folders, links = links, currentLinks = currentLinks, currentFolders = currentFolders)
+        val facts =
+            reversalFacts(
+                folders = folders,
+                links = links,
+                currentLinks = currentLinks,
+                currentFolders = currentFolders,
+            )
         val importedLinks =
             links.map { row ->
                 val current = currentLinkById[row.linkId]
-                val folderId = if (current != null) current.folderId else row.importFolderId?.let { importFolderById[it]?.folderId }
+                val folderId =
+                    if (current !=
+                        null
+                    ) {
+                        current.folderId
+                    } else {
+                        row.importFolderId
+                            ?.let { importFolderById[it]?.folderId }
+                    }
 
                 folderId to
                     ReversalPreviewLink(
@@ -48,10 +62,16 @@ object ImportTrackDomainService {
             }
         val addedLaterLinks =
             currentLinks
-                .filter { it.id !in importedLinkIds && importFolderByFolderId[it.folderId]?.kind == ImportFolderKind.NEW }
-                .map {
+                .filter {
+                    it.id !in importedLinkIds && importFolderByFolderId[it.folderId]?.kind == ImportFolderKind.NEW
+                }.map {
                     it.folderId to
-                        ReversalPreviewLink(linkId = it.id!!, title = it.title, url = it.url, state = ReversalLinkState.ADDED_LATER)
+                        ReversalPreviewLink(
+                            linkId = it.id!!,
+                            title = it.title,
+                            url = it.url,
+                            state = ReversalLinkState.ADDED_LATER,
+                        )
                 }
         val linksByFolderId = (importedLinks + addedLaterLinks).groupBy({ it.first }, { it.second })
         val importGroups =
@@ -113,17 +133,38 @@ object ImportTrackDomainService {
                 folderIds = folderIds,
                 folders = folders,
                 links = links,
-                facts = reversalFacts(folders = folders, links = links, currentLinks = currentLinks, currentFolders = currentFolders),
+                facts =
+                    reversalFacts(
+                        folders = folders,
+                        links = links,
+                        currentLinks = currentLinks,
+                        currentFolders = currentFolders,
+                    ),
             )
         val linkByLinkId = links.associateBy { it.linkId }
-        val newFolderByFolderId = folders.filter { it.kind == ImportFolderKind.NEW }.associateBy { it.folderId }
+        val newFolderByFolderId =
+            folders
+                .filter { it.kind == ImportFolderKind.NEW }
+                .associateBy { it.folderId }
 
         return ImportReversal(
             bookmarkImport = bookmarkImport.reverse(targets = targets, now = now),
             linkIds = targets.linkIds,
             folderIds = targets.folderIds,
-            importLinks = targets.linkIds.map { linkByLinkId.getValue(it).reverse(now) },
-            importFolders = targets.folderIds.map { newFolderByFolderId.getValue(it).reverse(now) },
+            importLinks =
+                targets.linkIds
+                    .map {
+                        linkByLinkId
+                            .getValue(it)
+                            .reverse(now)
+                    },
+            importFolders =
+                targets.folderIds
+                    .map {
+                        newFolderByFolderId
+                            .getValue(it)
+                            .reverse(now)
+                    },
         )
     }
 
@@ -142,9 +183,18 @@ object ImportTrackDomainService {
         val currentLinkById = currentLinks.associateBy { it.id }
 
         return ImportReversalFacts(
-            deletedFolderIds = folders.map { it.folderId }.filterNotTo(HashSet()) { it in currentFolderIds },
-            sharedFolderIds = currentFolders.filter { it.isShared }.mapNotNullTo(HashSet()) { it.id },
-            deletedLinkIds = links.map { it.linkId }.filterNotTo(HashSet()) { it in currentLinkById },
+            deletedFolderIds =
+                folders
+                    .map { it.folderId }
+                    .filterNotTo(HashSet()) { it in currentFolderIds },
+            sharedFolderIds =
+                currentFolders
+                    .filter { it.isShared }
+                    .mapNotNullTo(HashSet()) { it.id },
+            deletedLinkIds =
+                links
+                    .map { it.linkId }
+                    .filterNotTo(HashSet()) { it in currentLinkById },
             editedLinkIds =
                 links
                     .filter { row -> currentLinkById[row.linkId]?.isEditedOrFilledFrom(row) == true }
@@ -152,5 +202,6 @@ object ImportTrackDomainService {
         )
     }
 
-    private fun Link.isEditedOrFilledFrom(row: ImportLink): Boolean = isEditedFrom(url = row.url, title = row.title) || hasUserContent()
+    private fun Link.isEditedOrFilledFrom(row: ImportLink): Boolean =
+        isEditedFrom(url = row.url, title = row.title) || hasUserContent()
 }

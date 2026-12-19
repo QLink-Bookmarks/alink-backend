@@ -14,11 +14,16 @@ class CollectedPageTest :
     BehaviorSpec({
         Given("Lambda 추출 결과로 페이지를 만들 때") {
             When("본문이 비어 있거나 공백뿐이면") {
-                val creates = listOf("", " \n\t  ", "\u0085").map { text -> { LinkContentFixture.createCollectedPage(text = text) } }
+                val creates =
+                    listOf("", " \n\t  ", "\u0085").map { text ->
+                        { LinkContentFixture.createCollectedPage(text = text) }
+                    }
 
                 Then("생성이 거부된다") {
                     creates.forEach { create ->
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_TEXT_BLANK.message) { create() }
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.LINK_CONTENT_TEXT_BLANK.message,
+                        ) { create() }
                     }
                 }
             }
@@ -34,7 +39,8 @@ class CollectedPageTest :
             }
 
             When("본문이 100,000자를 넘으면") {
-                val text = LinkContentFixture.randomBodyText(CollectedPage.MAX_TEXT_LENGTH + RandomFixture.randomInt(1, 1_000))
+                val text =
+                    LinkContentFixture.randomBodyText(CollectedPage.MAX_TEXT_LENGTH + RandomFixture.randomInt(1, 1_000))
                 val page = LinkContentFixture.createCollectedPage(text = text, isTruncated = false)
 
                 Then("100,000자에서 잘리고 isTruncated가 참이다") {
@@ -92,7 +98,9 @@ class CollectedPageTest :
                 val page = pageOrNull(text)
 
                 Then("그 본문의 페이지다") {
-                    page.shouldNotBeNull().text shouldBe text
+                    page
+                        .shouldNotBeNull()
+                        .text shouldBe text
                 }
             }
         }

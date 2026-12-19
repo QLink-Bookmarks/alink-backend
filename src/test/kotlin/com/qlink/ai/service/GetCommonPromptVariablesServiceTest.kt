@@ -27,7 +27,10 @@ class GetCommonPromptVariablesServiceTest :
             var adminId = 0L
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                adminId = users.insert(UserFixture.createRandomValidSuperAdmin()).id!!
+                adminId =
+                    users
+                        .insert(UserFixture.createRandomValidSuperAdmin())
+                        .id!!
             }
 
             suspend fun storeCommonVariables(variables: List<PromptVariableRequest>) {
@@ -55,8 +58,15 @@ class GetCommonPromptVariablesServiceTest :
 
                 Then("이름순으로 변수와 수정 시각을 반환한다") {
                     val response = service.getCommonPromptVariables(adminId)
-                    response.variables.map { it.name to it.value } shouldBe variables.sortedBy { it.name }.map { it.name to it.value }
-                    response.updatedAt shouldBe commonVariables.findCommonQuery().updatedAt
+                    response.variables
+                        .map { it.name to it.value } shouldBe
+                        variables
+                            .sortedBy { it.name }
+                            .map { it.name to it.value }
+                    response.updatedAt shouldBe
+                        commonVariables
+                            .findCommonQuery()
+                            .updatedAt
                 }
             }
 
@@ -72,19 +82,25 @@ class GetCommonPromptVariablesServiceTest :
                     commonVariables.delete(
                         providerId = null,
                         names = setOf(original[PromptVariablesHistory.name]),
-                        updatedAt = Clock.System.now(),
+                        updatedAt =
+                            Clock.System
+                                .now(),
                         adminId = adminId,
                     )
                     val response = service.getCommonPromptVariables(adminId)
                     response.variables shouldBe emptyList()
                     response.updatedAt shouldBe null
                     val history = promptVariableHistory(null)
-                    val removed = history.drop(historyBefore.size).single()
+                    val removed =
+                        history
+                            .drop(historyBefore.size)
+                            .single()
                     removed[PromptVariablesHistory.id] shouldBe original[PromptVariablesHistory.id]
                     removed[PromptVariablesHistory.name] shouldBe original[PromptVariablesHistory.name]
                     removed[PromptVariablesHistory.value] shouldBe original[PromptVariablesHistory.value]
                     removed[PromptVariablesHistory.adminId] shouldBe adminId
-                    (removed[PromptVariablesHistory.updatedAt] > original[PromptVariablesHistory.updatedAt]) shouldBe true
+                    (removed[PromptVariablesHistory.updatedAt] > original[PromptVariablesHistory.updatedAt]) shouldBe
+                        true
                 }
             }
 
@@ -102,7 +118,10 @@ class GetCommonPromptVariablesServiceTest :
                         .variables
                         .single()
                         .value shouldBe replacement.value
-                    commonVariables.findCommonVariables().single().value shouldBe replacement.value
+                    commonVariables
+                        .findCommonVariables()
+                        .single()
+                        .value shouldBe replacement.value
                 }
             }
         }
@@ -111,7 +130,10 @@ class GetCommonPromptVariablesServiceTest :
             var userId = 0L
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                userId = users.insert(UserFixture.createRandomValidUser()).id!!
+                userId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
             }
 
             When("공통 변수를 조회하면") {
@@ -119,7 +141,9 @@ class GetCommonPromptVariablesServiceTest :
 
                 Then("각 요청을 거절한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_REQUIRED.message) { get(userId) }
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_USER_NOT_FOUND.message) { get(RandomFixture.randomId()) }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND.message,
+                    ) { get(RandomFixture.randomId()) }
                 }
             }
         }

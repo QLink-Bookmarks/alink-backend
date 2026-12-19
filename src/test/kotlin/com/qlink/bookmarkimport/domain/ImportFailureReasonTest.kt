@@ -33,7 +33,10 @@ class ImportFailureReasonTest :
             }
 
             When("그 밖의 ErrorCode면") {
-                val reasons = ErrorCode.entries.filterNot { it in urlErrors || it in titleErrors }.map(ImportFailureReason::from)
+                val reasons =
+                    ErrorCode.entries.filterNot { it in urlErrors || it in titleErrors }.map(
+                        ImportFailureReason::from,
+                    )
 
                 Then("UNKNOWN") {
                     reasons shouldContainOnly listOf(ImportFailureReason.UNKNOWN)

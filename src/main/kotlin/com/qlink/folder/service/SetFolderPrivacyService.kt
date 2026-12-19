@@ -23,12 +23,24 @@ class SetFolderPrivacyService(
         isPublic: Boolean,
     ): FolderPrivacyResponse =
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.FOLDER_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.FOLDER_OWNER_NOT_FOUND)
             val folder =
-                folderRepository.findAllByIdsForUpdate(listOf(folderId)).singleOrNull()
+                folderRepository
+                    .findAllByIdsForUpdate(listOf(folderId))
+                    .singleOrNull()
                     ?: throw BusinessException(ErrorCode.FOLDER_NOT_FOUND)
-            folder.isOwnedBy(loginId).requireTrue(ErrorCode.FOLDER_NOT_FOUND)
-            val updated = folder.setPublic(isPublic = isPublic, now = Clock.System.now())
+            folder
+                .isOwnedBy(loginId)
+                .requireTrue(ErrorCode.FOLDER_NOT_FOUND)
+            val updated =
+                folder.setPublic(
+                    isPublic = isPublic,
+                    now =
+                        Clock.System
+                            .now(),
+                )
             if (updated === folder) return@required FolderPrivacyResponse(isPublic = folder.isPublished)
 
             linkRepository.clearFolderVisibility(folderId)

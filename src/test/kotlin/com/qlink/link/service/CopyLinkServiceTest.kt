@@ -54,7 +54,9 @@ class CopyLinkServiceTest :
                     folderRepository.insert(
                         FolderFixture.createFolderWith(
                             ownerId = owner.id!!,
-                            sharedAt = Clock.System.now(),
+                            sharedAt =
+                                Clock.System
+                                    .now(),
                         ),
                     )
                 folderMemberRepository.insertIfAbsent(
@@ -114,10 +116,20 @@ class CopyLinkServiceTest :
                     folderRepository.update(personalFolder)
                     val copyIntoPrivate = copy(published.id!!, personalFolder.id)
 
-                    (linkRepository.findById(publicCopy.id)!!.turnsPublicAt != null) shouldBe targetVisibility
-                    linkRepository.findById(privateCopy.id)!!.turnsPublicAt shouldBe null
-                    linkRepository.findById(copyIntoPrivate.id)!!.turnsPublicAt shouldBe null
-                    linkRepository.findById(published.id!!)!!.turnsPublicAt shouldBe published.turnsPublicAt
+                    (
+                        linkRepository
+                            .findById(publicCopy.id)!!
+                            .turnsPublicAt != null
+                    ) shouldBe targetVisibility
+                    linkRepository
+                        .findById(privateCopy.id)!!
+                        .turnsPublicAt shouldBe null
+                    linkRepository
+                        .findById(copyIntoPrivate.id)!!
+                        .turnsPublicAt shouldBe null
+                    linkRepository
+                        .findById(published.id!!)!!
+                        .turnsPublicAt shouldBe published.turnsPublicAt
                 }
             }
 
@@ -127,7 +139,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = sharedLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -154,7 +170,11 @@ class CopyLinkServiceTest :
 
             When("본문이 수집된 공유 링크를 복사하면") {
                 beforeTest {
-                    LinkContentFixture.insertCollected(linkContentRepository, linkId = sharedLink.id!!, sourceUrl = sharedLink.url)
+                    LinkContentFixture.insertCollected(
+                        linkContentRepository,
+                        linkId = sharedLink.id!!,
+                        sourceUrl = sharedLink.url,
+                    )
                 }
 
                 val copy =
@@ -162,7 +182,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = sharedLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -211,7 +235,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = RandomFixture.randomId(),
                             linkId = sharedLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -228,7 +256,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = sharedLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = RandomFixture.randomId(), toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = RandomFixture.randomId(),
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -243,7 +275,8 @@ class CopyLinkServiceTest :
                 lateinit var unsharedFolder: Folder
 
                 beforeTest {
-                    unsharedFolder = folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = null))
+                    unsharedFolder =
+                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = null))
                 }
 
                 val copy =
@@ -251,7 +284,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = sharedLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = unsharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = unsharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -268,7 +305,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = otherUser.id!!,
                             linkId = sharedLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -285,7 +326,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = sharedLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = RandomFixture.randomId()),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = RandomFixture.randomId(),
+                                ),
                         )
                     }
 
@@ -325,7 +370,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = RandomFixture.randomId(),
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -340,7 +389,8 @@ class CopyLinkServiceTest :
                 lateinit var folderlessLink: Link
 
                 beforeTest {
-                    folderlessLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = null))
+                    folderlessLink =
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = null))
                 }
 
                 val copy =
@@ -348,7 +398,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = folderlessLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 
@@ -365,9 +419,18 @@ class CopyLinkServiceTest :
 
                 beforeTest {
                     otherSharedFolder =
-                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = Clock.System.now()))
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(
+                                ownerId = owner.id!!,
+                                sharedAt =
+                                    Clock.System
+                                        .now(),
+                            ),
+                        )
                     otherFolderLink =
-                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = otherSharedFolder.id!!))
+                        linkRepository.insert(
+                            LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = otherSharedFolder.id!!),
+                        )
                 }
 
                 val copy =
@@ -375,7 +438,11 @@ class CopyLinkServiceTest :
                         copyLinkService.copyLink(
                             loginId = member.id!!,
                             linkId = otherFolderLink.id!!,
-                            request = CopyLinkRequest(fromFolderId = sharedFolder.id!!, toFolderId = personalFolder.id!!),
+                            request =
+                                CopyLinkRequest(
+                                    fromFolderId = sharedFolder.id!!,
+                                    toFolderId = personalFolder.id!!,
+                                ),
                         )
                     }
 

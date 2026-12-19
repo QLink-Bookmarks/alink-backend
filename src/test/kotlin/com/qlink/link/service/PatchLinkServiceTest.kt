@@ -66,21 +66,33 @@ class PatchLinkServiceTest :
             lateinit var privateLink: Link
 
             beforeTest {
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 source =
                     folderRepository.insert(
-                        FolderFixture.createValidUnsharedFolder(ownerId).withPublication(),
+                        FolderFixture
+                            .createValidUnsharedFolder(ownerId)
+                            .withPublication(),
                     )
                 publicTarget =
                     folderRepository.insert(
-                        FolderFixture.createValidUnsharedFolder(ownerId).withPublication(),
+                        FolderFixture
+                            .createValidUnsharedFolder(ownerId)
+                            .withPublication(),
                     )
                 privateTarget = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
                 publicLink =
                     linkRepository.insert(
-                        LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = source.id, isPublic = source.isPublished),
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = ownerId,
+                            folderId = source.id,
+                            isPublic = source.isPublished,
+                        ),
                     )
-                privateLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = source.id))
+                privateLink =
+                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = source.id))
                 for (link in listOf(publicLink, privateLink)) {
                     todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
                 }
@@ -103,12 +115,22 @@ class PatchLinkServiceTest :
             When("비공개 폴더로 옮긴 후 전용 PUT으로 공개를 요청하면") {
                 val memo = RandomFixture.randomSentenceWithMax(50)
                 val publish =
-                    suspend { setLinkPrivacyService.setPrivacy(loginId = publicLink.ownerId, linkId = publicLink.id!!, isPublic = true) }
+                    suspend {
+                        setLinkPrivacyService.setPrivacy(
+                            loginId = publicLink.ownerId,
+                            linkId = publicLink.id!!,
+                            isPublic = true,
+                        )
+                    }
 
                 Then("공개 오류가 발생하고 이동과 메모 수정은 저장된다") {
                     val request = LinkFixture.createPatchLinkRequest(folderId = privateTarget.id, memo = memo)
-                    patchLinkService.patchLink(publicLink.ownerId, publicLink.id!!, request).isPublic shouldBe false
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message) { publish() }
+                    patchLinkService
+                        .patchLink(publicLink.ownerId, publicLink.id!!, request)
+                        .isPublic shouldBe false
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message,
+                    ) { publish() }
                     val stored = linkRepository.findById(publicLink.id!!)!!
                     stored.folderId shouldBe privateTarget.id
                     stored.turnsPublicAt shouldBe null
@@ -127,9 +149,16 @@ class PatchLinkServiceTest :
                         )
 
                     response.isPublic shouldBe false
-                    linkRepository.findById(id)!!.folderId shouldBe publicTarget.id
-                    linkRepository.findById(id)!!.turnsPublicAt shouldBe null
-                    publicLinks.getPublicLinks(publicTarget.id!!, null, null, ScrollRequest()).contents shouldBe emptyList()
+                    linkRepository
+                        .findById(id)!!
+                        .folderId shouldBe publicTarget.id
+                    linkRepository
+                        .findById(id)!!
+                        .turnsPublicAt shouldBe null
+                    publicLinks
+                        .getPublicLinks(publicTarget.id!!, null, null, ScrollRequest())
+                        .contents shouldBe
+                        emptyList()
                 }
             }
 
@@ -142,7 +171,9 @@ class PatchLinkServiceTest :
                     unfiled.turnsPublicAt shouldBe publicLink.turnsPublicAt
 
                     val request = LinkFixture.createPatchLinkRequest(folderId = publicTarget.id)
-                    patchLinkService.patchLink(publicLink.ownerId, id, request).isPublic shouldBe false
+                    patchLinkService
+                        .patchLink(publicLink.ownerId, id, request)
+                        .isPublic shouldBe false
                     val stored = linkRepository.findById(id)!!
                     stored.folderId shouldBe publicTarget.id
                     stored.turnsPublicAt shouldBe null
@@ -157,18 +188,32 @@ class PatchLinkServiceTest :
                         patchLinkService.patchLink(
                             publicLink.ownerId,
                             id,
-                            LinkFixture.createPatchLinkRequest(folderId = folderId, memo = RandomFixture.randomSentenceWithMax(50)),
+                            LinkFixture.createPatchLinkRequest(
+                                folderId = folderId,
+                                memo = RandomFixture.randomSentenceWithMax(50),
+                            ),
                         )
 
                     patch(null).isPublic shouldBe true
-                    linkRepository.findById(id)!!.turnsPublicAt shouldBe publicLink.turnsPublicAt
+                    linkRepository
+                        .findById(id)!!
+                        .turnsPublicAt shouldBe publicLink.turnsPublicAt
                     patch(publicTarget.id).isPublic shouldBe true
-                    linkRepository.findById(id)!!.turnsPublicAt shouldBe publicLink.turnsPublicAt
+                    linkRepository
+                        .findById(id)!!
+                        .turnsPublicAt shouldBe publicLink.turnsPublicAt
                     patch(privateTarget.id).isPublic shouldBe false
-                    linkRepository.findById(id)!!.turnsPublicAt shouldBe null
-                    publicLinks.getPublicLinks(publicTarget.id!!, null, null, ScrollRequest()).contents shouldBe emptyList()
+                    linkRepository
+                        .findById(id)!!
+                        .turnsPublicAt shouldBe null
+                    publicLinks
+                        .getPublicLinks(publicTarget.id!!, null, null, ScrollRequest())
+                        .contents shouldBe
+                        emptyList()
                     patch(0).isPublic shouldBe false
-                    linkRepository.findById(id)!!.folderId shouldBe null
+                    linkRepository
+                        .findById(id)!!
+                        .folderId shouldBe null
                 }
             }
         }
@@ -210,7 +255,11 @@ class PatchLinkServiceTest :
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
                                 title = "first-todo",
-                                reminderAt = RandomFixture.randomDateTime().toInstant().toKotlinInstant(),
+                                reminderAt =
+                                    RandomFixture
+                                        .randomDateTime()
+                                        .toInstant()
+                                        .toKotlinInstant(),
                             ),
                         )
                     secondTodo =
@@ -220,7 +269,12 @@ class PatchLinkServiceTest :
                                     linkId = link.id!!,
                                     ownerId = user.id!!,
                                     title = "second-todo",
-                                ).complete(RandomFixture.randomDateTime().toInstant().toKotlinInstant()),
+                                ).complete(
+                                    RandomFixture
+                                        .randomDateTime()
+                                        .toInstant()
+                                        .toKotlinInstant(),
+                                ),
                         )
                     otherUserTodo =
                         todoRepository.insert(
@@ -254,7 +308,8 @@ class PatchLinkServiceTest :
                     response.memo shouldBe newMemo
                     response.folderId shouldBe link.folderId
                     response.tags shouldBe link.tags
-                    response.todos.shouldHaveSize(2)
+                    response.todos
+                        .shouldHaveSize(2)
 
                     actual shouldNotBe null
                     actual!!.memo shouldBe newMemo
@@ -288,7 +343,14 @@ class PatchLinkServiceTest :
                     actual.memo shouldBe newMemo
                     actual.tags shouldBe newTags
                     searchText shouldBe
-                        listOf(link.title, link.url, newTags.joinToString(" "), link.summary.orEmpty(), newMemo).joinToString(" ")
+                        listOf(
+                            link.title,
+                            link.url,
+                            newTags.joinToString(" "),
+                            link.summary
+                                .orEmpty(),
+                            newMemo,
+                        ).joinToString(" ")
                 }
             }
 
@@ -303,7 +365,8 @@ class PatchLinkServiceTest :
                     response.folderId shouldBe link.folderId
                     response.memo shouldBe link.memo
                     response.tags shouldBe link.tags
-                    response.todos.map { it.id } shouldContainExactly actualTodos.map { it.id!! }
+                    response.todos
+                        .map { it.id } shouldContainExactly actualTodos.map { it.id!! }
 
                     actual shouldNotBe null
                     actual!!.folderId shouldBe link.folderId
@@ -358,7 +421,8 @@ class PatchLinkServiceTest :
                     val response = patchLinkService.patchLink(user.id!!, link.id!!, request)
                     val actualTodos = todoRepository.findAllByLinkId(link.id!!)
 
-                    response.todos.map { it.id } shouldContainExactly actualTodos.map { it.id!! }
+                    response.todos
+                        .map { it.id } shouldContainExactly actualTodos.map { it.id!! }
                     actualTodos.map { it.title } shouldContainExactly listOf(firstTodo.title, secondTodo.title)
                 }
             }
@@ -366,9 +430,20 @@ class PatchLinkServiceTest :
             When("기존 todo 수정과 신규 todo 생성을 함께 하면") {
                 Then("요청에 없는 기존 todo는 삭제하고 완료 상태는 유지한다") {
                     scheduleTodoNotificationService.createForTodo(firstTodo)
-                    val updatedReminderAt = RandomFixture.pastDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                    val newReminderAt = RandomFixture.futureDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                    val repeatUntil = Clock.System.now().plus(30.days)
+                    val updatedReminderAt =
+                        RandomFixture
+                            .pastDateTime(3, TimeUnit.DAYS)
+                            .toInstant()
+                            .toKotlinInstant()
+                    val newReminderAt =
+                        RandomFixture
+                            .futureDateTime(3, TimeUnit.DAYS)
+                            .toInstant()
+                            .toKotlinInstant()
+                    val repeatUntil =
+                        Clock.System
+                            .now()
+                            .plus(30.days)
                     val request =
                         LinkFixture.createPatchLinkRequest(
                             todos =
@@ -393,13 +468,28 @@ class PatchLinkServiceTest :
 
                     actualTodos.shouldHaveSize(2)
                     actualTodos.map { it.title } shouldContainExactly listOf("patched-second", "new-todo")
-                    actualTodos.first { it.id == secondTodo.id!! }.completedAt shouldBe secondTodo.completedAt
-                    actualTodos.first { it.id == secondTodo.id!! }.reminderAt shouldNotBe updatedReminderAt
-                    actualTodos.first { it.id == secondTodo.id!! }.repeatUntil.truncatedToSecond() shouldBe
+                    actualTodos
+                        .first { it.id == secondTodo.id!! }
+                        .completedAt shouldBe secondTodo.completedAt
+                    actualTodos
+                        .first { it.id == secondTodo.id!! }
+                        .reminderAt shouldNotBe updatedReminderAt
+                    actualTodos
+                        .first { it.id == secondTodo.id!! }
+                        .repeatUntil
+                        .truncatedToSecond() shouldBe
                         repeatUntil.truncatedToSecond()
-                    actualTodos.first { it.id == secondTodo.id!! }.repeatDays shouldBe listOf(RepeatDay.TUE)
-                    actualTodos.first { it.id == secondTodo.id!! }.repeatTime.toString() shouldBe "18:20"
-                    actualTodos.first { it.id == secondTodo.id!! }.repeatTimezone?.id shouldBe "Asia/Seoul"
+                    actualTodos
+                        .first { it.id == secondTodo.id!! }
+                        .repeatDays shouldBe listOf(RepeatDay.TUE)
+                    actualTodos
+                        .first { it.id == secondTodo.id!! }
+                        .repeatTime
+                        .toString() shouldBe "18:20"
+                    actualTodos
+                        .first { it.id == secondTodo.id!! }
+                        .repeatTimezone
+                        ?.id shouldBe "Asia/Seoul"
                     todoRepository.findById(firstTodo.id!!) shouldBe null
                     notificationRepository
                         .findPendingByContext(
@@ -415,14 +505,19 @@ class PatchLinkServiceTest :
                         ).single()
                         .willFireAt shouldBe newReminderAt
 
-                    response.todos.map { it.title } shouldContainExactly listOf("patched-second", "new-todo")
+                    response.todos
+                        .map { it.title } shouldContainExactly listOf("patched-second", "new-todo")
                     response.todos
                         .first { it.id == secondTodo.id!! }
                         .repeatUntil
                         .truncatedToSecond() shouldBe
                         repeatUntil.truncatedToSecond()
-                    response.todos.first { it.id == secondTodo.id!! }.repeatDays shouldBe listOf(RepeatDay.TUE)
-                    response.todos.first { it.id == secondTodo.id!! }.repeatTime shouldBe "18:20"
+                    response.todos
+                        .first { it.id == secondTodo.id!! }
+                        .repeatDays shouldBe listOf(RepeatDay.TUE)
+                    response.todos
+                        .first { it.id == secondTodo.id!! }
+                        .repeatTime shouldBe "18:20"
                 }
             }
 
@@ -600,7 +695,10 @@ class PatchLinkServiceTest :
             lateinit var link: Link
 
             beforeTest {
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 val folder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
                 link =
                     linkRepository.insert(
@@ -618,7 +716,10 @@ class PatchLinkServiceTest :
 
             When("제목만 보내면") {
                 val title = " '${RandomFixture.randomUuid()}' "
-                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
+                val request =
+                    LinkFixture
+                        .createPatchLinkRequest()
+                        .copy(title = title)
 
                 Then("제목을 그대로 저장해 응답에 싣고 다른 필드를 유지한다") {
                     val linkId = link.id!!
@@ -664,7 +765,13 @@ class PatchLinkServiceTest :
                 }
 
                 Then("네 값을 모두 저장한다") {
-                    val request = LinkFixture.createPatchLinkRequest(folderId = target.id, memo = memo, tags = tags).copy(title = title)
+                    val request =
+                        LinkFixture
+                            .createPatchLinkRequest(
+                                folderId = target.id,
+                                memo = memo,
+                                tags = tags,
+                            ).copy(title = title)
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
                     val stored = linkRepository.findById(link.id!!)!!
 
@@ -677,38 +784,63 @@ class PatchLinkServiceTest :
 
             When("제목을 바꾸면") {
                 val title = RandomFixture.randomUuid()
-                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
+                val request =
+                    LinkFixture
+                        .createPatchLinkRequest()
+                        .copy(title = title)
 
                 Then("검색 값에는 새 제목과 기존 URL·메모·태그·요약이 들어 있다") {
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
 
                     searchTextOf(link.id!!) shouldBe
-                        listOf(title, link.url, link.tags.joinToString(" "), link.summary.orEmpty(), link.memo.orEmpty()).joinToString(" ")
+                        listOf(
+                            title,
+                            link.url,
+                            link.tags
+                                .joinToString(" "),
+                            link.summary
+                                .orEmpty(),
+                            link.memo
+                                .orEmpty(),
+                        ).joinToString(" ")
                 }
             }
 
             When("다른 제목을 보내면") {
-                val request = LinkFixture.createPatchLinkRequest().copy(title = RandomFixture.randomUuid())
+                val request =
+                    LinkFixture
+                        .createPatchLinkRequest()
+                        .copy(title = RandomFixture.randomUuid())
 
                 Then("링크의 수정 시각이 늦어진다") {
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
 
-                    linkRepository.findById(link.id!!)!!.updatedAt!! shouldBeGreaterThan link.updatedAt!!
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .updatedAt!! shouldBeGreaterThan link.updatedAt!!
                 }
             }
 
             When("지금과 같은 제목만 보내면") {
                 Then("링크의 수정 시각을 유지한다") {
-                    val request = LinkFixture.createPatchLinkRequest().copy(title = link.title)
+                    val request =
+                        LinkFixture
+                            .createPatchLinkRequest()
+                            .copy(title = link.title)
                     patchLinkService.patchLink(link.ownerId, link.id!!, request)
 
-                    linkRepository.findById(link.id!!)!!.updatedAt shouldBe link.updatedAt
+                    linkRepository
+                        .findById(link.id!!)!!
+                        .updatedAt shouldBe link.updatedAt
                 }
             }
 
             When("같은 새 제목을 두 번 보내면") {
                 val title = RandomFixture.randomUuid()
-                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
+                val request =
+                    LinkFixture
+                        .createPatchLinkRequest()
+                        .copy(title = title)
 
                 Then("첫 요청에서 제목을 저장하고 두 번째 요청에서도 수정 시각을 유지한다") {
                     val linkId = link.id!!
@@ -755,7 +887,10 @@ class PatchLinkServiceTest :
 
             When("제목을 보내면") {
                 val linkId = RandomFixture.randomId()
-                val request = LinkFixture.createPatchLinkRequest().copy(title = RandomFixture.randomUuid())
+                val request =
+                    LinkFixture
+                        .createPatchLinkRequest()
+                        .copy(title = RandomFixture.randomUuid())
                 val patch = suspend { patchLinkService.patchLink(owner.id!!, linkId, request) }
 
                 Then("링크를 찾을 수 없다는 오류를 반환한다") {
@@ -788,7 +923,10 @@ class PatchLinkServiceTest :
                 val title = RandomFixture.randomUuid()
                 val aiSummary = RandomFixture.randomSentenceWithMax(1000)
                 val aiTags = listOf(RandomFixture.randomUuid())
-                val request = LinkFixture.createPatchLinkRequest().copy(title = title)
+                val request =
+                    LinkFixture
+                        .createPatchLinkRequest()
+                        .copy(title = title)
 
                 Then("잠금을 기다린 뒤 AI의 요약과 태그를 유지하고 요청 제목을 저장한다") {
                     val stored =
@@ -806,7 +944,7 @@ class PatchLinkServiceTest :
                                             summary = aiSummary,
                                             tags = aiTags,
                                             status = LinkStatus.A,
-                                            workModelId = null,
+                                            lastAiJobId = null,
                                         )
                                     },
                                     action = { patchLinkService.patchLink(link.ownerId, linkId, request) },
@@ -834,7 +972,10 @@ class PatchLinkServiceTest :
                                         val owner = userRepository.insert(UserFixture.createRandomValidUser())
                                         owner to
                                             linkRepository.insert(
-                                                LinkFixture.createRandomLinkOf(ownerId = owner.id!!, tags = listOf("before")),
+                                                LinkFixture.createRandomLinkOf(
+                                                    ownerId = owner.id!!,
+                                                    tags = listOf("before"),
+                                                ),
                                             )
                                     }
                                 try {
@@ -849,7 +990,7 @@ class PatchLinkServiceTest :
                                                 summary = link.summary,
                                                 tags = aiTags,
                                                 status = LinkStatus.A,
-                                                workModelId = null,
+                                                lastAiJobId = null,
                                             )
                                         },
                                         action = {
@@ -903,7 +1044,7 @@ class PatchLinkServiceTest :
                                                 summary = link.summary,
                                                 tags = aiTags,
                                                 status = LinkStatus.A,
-                                                workModelId = null,
+                                                lastAiJobId = null,
                                             )
                                         },
                                         action = {

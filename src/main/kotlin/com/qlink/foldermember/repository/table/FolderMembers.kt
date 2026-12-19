@@ -45,5 +45,7 @@ fun UpdateBuilder<*>.fromDomain(folderMember: FolderMember) {
     this[FolderMembers.userId] = folderMember.userId
     this[FolderMembers.userName] = folderMember.userName
     this[FolderMembers.role] = folderMember.role.name
-    this[FolderMembers.joinedAt] = folderMember.joinedAt.toJavaInstant()
+    this[FolderMembers.joinedAt] =
+        folderMember.joinedAt
+            .toJavaInstant()
 }

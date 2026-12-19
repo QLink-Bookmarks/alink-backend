@@ -11,7 +11,10 @@ import kotlin.time.Instant
 class UsagePeriodTest :
     BehaviorSpec({
         Given("조회 기간을 만들 때") {
-            val startDate = RandomFixture.randomDateTime().toLocalDate()
+            val startDate =
+                RandomFixture
+                    .randomDateTime()
+                    .toLocalDate()
             val firstDayStart = Instant.parse("${startDate}T00:00:00Z")
 
             When("시작일과 종료일이 같으면") {
@@ -36,7 +39,10 @@ class UsagePeriodTest :
                 val create = {
                     UsagePeriod.create(
                         startDate = startDate.toString(),
-                        endDate = startDate.minusDays(RandomFixture.randomLong(1, 365)).toString(),
+                        endDate =
+                            startDate
+                                .minusDays(RandomFixture.randomLong(1, 365))
+                                .toString(),
                     )
                 }
 
@@ -57,7 +63,13 @@ class UsagePeriodTest :
 
             When("양 끝을 포함한 날짜 수가 367이면") {
                 val create = {
-                    UsagePeriod.create(startDate = startDate.toString(), endDate = startDate.plusDays(366).toString())
+                    UsagePeriod.create(
+                        startDate = startDate.toString(),
+                        endDate =
+                            startDate
+                                .plusDays(366)
+                                .toString(),
+                    )
                 }
 
                 Then("기간 최대 일수 오류를 던진다") {

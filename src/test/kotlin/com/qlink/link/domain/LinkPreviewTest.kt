@@ -152,7 +152,9 @@ class LinkPreviewTest :
                 val create = { createFromRequest(thumbnailUrl = null, faviconUrl = RandomFixture.randomUrl()) }
 
                 Then("파비콘 URL 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_FAVICON_URL_NOT_ALLOWED.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_FAVICON_URL_NOT_ALLOWED.message,
+                    ) { create() }
                 }
             }
         }
@@ -168,7 +170,12 @@ class LinkPreviewTest :
                 )
 
             When("이미지 값을 그대로 전달해 수정하면") {
-                val updated = link.updatePreview(thumbnailUrl = link.thumbnailUrl, faviconUrl = link.faviconUrl, isVideo = link.isVideo)
+                val updated =
+                    link.updatePreview(
+                        thumbnailUrl = link.thumbnailUrl,
+                        faviconUrl = link.faviconUrl,
+                        isVideo = link.isVideo,
+                    )
 
                 Then("기존 URL을 재검증하지 않는다") {
                     updated.thumbnailUrl shouldBe link.thumbnailUrl
@@ -205,7 +212,12 @@ class LinkPreviewTest :
 
             When("새 유효한 썸네일 URL로 바꾸면") {
                 val newUrl = previewUrl()
-                val updated = link.updatePreview(thumbnailUrl = newUrl, faviconUrl = link.faviconUrl, isVideo = link.isVideo)
+                val updated =
+                    link.updatePreview(
+                        thumbnailUrl = newUrl,
+                        faviconUrl = link.faviconUrl,
+                        isVideo = link.isVideo,
+                    )
 
                 Then("새 URL이 저장된다") {
                     updated.thumbnailUrl shouldBe newUrl
@@ -222,7 +234,9 @@ class LinkPreviewTest :
                 }
 
                 Then("썸네일 URL 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_THUMBNAIL_URL_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_THUMBNAIL_URL_NOT_ALLOWED.message,
+                    ) { update() }
                 }
             }
 
@@ -236,7 +250,9 @@ class LinkPreviewTest :
                 }
 
                 Then("파비콘 URL 오류가 난다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_FAVICON_URL_NOT_ALLOWED.message) { update() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_FAVICON_URL_NOT_ALLOWED.message,
+                    ) { update() }
                 }
             }
 

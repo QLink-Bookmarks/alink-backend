@@ -15,7 +15,10 @@ import kotlin.time.Duration.Companion.days
 class NotificationTest :
     BehaviorSpec({
         Given("할 일 알림 생성 테스트") {
-            val reminderAt = Clock.System.now().plus(1.days)
+            val reminderAt =
+                Clock.System
+                    .now()
+                    .plus(1.days)
             val todo =
                 Todo(
                     id = RandomFixture.randomId(),
@@ -67,7 +70,11 @@ class NotificationTest :
             When("완료된 할 일로 notification 생성을") {
                 val actual =
                     Notification.todo(
-                        todo = todo.complete(Clock.System.now()),
+                        todo =
+                            todo.complete(
+                                Clock.System
+                                    .now(),
+                            ),
                         linkTitle = "내 북마크",
                         linkUrl = "https://example.com/a",
                     )
@@ -79,7 +86,10 @@ class NotificationTest :
         }
 
         Given("할 일 기원(isFrom) 판별 테스트") {
-            val reminderAt = Clock.System.now().plus(1.days)
+            val reminderAt =
+                Clock.System
+                    .now()
+                    .plus(1.days)
             val todo =
                 Todo(
                     id = RandomFixture.randomId(),
@@ -97,7 +107,11 @@ class NotificationTest :
             }
 
             When("이미 발송된(fired) 알림이어도") {
-                val fired = notification.markFired(Clock.System.now())
+                val fired =
+                    notification.markFired(
+                        Clock.System
+                            .now(),
+                    )
 
                 Then("상태와 무관하게 true 를 반환한다") {
                     fired.isPending shouldBe false
@@ -170,7 +184,9 @@ class NotificationTest :
                     NotificationFixture.createRandomNotificationOf(
                         userId = notification.userId,
                         contextId = notification.contextId,
-                        willFireAt = notification.willFireAt.plus(1.days),
+                        willFireAt =
+                            notification.willFireAt
+                                .plus(1.days),
                     )
 
                 Then("false 를 반환한다") {
@@ -227,11 +243,16 @@ class NotificationTest :
                     message = RandomFixture.randomSentenceWithMax(200),
                     context = NotificationContext.TODO,
                     contextId = RandomFixture.randomId(),
-                    willFireAt = Clock.System.now().plus(1.days),
+                    willFireAt =
+                        Clock.System
+                            .now()
+                            .plus(1.days),
                 )
 
             When("스케줄 등록 시간을 표시하면") {
-                val scheduledAt = Clock.System.now()
+                val scheduledAt =
+                    Clock.System
+                        .now()
                 val actual = notification.markScheduled(scheduledAt)
 
                 Then("pending 상태를 유지한다") {
@@ -241,7 +262,9 @@ class NotificationTest :
             }
 
             When("발송 성공 처리하면") {
-                val firedAt = Clock.System.now()
+                val firedAt =
+                    Clock.System
+                        .now()
                 val actual = notification.markFired(firedAt)
 
                 Then("성공 카운트와 발송 시간을 저장한다") {
@@ -253,7 +276,9 @@ class NotificationTest :
             }
 
             When("발송 실패 처리하면") {
-                val failedAt = Clock.System.now()
+                val failedAt =
+                    Clock.System
+                        .now()
                 val actual = notification.markFailed(failedAt)
 
                 Then("실패 카운트와 실패 시간을 저장한다") {
@@ -265,7 +290,9 @@ class NotificationTest :
             }
 
             When("일부 실패한 발송 결과를 기록하면") {
-                val handledAt = Clock.System.now()
+                val handledAt =
+                    Clock.System
+                        .now()
                 val actual =
                     notification.recordSendResult(
                         handledAt = handledAt,
@@ -283,7 +310,9 @@ class NotificationTest :
             }
 
             When("성공 없는 발송 결과를 기록하면") {
-                val handledAt = Clock.System.now()
+                val handledAt =
+                    Clock.System
+                        .now()
                 val actual =
                     notification.recordSendResult(
                         handledAt = handledAt,
@@ -310,7 +339,10 @@ class NotificationTest :
                         message = RandomFixture.randomSentenceWithMax(200),
                         context = NotificationContext.TODO,
                         contextId = RandomFixture.randomId(),
-                        willFireAt = Clock.System.now().plus(1.days),
+                        willFireAt =
+                            Clock.System
+                                .now()
+                                .plus(1.days),
                     )
                 }
 
@@ -324,8 +356,12 @@ class NotificationTest :
 
         Given("알림 읽음 처리 테스트") {
             When("읽음 시간을 기록하면") {
-                val firedAt = Clock.System.now()
-                val readAt = Clock.System.now()
+                val firedAt =
+                    Clock.System
+                        .now()
+                val readAt =
+                    Clock.System
+                        .now()
                 val userId = RandomFixture.randomId()
                 val notification =
                     Notification(
@@ -334,18 +370,26 @@ class NotificationTest :
                         message = RandomFixture.randomSentenceWithMax(200),
                         context = NotificationContext.TODO,
                         contextId = RandomFixture.randomId(),
-                        willFireAt = Clock.System.now(),
+                        willFireAt =
+                            Clock.System
+                                .now(),
                         firedAt = firedAt,
                     )
 
                 Then("읽음 시간이 반영된 알림을 반환한다") {
-                    notification.markRead(loginId = userId, readAt = readAt).readAt shouldBe readAt
+                    notification
+                        .markRead(loginId = userId, readAt = readAt)
+                        .readAt shouldBe readAt
                 }
             }
 
             When("이미 읽은 알림이면") {
-                val firedAt = Clock.System.now()
-                val readAt = Clock.System.now()
+                val firedAt =
+                    Clock.System
+                        .now()
+                val readAt =
+                    Clock.System
+                        .now()
                 val userId = RandomFixture.randomId()
                 val notification =
                     Notification(
@@ -354,13 +398,20 @@ class NotificationTest :
                         message = RandomFixture.randomSentenceWithMax(200),
                         context = NotificationContext.TODO,
                         contextId = RandomFixture.randomId(),
-                        willFireAt = Clock.System.now(),
+                        willFireAt =
+                            Clock.System
+                                .now(),
                         firedAt = firedAt,
                         readAt = readAt,
                     )
 
                 Then("기존 알림을 그대로 반환한다") {
-                    notification.markRead(loginId = userId, readAt = Clock.System.now()) shouldBe notification
+                    notification.markRead(
+                        loginId = userId,
+                        readAt =
+                            Clock.System
+                                .now(),
+                    ) shouldBe notification
                 }
             }
 
@@ -373,12 +424,21 @@ class NotificationTest :
                         message = RandomFixture.randomSentenceWithMax(200),
                         context = NotificationContext.TODO,
                         contextId = RandomFixture.randomId(),
-                        willFireAt = Clock.System.now(),
-                        firedAt = Clock.System.now(),
+                        willFireAt =
+                            Clock.System
+                                .now(),
+                        firedAt =
+                            Clock.System
+                                .now(),
                     )
 
                 Then("기존 알림을 그대로 반환한다") {
-                    notification.markRead(loginId = userId + 1, readAt = Clock.System.now()) shouldBe notification
+                    notification.markRead(
+                        loginId = userId + 1,
+                        readAt =
+                            Clock.System
+                                .now(),
+                    ) shouldBe notification
                 }
             }
 
@@ -391,12 +451,19 @@ class NotificationTest :
                         message = RandomFixture.randomSentenceWithMax(200),
                         context = NotificationContext.TODO,
                         contextId = RandomFixture.randomId(),
-                        willFireAt = Clock.System.now(),
+                        willFireAt =
+                            Clock.System
+                                .now(),
                     )
 
                 Then("비즈니스 예외를 던진다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.NOTIFICATION_NOT_FIRED.message) {
-                        notification.markRead(loginId = userId, readAt = Clock.System.now())
+                        notification.markRead(
+                            loginId = userId,
+                            readAt =
+                                Clock.System
+                                    .now(),
+                        )
                     }
                 }
             }

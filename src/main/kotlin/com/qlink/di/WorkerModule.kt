@@ -73,6 +73,7 @@ fun workerModule(config: ApplicationConfig) =
             ProcessAiSummaryService(
                 tx = get(),
                 aiJobRepository = get(),
+                aiJobFailureRepository = get(),
                 userProviderRepository = get(),
                 availableModelRepository = get(),
                 aiProviderRepository = get(),
@@ -112,7 +113,9 @@ fun workerModule(config: ApplicationConfig) =
                 channel = get(),
                 config = get(),
                 meterRegistry = get<PrometheusMeterRegistry>(),
-                traceIdLength = get<MonitoringConfig>().httpLogging.traceIdLength,
+                traceIdLength =
+                    get<MonitoringConfig>()
+                        .httpLogging.traceIdLength,
                 log = LoggerFactory.getLogger(AiSummaryWorker::class.java),
             )
         }
@@ -138,7 +141,9 @@ fun workerModule(config: ApplicationConfig) =
             LinkPreviewFillWorker(
                 signal = get(),
                 fillService = get(),
-                traceIdLength = get<MonitoringConfig>().httpLogging.traceIdLength,
+                traceIdLength =
+                    get<MonitoringConfig>()
+                        .httpLogging.traceIdLength,
                 log = LoggerFactory.getLogger(LinkPreviewFillWorker::class.java),
             )
         }
@@ -175,7 +180,9 @@ fun workerModule(config: ApplicationConfig) =
                 fillService = get(),
                 config = get(),
                 meterRegistry = get<PrometheusMeterRegistry>(),
-                traceIdLength = get<MonitoringConfig>().httpLogging.traceIdLength,
+                traceIdLength =
+                    get<MonitoringConfig>()
+                        .httpLogging.traceIdLength,
                 log = LoggerFactory.getLogger(ImportThumbnailWorker::class.java),
             )
         }
@@ -216,7 +223,9 @@ fun workerModule(config: ApplicationConfig) =
                 config = get(),
                 pollInterval = get<WorkerConfig>().pollInterval,
                 meterRegistry = get<PrometheusMeterRegistry>(),
-                traceIdLength = get<MonitoringConfig>().httpLogging.traceIdLength,
+                traceIdLength =
+                    get<MonitoringConfig>()
+                        .httpLogging.traceIdLength,
                 log = LoggerFactory.getLogger(LinkContentWorker::class.java),
             )
         }
@@ -263,7 +272,9 @@ fun workerModule(config: ApplicationConfig) =
                 markNotificationScheduledService = get(),
                 failScheduledNotificationService = get(),
                 sendNotificationService = get(),
-                traceIdLength = get<MonitoringConfig>().httpLogging.traceIdLength,
+                traceIdLength =
+                    get<MonitoringConfig>()
+                        .httpLogging.traceIdLength,
                 log = LoggerFactory.getLogger(TaskScheduler::class.java),
             )
         }

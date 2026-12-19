@@ -16,12 +16,19 @@ class GetLinkVersionService(
 ) {
     suspend fun getLinkVersion(loginId: Long): GetLinkVersionResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
             val aggregates = linkRepository.findChangeAggregates(loginId)
-            val version = aggregates.sortedBy { it.part }.joinToString("|") { it.toVersionPart() }.sha256Hex()
+            val version =
+                aggregates
+                    .sortedBy { it.part }
+                    .joinToString("|") { it.toVersionPart() }
+                    .sha256Hex()
             GetLinkVersionResponse(version = version)
         }
 }
 
-private fun LinkChangeAggregateQuery.toVersionPart(): String = "$part:$rowCount:${idSum.toPlainString()}:${updatedAtSum.toPlainString()}"
+private fun LinkChangeAggregateQuery.toVersionPart(): String =
+    "$part:$rowCount:${idSum.toPlainString()}:${updatedAtSum.toPlainString()}"

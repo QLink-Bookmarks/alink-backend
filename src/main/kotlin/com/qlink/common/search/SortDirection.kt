@@ -9,6 +9,10 @@ enum class SortDirection {
     ;
 
     companion object {
-        fun from(value: String): SortDirection? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): SortDirection? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

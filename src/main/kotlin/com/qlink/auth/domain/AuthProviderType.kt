@@ -16,7 +16,10 @@ enum class AuthProviderType {
 
     companion object {
         fun fromRequestName(requestName: String): AuthProviderType =
-            entries.firstOrNull { it.name.equals(requestName, ignoreCase = true) }
+            entries.firstOrNull {
+                it.name
+                    .equals(requestName, ignoreCase = true)
+            }
                 ?: throw BusinessException(ErrorCode.AUTH_PROVIDER_NOT_SUPPORTED)
     }
 }

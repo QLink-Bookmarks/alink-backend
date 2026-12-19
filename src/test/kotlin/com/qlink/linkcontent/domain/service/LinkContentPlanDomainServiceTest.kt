@@ -23,7 +23,9 @@ class LinkContentPlanDomainServiceTest :
                 val plan = { LinkContentPlanDomainService.forUrlChange(current = null, savedLink = link, now = now) }
 
                 Then("계획이 거부된다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_CONTENT_SAVED_LINK_ID_REQUIRED.message) { plan() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_CONTENT_SAVED_LINK_ID_REQUIRED.message,
+                    ) { plan() }
                 }
             }
         }
@@ -33,8 +35,17 @@ class LinkContentPlanDomainServiceTest :
             val now = RandomFixture.randomPastInstant()
 
             When("링크 URL이 행의 sourceUrl과 같으면") {
-                val current = LinkContentFixture.createCollectedContentOf(linkId = savedLink.id!!, sourceUrl = savedLink.url)
-                val planned = LinkContentPlanDomainService.forUrlChange(current = current, savedLink = savedLink, now = now)
+                val current =
+                    LinkContentFixture.createCollectedContentOf(
+                        linkId = savedLink.id!!,
+                        sourceUrl = savedLink.url,
+                    )
+                val planned =
+                    LinkContentPlanDomainService.forUrlChange(
+                        current = current,
+                        savedLink = savedLink,
+                        now = now,
+                    )
 
                 Then("null이다") {
                     planned.shouldBeNull()
@@ -42,24 +53,40 @@ class LinkContentPlanDomainServiceTest :
             }
 
             When("링크 URL이 다르면") {
-                val current = LinkContentFixture.createCollectedContentOf(linkId = savedLink.id!!, sourceUrl = RandomFixture.randomUrl())
-                val planned = LinkContentPlanDomainService.forUrlChange(current = current, savedLink = savedLink, now = now)
+                val current =
+                    LinkContentFixture.createCollectedContentOf(
+                        linkId = savedLink.id!!,
+                        sourceUrl = RandomFixture.randomUrl(),
+                    )
+                val planned =
+                    LinkContentPlanDomainService.forUrlChange(
+                        current = current,
+                        savedLink = savedLink,
+                        now = now,
+                    )
 
                 Then("같은 id의 새 URL PENDING 행이다") {
                     planned.shouldNotBeNull()
                     planned.id shouldBe current.id
                     planned.status shouldBe ContentStatus.PENDING
                     planned.sourceUrl shouldBe savedLink.url
-                    planned.excerpt.shouldBeNull()
+                    planned.excerpt
+                        .shouldBeNull()
                 }
             }
 
             When("행이 없으면") {
-                val planned = LinkContentPlanDomainService.forUrlChange(current = null, savedLink = savedLink, now = now)
+                val planned =
+                    LinkContentPlanDomainService.forUrlChange(
+                        current = null,
+                        savedLink = savedLink,
+                        now = now,
+                    )
 
                 Then("새 PENDING 행이다") {
                     planned.shouldNotBeNull()
-                    planned.id.shouldBeNull()
+                    planned.id
+                        .shouldBeNull()
                     planned.linkId shouldBe savedLink.id
                     planned.sourceUrl shouldBe savedLink.url
                     planned.status shouldBe ContentStatus.PENDING

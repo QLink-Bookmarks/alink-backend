@@ -21,7 +21,9 @@ object StoredRefreshTokenFixture {
             securityConfig = securityConfig,
             userId = userId,
             familyId = familyId,
-            issuedAt = Clock.System.now() - 2.minutes,
+            issuedAt =
+                Clock.System
+                    .now() - 2.minutes,
         )
 
     suspend fun insertLatest(
@@ -35,7 +37,9 @@ object StoredRefreshTokenFixture {
             securityConfig = securityConfig,
             userId = userId,
             familyId = familyId,
-            issuedAt = Clock.System.now(),
+            issuedAt =
+                Clock.System
+                    .now(),
         )
 
     fun issueAlreadyRotated(
@@ -47,7 +51,9 @@ object StoredRefreshTokenFixture {
             securityConfig = securityConfig,
             userId = userId,
             familyId = familyId,
-            issuedAt = Clock.System.now() - 1.minutes,
+            issuedAt =
+                Clock.System
+                    .now() - 1.minutes,
         )
 
     private suspend fun insertIssuedAt(
@@ -69,7 +75,9 @@ object StoredRefreshTokenFixture {
                         issuedAt = issuedAt,
                     ),
                 issuedAt = issuedAt,
-                expiredAt = Clock.System.now() + 10.minutes,
+                expiredAt =
+                    Clock.System
+                        .now() + 10.minutes,
             ),
         )
 }

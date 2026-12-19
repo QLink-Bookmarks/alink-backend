@@ -26,7 +26,9 @@ class AiProvider(
         baseUrl: String,
         now: Instant,
     ): AiProvider {
-        type.isAllowedBaseUrl(baseUrl).requireTrue(ErrorCode.AI_PROVIDER_BASE_URL_INVALID)
+        type
+            .isAllowedBaseUrl(baseUrl)
+            .requireTrue(ErrorCode.AI_PROVIDER_BASE_URL_INVALID)
         return AiProvider(
             id = id,
             type = type,
@@ -65,12 +67,17 @@ class AiProvider(
         outputFields: List<PromptSpecOutputField>,
         parent: SummaryOutputField?,
     ) {
-        val fields = outputFields.filter { it.field.parent == parent }.sortedBy { it.field }
+        val fields =
+            outputFields
+                .filter { it.field.parent == parent }
+                .sortedBy { it.field }
         put("type", "object")
         if (type != AiProviderType.GEMINI) put("additionalProperties", false)
         putJsonObject("properties") {
             fields.forEach { outputField ->
-                putJsonObject(outputField.field.propertyName) { putOutputField(outputField = outputField, outputFields = outputFields) }
+                putJsonObject(
+                    outputField.field.propertyName,
+                ) { putOutputField(outputField = outputField, outputFields = outputFields) }
             }
         }
         putJsonArray("required") { fields.forEach { add(it.field.propertyName) } }
@@ -93,12 +100,35 @@ class AiProvider(
         } else {
             put("type", fieldType.jsonType)
         }
-        field.format?.let { put("format", it) }
-        if (outputField.description.isNotEmpty()) put("description", outputField.description)
+        field.format
+            ?.let { put("format", it) }
+        if (field.allowedValues
+                .isNotEmpty()
+        ) {
+            putJsonArray("enum") {
+                field.allowedValues
+                    .forEach { add(it) }
+            }
+        }
+        if (outputField.description
+                .isNotEmpty()
+        ) {
+            put("description", outputField.description)
+        }
         when (fieldType) {
-            OutputFieldType.STRING_ARRAY -> putJsonObject("items") { put("type", "string") }
-            OutputFieldType.OBJECT_ARRAY -> putJsonObject("items") { putOutputObject(outputFields = outputFields, parent = field) }
-            else -> Unit
+            OutputFieldType.STRING_ARRAY -> {
+                putJsonObject("items") { put("type", "string") }
+            }
+
+            OutputFieldType.OBJECT_ARRAY -> {
+                putJsonObject(
+                    "items",
+                ) { putOutputObject(outputFields = outputFields, parent = field) }
+            }
+
+            else -> {
+                Unit
+            }
         }
     }
 
@@ -107,7 +137,9 @@ class AiProvider(
             type: AiProviderType,
             baseUrl: String,
         ): AiProvider {
-            type.isAllowedBaseUrl(baseUrl).requireTrue(ErrorCode.AI_PROVIDER_BASE_URL_INVALID)
+            type
+                .isAllowedBaseUrl(baseUrl)
+                .requireTrue(ErrorCode.AI_PROVIDER_BASE_URL_INVALID)
             return AiProvider(type = type, baseUrl = baseUrl.trimEnd('/'))
         }
     }

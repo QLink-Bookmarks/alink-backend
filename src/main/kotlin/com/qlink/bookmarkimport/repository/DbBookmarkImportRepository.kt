@@ -62,7 +62,12 @@ private val FINISHED_THUMBNAIL_STATUSES = listOf(ThumbnailStatus.DONE, Thumbnail
 class DbBookmarkImportRepository : BookmarkImportRepository {
     override suspend fun lockOwner(ownerId: Long) {
         TransactionManager.current().run {
-            val isolation = exec("SHOW transaction_isolation") { it.takeIf { row -> row.next() }?.getString(1) }
+            val isolation =
+                exec("SHOW transaction_isolation") {
+                    it
+                        .takeIf { row -> row.next() }
+                        ?.getString(1)
+                }
             if (isolation != READ_COMMITTED) {
                 exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             }
@@ -122,7 +127,9 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
             .where { BookmarkImports.ownerId eq ownerId }
             .apply {
                 cursor?.let { value ->
-                    val createdAt = value.createdAt!!.toJavaInstant()
+                    val createdAt =
+                        value.createdAt!!
+                            .toJavaInstant()
 
                     andWhere {
                         (BookmarkImports.createdAt less createdAt) or
@@ -138,8 +145,12 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
             return emptyList()
         }
 
-        val linkCount = BookmarkImportLinks.id.count()
-        val folderCount = BookmarkImportFolders.id.count()
+        val linkCount =
+            BookmarkImportLinks.id
+                .count()
+        val folderCount =
+            BookmarkImportFolders.id
+                .count()
         val finishedThumbnailCounts =
             BookmarkImportLinks
                 .select(BookmarkImportLinks.importId, linkCount)
@@ -154,8 +165,11 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
                     joinType = JoinType.INNER,
                     additionalConstraint = { BookmarkImportLinks.linkId eq Links.id },
                 ).select(BookmarkImportLinks.importId, linkCount)
-                .where { (BookmarkImportLinks.importId inList importIds) and BookmarkImportLinks.reversedAt.isNull() }
-                .countBy(BookmarkImportLinks.importId, linkCount)
+                .where {
+                    (BookmarkImportLinks.importId inList importIds) and
+                        BookmarkImportLinks.reversedAt
+                            .isNull()
+                }.countBy(BookmarkImportLinks.importId, linkCount)
         val removableNewFolderCounts =
             BookmarkImportFolders
                 .join(
@@ -166,8 +180,10 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
                 .where {
                     (BookmarkImportFolders.importId inList importIds) and
                         (BookmarkImportFolders.kind eq ImportFolderKind.NEW) and
-                        BookmarkImportFolders.reversedAt.isNull() and
-                        Folders.sharedAt.isNull()
+                        BookmarkImportFolders.reversedAt
+                            .isNull() and
+                        Folders.sharedAt
+                            .isNull()
                 }.countBy(BookmarkImportFolders.importId, folderCount)
 
         return importIds.map { importId ->
@@ -228,7 +244,11 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
         reversedAt: Instant,
     ) {
         BookmarkImportFolders.update(
-            where = { (BookmarkImportFolders.id inList importFolderIds) and BookmarkImportFolders.reversedAt.isNull() },
+            where = {
+                (BookmarkImportFolders.id inList importFolderIds) and
+                    BookmarkImportFolders.reversedAt
+                        .isNull()
+            },
         ) {
             it[BookmarkImportFolders.reversedAt] = reversedAt.toJavaInstant()
         }
@@ -241,14 +261,19 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
         BookmarkImportLinks.update(
             where = {
                 (BookmarkImportLinks.id inList importLinkIds) and
-                    BookmarkImportLinks.reversedAt.isNull() and
+                    BookmarkImportLinks.reversedAt
+                        .isNull() and
                     (BookmarkImportLinks.thumbnailStatus eq ThumbnailStatus.PENDING)
             },
         ) {
             it[BookmarkImportLinks.thumbnailStatus] = ThumbnailStatus.STOPPED
         }
         BookmarkImportLinks.update(
-            where = { (BookmarkImportLinks.id inList importLinkIds) and BookmarkImportLinks.reversedAt.isNull() },
+            where = {
+                (BookmarkImportLinks.id inList importLinkIds) and
+                    BookmarkImportLinks.reversedAt
+                        .isNull()
+            },
         ) {
             it[BookmarkImportLinks.reversedAt] = reversedAt.toJavaInstant()
             it.refreshImportLinkUpdatedAt()
@@ -260,11 +285,14 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
             where = {
                 (BookmarkImportLinks.id eq link.id!!) and
                     (BookmarkImportLinks.thumbnailStatus eq ThumbnailStatus.PENDING) and
-                    BookmarkImportLinks.reversedAt.isNull()
+                    BookmarkImportLinks.reversedAt
+                        .isNull()
             },
         ) {
             it[BookmarkImportLinks.thumbnailStatus] = link.thumbnailStatus
-            it[BookmarkImportLinks.startedAt] = link.startedAt?.toJavaInstant()
+            it[BookmarkImportLinks.startedAt] =
+                link.startedAt
+                    ?.toJavaInstant()
             it.refreshImportLinkUpdatedAt()
         } == 1
 
@@ -307,7 +335,10 @@ class DbBookmarkImportRepository : BookmarkImportRepository {
 
     private fun isThumbnailTarget(staleAfter: Duration): Op<Boolean> =
         (BookmarkImportLinks.thumbnailStatus eq ThumbnailStatus.PENDING) and
-            (BookmarkImportLinks.startedAt.isNull() or (BookmarkImportLinks.startedAt less DbNowMinus(staleAfter)))
+            (
+                BookmarkImportLinks.startedAt
+                    .isNull() or (BookmarkImportLinks.startedAt less DbNowMinus(staleAfter))
+            )
 
     private fun Query.countBy(
         key: Column<Long>,

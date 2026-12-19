@@ -44,12 +44,19 @@ class CreateLinkPreviewServiceTest :
                 Then("지금처럼 제목과 현재 환경의 CDN URL이 담기고 사용자는 유지된다") {
                     val response = create()
                     response.url shouldBe url
-                    response.title shouldBe title.trim().take(300)
+                    response.title shouldBe
+                        title
+                            .trim()
+                            .take(300)
                     response.thumbnailUrl shouldBe "https://images.archivelink.app/$key"
                     response.faviconUrl shouldBe null
-                    client.calls.single() shouldBe (url to LinkPreviewMode.PREVIEW)
-                    client.callers.single() shouldBe LinkPreviewCaller.LINK_PREVIEW
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    client.calls
+                        .single() shouldBe (url to LinkPreviewMode.PREVIEW)
+                    client.callers
+                        .single() shouldBe LinkPreviewCaller.LINK_PREVIEW
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
@@ -65,7 +72,9 @@ class CreateLinkPreviewServiceTest :
                     val response = create()
                     response.thumbnailUrl shouldBe null
                     response.faviconUrl shouldBe "https://images.archivelink.app/$key"
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
@@ -81,7 +90,9 @@ class CreateLinkPreviewServiceTest :
                     response.thumbnailUrl shouldBe null
                     response.faviconUrl shouldBe null
                     response.isVideo shouldBe false
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
@@ -99,7 +110,9 @@ class CreateLinkPreviewServiceTest :
                     response.thumbnailUrl shouldBe null
                     response.faviconUrl shouldBe null
                     response.isVideo shouldBe false
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
@@ -117,28 +130,41 @@ class CreateLinkPreviewServiceTest :
                     response.thumbnailUrl shouldBe null
                     response.faviconUrl shouldBe null
                     response.isVideo shouldBe false
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
             When("다른 환경의 키가 반환되면") {
                 val create =
                     suspend {
-                        client.respond(LinkPreviewResult(thumbnailKey = LinkPreviewFixture.key(kind = "preview", environment = "prod")))
+                        client.respond(
+                            LinkPreviewResult(
+                                thumbnailKey = LinkPreviewFixture.key(kind = "preview", environment = "prod"),
+                            ),
+                        )
                         service.createPreview(user.id!!, url)
                     }
 
                 Then("공개 URL로 조립하지 않는다") {
                     val response = create()
                     response.thumbnailUrl shouldBe null
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
             When("허용 형식 밖의 키가 반환되면") {
                 val create =
                     suspend {
-                        client.respond(LinkPreviewResult(thumbnailKey = "dev-preview-not-a-hash.png", faviconKey = "../private.png"))
+                        client.respond(
+                            LinkPreviewResult(
+                                thumbnailKey = "dev-preview-not-a-hash.png",
+                                faviconKey = "../private.png",
+                            ),
+                        )
                         service.createPreview(user.id!!, url)
                     }
 
@@ -146,7 +172,9 @@ class CreateLinkPreviewServiceTest :
                     val response = create()
                     response.thumbnailUrl shouldBe null
                     response.faviconUrl shouldBe null
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
 
@@ -159,7 +187,9 @@ class CreateLinkPreviewServiceTest :
                     first.url shouldBe url
                     second.url shouldBe url
                     client.calls.size shouldBe 2
-                    userRepository.findById(user.id!!)?.id shouldBe user.id
+                    userRepository
+                        .findById(user.id!!)
+                        ?.id shouldBe user.id
                 }
             }
         }
@@ -188,7 +218,9 @@ class CreateLinkPreviewServiceTest :
                 val create = suspend { service.createPreview(RandomFixture.randomId(), RandomFixture.randomUrl()) }
 
                 Then("LINK_PREVIEW_OWNER_NOT_FOUND를 던진다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_PREVIEW_OWNER_NOT_FOUND.message) { create() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.LINK_PREVIEW_OWNER_NOT_FOUND.message,
+                    ) { create() }
                     client.calls.size shouldBe 0
                 }
             }

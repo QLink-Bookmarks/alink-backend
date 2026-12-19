@@ -21,7 +21,8 @@ class ImportFolder(
             else -> ReversalFolderState.ACTIVE
         }
 
-    fun isRemovable(state: ReversalFolderState): Boolean = kind == ImportFolderKind.NEW && state == ReversalFolderState.ACTIVE
+    fun isRemovable(state: ReversalFolderState): Boolean =
+        kind == ImportFolderKind.NEW && state == ReversalFolderState.ACTIVE
 
     fun reverse(now: Instant): ImportFolder =
         ImportFolder(

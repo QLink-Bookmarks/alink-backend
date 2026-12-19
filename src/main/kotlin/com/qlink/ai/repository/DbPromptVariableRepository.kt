@@ -34,12 +34,20 @@ class DbPromptVariableRepository : PromptVariableRepository {
     override suspend fun findCommonVariables(): List<PromptVariable> =
         PromptVariables
             .selectLatestVariables()
-            .where { PromptVariables.providerId.isNull() }
-            .map { it.toPromptVariableDomain() }
+            .where {
+                PromptVariables.providerId
+                    .isNull()
+            }.map { it.toPromptVariableDomain() }
             .sortedBy { it.name }
 
     override suspend fun findCommonQuery(): CommonPromptVariablesQuery {
-        val variables = PromptVariables.selectLatestVariables().where { PromptVariables.providerId.isNull() }.alias("common_variables")
+        val variables =
+            PromptVariables
+                .selectLatestVariables()
+                .where {
+                    PromptVariables.providerId
+                        .isNull()
+                }.alias("common_variables")
         val rows =
             variables
                 .select(
@@ -48,8 +56,14 @@ class DbPromptVariableRepository : PromptVariableRepository {
                     variables[PromptVariables.updatedAt],
                 ).toList()
         return CommonPromptVariablesQuery(
-            variables = rows.mapNotNull { it.toPromptVariableQueryOrNull(variables) }.sortedBy { it.name },
-            updatedAt = rows.maxOfOrNull { it[variables[PromptVariables.updatedAt]] }?.toKotlinInstant(),
+            variables =
+                rows
+                    .mapNotNull { it.toPromptVariableQueryOrNull(variables) }
+                    .sortedBy { it.name },
+            updatedAt =
+                rows
+                    .maxOfOrNull { it[variables[PromptVariables.updatedAt]] }
+                    ?.toKotlinInstant(),
         )
     }
 
@@ -57,7 +71,10 @@ class DbPromptVariableRepository : PromptVariableRepository {
         variable: PromptVariable,
         adminId: Long,
     ) {
-        val saved = PromptVariables.insertReturning { it.fromDomain(variable) }.single()
+        val saved =
+            PromptVariables
+                .insertReturning { it.fromDomain(variable) }
+                .single()
         PromptVariablesHistory.insert { it.fromSavedPromptVariable(row = saved, adminId = adminId) }
     }
 
@@ -65,7 +82,12 @@ class DbPromptVariableRepository : PromptVariableRepository {
         variable: PromptVariable,
         adminId: Long,
     ) {
-        val saved = PromptVariables.updateReturning(where = { PromptVariables.id eq variable.id!! }) { it.fromDomain(variable) }.single()
+        val saved =
+            PromptVariables
+                .updateReturning(where = {
+                    PromptVariables.id eq variable.id!!
+                }) { it.fromDomain(variable) }
+                .single()
         PromptVariablesHistory.insert { it.fromSavedPromptVariable(row = saved, adminId = adminId) }
     }
 

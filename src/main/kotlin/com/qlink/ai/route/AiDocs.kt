@@ -43,7 +43,9 @@ internal fun getAiProvidersDocs(): RouteConfig.() -> Unit =
             }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
-            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(
+                HttpStatusCode.NotFound,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
         }
     }
 
@@ -55,14 +57,16 @@ internal fun getPromptSpecsDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.OK) { body<ApiResponse<PromptSpecsResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
-            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(
+                HttpStatusCode.NotFound,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
         }
     }
 
 internal fun updatePromptSpecDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 제공자 종류별 프롬프트 설정 저장"
-        description = "제공자의 프롬프트, 추가 변수와 출력 필드 설명을 전체 저장합니다. 출력 필드 8개를 한 번씩 보내야 합니다. 변수는 이름순으로 반환합니다."
+        description = "제공자의 프롬프트, 추가 변수와 출력 필드 설명을 전체 저장합니다. 출력 필드 9개를 한 번씩 보내야 합니다. 변수는 이름순으로 반환합니다."
         request {
             pathParameter<Long>("providerId") { description = "제공자 ID" }
             body<UpdatePromptSpecRequest>()
@@ -93,7 +97,12 @@ internal fun updatePromptSpecDocs(): RouteConfig.() -> Unit =
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND,
+                    )
+                }
             }
         }
     }
@@ -106,14 +115,17 @@ internal fun getCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
-            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(
+                HttpStatusCode.NotFound,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
         }
     }
 
 internal fun updateCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
     {
         summary = "AI 공통 프롬프트 변수 저장"
-        description = "공통 변수 전체를 교체합니다. 프롬프트가 참조하는 이름은 삭제하거나 바꿀 수 없습니다. 변수는 이름순으로 반환합니다. 모두 삭제하면 빈 목록과 null 수정 시각을 반환합니다."
+        description =
+            "공통 변수 전체를 교체합니다. 프롬프트가 참조하는 이름은 삭제하거나 바꿀 수 없습니다. 변수는 이름순으로 반환합니다. 모두 삭제하면 빈 목록과 null 수정 시각을 반환합니다."
         request { body<UpdateCommonPromptVariablesRequest>() }
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
@@ -130,7 +142,9 @@ internal fun updateCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
             }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
-            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(
+                HttpStatusCode.NotFound,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
             code(HttpStatusCode.UnprocessableEntity) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_COMMON_PROMPT_VARIABLE_IN_USE) }
             }
@@ -186,7 +200,12 @@ internal fun putAiUserProviderDocs(): RouteConfig.() -> Unit =
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_VENDOR_PERMISSION_DENIED) }
             }
             code(HttpStatusCode.TooManyRequests) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_VENDOR_RATE_LIMITED, ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_VENDOR_RATE_LIMITED,
+                        ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED,
+                    )
+                }
             }
             code(HttpStatusCode.InternalServerError) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) }
@@ -221,7 +240,12 @@ internal fun getAiProviderDocs(): RouteConfig.() -> Unit =
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND,
+                    )
+                }
             }
         }
     }
@@ -235,9 +259,16 @@ internal fun getAiSharedKeyDocs(): RouteConfig.() -> Unit =
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND,
+                    )
+                }
             }
-            code(HttpStatusCode.InternalServerError) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_API_KEY_MISSING) } }
+            code(
+                HttpStatusCode.InternalServerError,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_API_KEY_MISSING) } }
         }
     }
 
@@ -259,17 +290,36 @@ internal fun putAiSharedKeyDocs(): RouteConfig.() -> Unit =
                 }
             }
             code(HttpStatusCode.Forbidden) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED, ErrorCode.AI_VENDOR_PERMISSION_DENIED) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_REQUIRED,
+                        ErrorCode.AI_VENDOR_PERMISSION_DENIED,
+                    )
+                }
             }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND,
+                    )
+                }
             }
-            code(HttpStatusCode.Conflict) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_SHARED_KEY_PERSONAL_CONFLICT) } }
+            code(
+                HttpStatusCode.Conflict,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_SHARED_KEY_PERSONAL_CONFLICT) } }
             code(HttpStatusCode.UnprocessableEntity) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE, ErrorCode.AI_VENDOR_REQUEST_REJECTED) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE, ErrorCode.AI_VENDOR_REQUEST_REJECTED)
+                }
             }
             code(HttpStatusCode.TooManyRequests) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_VENDOR_RATE_LIMITED, ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_VENDOR_RATE_LIMITED,
+                        ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED,
+                    )
+                }
             }
             code(HttpStatusCode.InternalServerError) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) }
@@ -296,11 +346,17 @@ internal fun getAiDailyUsagesDocs(): RouteConfig.() -> Unit =
             authErrorResponse()
             code(HttpStatusCode.BadRequest) {
                 body<ApiResponse<ErrorDetail>> {
-                    examples(ErrorCode.COMMON_BAD_REQUEST, ErrorCode.AI_USAGE_PERIOD_INVERTED, ErrorCode.AI_USAGE_PERIOD_OVER_MAX)
+                    examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
+                        ErrorCode.AI_USAGE_PERIOD_INVERTED,
+                        ErrorCode.AI_USAGE_PERIOD_OVER_MAX,
+                    )
                 }
             }
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
-            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(
+                HttpStatusCode.NotFound,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
         }
     }
 
@@ -311,10 +367,16 @@ internal fun createAiProviderDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.Created) { body<ApiResponse<CreateAiResourceResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.BadRequest) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_BASE_URL_INVALID) } }
+            code(
+                HttpStatusCode.BadRequest,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_BASE_URL_INVALID) } }
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
-            code(HttpStatusCode.NotFound) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
-            code(HttpStatusCode.Conflict) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_DUPLICATE_TYPE) } }
+            code(
+                HttpStatusCode.NotFound,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND) } }
+            code(
+                HttpStatusCode.Conflict,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_DUPLICATE_TYPE) } }
         }
     }
 
@@ -325,10 +387,17 @@ internal fun updateAiProviderDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<UpdateAiProviderResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.BadRequest) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_BASE_URL_INVALID) } }
+            code(
+                HttpStatusCode.BadRequest,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_BASE_URL_INVALID) } }
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND,
+                    )
+                }
             }
         }
     }
@@ -342,9 +411,16 @@ internal fun updateAiProviderActiveDocs(): RouteConfig.() -> Unit =
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND,
+                    )
+                }
             }
-            code(HttpStatusCode.UnprocessableEntity) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_CLIENT_MISSING) } }
+            code(HttpStatusCode.UnprocessableEntity) {
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_CLIENT_MISSING) }
+            }
         }
     }
 
@@ -368,7 +444,9 @@ internal fun createAvailableModelDocs(): RouteConfig.() -> Unit =
             }
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND)
+                }
             }
             code(HttpStatusCode.Conflict) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_MODEL_DUPLICATE) } }
         }
@@ -382,11 +460,18 @@ internal fun updateAvailableModelDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.OK) { body<ApiResponse<UpdateAvailableModelResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.BadRequest) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE, ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE, ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE)
+                }
             }
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_MODEL_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_MODEL_NOT_FOUND,
+                    )
+                }
             }
         }
     }
@@ -400,7 +485,12 @@ internal fun updateAvailableModelActiveDocs(): RouteConfig.() -> Unit =
             authErrorResponse()
             code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_ADMIN_USER_NOT_FOUND, ErrorCode.AI_ADMIN_MODEL_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> {
+                    examples(
+                        ErrorCode.AI_ADMIN_USER_NOT_FOUND,
+                        ErrorCode.AI_ADMIN_MODEL_NOT_FOUND,
+                    )
+                }
             }
         }
     }

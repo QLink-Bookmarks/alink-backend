@@ -49,7 +49,9 @@ class NaverAuthResourceClientTest :
                 var capturedAuthorization: String? = null
                 val resource =
                     client(
-                        content = """{"resultcode":"00","message":"success","response":{"id":"naver-abc","email":"user@naver.com"}}""",
+                        content =
+                            """{"resultcode":"00","message":"success",""" +
+                                """"response":{"id":"naver-abc","email":"user@naver.com"}}""",
                         onRequest = { capturedAuthorization = it },
                     ).getResource("naver-access-token", AuthPlatform.NATIVE)
 

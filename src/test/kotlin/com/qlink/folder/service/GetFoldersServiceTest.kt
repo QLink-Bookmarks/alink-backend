@@ -74,7 +74,9 @@ class GetFoldersServiceTest :
                 var cursor: String? = null
                 do {
                     val page = getLaxico(cursor = cursor, size = size)
-                    pages += page.contents.map { it.id }
+                    pages +=
+                        page.contents
+                            .map { it.id }
                     cursor = page.nextCursor
                 } while (cursor != null)
                 return pages
@@ -84,7 +86,9 @@ class GetFoldersServiceTest :
                 val get = suspend { getLaxico() }
 
                 Then("이름이 한국어 사전순이다") {
-                    get().contents.map { it.name } shouldBe SORT_ORDER_FOLDER_NAMES
+                    get()
+                        .contents
+                        .map { it.name } shouldBe SORT_ORDER_FOLDER_NAMES
                 }
             }
 
@@ -120,7 +124,11 @@ class GetFoldersServiceTest :
                             FolderFixture.createFolderWith(
                                 ownerId = user.id!!,
                                 name = "내 공유 폴더",
-                                sharedAt = RandomFixture.randomDateTime().toInstant().toKotlinInstant(),
+                                sharedAt =
+                                    RandomFixture
+                                        .randomDateTime()
+                                        .toInstant()
+                                        .toKotlinInstant(),
                             ),
                         )
                     folderRepository.insert(FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "다른 사람 폴더"))
@@ -138,8 +146,12 @@ class GetFoldersServiceTest :
                             it[role] = "member"
                         }
                     }
-                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = sharedFolder.id))
-                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = sharedFolder.id))
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = sharedFolder.id),
+                    )
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = sharedFolder.id),
+                    )
                 }
 
                 val get =
@@ -156,15 +168,32 @@ class GetFoldersServiceTest :
                     val response = get()
 
                     response.isEmpty shouldBe false
-                    response.contents.shouldHaveSize(1)
-                    response.contents.first().id shouldBe sharedFolder.id
-                    response.contents.first().name shouldBe sharedFolder.name
-                    response.contents.first().emoji shouldBe sharedFolder.emoji
-                    response.contents.first().ownerNickname shouldBe null
-                    response.contents.first().isShared shouldBe true
-                    response.contents.first().shareCounts shouldBe 3
-                    response.contents.first().linkCounts shouldBe 2
-                    response.contents.first().myLinkCounts shouldBe 2
+                    response.contents
+                        .shouldHaveSize(1)
+                    response.contents
+                        .first()
+                        .id shouldBe sharedFolder.id
+                    response.contents
+                        .first()
+                        .name shouldBe sharedFolder.name
+                    response.contents
+                        .first()
+                        .emoji shouldBe sharedFolder.emoji
+                    response.contents
+                        .first()
+                        .ownerNickname shouldBe null
+                    response.contents
+                        .first()
+                        .isShared shouldBe true
+                    response.contents
+                        .first()
+                        .shareCounts shouldBe 3
+                    response.contents
+                        .first()
+                        .linkCounts shouldBe 2
+                    response.contents
+                        .first()
+                        .myLinkCounts shouldBe 2
                 }
             }
 
@@ -187,8 +216,11 @@ class GetFoldersServiceTest :
                 Then("이름 검색어로 필터링한다") {
                     val response = get()
 
-                    response.contents.shouldHaveSize(1)
-                    response.contents.first().name shouldBe "업무 폴더"
+                    response.contents
+                        .shouldHaveSize(1)
+                    response.contents
+                        .first()
+                        .name shouldBe "업무 폴더"
                 }
             }
 
@@ -197,8 +229,10 @@ class GetFoldersServiceTest :
                 lateinit var second: Folder
 
                 beforeTest {
-                    first = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "latest a"))
-                    second = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "latest b"))
+                    first =
+                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "latest a"))
+                    second =
+                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "latest b"))
                 }
 
                 val get =
@@ -214,7 +248,8 @@ class GetFoldersServiceTest :
                 Then("id 내림차순으로 반환한다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe listOf(second.id, first.id)
+                    response.contents
+                        .map { it.id } shouldBe listOf(second.id, first.id)
                 }
             }
 
@@ -223,8 +258,14 @@ class GetFoldersServiceTest :
                 lateinit var second: Folder
 
                 beforeTest {
-                    first = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "earliest a"))
-                    second = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "earliest b"))
+                    first =
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(ownerId = user.id!!, name = "earliest a"),
+                        )
+                    second =
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(ownerId = user.id!!, name = "earliest b"),
+                        )
                 }
 
                 val get =
@@ -240,7 +281,8 @@ class GetFoldersServiceTest :
                 Then("id 오름차순으로 반환한다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe listOf(first.id, second.id)
+                    response.contents
+                        .map { it.id } shouldBe listOf(first.id, second.id)
                 }
             }
 
@@ -249,8 +291,14 @@ class GetFoldersServiceTest :
                 lateinit var second: Folder
 
                 beforeTest {
-                    first = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "default order a"))
-                    second = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "default order b"))
+                    first =
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(ownerId = user.id!!, name = "default order a"),
+                        )
+                    second =
+                        folderRepository.insert(
+                            FolderFixture.createFolderWith(ownerId = user.id!!, name = "default order b"),
+                        )
                 }
 
                 val get =
@@ -266,7 +314,8 @@ class GetFoldersServiceTest :
                 Then("기본 최신순으로 조회한다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe listOf(second.id, first.id)
+                    response.contents
+                        .map { it.id } shouldBe listOf(second.id, first.id)
                 }
             }
 
@@ -290,7 +339,8 @@ class GetFoldersServiceTest :
                 Then("name 오름차순으로 반환한다") {
                     val response = get()
 
-                    response.contents.map { it.name } shouldBe listOf("alpha", "beta", "gamma")
+                    response.contents
+                        .map { it.name } shouldBe listOf("alpha", "beta", "gamma")
                 }
             }
 
@@ -314,8 +364,11 @@ class GetFoldersServiceTest :
                 Then("유사도 높은 순으로 반환한다") {
                     val response = get()
 
-                    response.contents.shouldHaveSize(3)
-                    response.contents.first().name shouldBe "xx"
+                    response.contents
+                        .shouldHaveSize(3)
+                    response.contents
+                        .first()
+                        .name shouldBe "xx"
                 }
             }
 
@@ -325,9 +378,12 @@ class GetFoldersServiceTest :
                 lateinit var third: Folder
 
                 beforeTest {
-                    first = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "cursor a"))
-                    second = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "cursor b"))
-                    third = folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "cursor c"))
+                    first =
+                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "cursor a"))
+                    second =
+                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "cursor b"))
+                    third =
+                        folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = "cursor c"))
                 }
 
                 val get =
@@ -354,9 +410,11 @@ class GetFoldersServiceTest :
                     val (firstPage, secondPage) = get()
 
                     firstPage.hasNext shouldBe true
-                    firstPage.contents.map { it.id } shouldBe listOf(third.id, second.id)
+                    firstPage.contents
+                        .map { it.id } shouldBe listOf(third.id, second.id)
                     secondPage.hasNext shouldBe false
-                    secondPage.contents.map { it.id } shouldBe listOf(first.id)
+                    secondPage.contents
+                        .map { it.id } shouldBe listOf(first.id)
                 }
             }
 
@@ -385,9 +443,11 @@ class GetFoldersServiceTest :
                 Then("기본 스크롤 크기 15를 사용한다") {
                     val response = get()
 
-                    response.contents.shouldHaveSize(15)
+                    response.contents
+                        .shouldHaveSize(15)
                     response.hasNext shouldBe true
-                    response.nextCursor.shouldNotBeNull()
+                    response.nextCursor
+                        .shouldNotBeNull()
                 }
             }
 
@@ -416,7 +476,9 @@ class GetFoldersServiceTest :
                     response.nextCursor shouldBe null
                     response.hasNext shouldBe false
                     folderRepository.findAllByOwnerId(user.id!!) shouldHaveSize 0
-                    folderRepository.findAllByOwnerId(otherUser.id!!).map { it.id } shouldBe listOf(unrelatedFolder.id)
+                    folderRepository
+                        .findAllByOwnerId(otherUser.id!!)
+                        .map { it.id } shouldBe listOf(unrelatedFolder.id)
                     folderMemberRepository.findAllByFolderIdOrderByJoinedAtAsc(unrelatedFolder.id!!) shouldHaveSize 0
                     folderRepository.search(
                         ownerId = user.id!!,
@@ -697,8 +759,11 @@ class GetFoldersServiceTest :
                 Then("createdAt 내림차순, 같으면 id 내림차순이다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe storedLatestOrder()
-                    response.contents.map { it.id } shouldBe listOf(folders[0].id, folders[3].id, folders[2].id, folders[1].id)
+                    response.contents
+                        .map { it.id } shouldBe storedLatestOrder()
+                    response.contents
+                        .map { it.id } shouldBe
+                        listOf(folders[0].id, folders[3].id, folders[2].id, folders[1].id)
                 }
             }
 
@@ -708,7 +773,8 @@ class GetFoldersServiceTest :
                 Then("createdAt 오름차순, 같으면 id 오름차순이다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe storedLatestOrder().reversed()
+                    response.contents
+                        .map { it.id } shouldBe storedLatestOrder().reversed()
                 }
             }
 
@@ -746,7 +812,11 @@ class GetFoldersServiceTest :
                 Then("그 id 행의 createdAt 기준으로 이어진다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe storedLatestOrder().dropWhile { it != folders[3].id }.drop(1)
+                    response.contents
+                        .map { it.id } shouldBe
+                        storedLatestOrder()
+                            .dropWhile { it != folders[3].id }
+                            .drop(1)
                 }
             }
 
@@ -759,7 +829,10 @@ class GetFoldersServiceTest :
                             order = "latest",
                             cursor =
                                 Base64CursorCodec.encode(
-                                    FolderSearchCursor(order = SearchOrder.LATEST, value = FolderSearchCursorValue(id = deletedId)),
+                                    FolderSearchCursor(
+                                        order = SearchOrder.LATEST,
+                                        value = FolderSearchCursorValue(id = deletedId),
+                                    ),
                                 ),
                         )
                     }
@@ -807,11 +880,20 @@ class GetFoldersServiceTest :
 
                         Then("owner와 member의 실제 사용자 수를 중복 없이 반환하고 member 행을 보존한다") {
                             val membersBefore = folderMemberRepository.findAllByFolderIdOrderByJoinedAtAsc(folder.id!!)
-                            val response = get().contents.single()
+                            val response =
+                                get()
+                                    .contents
+                                    .single()
                             val membersAfter = folderMemberRepository.findAllByFolderIdOrderByJoinedAtAsc(folder.id!!)
-                            val storedFolder = folderRepository.findById(folder.id!!).shouldNotBeNull()
+                            val storedFolder =
+                                folderRepository
+                                    .findById(folder.id!!)
+                                    .shouldNotBeNull()
 
-                            response.shareCounts shouldBe (membersAfter.map { it.userId } + storedFolder.ownerId).toSet().size
+                            response.shareCounts shouldBe
+                                (membersAfter.map { it.userId } + storedFolder.ownerId)
+                                    .toSet()
+                                    .size
                             response.shareCounts shouldBe otherMemberCount + 1
                             membersAfter shouldBe membersBefore
                             membersAfter shouldHaveSize otherMemberCount + if (hasOwnerMember) 1 else 0
@@ -838,7 +920,9 @@ class GetFoldersServiceTest :
                 )
                 linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = folder.id))
                 repeat(2) {
-                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = staleMember.id!!, folderId = folder.id))
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = staleMember.id!!, folderId = folder.id),
+                    )
                 }
             }
 
@@ -855,14 +939,20 @@ class GetFoldersServiceTest :
 
                 Then("shareCounts는 1이고 stale member 행은 그대로다") {
                     val membersBefore = folderMemberRepository.findAllByFolderIdOrderByJoinedAtAsc(folder.id!!)
-                    val response = get().contents.single()
+                    val response =
+                        get()
+                            .contents
+                            .single()
                     val storedLinks = linkRepository.findAllByFolderIds(listOf(folder.id!!))
                     response.shareCounts shouldBe 1
                     response.linkCounts shouldBe storedLinks.size
                     response.myLinkCounts shouldBe storedLinks.count { it.ownerId == owner.id }
                     response.linkCounts shouldBe 3
                     response.myLinkCounts shouldBe 1
-                    folderRepository.findById(folder.id!!).shouldNotBeNull().isShared shouldBe false
+                    folderRepository
+                        .findById(folder.id!!)
+                        .shouldNotBeNull()
+                        .isShared shouldBe false
                     folderMemberRepository.findAllByFolderIdOrderByJoinedAtAsc(folder.id!!) shouldBe membersBefore
                     membersBefore shouldHaveSize 2
                 }
@@ -881,8 +971,15 @@ class GetFoldersServiceTest :
 
                 Then("현재 공유 폴더가 아니므로 접근 목록에서 제외한다") {
                     get().contents shouldHaveSize 0
-                    folderMemberRepository.existsByFolderIdAndUserId(folderId = folder.id!!, userId = staleMember.id!!) shouldBe true
-                    folderRepository.findById(folder.id!!).shouldNotBeNull().isShared shouldBe false
+                    folderMemberRepository.existsByFolderIdAndUserId(
+                        folderId = folder.id!!,
+                        userId = staleMember.id!!,
+                    ) shouldBe
+                        true
+                    folderRepository
+                        .findById(folder.id!!)
+                        .shouldNotBeNull()
+                        .isShared shouldBe false
                 }
             }
         }
@@ -898,11 +995,22 @@ class GetFoldersServiceTest :
                         val otherUser = userRepository.insert(UserFixture.createRandomValidUser())
                         folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId = user.id!!))
                         repeat(myCount) {
-                            linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id))
+                            linkRepository.insert(
+                                LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id),
+                            )
                         }
                         repeat(otherCount) {
-                            val linkOwner = if (it % 2 == 0) otherUser else userRepository.insert(UserFixture.createRandomValidUser())
-                            linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = linkOwner.id!!, folderId = folder.id))
+                            val linkOwner =
+                                if (it % 2 ==
+                                    0
+                                ) {
+                                    otherUser
+                                } else {
+                                    userRepository.insert(UserFixture.createRandomValidUser())
+                                }
+                            linkRepository.insert(
+                                LinkFixture.createRandomLinkOf(ownerId = linkOwner.id!!, folderId = folder.id),
+                            )
                         }
                         linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                     }
@@ -919,7 +1027,10 @@ class GetFoldersServiceTest :
 
                     Then("같은 DB 링크 집합으로 전체 수와 호출자 소유 수를 집계한다") {
                         val linksBefore = linkRepository.findAllByFolderIds(listOf(folder.id!!))
-                        val response = get().contents.single()
+                        val response =
+                            get()
+                                .contents
+                                .single()
                         val linksAfter = linkRepository.findAllByFolderIds(listOf(folder.id!!))
 
                         response.linkCounts shouldBe linksAfter.size
@@ -927,7 +1038,8 @@ class GetFoldersServiceTest :
                         response.linkCounts shouldBe myCount + otherCount
                         response.myLinkCounts shouldBe myCount
                         response.linkCounts - response.myLinkCounts shouldBe otherCount
-                        response.myLinkCounts.shouldBeInRange(0..response.linkCounts)
+                        response.myLinkCounts
+                            .shouldBeInRange(0..response.linkCounts)
                         linksAfter.map { Triple(it.id, it.ownerId, it.folderId) } shouldBe
                             linksBefore.map { Triple(it.id, it.ownerId, it.folderId) }
                     }
@@ -966,11 +1078,22 @@ class GetFoldersServiceTest :
 
                 Then("myLinkCounts는 폴더 owner가 아닌 호출자 기준이고 소유권은 보존된다") {
                     val linksBefore = linkRepository.findAllByFolderIds(listOf(folder.id!!))
-                    val response = get().contents.single()
+                    val response =
+                        get()
+                            .contents
+                            .single()
                     val storedLinks = linkRepository.findAllByFolderIds(listOf(folder.id!!))
 
-                    response.ownerId shouldBe folderRepository.findById(folder.id!!).shouldNotBeNull().ownerId
-                    response.ownerNickname shouldBe userRepository.findById(owner.id!!).shouldNotBeNull().nickname
+                    response.ownerId shouldBe
+                        folderRepository
+                            .findById(folder.id!!)
+                            .shouldNotBeNull()
+                            .ownerId
+                    response.ownerNickname shouldBe
+                        userRepository
+                            .findById(owner.id!!)
+                            .shouldNotBeNull()
+                            .nickname
                     response.linkCounts shouldBe storedLinks.size
                     response.myLinkCounts shouldBe storedLinks.count { it.ownerId == member.id }
                     response.linkCounts shouldBe 3
@@ -993,7 +1116,8 @@ class GetFoldersServiceTest :
                         caller = userRepository.insert(UserFixture.createRandomValidUser())
                         remainingUser = userRepository.insert(UserFixture.createRandomValidUser())
                         val originalOwner = if (transferred) caller else remainingUser
-                        folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId = originalOwner.id!!))
+                        folder =
+                            folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId = originalOwner.id!!))
                         folderMemberRepository.insertIfAbsent(
                             FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = originalOwner.id!!),
                         )
@@ -1001,10 +1125,18 @@ class GetFoldersServiceTest :
                         folderMemberRepository.insertIfAbsent(
                             FolderMemberFixture.createMember(folderId = folder.id!!, userId = originalMember.id!!),
                         )
-                        linkId = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = caller.id!!, folderId = folder.id)).id!!
+                        linkId =
+                            linkRepository
+                                .insert(
+                                    LinkFixture.createRandomLinkOf(ownerId = caller.id!!, folderId = folder.id),
+                                ).id!!
                         if (transferred) {
                             folderRepository.update(folder.delegateTo(remainingUser.id!!))
-                            folderMemberRepository.updateRole(folderId = folder.id!!, userId = remainingUser.id!!, role = MemberRole.OWNER)
+                            folderMemberRepository.updateRole(
+                                folderId = folder.id!!,
+                                userId = remainingUser.id!!,
+                                role = MemberRole.OWNER,
+                            )
                         }
                         folderMemberRepository.deleteByFolderIdAndUserId(folderId = folder.id!!, userId = caller.id!!)
                     }
@@ -1021,9 +1153,19 @@ class GetFoldersServiceTest :
 
                     Then("폴더는 목록에서 제외되고 기존 자기 링크의 owner와 folder는 유지된다") {
                         get().contents shouldHaveSize 0
-                        folderRepository.findById(folder.id!!).shouldNotBeNull().ownerId shouldBe remainingUser.id
-                        folderMemberRepository.existsByFolderIdAndUserId(folderId = folder.id!!, userId = caller.id!!) shouldBe false
-                        val storedLink = linkRepository.findById(linkId).shouldNotBeNull()
+                        folderRepository
+                            .findById(folder.id!!)
+                            .shouldNotBeNull()
+                            .ownerId shouldBe remainingUser.id
+                        folderMemberRepository.existsByFolderIdAndUserId(
+                            folderId = folder.id!!,
+                            userId = caller.id!!,
+                        ) shouldBe
+                            false
+                        val storedLink =
+                            linkRepository
+                                .findById(linkId)
+                                .shouldNotBeNull()
                         storedLink.ownerId shouldBe caller.id
                         storedLink.folderId shouldBe folder.id
                     }
@@ -1062,12 +1204,18 @@ class GetFoldersServiceTest :
                             )
                         }
                         repeat(index) {
-                            linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id))
+                            linkRepository.insert(
+                                LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id),
+                            )
                         }
-                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = otherUser.id!!, folderId = folder.id))
+                        linkRepository.insert(
+                            LinkFixture.createRandomLinkOf(ownerId = otherUser.id!!, folderId = folder.id),
+                        )
                         folder
                     }
-                folderRepository.insert(FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "$keyword outside"))
+                folderRepository.insert(
+                    FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "$keyword outside"),
+                )
                 val privateFolder =
                     folderRepository.insert(
                         FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "$keyword stale"),
@@ -1075,7 +1223,9 @@ class GetFoldersServiceTest :
                 folderMemberRepository.insertIfAbsent(
                     FolderMemberFixture.createMember(folderId = privateFolder.id!!, userId = user.id!!),
                 )
-                folderRepository.insert(FolderFixture.createFolderWith(ownerId = user.id!!, name = RandomFixture.randomFixedSentence(7)))
+                folderRepository.insert(
+                    FolderFixture.createFolderWith(ownerId = user.id!!, name = RandomFixture.randomFixedSentence(7)),
+                )
             }
 
             for (order in SearchOrder.entries) {
@@ -1089,7 +1239,9 @@ class GetFoldersServiceTest :
                                     getFoldersService.getFolders(
                                         loginId = user.id!!,
                                         query = keyword,
-                                        order = order.name.lowercase(),
+                                        order =
+                                            order.name
+                                                .lowercase(),
                                         scrollRequest = ScrollRequest(cursor = cursor, size = 2),
                                     )
                                 pages.add(page)
@@ -1112,8 +1264,9 @@ class GetFoldersServiceTest :
                             when (order) {
                                 SearchOrder.LATEST -> {
                                     storedFolders
-                                        .sortedWith(compareByDescending<Folder> { it.createdAt }.thenByDescending { it.id })
-                                        .map { it.id!! }
+                                        .sortedWith(
+                                            compareByDescending<Folder> { it.createdAt }.thenByDescending { it.id },
+                                        ).map { it.id!! }
                                 }
 
                                 SearchOrder.EARLIEST -> {
@@ -1141,16 +1294,28 @@ class GetFoldersServiceTest :
                             }
 
                         responses.map { it.id } shouldBe expectedIds
-                        responses.map { it.id }.toSet() shouldBe storedFolders.map { it.id }.toSet()
+                        responses
+                            .map { it.id }
+                            .toSet() shouldBe
+                            storedFolders
+                                .map { it.id }
+                                .toSet()
                         responses shouldHaveSize storedFolders.size
                         for (response in responses) {
                             val storedLinks = linkRepository.findAllByFolderIds(listOf(response.id))
-                            val storedFolder = folderRepository.findById(response.id).shouldNotBeNull()
+                            val storedFolder =
+                                folderRepository
+                                    .findById(response.id)
+                                    .shouldNotBeNull()
                             val storedMembers = folderMemberRepository.findAllByFolderIdOrderByJoinedAtAsc(response.id)
                             response.linkCounts shouldBe storedLinks.size
                             response.myLinkCounts shouldBe storedLinks.count { it.ownerId == user.id }
-                            response.myLinkCounts.shouldBeInRange(0..response.linkCounts)
-                            response.shareCounts shouldBe (storedMembers.map { it.userId } + storedFolder.ownerId).toSet().size
+                            response.myLinkCounts
+                                .shouldBeInRange(0..response.linkCounts)
+                            response.shareCounts shouldBe
+                                (storedMembers.map { it.userId } + storedFolder.ownerId)
+                                    .toSet()
+                                    .size
                         }
                     }
                 }
@@ -1170,10 +1335,30 @@ class GetFoldersServiceTest :
                 val base = RandomFixture.randomPastInstant()
                 val ownFolders =
                     listOf(
-                        FolderFixture.createFolderWith(ownerId = user.id!!, name = "blue $keyword", createdAt = base + 1.hours),
-                        FolderFixture.createFolderWith(ownerId = user.id!!, name = "apple $keyword", createdAt = base + 3.hours),
-                        FolderFixture.createFolderWith(ownerId = user.id!!, name = "blue $keyword", createdAt = base + 3.hours),
-                        FolderFixture.createFolderWith(ownerId = user.id!!, name = "cherry", sharedAt = base, createdAt = base),
+                        FolderFixture.createFolderWith(
+                            ownerId = user.id!!,
+                            name = "blue $keyword",
+                            createdAt =
+                                base + 1.hours,
+                        ),
+                        FolderFixture.createFolderWith(
+                            ownerId = user.id!!,
+                            name = "apple $keyword",
+                            createdAt =
+                                base + 3.hours,
+                        ),
+                        FolderFixture.createFolderWith(
+                            ownerId = user.id!!,
+                            name = "blue $keyword",
+                            createdAt =
+                                base + 3.hours,
+                        ),
+                        FolderFixture.createFolderWith(
+                            ownerId = user.id!!,
+                            name = "cherry",
+                            sharedAt = base,
+                            createdAt = base,
+                        ),
                     ).map { folderRepository.insert(it) }
                 sharedFolder =
                     folderRepository.insert(
@@ -1189,16 +1374,28 @@ class GetFoldersServiceTest :
                 )
                 hiddenFolder =
                     folderRepository.insert(
-                        FolderFixture.createFolderWith(ownerId = otherUser.id!!, name = "apple $keyword", createdAt = base + 5.hours),
+                        FolderFixture.createFolderWith(
+                            ownerId = otherUser.id!!,
+                            name = "apple $keyword",
+                            createdAt =
+                                base + 5.hours,
+                        ),
                     )
                 val unsharedFolder =
                     folderRepository.insert(
-                        FolderFixture.createFolderWith(ownerId = otherUser.id!!, sharedAt = base, createdAt = base + 4.hours),
+                        FolderFixture.createFolderWith(
+                            ownerId = otherUser.id!!,
+                            sharedAt = base,
+                            createdAt =
+                                base + 4.hours,
+                        ),
                     )
                 folderMemberRepository.insertIfAbsent(
                     FolderMemberFixture.createMember(folderId = unsharedFolder.id!!, userId = user.id!!),
                 )
-                folderRepository.update(unsharedFolder.update(name = unsharedFolder.name, emoji = unsharedFolder.emoji, sharedAt = null))
+                folderRepository.update(
+                    unsharedFolder.update(name = unsharedFolder.name, emoji = unsharedFolder.emoji, sharedAt = null),
+                )
                 visibleIds = ownFolders.map { it.id!! } + sharedFolder.id!!
             }
 
@@ -1227,7 +1424,8 @@ class GetFoldersServiceTest :
                 val pages = mutableListOf<ScrollResponse<GetFoldersContentResponse>>()
                 var cursor: String? = null
                 do {
-                    val page = getFolders(orderKey = orderKey, order = order, cursor = cursor, size = size, isOwner = isOwner)
+                    val page =
+                        getFolders(orderKey = orderKey, order = order, cursor = cursor, size = size, isOwner = isOwner)
                     pages += page
                     cursor = page.nextCursor
                 } while (cursor != null)
@@ -1235,7 +1433,10 @@ class GetFoldersServiceTest :
             }
 
             suspend fun stored(comparator: Comparator<Folder>): List<Long> =
-                folderRepository.findAllByIds(visibleIds).sortedWith(comparator).map { it.id!! }
+                folderRepository
+                    .findAllByIds(visibleIds)
+                    .sortedWith(comparator)
+                    .map { it.id!! }
 
             val createdAtDesc = compareByDescending<Folder> { it.createdAt }.thenByDescending { it.id }
             val createdAtAsc = compareBy<Folder> { it.createdAt }.thenBy { it.id }
@@ -1245,9 +1446,15 @@ class GetFoldersServiceTest :
 
             When("소유 필터를 생략하면") {
                 Then("내 개인·공유 폴더와 참여 중인 공유 폴더를 반환한다") {
-                    val page = getFoldersService.getFolders(loginId = user.id!!, query = null, scrollRequest = ScrollRequest())
+                    val page =
+                        getFoldersService.getFolders(
+                            loginId = user.id!!,
+                            query = null,
+                            scrollRequest = ScrollRequest(),
+                        )
 
-                    page.contents.map { it.id } shouldBe stored(createdAtDesc)
+                    page.contents
+                        .map { it.id } shouldBe stored(createdAtDesc)
                 }
             }
 
@@ -1256,16 +1463,24 @@ class GetFoldersServiceTest :
                     val owned = folderRepository.findAllByOwnerId(user.id!!)
                     val page = getFolders(isOwner = true)
 
-                    page.contents.map { it.id } shouldBe owned.sortedWith(createdAtDesc).map { it.id }
+                    page.contents
+                        .map { it.id } shouldBe
+                        owned
+                            .sortedWith(createdAtDesc)
+                            .map { it.id }
                 }
             }
 
             When("isOwner가 false이면") {
                 Then("다른 사용자가 소유한 참여 중인 공유 폴더만 반환한다") {
-                    val stored = folderRepository.findById(sharedFolder.id!!).shouldNotBeNull()
+                    val stored =
+                        folderRepository
+                            .findById(sharedFolder.id!!)
+                            .shouldNotBeNull()
                     val page = getFolders(isOwner = false)
 
-                    page.contents.map { it.id } shouldBe listOf(stored.id)
+                    page.contents
+                        .map { it.id } shouldBe listOf(stored.id)
                 }
             }
 
@@ -1274,7 +1489,12 @@ class GetFoldersServiceTest :
                     val owned = folderRepository.findAllByOwnerId(user.id!!)
                     val page = getFolders(query = keyword, isOwner = true)
 
-                    page.contents.map { it.id } shouldBe owned.filter { keyword in it.name }.sortedWith(createdAtDesc).map { it.id }
+                    page.contents
+                        .map { it.id } shouldBe
+                        owned
+                            .filter { keyword in it.name }
+                            .sortedWith(createdAtDesc)
+                            .map { it.id }
                 }
             }
 
@@ -1285,8 +1505,16 @@ class GetFoldersServiceTest :
                     val singlePage = getFolders(orderKey = "created_at", isOwner = true)
 
                     pages shouldHaveSize 2
-                    pages.flatMap { it.contents }.map { it.id } shouldBe singlePage.contents.map { it.id }
-                    singlePage.contents.map { it.id } shouldBe owned.sortedWith(createdAtDesc).map { it.id }
+                    pages
+                        .flatMap { it.contents }
+                        .map { it.id } shouldBe
+                        singlePage.contents
+                            .map { it.id }
+                    singlePage.contents
+                        .map { it.id } shouldBe
+                        owned
+                            .sortedWith(createdAtDesc)
+                            .map { it.id }
                 }
             }
 
@@ -1296,17 +1524,29 @@ class GetFoldersServiceTest :
                     val pages = readAll(orderKey = "name", size = 2, isOwner = true)
 
                     pages shouldHaveSize 2
-                    pages.flatMap { it.contents }.map { it.id } shouldBe owned.sortedWith(nameAsc).map { it.id }
+                    pages
+                        .flatMap { it.contents }
+                        .map { it.id } shouldBe
+                        owned
+                            .sortedWith(nameAsc)
+                            .map { it.id }
                 }
             }
 
             When("isOwner가 true이고 내 폴더 수가 페이지 크기와 같으며 더 오래된 참여 폴더가 있으면") {
                 beforeTest {
-                    val oldest = folderRepository.findAllByOwnerId(user.id!!).minWith(createdAtAsc)
+                    val oldest =
+                        folderRepository
+                            .findAllByOwnerId(user.id!!)
+                            .minWith(createdAtAsc)
                     val createdAt = oldest.createdAt!! - 1.hours
                     val olderSharedFolder =
                         folderRepository.insert(
-                            FolderFixture.createFolderWith(ownerId = sharedFolder.ownerId, sharedAt = createdAt, createdAt = createdAt),
+                            FolderFixture.createFolderWith(
+                                ownerId = sharedFolder.ownerId,
+                                sharedAt = createdAt,
+                                createdAt = createdAt,
+                            ),
                         )
                     folderMemberRepository.insertIfAbsent(
                         FolderMemberFixture.createMember(folderId = olderSharedFolder.id!!, userId = user.id!!),
@@ -1317,7 +1557,11 @@ class GetFoldersServiceTest :
                     val owned = folderRepository.findAllByOwnerId(user.id!!)
                     val page = getFolders(size = owned.size, isOwner = true)
 
-                    page.contents.map { it.id } shouldBe owned.sortedWith(createdAtDesc).map { it.id }
+                    page.contents
+                        .map { it.id } shouldBe
+                        owned
+                            .sortedWith(createdAtDesc)
+                            .map { it.id }
                     page.hasNext shouldBe false
                     page.nextCursor shouldBe null
                 }
@@ -1325,14 +1569,27 @@ class GetFoldersServiceTest :
 
             When("isOwner가 true이고 내 폴더 수가 페이지 크기보다 하나 많으면") {
                 Then("첫 페이지 다음에 나머지 내 폴더 하나를 반환한다") {
-                    val ownedIds = folderRepository.findAllByOwnerId(user.id!!).sortedWith(createdAtDesc).map { it.id }
+                    val ownedIds =
+                        folderRepository
+                            .findAllByOwnerId(user.id!!)
+                            .sortedWith(createdAtDesc)
+                            .map { it.id }
                     val size = ownedIds.size - 1
                     val first = getFolders(size = size, isOwner = true)
-                    val next = getFolders(cursor = first.nextCursor.shouldNotBeNull(), size = size, isOwner = true)
+                    val next =
+                        getFolders(
+                            cursor =
+                                first.nextCursor
+                                    .shouldNotBeNull(),
+                            size = size,
+                            isOwner = true,
+                        )
 
-                    first.contents.map { it.id } shouldBe ownedIds.take(size)
+                    first.contents
+                        .map { it.id } shouldBe ownedIds.take(size)
                     first.hasNext shouldBe true
-                    next.contents.map { it.id } shouldBe ownedIds.takeLast(1)
+                    next.contents
+                        .map { it.id } shouldBe ownedIds.takeLast(1)
                     next.hasNext shouldBe false
                     next.nextCursor shouldBe null
                 }
@@ -1344,19 +1601,28 @@ class GetFoldersServiceTest :
                 Then("생성일 최신순이고 기존 latest와 같은 순서다") {
                     val (actual, legacy) = get()
 
-                    actual.contents.map { it.id } shouldBe stored(createdAtDesc)
-                    legacy.contents.map { it.id } shouldBe actual.contents.map { it.id }
+                    actual.contents
+                        .map { it.id } shouldBe stored(createdAtDesc)
+                    legacy.contents
+                        .map { it.id } shouldBe
+                        actual.contents
+                            .map { it.id }
                 }
             }
 
             When("생성일 오름차순으로 조회하면") {
-                val get = suspend { getFolders(orderKey = "created_at", order = "asc") to getFolders(order = "earliest") }
+                val get =
+                    suspend { getFolders(orderKey = "created_at", order = "asc") to getFolders(order = "earliest") }
 
                 Then("기존 earliest와 같은 순서다") {
                     val (actual, legacy) = get()
 
-                    actual.contents.map { it.id } shouldBe stored(createdAtAsc)
-                    legacy.contents.map { it.id } shouldBe actual.contents.map { it.id }
+                    actual.contents
+                        .map { it.id } shouldBe stored(createdAtAsc)
+                    legacy.contents
+                        .map { it.id } shouldBe
+                        actual.contents
+                            .map { it.id }
                 }
             }
 
@@ -1366,8 +1632,12 @@ class GetFoldersServiceTest :
                 Then("기존 laxico와 같은 순서다") {
                     val (actual, legacy) = get()
 
-                    actual.contents.map { it.id } shouldBe stored(nameAsc)
-                    legacy.contents.map { it.id } shouldBe actual.contents.map { it.id }
+                    actual.contents
+                        .map { it.id } shouldBe stored(nameAsc)
+                    legacy.contents
+                        .map { it.id } shouldBe
+                        actual.contents
+                            .map { it.id }
                 }
             }
 
@@ -1377,21 +1647,40 @@ class GetFoldersServiceTest :
                 Then("이름 오름차순의 역순이다") {
                     val (actual, ascending) = get()
 
-                    actual.contents.map { it.id } shouldBe stored(nameDesc)
-                    actual.contents.map { it.id } shouldBe ascending.contents.map { it.id }.reversed()
+                    actual.contents
+                        .map { it.id } shouldBe stored(nameDesc)
+                    actual.contents
+                        .map { it.id } shouldBe
+                        ascending.contents
+                            .map { it.id }
+                            .reversed()
                 }
             }
 
             When("검색어와 함께 유사도로 조회하면") {
-                val get = suspend { getFolders(orderKey = "similarity", query = keyword) to getFolders(order = "similar", query = keyword) }
+                val get =
+                    suspend {
+                        getFolders(orderKey = "similarity", query = keyword) to
+                            getFolders(order = "similar", query = keyword)
+                    }
 
                 Then("기존 similar와 같은 순서다") {
                     val (actual, legacy) = get()
 
-                    val matchedIds = folderRepository.findAllByIds(visibleIds).filter { keyword in it.name }.map { it.id!! }
+                    val matchedIds =
+                        folderRepository
+                            .findAllByIds(
+                                visibleIds,
+                            ).filter { keyword in it.name }
+                            .map { it.id!! }
 
-                    actual.contents.map { it.id }.toSet() shouldBe matchedIds.toSet()
-                    legacy.contents.map { it.id } shouldBe actual.contents.map { it.id }
+                    actual.contents
+                        .map { it.id }
+                        .toSet() shouldBe matchedIds.toSet()
+                    legacy.contents
+                        .map { it.id } shouldBe
+                        actual.contents
+                            .map { it.id }
                 }
             }
 
@@ -1399,7 +1688,9 @@ class GetFoldersServiceTest :
                 val get = suspend { getFolders(orderKey = "similarity") }
 
                 Then("id 내림차순이다") {
-                    get().contents.map { it.id } shouldBe visibleIds.sortedDescending()
+                    get()
+                        .contents
+                        .map { it.id } shouldBe visibleIds.sortedDescending()
                 }
             }
 
@@ -1407,23 +1698,41 @@ class GetFoldersServiceTest :
                 val get = suspend { getFolders(orderKey = "name", order = "desc", query = keyword) }
 
                 Then("검색어가 든 폴더만 이름 내림차순으로 나온다") {
-                    val matched = folderRepository.findAllByIds(visibleIds).filter { keyword in it.name }
+                    val matched =
+                        folderRepository
+                            .findAllByIds(visibleIds)
+                            .filter { keyword in it.name }
 
-                    get().contents.map { it.id } shouldBe matched.sortedWith(nameDesc).map { it.id!! }
+                    get()
+                        .contents
+                        .map { it.id } shouldBe
+                        matched
+                            .sortedWith(nameDesc)
+                            .map { it.id!! }
                 }
             }
 
             When("이름 오름차순·내림차순으로 조회하면") {
-                val get = suspend { getFolders(orderKey = "name", order = "asc") to getFolders(orderKey = "name", order = "desc") }
+                val get =
+                    suspend {
+                        getFolders(orderKey = "name", order = "asc") to
+                            getFolders(orderKey = "name", order = "desc")
+                    }
 
                 Then("같은 이름끼리는 id가 각각 오름차순·내림차순이다") {
                     val (ascending, descending) = get()
 
                     ascending.contents.groupBy { it.name }.values.filter { it.size > 1 }.forEach { group ->
-                        group.map { it.id } shouldBe group.map { it.id }.sorted()
+                        group.map { it.id } shouldBe
+                            group
+                                .map { it.id }
+                                .sorted()
                     }
                     descending.contents.groupBy { it.name }.values.filter { it.size > 1 }.forEach { group ->
-                        group.map { it.id } shouldBe group.map { it.id }.sortedDescending()
+                        group.map { it.id } shouldBe
+                            group
+                                .map { it.id }
+                                .sortedDescending()
                     }
                     ascending.contents
                         .groupBy { it.name }
@@ -1441,14 +1750,27 @@ class GetFoldersServiceTest :
 
                 Then("같은 생성일끼리는 id가 각각 오름차순·내림차순이다") {
                     val (ascending, descending) = get()
-                    val createdAtById = folderRepository.findAllByIds(visibleIds).associate { it.id!! to it.createdAt }
+                    val createdAtById =
+                        folderRepository
+                            .findAllByIds(visibleIds)
+                            .associate { it.id!! to it.createdAt }
 
-                    ascending.contents.map { it.id }.groupBy { createdAtById[it] }.values.filter { it.size > 1 }.forEach { ids ->
-                        ids shouldBe ids.sorted()
-                    }
-                    descending.contents.map { it.id }.groupBy { createdAtById[it] }.values.filter { it.size > 1 }.forEach { ids ->
-                        ids shouldBe ids.sortedDescending()
-                    }
+                    ascending.contents
+                        .map { it.id }
+                        .groupBy { createdAtById[it] }
+                        .values
+                        .filter { it.size > 1 }
+                        .forEach { ids ->
+                            ids shouldBe ids.sorted()
+                        }
+                    descending.contents
+                        .map { it.id }
+                        .groupBy { createdAtById[it] }
+                        .values
+                        .filter { it.size > 1 }
+                        .forEach { ids ->
+                            ids shouldBe ids.sortedDescending()
+                        }
                     ascending.contents
                         .map { it.id }
                         .groupBy { createdAtById[it] }
@@ -1464,8 +1786,13 @@ class GetFoldersServiceTest :
                     val pages = get()
 
                     pages shouldHaveSize 3
-                    pages.flatMap { page -> page.contents.map { it.id } } shouldBe stored(nameDesc)
-                    pages.last().nextCursor shouldBe null
+                    pages.flatMap { page ->
+                        page.contents
+                            .map { it.id }
+                    } shouldBe stored(nameDesc)
+                    pages
+                        .last()
+                        .nextCursor shouldBe null
                 }
             }
 
@@ -1475,10 +1802,19 @@ class GetFoldersServiceTest :
                 Then("겹치거나 빠지는 폴더가 없고 마지막 페이지는 다음 커서가 없다") {
                     val pages = get()
 
-                    pages.flatMap { page -> page.contents.map { it.id } } shouldBe stored(createdAtAsc)
-                    pages.dropLast(1).all { it.hasNext && it.nextCursor != null } shouldBe true
-                    pages.last().hasNext shouldBe false
-                    pages.last().nextCursor shouldBe null
+                    pages.flatMap { page ->
+                        page.contents
+                            .map { it.id }
+                    } shouldBe stored(createdAtAsc)
+                    pages
+                        .dropLast(1)
+                        .all { it.hasNext && it.nextCursor != null } shouldBe true
+                    pages
+                        .last()
+                        .hasNext shouldBe false
+                    pages
+                        .last()
+                        .nextCursor shouldBe null
                 }
             }
 
@@ -1501,14 +1837,21 @@ class GetFoldersServiceTest :
                 Then("커서 폴더 다음부터 이어진다") {
                     val (cursorId, actual) = get()
 
-                    actual.contents.map { it.id } shouldBe stored(createdAtDesc).dropWhile { it != cursorId }.drop(1)
+                    actual.contents
+                        .map { it.id } shouldBe
+                        stored(createdAtDesc)
+                            .dropWhile { it != cursorId }
+                            .drop(1)
                 }
             }
 
             When("기존 형식 LAXICO 커서로 이름 오름차순을 조회하면") {
                 val get =
                     suspend {
-                        val cursorFolder = folderRepository.findById(stored(nameAsc)[1]).shouldNotBeNull()
+                        val cursorFolder =
+                            folderRepository
+                                .findById(stored(nameAsc)[1])
+                                .shouldNotBeNull()
                         cursorFolder.id!! to
                             getFolders(
                                 orderKey = "name",
@@ -1523,7 +1866,11 @@ class GetFoldersServiceTest :
                 Then("커서 폴더 다음부터 이어진다") {
                     val (cursorId, actual) = get()
 
-                    actual.contents.map { it.id } shouldBe stored(nameAsc).dropWhile { it != cursorId }.drop(1)
+                    actual.contents
+                        .map { it.id } shouldBe
+                        stored(nameAsc)
+                            .dropWhile { it != cursorId }
+                            .drop(1)
                 }
             }
 
@@ -1554,7 +1901,8 @@ class GetFoldersServiceTest :
                 Then("커서 폴더 다음부터 이어진다") {
                     val (unpagedIds, actual) = get()
 
-                    actual.contents.map { it.id } shouldBe unpagedIds.drop(2)
+                    actual.contents
+                        .map { it.id } shouldBe unpagedIds.drop(2)
                 }
             }
 
@@ -1632,11 +1980,17 @@ class GetFoldersServiceTest :
 
                 Then("공유 폴더는 나오고 다른 사용자의 비공유 폴더는 나오지 않는다") {
                     get().forEach { page ->
-                        page.contents.map { it.id }.toSet() shouldBe visibleIds.toSet()
-                        page.contents.map { it.id } shouldContain sharedFolder.id!!
-                        page.contents.map { it.id } shouldNotContain hiddenFolder.id!!
+                        page.contents
+                            .map { it.id }
+                            .toSet() shouldBe visibleIds.toSet()
+                        page.contents
+                            .map { it.id } shouldContain sharedFolder.id!!
+                        page.contents
+                            .map { it.id } shouldNotContain hiddenFolder.id!!
                     }
-                    folderRepository.findById(hiddenFolder.id!!).shouldNotBeNull()
+                    folderRepository
+                        .findById(hiddenFolder.id!!)
+                        .shouldNotBeNull()
                 }
             }
         }
@@ -1658,7 +2012,12 @@ class GetFoldersServiceTest :
                 Then("빈 목록을 반환하고 다음 페이지가 없다") {
                     val owned = folderRepository.findAllByOwnerId(user.id!!)
                     val page =
-                        getFoldersService.getFolders(loginId = user.id!!, query = null, scrollRequest = ScrollRequest(), isOwner = true)
+                        getFoldersService.getFolders(
+                            loginId = user.id!!,
+                            query = null,
+                            scrollRequest = ScrollRequest(),
+                            isOwner = true,
+                        )
 
                     owned shouldHaveSize 0
                     page.contents shouldHaveSize 0
@@ -1670,11 +2029,20 @@ class GetFoldersServiceTest :
 
             When("isOwner가 false이면") {
                 Then("참여 중인 공유 폴더를 반환한다") {
-                    val stored = folderRepository.findById(sharedFolder.id!!).shouldNotBeNull()
+                    val stored =
+                        folderRepository
+                            .findById(sharedFolder.id!!)
+                            .shouldNotBeNull()
                     val page =
-                        getFoldersService.getFolders(loginId = user.id!!, query = null, scrollRequest = ScrollRequest(), isOwner = false)
+                        getFoldersService.getFolders(
+                            loginId = user.id!!,
+                            query = null,
+                            scrollRequest = ScrollRequest(),
+                            isOwner = false,
+                        )
 
-                    page.contents.map { it.id } shouldBe listOf(stored.id)
+                    page.contents
+                        .map { it.id } shouldBe listOf(stored.id)
                 }
             }
         }

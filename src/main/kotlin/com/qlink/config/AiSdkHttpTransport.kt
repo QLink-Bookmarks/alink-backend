@@ -20,12 +20,24 @@ internal class AiSdkHttpTransport : AutoCloseable {
             .readTimeout(Duration.ZERO)
             .writeTimeout(Duration.ZERO)
             .addInterceptor { chain ->
-                activeCall.get()?.invokeOnCancellation { chain.call().cancel() }
+                activeCall
+                    .get()
+                    ?.invokeOnCancellation {
+                        chain
+                            .call()
+                            .cancel()
+                    }
                 chain.proceed(chain.request())
             }.addNetworkInterceptor { chain ->
                 val response = chain.proceed(chain.request())
-                if (response.code == 503 && response.header("Retry-After")?.toIntOrNull() == 0) {
-                    response.newBuilder().removeHeader("Retry-After").build()
+                if (response.code == 503 && response
+                        .header("Retry-After")
+                        ?.toIntOrNull() == 0
+                ) {
+                    response
+                        .newBuilder()
+                        .removeHeader("Retry-After")
+                        .build()
                 } else {
                     response
                 }
@@ -44,8 +56,11 @@ internal class AiSdkHttpTransport : AutoCloseable {
         }
 
     override fun close() {
-        client.dispatcher.cancelAll()
-        client.dispatcher.executorService.shutdown()
-        client.connectionPool.evictAll()
+        client.dispatcher
+            .cancelAll()
+        client.dispatcher.executorService
+            .shutdown()
+        client.connectionPool
+            .evictAll()
     }
 }

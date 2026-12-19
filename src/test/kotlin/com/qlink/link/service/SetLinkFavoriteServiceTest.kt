@@ -46,7 +46,9 @@ class SetLinkFavoriteServiceTest :
                 val actual = linkRepository.findById(link.id!!)
 
                 Then("favoriteAt가 추가된다") {
-                    actual!!.favoriteAt.shouldNotBeNull()
+                    actual!!
+                        .favoriteAt
+                        .shouldNotBeNull()
                     actual.thumbnailUrl shouldBe link.thumbnailUrl
                     actual.faviconUrl shouldBe link.faviconUrl
                     actual.isVideo shouldBe link.isVideo
@@ -72,7 +74,9 @@ class SetLinkFavoriteServiceTest :
                     }
                     val actual = linkRepository.findById(link.id!!)
 
-                    actual!!.favoriteAt.shouldNotBeNull()
+                    actual!!
+                        .favoriteAt
+                        .shouldNotBeNull()
                     actual.url shouldBe link.url
                     actual.title shouldBe link.title
                     actual.tags shouldBe link.tags

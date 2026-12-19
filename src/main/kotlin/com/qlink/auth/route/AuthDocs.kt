@@ -22,7 +22,8 @@ internal fun signInDocs(): RouteConfig.() -> Unit =
         request { body<SignInRequest>() }
         response {
             code(HttpStatusCode.Created) {
-                description = "인증 성공. WEB은 refreshToken이 null이고 refresh_token 쿠키(Max-Age는 refresh token 만료까지 남은 초)로 내려간다"
+                description =
+                    "인증 성공. WEB은 refreshToken이 null이고 refresh_token 쿠키(Max-Age는 refresh token 만료까지 남은 초)로 내려간다"
                 body<ApiResponse<SignInResponse>>()
             }
             code(HttpStatusCode.BadRequest) {

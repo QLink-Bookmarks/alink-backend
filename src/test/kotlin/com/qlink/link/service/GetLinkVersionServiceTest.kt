@@ -2,6 +2,7 @@
 
 package com.qlink.link.service
 
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.UserProviderRepository
@@ -17,6 +18,7 @@ import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
 import com.qlink.support.BaseServiceTest
+import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.ImportFixture
@@ -47,16 +49,22 @@ class GetLinkVersionServiceTest :
         val todos = koinGet<TodoRepository>()
         val imports = koinGet<BookmarkImportRepository>()
         val getVersion = koinGet<GetLinkVersionService>()
+        val jobs = koinGet<AiJobRepository>()
 
-        suspend fun version(userId: Long): String = getVersion.getLinkVersion(userId).version
+        suspend fun version(userId: Long): String =
+            getVersion
+                .getLinkVersion(userId)
+                .version
 
-        suspend fun insertUser(): Long = users.insert(UserFixture.createRandomValidUser()).id!!
+        suspend fun insertUser(): Long =
+            users
+                .insert(UserFixture.createRandomValidUser())
+                .id!!
 
         suspend fun insertLink(
             ownerId: Long,
             folderId: Long? = null,
             status: LinkStatus = LinkStatus.C,
-            modelId: Long? = null,
         ): Link =
             links.insert(
                 LinkFixture.createRandomLinkOf(
@@ -65,7 +73,6 @@ class GetLinkVersionServiceTest :
                     thumbnailUrl = null,
                     sourceType = LinkFixture.randomRequestSourceType(),
                     status = status,
-                    workModelId = modelId,
                 ),
             )
 
@@ -113,7 +120,10 @@ class GetLinkVersionServiceTest :
             folder: Folder,
             isShared: Boolean,
         ) {
-            val sharedAt = Clock.System.now().takeIf { isShared }
+            val sharedAt =
+                Clock.System
+                    .now()
+                    .takeIf { isShared }
             folders.update(folder.update(name = folder.name, emoji = folder.emoji, sharedAt = sharedAt))
         }
 
@@ -122,21 +132,47 @@ class GetLinkVersionServiceTest :
             isCompleted: Boolean,
         ) {
             val todo = todos.findById(todoId)!!
-            todos.update(if (isCompleted) todo.complete(Clock.System.now()) else todo.incomplete())
+            todos.update(
+                if (isCompleted) {
+                    todo.complete(
+                        Clock.System
+                            .now(),
+                    )
+                } else {
+                    todo.incomplete()
+                },
+            )
         }
 
         suspend fun insertBookmarkImport(ownerId: Long): Long {
             val importId =
                 imports
-                    .insert(ImportFixture.createBookmarkImportOf(ownerId = ownerId, linkCount = 1, folderCount = 1, skippedCount = 0))
-                    .id!!
-            val folder = folders.insertAll(listOf(FolderFixture.createImportedFolderOf(ownerId))).single()
-            val link = links.insertAll(listOf(LinkFixture.createImportedLinkOf(ownerId = ownerId, folderId = folder.id))).single()
+                    .insert(
+                        ImportFixture.createBookmarkImportOf(
+                            ownerId = ownerId,
+                            linkCount = 1,
+                            folderCount = 1,
+                            skippedCount = 0,
+                        ),
+                    ).id!!
+            val folder =
+                folders
+                    .insertAll(listOf(FolderFixture.createImportedFolderOf(ownerId)))
+                    .single()
+            val link =
+                links
+                    .insertAll(
+                        listOf(LinkFixture.createImportedLinkOf(ownerId = ownerId, folderId = folder.id)),
+                    ).single()
             val importedFolder =
                 imports
                     .insertFolders(
                         listOf(
-                            ImportFixture.createImportFolderOf(importId = importId, folderId = folder.id!!, name = folder.name),
+                            ImportFixture.createImportFolderOf(
+                                importId = importId,
+                                folderId = folder.id!!,
+                                name = folder.name,
+                            ),
                         ),
                     ).single()
             imports.insertLinks(
@@ -273,7 +309,9 @@ class GetLinkVersionServiceTest :
                 Then("버전이 달라진다") {
                     val before = version(userId)
                     shouldNotThrow<BusinessException> { change() }
-                    links.findById(link.id!!)!!.folderId shouldBe target.id
+                    links
+                        .findById(link.id!!)!!
+                        .folderId shouldBe target.id
                     version(userId) shouldNotBe before
                 }
             }
@@ -284,14 +322,22 @@ class GetLinkVersionServiceTest :
 
                 beforeTest {
                     target = folders.insert(FolderFixture.createValidUnsharedFolder(userId))
-                    val (_, model) = insertVersionAiContext(userId)
+                    val (provider, model) = insertVersionAiContext(userId)
                     pendingLink =
                         insertLink(
                             ownerId = userId,
                             folderId = folder.id,
                             status = LinkStatus.G,
-                            modelId = model.id,
                         )
+                    val job =
+                        jobs.insert(
+                            AiFixture.createPendingAiJobOf(
+                                link = pendingLink,
+                                userProviderId = provider.id!!,
+                                modelId = model.id!!,
+                            ),
+                        )
+                    pendingLink = links.update(pendingLink.copyAiStatus(status = LinkStatus.G, lastAiJobId = job.id))
                 }
 
                 val change =
@@ -303,7 +349,7 @@ class GetLinkVersionServiceTest :
                             summary = RandomFixture.randomSentenceWithMax(1000),
                             tags = pendingLink.tags,
                             status = LinkStatus.A,
-                            workModelId = pendingLink.workModelId,
+                            lastAiJobId = pendingLink.lastAiJobId,
                             clearPublication = true,
                         )
                     }
@@ -311,7 +357,9 @@ class GetLinkVersionServiceTest :
                 Then("폴더가 바뀌고 버전이 달라진다") {
                     val before = version(userId)
                     shouldNotThrow<BusinessException> { change() }
-                    links.findById(pendingLink.id!!)!!.folderId shouldBe target.id
+                    links
+                        .findById(pendingLink.id!!)!!
+                        .folderId shouldBe target.id
                     version(userId) shouldNotBe before
                 }
             }
@@ -360,14 +408,22 @@ class GetLinkVersionServiceTest :
             When("폴더를 삭제하고 링크를 미분류로 옮기면") {
                 val change =
                     suspend {
-                        links.assignFolderByIds(linkIds = listOf(link.id!!), folderId = null, now = Clock.System.now())
+                        links.assignFolderByIds(
+                            linkIds = listOf(link.id!!),
+                            folderId = null,
+                            now =
+                                Clock.System
+                                    .now(),
+                        )
                         folders.deleteById(folder.id!!)
                     }
 
                 Then("버전이 달라진다") {
                     val before = version(userId)
                     shouldNotThrow<BusinessException> { change() }
-                    links.findById(link.id!!)!!.folderId shouldBe null
+                    links
+                        .findById(link.id!!)!!
+                        .folderId shouldBe null
                     version(userId) shouldNotBe before
                 }
             }
@@ -440,7 +496,9 @@ class GetLinkVersionServiceTest :
                             repeatDays = null,
                             repeatTime = null,
                             repeatTimezone = null,
-                            now = Clock.System.now(),
+                            now =
+                                Clock.System
+                                    .now(),
                         ),
                     )
                     version(userId) shouldNotBe before
@@ -451,14 +509,21 @@ class GetLinkVersionServiceTest :
                 val change =
                     suspend {
                         links.updatePreview(
-                            link.fillPreview(thumbnailUrl = RandomFixture.randomPreviewUrl(), faviconUrl = null, isVideo = false),
+                            link.fillPreview(
+                                thumbnailUrl = RandomFixture.randomPreviewUrl(),
+                                faviconUrl = null,
+                                isVideo = false,
+                            ),
                         )
                     }
 
                 Then("버전이 그대로다") {
                     val before = version(userId)
                     shouldNotThrow<BusinessException> { change() }
-                    links.findById(link.id!!)!!.thumbnailUrl.shouldNotBeNull()
+                    links
+                        .findById(link.id!!)!!
+                        .thumbnailUrl
+                        .shouldNotBeNull()
                     version(userId) shouldBe before
                 }
             }
@@ -478,18 +543,29 @@ class GetLinkVersionServiceTest :
                 val change =
                     suspend {
                         val bookmarkImport = imports.findById(importId)!!
-                        val importedFolder = imports.findFoldersByImportId(importId).single()
-                        val importedLink = imports.findLinksByImportId(importId).single()
+                        val importedFolder =
+                            imports
+                                .findFoldersByImportId(importId)
+                                .single()
+                        val importedLink =
+                            imports
+                                .findLinksByImportId(importId)
+                                .single()
                         val folderIds = listOf(importedFolder.folderId)
                         val linkIds = listOf(importedLink.linkId)
-                        val now = Clock.System.now()
+                        val now =
+                            Clock.System
+                                .now()
                         links.detachFolders(folderIds)
                         links.deleteAllByIds(linkIds)
                         folders.deleteAllByIds(folderIds)
                         imports.reverseLinks(importLinkIds = listOf(importedLink.id!!), reversedAt = now)
                         imports.reverseFolders(importFolderIds = listOf(importedFolder.id!!), reversedAt = now)
                         imports.update(
-                            bookmarkImport.reverse(targets = ImportReversalTargets(folderIds = folderIds, linkIds = linkIds), now = now),
+                            bookmarkImport.reverse(
+                                targets = ImportReversalTargets(folderIds = folderIds, linkIds = linkIds),
+                                now = now,
+                            ),
                         )
                     }
 
@@ -513,7 +589,9 @@ class GetLinkVersionServiceTest :
                 userId = insertUser()
                 otherMemberId = insertUser()
                 folder = folders.insert(FolderFixture.createSharedFolderOf(insertUser()))
-                members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = folder.ownerId))
+                members.insertIfAbsent(
+                    FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = folder.ownerId),
+                )
                 addMember(folder = folder, userId = userId)
                 addMember(folder = folder, userId = otherMemberId)
                 link = insertLink(ownerId = otherMemberId, folderId = folder.id)
@@ -702,7 +780,11 @@ class GetLinkVersionServiceTest :
             When("소유자가 탈퇴하면") {
                 val change =
                     suspend {
-                        val successor = members.findAllByFolderIdOrderByJoinedAtAsc(folder.id!!).first { it.userId != folder.ownerId }
+                        val successor =
+                            members.findAllByFolderIdOrderByJoinedAtAsc(folder.id!!).first {
+                                it.userId !=
+                                    folder.ownerId
+                            }
                         folders.update(folder.delegateTo(successor.userId))
                         members.updateRole(folderId = folder.id!!, userId = successor.userId, role = MemberRole.OWNER)
                         users.deleteById(folder.ownerId)
@@ -811,7 +893,9 @@ class GetLinkVersionServiceTest :
                     val before = version(userId)
                     shouldNotThrow<BusinessException> { change() }
                     folders.findById(folder.id!!) shouldBe null
-                    links.findById(link.id!!)!!.folderId shouldBe null
+                    links
+                        .findById(link.id!!)!!
+                        .folderId shouldBe null
                     version(userId) shouldNotBe before
                 }
             }
@@ -849,17 +933,27 @@ class GetLinkVersionServiceTest :
             }
 
             When("이전 멤버가 폴더에 남긴 자기 링크의 주소를 바꾸면") {
-                var modelId = 0L
+                var jobId = 0L
                 val url = RandomFixture.randomUrl()
 
                 beforeTest {
-                    val (_, model) = insertVersionAiContext(formerMemberId)
-                    modelId = model.id!!
+                    val (provider, model) = insertVersionAiContext(formerMemberId)
+                    jobId =
+                        jobs
+                            .insert(
+                                AiFixture.createPendingAiJobOf(
+                                    link = link,
+                                    userProviderId = provider.id!!,
+                                    modelId = model.id!!,
+                                ),
+                            ).id!!
                 }
 
                 Then("링크의 폴더는 유지되고 소유자의 버전이 그대로다") {
                     val before = version(userId)
-                    links.update(linkWithUrl(link = link, url = url).copyAiStatus(status = LinkStatus.G, workModelId = modelId))
+                    links.update(
+                        linkWithUrl(link = link, url = url).copyAiStatus(status = LinkStatus.G, lastAiJobId = jobId),
+                    )
                     val updated = links.findById(link.id!!)!!
                     updated.folderId shouldBe folder.id
                     updated.url shouldBe url

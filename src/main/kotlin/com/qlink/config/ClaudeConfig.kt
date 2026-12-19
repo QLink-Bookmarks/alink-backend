@@ -11,9 +11,6 @@ import com.anthropic.core.http.QueryParams
 import com.anthropic.models.messages.CitationsConfigParam
 import com.anthropic.models.messages.WebFetchTool20260318
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.dto.ClaudeMessagesRequest
-import io.ktor.client.HttpClientConfig
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.server.config.ApplicationConfig
 import java.net.URI
 import java.net.URISyntaxException
@@ -25,7 +22,8 @@ class ClaudeConfig(
 ) {
     val sdkEndpoint: String? by lazy {
         runCatching {
-            config.optionalString("ai.claude.sdkEndpoint") ?: System.getenv("AI_CLAUDE_SDK_ENDPOINT") ?: DEFAULT_BASE_URL
+            config.optionalString("ai.claude.sdkEndpoint") ?: System.getenv("AI_CLAUDE_SDK_ENDPOINT")
+                ?: DEFAULT_BASE_URL
         }.getOrNull()?.takeIf(AiProviderType.CLAUDE::isAllowedBaseUrl)
     }
 
@@ -35,24 +33,18 @@ class ClaudeConfig(
         }.getOrNull()?.toLongOrNull()?.takeIf { it > 0 }
     }
 
-    internal fun curlWebFetch(sourceHost: String): ClaudeMessagesRequest.WebFetch =
-        ClaudeMessagesRequest.WebFetch(
-            type = "web_fetch_20260318",
-            name = "web_fetch",
-            maxUses = WEB_FETCH_MAX_USES,
-            allowedCallers = listOf("direct"),
-            allowedDomains = listOf(sourceHost),
-            citations = ClaudeMessagesRequest.Citations(enabled = WEB_FETCH_CITATIONS),
-        )
-
     fun webFetch(sourceHost: String): WebFetchTool20260318 =
         WebFetchTool20260318
             .builder()
             .maxUses(WEB_FETCH_MAX_USES)
             .addAllowedCaller(WebFetchTool20260318.AllowedCaller.DIRECT)
             .addAllowedDomain(sourceHost)
-            .citations(CitationsConfigParam.builder().enabled(WEB_FETCH_CITATIONS).build())
-            .build()
+            .citations(
+                CitationsConfigParam
+                    .builder()
+                    .enabled(WEB_FETCH_CITATIONS)
+                    .build(),
+            ).build()
 
     fun client(transport: HttpClient): AnthropicClient =
         AnthropicClientImpl(
@@ -70,7 +62,11 @@ class ClaudeConfig(
 
     private val sameOriginRedirect =
         Interceptor.syncOnly { client, request, options ->
-            val safeOptions = options.toBuilder().followRedirects(false).build()
+            val safeOptions =
+                options
+                    .toBuilder()
+                    .followRedirects(false)
+                    .build()
             val response = client.execute(request, safeOptions)
             val statuses =
                 if (request.method == HttpMethod.GET) {
@@ -78,11 +74,19 @@ class ClaudeConfig(
                 } else {
                     setOf(307, 308)
                 }
-            if (response.statusCode() !in statuses || request.body().getOrNull()?.repeatable() == false) {
+            if (response.statusCode() !in statuses || request
+                    .body()
+                    .getOrNull()
+                    ?.repeatable() == false
+            ) {
                 return@syncOnly response
             }
 
-            val location = response.headers().values("Location").singleOrNull() ?: return@syncOnly response
+            val location =
+                response
+                    .headers()
+                    .values("Location")
+                    .singleOrNull() ?: return@syncOnly response
             val target = claudeRedirectTarget(URI(request.url()), location) ?: return@syncOnly response
             response.close()
             client.execute(
@@ -90,8 +94,11 @@ class ClaudeConfig(
                     .toBuilder()
                     .baseUrl(target.toASCIIString())
                     .replaceAllPathSegments()
-                    .queryParams(QueryParams.builder().build())
-                    .build(),
+                    .queryParams(
+                        QueryParams
+                            .builder()
+                            .build(),
+                    ).build(),
                 safeOptions,
             )
         }
@@ -108,12 +115,6 @@ internal const val CLAUDE_VERSION_HEADER = "anthropic-version"
 internal const val CLAUDE_API_VERSION = "2023-06-01"
 private const val CLAUDE_TIMEOUT_MILLIS = 15_000L
 
-internal fun HttpClientConfig<*>.configureClaudeCurl() {
-    followRedirects = false
-    expectSuccess = false
-    install(HttpTimeout) { requestTimeoutMillis = CLAUDE_TIMEOUT_MILLIS }
-}
-
 internal fun claudeRedirectTarget(
     origin: URI,
     location: String,
@@ -126,7 +127,8 @@ internal fun claudeRedirectTarget(
         }
     return target.takeIf {
         it.scheme == "https" &&
-            it.host.equals(origin.host, ignoreCase = true) &&
+            it.host
+                .equals(origin.host, ignoreCase = true) &&
             it.port in listOf(-1, 443) &&
             it.rawUserInfo == null &&
             it.rawFragment == null

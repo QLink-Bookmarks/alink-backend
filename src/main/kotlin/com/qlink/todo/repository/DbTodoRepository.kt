@@ -75,8 +75,12 @@ class DbTodoRepository : TodoRepository {
     override suspend fun findAllByLinkIdsForUpdate(linkIds: List<Long>): List<Todo> =
         Todos
             .selectAll()
-            .where { Todos.linkId inList linkIds.distinct().sorted() }
-            .orderBy(Todos.id to SortOrder.ASC)
+            .where {
+                Todos.linkId inList
+                    linkIds
+                        .distinct()
+                        .sorted()
+            }.orderBy(Todos.id to SortOrder.ASC)
             .forUpdate()
             .map { it.toTodoDomain() }
 
@@ -107,7 +111,8 @@ class DbTodoRepository : TodoRepository {
             .where {
                 (Todos.reminderAt greaterEq startInclusive.toJavaInstant()) and
                     (Todos.reminderAt less endExclusive.toJavaInstant()) and
-                    Todos.completedAt.isNull()
+                    Todos.completedAt
+                        .isNull()
             }.orderBy(Todos.reminderAt to SortOrder.ASC)
             .map { it.toTodoDomain() }
 
@@ -143,6 +148,16 @@ class DbTodoRepository : TodoRepository {
             .where { Todos.ownerId eq ownerId }
             .map { it.toTodoDomain() }
 
+    override suspend fun countDue(
+        ownerId: Long,
+        now: Instant,
+    ): Int =
+        Todos
+            .selectAll()
+            .where { (Todos.ownerId eq ownerId) and dueAt(now) }
+            .count()
+            .toInt()
+
     override suspend fun search(
         ownerId: Long,
         query: String?,
@@ -160,7 +175,9 @@ class DbTodoRepository : TodoRepository {
                 joinType = JoinType.INNER,
                 additionalConstraint = { Todos.linkId eq Links.id },
             )
-        val linkTitle = Links.title.alias("link_title")
+        val linkTitle =
+            Links.title
+                .alias("link_title")
         val nowValue = now.toJavaInstant()
 
         return joined
@@ -189,17 +206,32 @@ class DbTodoRepository : TodoRepository {
                 isCompleted?.let { completed ->
                     andWhere {
                         if (completed) {
-                            Todos.completedAt.isNotNull()
+                            Todos.completedAt
+                                .isNotNull()
                         } else {
-                            Todos.completedAt.isNull()
+                            Todos.completedAt
+                                .isNull()
                         }
                     }
                 }
                 reminderAt?.let { filter ->
                     andWhere {
                         when (filter) {
-                            TodoReminderFilter.OVERDUE -> (Todos.reminderAt less nowValue) and Todos.completedAt.isNull()
-                            TodoReminderFilter.UPCOMING -> (Todos.reminderAt greaterEq nowValue) and Todos.completedAt.isNull()
+                            TodoReminderFilter.OVERDUE -> {
+                                (Todos.reminderAt less nowValue) and
+                                    Todos.completedAt
+                                        .isNull()
+                            }
+
+                            TodoReminderFilter.UPCOMING -> {
+                                (Todos.reminderAt greaterEq nowValue) and
+                                    Todos.completedAt
+                                        .isNull()
+                            }
+
+                            TodoReminderFilter.DUE -> {
+                                dueAt(now)
+                            }
                         }
                     }
                 }
@@ -212,6 +244,11 @@ class DbTodoRepository : TodoRepository {
             .limit(size + 1)
             .map { it.toSearchTodosQuery(linkTitle) }
     }
+
+    private fun dueAt(now: Instant): Op<Boolean> =
+        (Todos.reminderAt less (now + Todo.DUE_SOON_WINDOW).toJavaInstant()) and
+            Todos.completedAt
+                .isNull()
 
     override suspend fun update(todo: Todo): Todo =
         Todos
@@ -227,9 +264,24 @@ class DbTodoRepository : TodoRepository {
 
     private fun TodoStatus.condition(now: java.time.Instant): Op<Boolean> =
         when (this) {
-            TodoStatus.COMPLETED -> Todos.completedAt.isNotNull()
-            TodoStatus.OVERDUE -> Todos.completedAt.isNull() and (Todos.reminderAt less now)
-            TodoStatus.ACTIVE -> Todos.completedAt.isNull() and (Todos.reminderAt.isNull() or (Todos.reminderAt greaterEq now))
+            TodoStatus.COMPLETED -> {
+                Todos.completedAt
+                    .isNotNull()
+            }
+
+            TodoStatus.OVERDUE -> {
+                Todos.completedAt
+                    .isNull() and (Todos.reminderAt less now)
+            }
+
+            TodoStatus.ACTIVE -> {
+                Todos.completedAt
+                    .isNull() and
+                    (
+                        Todos.reminderAt
+                            .isNull() or (Todos.reminderAt greaterEq now)
+                    )
+            }
         }
 
     private fun cursorFilter(
@@ -241,7 +293,12 @@ class DbTodoRepository : TodoRepository {
 
         return when (sort.orderKey) {
             TodoOrderKey.REMINDER_AT -> {
-                keysetAfter(column = Todos.reminderAt, value = cursorValue.reminderAt, idBeyond = idBeyond, direction = sort.direction)
+                keysetAfter(
+                    column = Todos.reminderAt,
+                    value = cursorValue.reminderAt,
+                    idBeyond = idBeyond,
+                    direction = sort.direction,
+                )
             }
 
             TodoOrderKey.CREATED_AT -> {
@@ -249,13 +306,20 @@ class DbTodoRepository : TodoRepository {
             }
 
             TodoOrderKey.COMPLETED_AT -> {
-                keysetAfter(column = Todos.completedAt, value = cursorValue.completedAt, idBeyond = idBeyond, direction = sort.direction)
+                keysetAfter(
+                    column = Todos.completedAt,
+                    value = cursorValue.completedAt,
+                    idBeyond = idBeyond,
+                    direction = sort.direction,
+                )
             }
         }
     }
 
     private fun orderBy(sort: TodoSort): Array<Pair<Expression<*>, SortOrder>> {
-        val sortOrder = sort.direction.sortOrder()
+        val sortOrder =
+            sort.direction
+                .sortOrder()
 
         return when (sort.orderKey) {
             TodoOrderKey.REMINDER_AT -> arrayOf(Todos.reminderAt to sortOrder, Todos.id to sortOrder)

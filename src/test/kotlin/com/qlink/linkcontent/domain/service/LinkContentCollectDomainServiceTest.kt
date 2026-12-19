@@ -25,7 +25,8 @@ class LinkContentCollectDomainServiceTest :
 
                 Then("LINK_GONE이다") {
                     preparation.action shouldBe CollectAction.LINK_GONE
-                    preparation.next.shouldBeNull()
+                    preparation.next
+                        .shouldBeNull()
                 }
             }
 
@@ -40,21 +41,30 @@ class LinkContentCollectDomainServiceTest :
 
                 Then("GIVE_UP이고 다음 상태가 FAILED(WORKER_GIVE_UP)이다") {
                     preparation.action shouldBe CollectAction.GIVE_UP
-                    val next = preparation.next.shouldNotBeNull()
+                    val next =
+                        preparation.next
+                            .shouldNotBeNull()
                     next.status shouldBe ContentStatus.FAILED
                     next.failureCode shouldBe ContentFailureCode.WORKER_GIVE_UP
                 }
             }
 
             When("링크 URL이 sourceUrl과 다르면") {
-                val claimed = LinkContentFixture.createClaimedContentOf(linkId = link.id!!, sourceUrl = RandomFixture.randomUrl())
+                val claimed =
+                    LinkContentFixture.createClaimedContentOf(
+                        linkId = link.id!!,
+                        sourceUrl = RandomFixture.randomUrl(),
+                    )
                 val preparation = LinkContentCollectDomainService.prepare(claimed = claimed, link = link, now = now)
 
                 Then("URL_CHANGED이고 다음 상태가 release된 PENDING이다") {
                     preparation.action shouldBe CollectAction.URL_CHANGED
-                    val next = preparation.next.shouldNotBeNull()
+                    val next =
+                        preparation.next
+                            .shouldNotBeNull()
                     next.status shouldBe ContentStatus.PENDING
-                    next.startedAt.shouldBeNull()
+                    next.startedAt
+                        .shouldBeNull()
                     next.attempt shouldBe claimed.attempt
                     next.nextAttemptAt shouldBe now + 1.minutes
                 }

@@ -35,7 +35,9 @@ class CreateFolderInvitationServiceTest :
                     folderRepository.insert(
                         FolderFixture.createFolderWith(
                             ownerId = owner.id!!,
-                            sharedAt = Clock.System.now(),
+                            sharedAt =
+                                Clock.System
+                                    .now(),
                         ),
                     )
                 privateFolder =
@@ -58,7 +60,9 @@ class CreateFolderInvitationServiceTest :
                     }
 
                 Then("초대 토큰을 반환한다") {
-                    create().invitation.shouldNotBeBlank()
+                    create()
+                        .invitation
+                        .shouldNotBeBlank()
                 }
             }
 

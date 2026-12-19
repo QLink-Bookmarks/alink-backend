@@ -16,7 +16,9 @@ class DeleteDeviceService(
         token: String,
     ) {
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
 
             deviceTokenRepository
                 .findByToken(token)

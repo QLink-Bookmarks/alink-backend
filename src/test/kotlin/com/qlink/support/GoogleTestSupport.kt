@@ -21,7 +21,10 @@ object GoogleTestKeys {
     const val CLIENT_ID = "qlink-ios.apps.googleusercontent.com"
 
     private val keyPair =
-        KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        KeyPairGenerator
+            .getInstance("RSA")
+            .apply { initialize(2048) }
+            .generateKeyPair()
     private val publicKey = keyPair.public as RSAPublicKey
     private val privateKey = keyPair.private as RSAPrivateKey
 
@@ -33,8 +36,12 @@ object GoogleTestKeys {
             .private as RSAPrivateKey
 
     fun jwks(keyId: String = KEY_ID): String {
-        val n = publicKey.modulus.toBase64Url()
-        val e = publicKey.publicExponent.toBase64Url()
+        val n =
+            publicKey.modulus
+                .toBase64Url()
+        val e =
+            publicKey.publicExponent
+                .toBase64Url()
         return """{"keys":[{"kty":"RSA","kid":"$keyId","use":"sig","alg":"RS256","n":"$n","e":"$e"}]}"""
     }
 
@@ -58,6 +65,9 @@ object GoogleTestKeys {
     private fun BigInteger.toBase64Url(): String {
         val bytes = toByteArray()
         val magnitude = if (bytes.size > 1 && bytes[0].toInt() == 0) bytes.copyOfRange(1, bytes.size) else bytes
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(magnitude)
+        return Base64
+            .getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(magnitude)
     }
 }

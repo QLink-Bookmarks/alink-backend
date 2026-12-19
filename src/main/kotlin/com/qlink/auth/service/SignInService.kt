@@ -63,7 +63,9 @@ class SignInService(
                         providerId = resource.providerId,
                     )
                 } else {
-                    userRepository.findById(authProvider.userId).requirePresent(ErrorCode.AUTH_SIGN_IN_USER_MISSING)
+                    userRepository
+                        .findById(authProvider.userId)
+                        .requirePresent(ErrorCode.AUTH_SIGN_IN_USER_MISSING)
                 }
 
             issueTokens(user = user, platform = request.platform)
@@ -82,7 +84,9 @@ class SignInService(
                     nickname = generatedName.nickname,
                 ),
             )
-        val userId = user.id.requirePresent(ErrorCode.AUTH_SIGN_IN_USER_ID_REQUIRED)
+        val userId =
+            user.id
+                .requirePresent(ErrorCode.AUTH_SIGN_IN_USER_ID_REQUIRED)
 
         authProviderRepository.insert(
             AuthProvider(
@@ -92,7 +96,12 @@ class SignInService(
             ),
         )
 
-        provisionGuideFolder(ownerId = userId, now = Clock.System.now())
+        provisionGuideFolder(
+            ownerId = userId,
+            now =
+                Clock.System
+                    .now(),
+        )
         return user
     }
 
@@ -101,8 +110,11 @@ class SignInService(
         now: Instant,
     ) {
         val folder = folderRepository.insert(Folder.createGuide(ownerId))
-        val folderId = folder.id.requirePresent(ErrorCode.AUTH_SIGN_IN_FOLDER_ID_REQUIRED)
-        for (definition in GuideDefinition.entries.reversed()) {
+        val folderId =
+            folder.id
+                .requirePresent(ErrorCode.AUTH_SIGN_IN_FOLDER_ID_REQUIRED)
+        for (definition in GuideDefinition.entries
+            .reversed()) {
             val link =
                 linkRepository.insert(
                     Link.createGuide(
@@ -117,11 +129,24 @@ class SignInService(
                         now = now,
                     ),
                 )
-            val linkId = link.id.requirePresent(ErrorCode.AUTH_SIGN_IN_LINK_ID_REQUIRED)
+            val linkId =
+                link.id
+                    .requirePresent(ErrorCode.AUTH_SIGN_IN_LINK_ID_REQUIRED)
             val content =
                 definition.page?.let { page ->
-                    LinkContent.createCollected(linkId = linkId, sourceUrl = link.url, page = page.toCollectedPage(), now = now)
-                } ?: LinkContent.create(linkId = linkId, sourceUrl = link.url, priority = ContentPriority.INTERACTIVE, now = now)
+                    LinkContent.createCollected(
+                        linkId = linkId,
+                        sourceUrl = link.url,
+                        page = page.toCollectedPage(),
+                        now = now,
+                    )
+                }
+                    ?: LinkContent.create(
+                        linkId = linkId,
+                        sourceUrl = link.url,
+                        priority = ContentPriority.INTERACTIVE,
+                        now = now,
+                    )
             linkContentRepository.insertAll(listOf(content))
         }
     }
@@ -143,15 +168,22 @@ class SignInService(
         user: User,
         platform: AuthPlatform,
     ): SignInResult {
-        val userId = user.id.requirePresent(ErrorCode.AUTH_SIGN_IN_USER_ID_REQUIRED)
-        val now = Clock.System.now()
+        val userId =
+            user.id
+                .requirePresent(ErrorCode.AUTH_SIGN_IN_USER_ID_REQUIRED)
+        val now =
+            Clock.System
+                .now()
         val expiredAt = authTokenService.refreshTokenExpiredAt(now)
         val refreshToken = authTokenService.issueRefreshToken(userId = userId)
 
         refreshTokenRepository.insert(
             RefreshToken(
                 userId = userId,
-                familyId = authTokenService.verifyRefreshToken(refreshToken).familyId,
+                familyId =
+                    authTokenService
+                        .verifyRefreshToken(refreshToken)
+                        .familyId,
                 token = refreshToken,
                 issuedAt = now,
                 expiredAt = expiredAt,
@@ -175,7 +207,10 @@ class SignInService(
             cookie =
                 IssuedRefreshToken(
                     token = refreshToken,
-                    maxAge = (expiredAt - now).inWholeSeconds.toInt(),
+                    maxAge =
+                        (expiredAt - now)
+                            .inWholeSeconds
+                            .toInt(),
                 ).takeIf { isWeb },
         )
     }

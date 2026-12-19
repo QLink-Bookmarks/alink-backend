@@ -72,13 +72,24 @@ class DeleteFolderServiceTest :
             lateinit var privateLink: Link
 
             beforeTest {
-                val userId = users.insert(UserFixture.createRandomValidUser()).id!!
+                val userId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 folder =
                     folders.insert(
-                        FolderFixture.createValidUnsharedFolder(userId).withPublication(),
+                        FolderFixture
+                            .createValidUnsharedFolder(userId)
+                            .withPublication(),
                     )
                 publicLink =
-                    links.insert(LinkFixture.createRandomLinkOf(ownerId = userId, folderId = folder.id, isPublic = folder.isPublished))
+                    links.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = userId,
+                            folderId = folder.id,
+                            isPublic = folder.isPublished,
+                        ),
+                    )
                 privateLink = links.insert(LinkFixture.createRandomLinkOf(ownerId = userId, folderId = folder.id))
             }
 
@@ -122,10 +133,18 @@ class DeleteFolderServiceTest :
 
                 Then("두 링크 모두 옮기고 목적지에서 이전에 공개했던 링크만 보여준다") {
                     shouldNotThrow<BusinessException> { delete() }
-                    links.findById(privateLink.id!!)!!.folderId shouldBe target.id
-                    links.findById(privateLink.id!!)!!.turnsPublicAt shouldBe null
-                    links.findById(publicLink.id!!)!!.turnsPublicAt shouldBe publicLink.turnsPublicAt
-                    publicLinks.getPublicLinks(target.id!!, null, null, ScrollRequest()).contents shouldBe
+                    links
+                        .findById(privateLink.id!!)!!
+                        .folderId shouldBe target.id
+                    links
+                        .findById(privateLink.id!!)!!
+                        .turnsPublicAt shouldBe null
+                    links
+                        .findById(publicLink.id!!)!!
+                        .turnsPublicAt shouldBe publicLink.turnsPublicAt
+                    publicLinks
+                        .getPublicLinks(target.id!!, null, null, ScrollRequest())
+                        .contents shouldBe
                         listOf(publicLink.toPublicListItem())
                 }
             }
@@ -148,7 +167,11 @@ class DeleteFolderServiceTest :
                     val stored = links.findById(publicLink.id!!)!!
                     stored.folderId shouldBe target.id
                     stored.turnsPublicAt shouldBe null
-                    stored.isPublishedIn(folders.findById(target.id!!)?.isPublished == true) shouldBe false
+                    stored.isPublishedIn(
+                        folders
+                            .findById(target.id!!)
+                            ?.isPublished == true,
+                    ) shouldBe false
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) {
                         publicLinks.getPublicLinks(folder.id!!, null, null, ScrollRequest())
                     }
@@ -200,7 +223,10 @@ class DeleteFolderServiceTest :
             original: Link,
             folderId: Long?,
         ) {
-            val actual = links.findById(original.id!!).shouldNotBeNull()
+            val actual =
+                links
+                    .findById(original.id!!)
+                    .shouldNotBeNull()
             actual.folderId shouldBe folderId
             actual.ownerId shouldBe original.ownerId
             actual.url shouldBe original.url
@@ -213,7 +239,7 @@ class DeleteFolderServiceTest :
             actual.isVideo shouldBe original.isVideo
             actual.sourceType shouldBe original.sourceType
             actual.status shouldBe original.status
-            actual.workModelId shouldBe original.workModelId
+            actual.lastAiJobId shouldBe original.lastAiJobId
             actual.favoriteAt shouldBe original.favoriteAt
             actual.createdAt shouldBe original.createdAt
             actual.updatedAt!! shouldBeGreaterThan original.updatedAt!!
@@ -331,14 +357,21 @@ class DeleteFolderServiceTest :
                             ),
                         )
                     target = folders.insert(FolderFixture.createValidUnsharedFolder(owner.id!!))
-                    members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = source.id!!, userId = owner.id!!))
-                    members.insertIfAbsent(FolderMemberFixture.createMember(folderId = source.id!!, userId = other.id!!))
+                    members.insertIfAbsent(
+                        FolderMemberFixture.createOwnerMember(folderId = source.id!!, userId = owner.id!!),
+                    )
+                    members.insertIfAbsent(
+                        FolderMemberFixture.createMember(folderId = source.id!!, userId = other.id!!),
+                    )
                     inviteId =
                         FolderInvites.insert {
                             it[folderId] = source.id!!
                             it[inviterId] = owner.id!!
                             it[token] = "invite-${RandomFixture.randomId()}"
-                            it[expiresAt] = RandomFixture.randomPastInstant().toJavaInstant()
+                            it[expiresAt] =
+                                RandomFixture
+                                    .randomPastInstant()
+                                    .toJavaInstant()
                         }[FolderInvites.id]
                     sourceLinks =
                         (if (count == 1) listOf(owner) else listOf(owner, other)).flatMap { user ->
@@ -364,7 +397,10 @@ class DeleteFolderServiceTest :
                         sourceTodos.flatMap { todo ->
                             listOf(owner, other).map { user ->
                                 notifications.insert(
-                                    NotificationFixture.createRandomNotificationOf(userId = user.id!!, contextId = todo.id!!),
+                                    NotificationFixture.createRandomNotificationOf(
+                                        userId = user.id!!,
+                                        contextId = todo.id!!,
+                                    ),
                                 )
                             }
                         }
@@ -403,16 +439,22 @@ class DeleteFolderServiceTest :
                                 loginId = owner.id!!,
                                 folderId = source.id!!,
                                 onDelete = option,
-                                targetFolderId = target.id.takeIf { option.equals("move", ignoreCase = true) },
+                                targetFolderId =
+                                    target.id
+                                        .takeIf { option.equals("move", ignoreCase = true) },
                             )
                         }
                     Then("처리 집합만 변경하고 보존 대상과 이력은 유지한다") {
                         shouldNotThrow<BusinessException> { delete() }
                         folders.findById(source.id!!) shouldBe null
                         members.findAllByFolderIdOrderByJoinedAtAsc(source.id!!) shouldBe emptyList()
-                        FolderInvites.selectAll().where { FolderInvites.id eq inviteId }.count() shouldBe 0
+                        FolderInvites
+                            .selectAll()
+                            .where { FolderInvites.id eq inviteId }
+                            .count() shouldBe 0
                         sourceLinks.forEachIndexed { index, link ->
-                            val deleted = option.equals("cascade", ignoreCase = true) && (shared || link.ownerId == owner.id)
+                            val deleted =
+                                option.equals("cascade", ignoreCase = true) && (shared || link.ownerId == owner.id)
                             if (deleted) {
                                 links.findById(link.id!!) shouldBe null
                                 todos.findById(sourceTodos[index].id!!) shouldBe null
@@ -423,18 +465,32 @@ class DeleteFolderServiceTest :
                                         option.equals("move", ignoreCase = true) && link.ownerId == owner.id
                                     }
                                 verifyLinkPreserved(original = link, folderId = destination)
-                                todos.findById(sourceTodos[index].id!!)?.title shouldBe sourceTodos[index].title
-                                jobs.findById(sourceJobs[index].id!!)?.prompt shouldBe sourceJobs[index].prompt
+                                todos
+                                    .findById(sourceTodos[index].id!!)
+                                    ?.title shouldBe sourceTodos[index].title
+                                jobs
+                                    .findById(sourceJobs[index].id!!)
+                                    ?.prompt shouldBe sourceJobs[index].prompt
                             }
                             pending.filter { it.contextId == sourceTodos[index].id }.forEach {
                                 (notifications.findById(it.id!!) == null) shouldBe deleted
                             }
                         }
-                        history.forEach { notifications.findById(it.id!!)?.context shouldBe it.context }
-                        links.findById(unrelated.id!!)?.folderId shouldBe target.id
-                        notifications.findById(unrelatedPending.id!!).shouldNotBeNull()
+                        history.forEach {
+                            notifications
+                                .findById(it.id!!)
+                                ?.context shouldBe it.context
+                        }
+                        links
+                            .findById(unrelated.id!!)
+                            ?.folderId shouldBe target.id
+                        notifications
+                            .findById(unrelatedPending.id!!)
+                            .shouldNotBeNull()
                         val movedCount = if (option.equals("move", ignoreCase = true)) count else 0
-                        links.findAllByFolderIds(listOf(target.id!!)).size shouldBe 1 + movedCount
+                        links
+                            .findAllByFolderIds(listOf(target.id!!))
+                            .size shouldBe 1 + movedCount
                         val savedUsage =
                             usages
                                 .findByUserIdAndProviderIdAndUsageDate(
@@ -444,8 +500,13 @@ class DeleteFolderServiceTest :
                                 ).shouldNotBeNull()
                         savedUsage.requests shouldBe usage.requests
                         savedUsage.tokens shouldBe usage.tokens
-                        val model = models.findById(usage.modelId).shouldNotBeNull()
-                        providers.findById(model.providerId).shouldNotBeNull()
+                        val model =
+                            models
+                                .findById(usage.modelId)
+                                .shouldNotBeNull()
+                        providers
+                            .findById(model.providerId)
+                            .shouldNotBeNull()
                     }
                 }
             }
@@ -480,7 +541,9 @@ class DeleteFolderServiceTest :
                                 loginId = owner.id!!,
                                 folderId = source.id!!,
                                 onDelete = option,
-                                targetFolderId = target.id.takeIf { option == "move" },
+                                targetFolderId =
+                                    target.id
+                                        .takeIf { option == "move" },
                             )
                         }
                     Then("타인 링크는 미분류로 남고 target은 늘지 않는다") {
@@ -529,7 +592,9 @@ class DeleteFolderServiceTest :
                 owner = users.insert(UserFixture.createRandomValidUser())
                 source = folders.insert(FolderFixture.createValidUnsharedFolder(owner.id!!))
                 link = links.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = source.id))
-                members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = source.id!!, userId = owner.id!!))
+                members.insertIfAbsent(
+                    FolderMemberFixture.createOwnerMember(folderId = source.id!!, userId = owner.id!!),
+                )
                 val todo = todos.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = owner.id!!))
                 pending = notifications.insert(NotificationFixture.createTodoNotificationOf(todo))
             }
@@ -545,20 +610,41 @@ class DeleteFolderServiceTest :
                             )
                         }
                     Then("TARGET_NOT_FOUND이고 source와 연관 데이터가 그대로다") {
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_TARGET_NOT_FOUND.message) { delete() }
-                        folders.findById(source.id!!)?.ownerId shouldBe owner.id
-                        links.findById(link.id!!)?.folderId shouldBe source.id
-                        members.findByFolderIdAndUserId(folderId = source.id!!, userId = owner.id!!).shouldNotBeNull()
-                        notifications.findById(pending.id!!).shouldNotBeNull()
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.FOLDER_DELETE_TARGET_NOT_FOUND.message,
+                        ) { delete() }
+                        folders
+                            .findById(source.id!!)
+                            ?.ownerId shouldBe owner.id
+                        links
+                            .findById(link.id!!)
+                            ?.folderId shouldBe source.id
+                        members
+                            .findByFolderIdAndUserId(folderId = source.id!!, userId = owner.id!!)
+                            .shouldNotBeNull()
+                        notifications
+                            .findById(pending.id!!)
+                            .shouldNotBeNull()
                     }
                 }
             }
             When("호출자가 없으면") {
-                val delete = suspend { service.deleteFolder(loginId = RandomFixture.randomId(), folderId = source.id!!, onDelete = null) }
+                val delete =
+                    suspend {
+                        service.deleteFolder(
+                            loginId = RandomFixture.randomId(),
+                            folderId = source.id!!,
+                            onDelete = null,
+                        )
+                    }
                 Then("OWNER_NOT_FOUND이고 source와 링크가 남는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_OWNER_NOT_FOUND.message) { delete() }
-                    folders.findById(source.id!!).shouldNotBeNull()
-                    links.findById(link.id!!)?.folderId shouldBe source.id
+                    folders
+                        .findById(source.id!!)
+                        .shouldNotBeNull()
+                    links
+                        .findById(link.id!!)
+                        ?.folderId shouldBe source.id
                 }
             }
             When("없는 source를 옵션과 target 없이 삭제하면") {
@@ -568,8 +654,12 @@ class DeleteFolderServiceTest :
                     }
                 Then("추가 정리 없이 무관한 데이터가 유지된다") {
                     shouldNotThrow<BusinessException> { delete() }
-                    links.findById(link.id!!)?.folderId shouldBe source.id
-                    notifications.findById(pending.id!!).shouldNotBeNull()
+                    links
+                        .findById(link.id!!)
+                        ?.folderId shouldBe source.id
+                    notifications
+                        .findById(pending.id!!)
+                        .shouldNotBeNull()
                 }
             }
             listOf(null, "unknown", "move").forEach { option ->
@@ -585,8 +675,12 @@ class DeleteFolderServiceTest :
                         }
                     Then("업무 검사 없이 성공하고 무관한 데이터가 유지된다") {
                         shouldNotThrow<BusinessException> { delete() }
-                        links.findById(link.id!!)?.folderId shouldBe source.id
-                        notifications.findById(pending.id!!).shouldNotBeNull()
+                        links
+                            .findById(link.id!!)
+                            ?.folderId shouldBe source.id
+                        notifications
+                            .findById(pending.id!!)
+                            .shouldNotBeNull()
                     }
                 }
             }
@@ -600,7 +694,9 @@ class DeleteFolderServiceTest :
                                 loginId = owner.id!!,
                                 folderId = source.id!!,
                                 onDelete = option,
-                                targetFolderId = target.id.takeIf { option == "move" },
+                                targetFolderId =
+                                    target.id
+                                        .takeIf { option == "move" },
                             )
                         }
                     Then("첫 저장 결과에서 추가 변경이 없다") {
@@ -609,12 +705,23 @@ class DeleteFolderServiceTest :
                         val pendingAfter = notifications.findById(pending.id!!)
                         shouldNotThrow<BusinessException> { delete() }
                         folders.findById(source.id!!) shouldBe null
-                        links.findById(link.id!!)?.folderId shouldBe saved?.folderId
-                        links.findById(link.id!!)?.updatedAt shouldBe saved?.updatedAt
-                        links.findById(link.id!!)?.ownerId shouldBe saved?.ownerId
-                        val targetLinkIds = links.findAllByFolderIds(listOf(target.id!!)).map { it.id }
+                        links
+                            .findById(link.id!!)
+                            ?.folderId shouldBe saved?.folderId
+                        links
+                            .findById(link.id!!)
+                            ?.updatedAt shouldBe saved?.updatedAt
+                        links
+                            .findById(link.id!!)
+                            ?.ownerId shouldBe saved?.ownerId
+                        val targetLinkIds =
+                            links
+                                .findAllByFolderIds(listOf(target.id!!))
+                                .map { it.id }
                         targetLinkIds shouldBe if (option == "move") listOf(link.id) else emptyList()
-                        notifications.findById(pending.id!!)?.id shouldBe pendingAfter?.id
+                        notifications
+                            .findById(pending.id!!)
+                            ?.id shouldBe pendingAfter?.id
                     }
                 }
             }

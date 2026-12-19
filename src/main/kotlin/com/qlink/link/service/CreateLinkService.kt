@@ -42,17 +42,24 @@ class CreateLinkService(
     ): CreateLinkResponse {
         val result =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
                 val folder =
                     request.folderId?.let {
-                        val locked = folderRepository.findAllByIdsForKeyShare(listOf(it)).singleOrNull()
+                        val locked =
+                            folderRepository
+                                .findAllByIdsForKeyShare(listOf(it))
+                                .singleOrNull()
                         folderAccessValidator.validateWritable(locked, loginId)
                     }
                 val turnsPublicAt =
                     Link.resolveNewVisibility(
                         folderIsPublic = folder?.isPublished == true,
                         isPublic = request.isPublic,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
 
                 val link =
@@ -81,7 +88,9 @@ class CreateLinkService(
                             linkId = createdLink.id!!,
                             sourceUrl = createdLink.url,
                             priority = ContentPriority.INTERACTIVE,
-                            now = Clock.System.now(),
+                            now =
+                                Clock.System
+                                    .now(),
                         ),
                     ),
                 )
@@ -99,13 +108,17 @@ class CreateLinkService(
                 CreateLinkResult(
                     response = CreateLinkResponse(createdLink.id!!),
                     createdTodos = createdTodos,
-                    previewFillLinkId = createdLink.id.takeUnless { createdLink.hasPreview },
+                    previewFillLinkId =
+                        createdLink.id
+                            .takeUnless { createdLink.hasPreview },
                 )
             }
 
         linkContentSignal.wake()
-        result.previewFillLinkId?.let(linkPreviewFillSignal::wake)
-        result.createdTodos.forEach { scheduleTodoNotificationService.createForTodo(it) }
+        result.previewFillLinkId
+            ?.let(linkPreviewFillSignal::wake)
+        result.createdTodos
+            .forEach { scheduleTodoNotificationService.createForTodo(it) }
 
         return result.response
     }
@@ -129,6 +142,8 @@ class CreateLinkService(
             repeatDays = repeatDays,
             repeatTime = repeatTime,
             repeatTimezone = repeatTimezone,
-            now = Clock.System.now(),
+            now =
+                Clock.System
+                    .now(),
         )
 }

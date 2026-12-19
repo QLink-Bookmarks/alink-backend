@@ -86,7 +86,9 @@ class UploadImageServiceTest :
             listOf("dev", "prod").forEach { environment ->
                 When("${environment}에서 세 파일 목적을 각각 업로드하면") {
                     val config = ServiceTestEnvironment.s3Config(environment = environment)
-                    val type = ImageType.entries.random()
+                    val type =
+                        ImageType.entries
+                            .random()
                     val upload =
                         suspend {
                             FILE_PURPOSES.associateWith { purpose ->
@@ -112,7 +114,8 @@ class UploadImageServiceTest :
                         urls.forEach { (purpose, url) ->
                             val key = config.keyOf(url)
                             url shouldBe "${config.publicBaseUrl}/$key"
-                            key shouldMatch Regex("^$environment-${kinds.getValue(purpose)}-[0-9a-f]{32}\\.${type.extension}$")
+                            key shouldMatch
+                                Regex("^$environment-${kinds.getValue(purpose)}-[0-9a-f]{32}\\.${type.extension}$")
                             config.contentTypeOf(purpose = purpose, key = key) shouldBe type.contentType
                         }
                         shouldKeep(user)
@@ -126,7 +129,13 @@ class UploadImageServiceTest :
                 val upload =
                     suspend {
                         List(2) {
-                            uploadImageService.upload(loginId = user.id!!, purpose = purpose.name, url = null, bytes = bytes).url
+                            uploadImageService
+                                .upload(
+                                    loginId = user.id!!,
+                                    purpose = purpose.name,
+                                    url = null,
+                                    bytes = bytes,
+                                ).url
                         }
                     }
 
@@ -141,12 +150,20 @@ class UploadImageServiceTest :
 
             When("S3 저장에 실패하면") {
                 val missingBucket = "alink-missing-${RandomFixture.randomId()}"
-                val failingConfig = s3Config.copy(profileBucket = missingBucket, postBucket = missingBucket, previewBucket = missingBucket)
+                val failingConfig =
+                    s3Config.copy(
+                        profileBucket = missingBucket,
+                        postBucket = missingBucket,
+                        previewBucket = missingBucket,
+                    )
                 val upload =
                     suspend {
                         serviceOf(failingConfig).upload(
                             loginId = user.id!!,
-                            purpose = FILE_PURPOSES.random().name,
+                            purpose =
+                                FILE_PURPOSES
+                                    .random()
+                                    .name,
                             url = null,
                             bytes = ImageFixture.validImage(),
                         )
@@ -264,7 +281,9 @@ class UploadImageServiceTest :
             When("Lambda 결과에 파비콘 키가 없으면") {
                 val upload =
                     suspend {
-                        previewClient.respond(LinkPreviewResult(thumbnailKey = LinkPreviewFixture.key(kind = "preview")))
+                        previewClient.respond(
+                            LinkPreviewResult(thumbnailKey = LinkPreviewFixture.key(kind = "preview")),
+                        )
                         requestFavicon()()
                     }
 
@@ -306,7 +325,10 @@ class UploadImageServiceTest :
                     suspend {
                         uploadImageService.upload(
                             loginId = user.id!!,
-                            purpose = FILE_PURPOSES.random().name,
+                            purpose =
+                                FILE_PURPOSES
+                                    .random()
+                                    .name,
                             url = RandomFixture.randomUrl(),
                             bytes = ImageFixture.validImage(),
                         )
@@ -326,7 +348,10 @@ class UploadImageServiceTest :
                     suspend {
                         uploadImageService.upload(
                             loginId = RandomFixture.randomId(),
-                            purpose = ImagePurpose.entries.random().name,
+                            purpose =
+                                ImagePurpose.entries
+                                    .random()
+                                    .name,
                             url = null,
                             bytes = ImageFixture.validImage(),
                         )

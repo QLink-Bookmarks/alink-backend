@@ -14,7 +14,9 @@ class RecoverAiSummaryJobsService(
         val jobsByAction =
             tx.readOnly {
                 val now = aiJobRepository.now()
-                aiJobRepository.findAllByStatus(AiJobStatus.P).groupBy { it.recoveryAction(now) }
+                aiJobRepository
+                    .findAllByStatus(AiJobStatus.P)
+                    .groupBy { it.recoveryAction(now) }
             }
 
         return AiSummaryRecoveryResult(

@@ -37,7 +37,9 @@ class SendAnnouncementService(
         postId: Long,
         postTitle: String,
     ) {
-        val at = Clock.System.now()
+        val at =
+            Clock.System
+                .now()
 
         val deviceTokens =
             tx.required {

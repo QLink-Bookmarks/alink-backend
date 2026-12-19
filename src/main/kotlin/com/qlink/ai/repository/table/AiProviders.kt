@@ -37,11 +37,16 @@ fun ResultRow.toAiProviderDomain(): AiProvider =
     )
 
 fun UpdateBuilder<*>.fromDomain(aiProvider: AiProvider) {
-    this[AiProviders.activeAt] = aiProvider.activeAt?.toJavaInstant()
+    this[AiProviders.activeAt] =
+        aiProvider.activeAt
+            ?.toJavaInstant()
     this[AiProviders.type] = aiProvider.type
     this[AiProviders.baseUrl] = aiProvider.baseUrl
 }
 
 fun UpdateBuilder<*>.refreshAiProviderUpdatedAt() {
-    this[AiProviders.updatedAt] = Clock.System.now().toJavaInstant()
+    this[AiProviders.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

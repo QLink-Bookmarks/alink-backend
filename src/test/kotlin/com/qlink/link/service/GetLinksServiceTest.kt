@@ -3,8 +3,10 @@ package com.qlink.link.service
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.scroll.Base64CursorCodec
@@ -13,14 +15,22 @@ import com.qlink.common.search.SearchOrder
 import com.qlink.common.search.SortDirection
 import com.qlink.folder.domain.Folder
 import com.qlink.folder.repository.FolderRepository
+import com.qlink.folder.service.FolderAccessValidator
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkOrderKey
+import com.qlink.link.domain.LinkSort
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.MatchedField
+import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
+import com.qlink.link.domain.SourceType
+import com.qlink.link.dto.LinkListFiltersQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
+import com.qlink.link.dto.LinkViewFiltersQuery
+import com.qlink.link.dto.SearchLinksQuery
+import com.qlink.link.dto.TodoCountsResponse
 import com.qlink.link.repository.LinkRepository
 import com.qlink.linkcontent.repository.LinkContentRepository
 import com.qlink.support.BaseServiceTest
@@ -32,9 +42,12 @@ import com.qlink.support.fixture.LinkFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
+import com.qlink.support.fixture.withPublication
 import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getMemberLinks
 import com.qlink.support.koinGet
+import com.qlink.support.truncatedToSecond
+import com.qlink.todo.domain.Todo
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
@@ -48,6 +61,8 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import java.text.Normalizer
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -67,11 +82,561 @@ class GetLinksServiceTest :
         val linkContentRepository = koinGet<LinkContentRepository>()
         val getLinkDetailService = koinGet<GetLinkDetailService>()
 
+        Given("공개 폴더를 읽는 비회원") {
+            var folderId = 0L
+
+            beforeTest {
+                val owner = userRepository.insert(UserFixture.createRandomValidUser())
+                folderId =
+                    folderRepository
+                        .insert(
+                            FolderFixture
+                                .createValidUnsharedFolder(owner.id!!)
+                                .withPublication(),
+                        ).id!!
+            }
+
+            When("최근 링크 필터를 지정하면") {
+                val get =
+                    suspend {
+                        getLinksService.getPublicLinks(
+                            folderId = folderId,
+                            query = null,
+                            isFavorite = null,
+                            orderKey = null,
+                            order = null,
+                            scrollRequest = ScrollRequest(),
+                            isRecent = true,
+                        )
+                    }
+
+                Then("잘못된 필터 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
+                }
+            }
+        }
+
+        Given("액션이 저장된 링크가 있는 사용자") {
+            lateinit var link: Link
+            val requestedLinkIds = mutableListOf<List<Long>>()
+            val recordingTodoRepository =
+                object : TodoRepository by todoRepository {
+                    override suspend fun findAllByLinkIds(linkIds: List<Long>): List<Todo> {
+                        requestedLinkIds.add(linkIds)
+                        return todoRepository.findAllByLinkIds(linkIds)
+                    }
+                }
+            val application =
+                koinApplication {
+                    modules(
+                        module {
+                            single {
+                                GetLinksService(
+                                    tx = koinGet(),
+                                    linkRepository = linkRepository,
+                                    todoRepository = recordingTodoRepository,
+                                    userRepository = userRepository,
+                                    folderAccessValidator = koinGet<FolderAccessValidator>(),
+                                )
+                            }
+                        },
+                    )
+                }
+            val service = koinGet<GetLinksService>(application.koin)
+            afterSpec { application.close() }
+
+            beforeTest {
+                requestedLinkIds.clear()
+                val owner = userRepository.insert(UserFixture.createRandomValidUser())
+                link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
+                todoRepository.insert(
+                    TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = link.ownerId, reminderAt = null),
+                )
+            }
+
+            suspend fun getLinks(includeTodos: Boolean) =
+                service
+                    .getMemberLinksOrNull(
+                        viewerId = link.ownerId,
+                        query = null,
+                        folderId = null,
+                        isFavorite = null,
+                        orderKey = null,
+                        order = null,
+                        scrollRequest = ScrollRequest(),
+                        includeTodos = includeTodos,
+                    )!!
+                    .contents
+                    .single()
+
+            When("includeTodos가 true면") {
+                Then("액션 저장소를 호출하고 저장된 액션 개수를 반환한다") {
+                    val content = getLinks(includeTodos = true)
+                    val linkIds = listOf(link.id!!)
+                    requestedLinkIds shouldBe listOf(linkIds)
+                    content.todoCounts.open shouldBe
+                        todoRepository
+                            .findAllByLinkIds(linkIds)
+                            .size
+                }
+            }
+
+            When("includeTodos가 false면") {
+                Then("액션 저장소 호출 없이 모든 액션 개수를 0으로 반환한다") {
+                    val content = getLinks(includeTodos = false)
+                    requestedLinkIds.shouldBeEmpty()
+                    content.id shouldBe link.id
+                    content.todoCounts shouldBe TodoCountsResponse(open = 0, dueSoon = 0, overdue = 0, completed = 0)
+                }
+            }
+        }
+
+        Given("최근 링크 두 개와 오래된 링크, 원래 저장일이 오래된 가져온 북마크가 있는 사용자") {
+            lateinit var now: Instant
+            var userId = 0L
+            lateinit var latest: Link
+            lateinit var favorite: Link
+            lateinit var old: Link
+            lateinit var imported: Link
+
+            suspend fun insertLink(
+                ageHours: Int,
+                favoriteAt: Instant? = null,
+                sourceType: SourceType = SourceType.INPUT,
+                ownerId: Long = userId,
+                folderId: Long? = null,
+            ): Link =
+                linkRepository.insert(
+                    LinkFixture.createRandomLinkOf(
+                        ownerId = ownerId,
+                        folderId = folderId,
+                        title = "$SEARCH_KEYWORD ${RandomFixture.randomSentenceWithMax(50)}",
+                        sourceType = sourceType,
+                        createdAt = now - ageHours.hours,
+                        favoriteAt = favoriteAt,
+                    ),
+                )
+
+            suspend fun getLinks(
+                isRecent: Boolean? = true,
+                isFavorite: Boolean? = null,
+                orderKey: String? = null,
+                order: String? = null,
+                query: String? = null,
+                cursor: String? = null,
+                size: Int = 15,
+                service: GetLinksService = getLinksService,
+            ) = service.getMemberLinksOrNull(
+                viewerId = userId,
+                query = query,
+                folderId = null,
+                isFavorite = isFavorite,
+                orderKey = orderKey,
+                order = order,
+                scrollRequest = ScrollRequest(cursor = cursor, size = size),
+                isRecent = isRecent,
+            )!!
+
+            beforeTest {
+                now =
+                    Clock.System
+                        .now()
+                        .truncatedToSecond()!!
+                userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                favorite = insertLink(ageHours = 2, favoriteAt = now)
+                latest = insertLink(ageHours = 1)
+                old = insertLink(ageHours = 97, favoriteAt = now)
+                imported = insertLink(ageHours = 98, sourceType = SourceType.IMPORT)
+            }
+
+            When("최근 필터로 조회하면") {
+                Then("96시간 안의 링크만 반환한다") {
+                    getLinks()
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe setOf(latest.id, favorite.id)
+                }
+            }
+
+            When("최근 필터와 저장일 내림차순으로 조회하면") {
+                Then("더 최근에 저장한 링크를 먼저 반환한다") {
+                    getLinks(orderKey = "created_at", order = "desc")
+                        .contents
+                        .map { it.id } shouldBe
+                        listOf(latest.id, favorite.id)
+                }
+            }
+
+            When("최근 필터와 즐겨찾기 필터를 함께 보내면") {
+                Then("최근 즐겨찾기 링크만 반환한다") {
+                    getLinks(isFavorite = true)
+                        .contents
+                        .map { it.id } shouldBe listOf(favorite.id)
+                }
+            }
+
+            When("최근 필터와 검색어를 함께 보내면") {
+                Then("검색어에 일치하는 최근 링크만 반환한다") {
+                    getLinks(query = SEARCH_KEYWORD)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
+                        setOf(latest.id, favorite.id)
+                }
+            }
+
+            When("최근 필터에서 크기 1로 두 페이지를 조회하면") {
+                Then("두 페이지에 최근 링크가 하나씩 있으며 다음 페이지가 없다") {
+                    val first = getLinks(size = 1)
+                    val second =
+                        getLinks(
+                            size = 1,
+                            cursor =
+                                first.nextCursor
+                                    .shouldNotBeNull(),
+                        )
+
+                    (first.contents + second.contents).map { it.id } shouldBe listOf(latest.id, favorite.id)
+                    second.hasNext shouldBe false
+                }
+            }
+
+            When("정확히 96시간 전에 저장한 링크가 있으면") {
+                lateinit var boundary: Link
+                beforeTest { boundary = insertLink(ageHours = 96) }
+
+                Then("최근 목록에 포함한다") {
+                    val cutoff = now - 96.hours
+                    val fixedTimeRepository =
+                        object : LinkRepository by linkRepository {
+                            override suspend fun search(
+                                ownerId: Long,
+                                keyword: SearchKeyword?,
+                                folderId: Long?,
+                                isFavorite: Boolean?,
+                                sort: LinkSort,
+                                cursor: LinkSearchCursor?,
+                                size: Int,
+                                recentSince: Instant?,
+                                frequentViewSince: Instant,
+                                minFrequentViewCount: Long,
+                                forgottenSavedAtOrBefore: Instant,
+                                forgottenViewedAtOrBefore: Instant,
+                                viewFilters: LinkViewFiltersQuery,
+                                isPublic: Boolean?,
+                                linkId: Long?,
+                                listFilters: LinkListFiltersQuery,
+                            ): List<SearchLinksQuery> =
+                                linkRepository.search(
+                                    ownerId = ownerId,
+                                    keyword = keyword,
+                                    folderId = folderId,
+                                    isFavorite = isFavorite,
+                                    sort = sort,
+                                    cursor = cursor,
+                                    size = size,
+                                    recentSince = cutoff.takeIf { recentSince != null },
+                                    frequentViewSince = frequentViewSince,
+                                    minFrequentViewCount = minFrequentViewCount,
+                                    forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
+                                    forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
+                                    viewFilters = viewFilters,
+                                    isPublic = isPublic,
+                                    linkId = linkId,
+                                    listFilters = listFilters,
+                                )
+                        }
+                    val fixedTimeApplication =
+                        koinApplication {
+                            modules(
+                                module {
+                                    single {
+                                        GetLinksService(
+                                            tx = koinGet(),
+                                            linkRepository = fixedTimeRepository,
+                                            todoRepository = todoRepository,
+                                            userRepository = userRepository,
+                                            folderAccessValidator = koinGet<FolderAccessValidator>(),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    try {
+                        val service = koinGet<GetLinksService>(fixedTimeApplication.koin)
+                        getLinks(service = service)
+                            .contents
+                            .map { it.id } shouldBe
+                            listOf(latest.id, favorite.id, boundary.id)
+                    } finally {
+                        fixedTimeApplication.close()
+                    }
+                }
+            }
+
+            When("최근 필터를 생략하면") {
+                Then("기존 목록에 오래된 링크와 가져온 북마크도 포함한다") {
+                    getLinks(isRecent = null)
+                        .contents
+                        .map { it.id } shouldBe
+                        listOf(latest.id, favorite.id, old.id, imported.id)
+                }
+            }
+
+            When("최근 필터에 false를 보내면") {
+                Then("필터를 생략했을 때와 같은 링크를 반환한다") {
+                    getLinks(isRecent = false).contents shouldBe getLinks(isRecent = null).contents
+                }
+            }
+
+            When("멤버가 아닌 폴더에 다른 사용자가 최근 링크를 저장하면") {
+                beforeTest {
+                    val otherId =
+                        userRepository
+                            .insert(UserFixture.createRandomValidUser())
+                            .id!!
+                    val folder = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId))
+                    insertLink(ageHours = 1, ownerId = otherId, folderId = folder.id)
+                }
+
+                Then("읽기 범위의 최근 링크만 반환한다") {
+                    getLinks()
+                        .contents
+                        .map { it.id } shouldBe listOf(latest.id, favorite.id)
+                }
+            }
+        }
+
+        Given("상태가 다양한 자기 링크와 다른 사용자의 실패 링크가 있는 사용자") {
+            var viewerId = 0L
+            lateinit var newerFailed: Link
+            lateinit var olderFailed: Link
+            lateinit var sharedFailed: Link
+            lateinit var ownByStatus: Map<LinkStatus, Link>
+
+            beforeTest {
+                viewerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                val otherId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                val shared =
+                    folderRepository
+                        .insert(FolderFixture.createSharedFolderOf(otherId))
+                        .id!!
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = shared, userId = viewerId),
+                )
+                val savedAt = RandomFixture.randomPastInstant()
+                newerFailed =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = viewerId,
+                            folderId = shared,
+                            status = LinkStatus.F,
+                            createdAt = savedAt,
+                        ),
+                    )
+                olderFailed =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = viewerId,
+                            status = LinkStatus.F,
+                            createdAt =
+                                savedAt - 1.hours,
+                        ),
+                    )
+                sharedFailed =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = otherId, folderId = shared, status = LinkStatus.F),
+                    )
+                linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = otherId, status = LinkStatus.F))
+                ownByStatus =
+                    listOf(LinkStatus.G, LinkStatus.A, LinkStatus.C).associateWith { status ->
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = viewerId, status = status))
+                    }
+            }
+
+            suspend fun getLinks(
+                status: LinkStatus? = null,
+                isOwner: Boolean? = null,
+                scrollRequest: ScrollRequest = ScrollRequest(),
+            ) = getLinksService.getMemberLinksOrNull(
+                viewerId = viewerId,
+                query = null,
+                folderId = null,
+                isFavorite = null,
+                orderKey = null,
+                order = null,
+                scrollRequest = scrollRequest,
+                status = status?.name,
+                isOwner = isOwner,
+            )!!
+
+            When("실패 상태로 조회하면") {
+                Then("자기 링크와 읽을 수 있는 공유 폴더의 실패 링크를 반환한다") {
+                    getLinks(status = LinkStatus.F)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe
+                        setOf(newerFailed.id, olderFailed.id, sharedFailed.id)
+                }
+            }
+
+            When("자기 실패 링크를 조회하면") {
+                Then("자기 실패 링크 두 개를 저장일 최신순으로 반환한다") {
+                    getLinks(status = LinkStatus.F, isOwner = true)
+                        .contents
+                        .map { it.id } shouldBe
+                        listOf(newerFailed.id, olderFailed.id)
+                }
+            }
+
+            When("정리 중, AI 정리됨, 직접 생성 상태를 각각 조회하면") {
+                Then("지정한 상태의 링크만 반환한다") {
+                    for ((status, link) in ownByStatus) {
+                        getLinks(status = status)
+                            .contents
+                            .map { it.id } shouldBe listOf(link.id)
+                    }
+                }
+            }
+
+            When("자기 링크로 조회하면") {
+                Then("상태와 상관없이 자기 링크만 반환한다") {
+                    val ownIds =
+                        ownByStatus.values
+                            .map { it.id }
+                            .toSet() + setOf(newerFailed.id, olderFailed.id)
+                    getLinks(isOwner = true)
+                        .contents
+                        .map { it.id }
+                        .toSet() shouldBe ownIds
+                }
+            }
+
+            When("다른 사용자의 링크로 조회하면") {
+                Then("읽을 수 있는 공유 폴더의 다른 사용자 링크만 반환한다") {
+                    getLinks(isOwner = false)
+                        .contents
+                        .map { it.id } shouldBe listOf(sharedFailed.id)
+                }
+            }
+
+            When("자기 실패 링크를 한 개씩 조회하면") {
+                Then("두 페이지에 실패 링크를 최신순으로 한 개씩 반환한다") {
+                    val first = getLinks(status = LinkStatus.F, isOwner = true, scrollRequest = ScrollRequest(size = 1))
+                    val cursor =
+                        first.nextCursor
+                            .shouldNotBeNull()
+                    first.hasNext shouldBe true
+                    first.contents
+                        .map { it.id } shouldBe listOf(newerFailed.id)
+
+                    val second =
+                        getLinks(
+                            status = LinkStatus.F,
+                            isOwner = true,
+                            scrollRequest = ScrollRequest(cursor = cursor, size = 1),
+                        )
+                    second.contents
+                        .map { it.id } shouldBe listOf(olderFailed.id)
+                    second.hasNext shouldBe false
+                    second.nextCursor shouldBe null
+                }
+            }
+        }
+
+        Given("공개와 비공개 실패 링크가 있는 공개 폴더의 외부 열람자") {
+            var viewerId = 0L
+            var folderId = 0L
+            lateinit var publicFailed: Link
+
+            beforeTest {
+                viewerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                folderId =
+                    folderRepository
+                        .insert(
+                            FolderFixture
+                                .createSharedFolderOf(ownerId)
+                                .withPublication(),
+                        ).id!!
+                publicFailed =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = ownerId,
+                            folderId = folderId,
+                            status = LinkStatus.F,
+                            isPublic = true,
+                        ),
+                    )
+                linkRepository.insert(
+                    LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId, status = LinkStatus.F),
+                )
+                linkRepository.insert(
+                    LinkFixture.createRandomLinkOf(
+                        ownerId = ownerId,
+                        folderId = folderId,
+                        status = LinkStatus.C,
+                        isPublic = true,
+                    ),
+                )
+            }
+
+            suspend fun getPublicLinks(
+                isOwner: Boolean,
+                status: LinkStatus? = null,
+            ) = getLinksService.getPublicLinks(
+                folderId = folderId,
+                query = null,
+                isFavorite = null,
+                orderKey = null,
+                order = null,
+                scrollRequest = ScrollRequest(),
+                status = status?.name,
+                isOwner = isOwner,
+                viewerId = viewerId,
+            )
+
+            When("자기 링크로 조회하면") {
+                Then("빈 목록을 반환한다") {
+                    getPublicLinks(isOwner = true)
+                        .contents
+                        .shouldBeEmpty()
+                }
+            }
+
+            When("다른 사용자의 실패 링크로 조회하면") {
+                Then("공개 실패 링크만 반환한다") {
+                    getPublicLinks(isOwner = false, status = LinkStatus.F)
+                        .contents
+                        .map { it.id } shouldBe
+                        listOf(publicFailed.id)
+                }
+            }
+        }
+
         suspend fun modelFixture(): AvailableModel {
             val provider =
                 AiFixture
                     .createRandomValidAiProvider(type = AiProviderType.CLAUDE)
-                    .let { aiProvider -> aiProviderRepository.findByType(aiProvider.type) ?: aiProviderRepository.insert(aiProvider) }
+                    .let { aiProvider ->
+                        aiProviderRepository.findByType(aiProvider.type)
+                            ?: aiProviderRepository.insert(aiProvider)
+                    }
 
             return availableModelRepository
                 .findAllByProviderId(provider.id!!)
@@ -166,8 +731,11 @@ class GetLinksServiceTest :
             val pages = mutableListOf<List<Long>>()
             var cursor: String? = null
             do {
-                val page = search(ownerId = ownerId, query = SEARCH_KEYWORD, order = order, cursor = cursor, size = size)
-                pages += page.contents.map { it.id }
+                val page =
+                    search(ownerId = ownerId, query = SEARCH_KEYWORD, order = order, cursor = cursor, size = size)
+                pages +=
+                    page.contents
+                        .map { it.id }
                 cursor = page.nextCursor
             } while (cursor != null)
             return pages
@@ -193,10 +761,26 @@ class GetLinksServiceTest :
                                 title = "검색 대상 첫 링크",
                                 url = "https://example.com/first",
                                 tags = listOf("검색", "첫번째"),
-                                workModelId = model.id,
                                 status = LinkStatus.A,
                             ),
                         )
+                    val key =
+                        koinGet<UserProviderRepository>().insert(
+                            AiFixture.createUserProviderOf(userId = user.id!!, providerId = model.providerId),
+                        )
+                    val job =
+                        koinGet<AiJobRepository>().insert(
+                            AiFixture.createPendingAiJobOf(
+                                link = firstLink,
+                                userProviderId = key.id!!,
+                                modelId = model.id!!,
+                            ),
+                        )
+                    linkRepository.updateAiStatus(
+                        linkId = firstLink.id!!,
+                        status = LinkStatus.A,
+                        lastAiJobId = job.id!!,
+                    )
                     val secondLink =
                         linkRepository.insert(
                             LinkFixture.createRandomLinkOf(
@@ -211,7 +795,11 @@ class GetLinksServiceTest :
                             ),
                         )
                     val secondLinkId = secondLink.id!!
-                    val completedAt = RandomFixture.randomDateTime().toInstant().toKotlinInstant()
+                    val completedAt =
+                        RandomFixture
+                            .randomDateTime()
+                            .toInstant()
+                            .toKotlinInstant()
                     todoRepository.insert(
                         TodoFixture.createRandomTodoOf(
                             linkId = secondLinkId,
@@ -220,8 +808,12 @@ class GetLinksServiceTest :
                             completedAt = completedAt,
                         ),
                     )
-                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = secondLinkId, ownerId = user.id!!, title = "todo-2"))
-                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = secondLinkId, ownerId = user.id!!, title = "todo-3"))
+                    todoRepository.insert(
+                        TodoFixture.createRandomTodoOf(linkId = secondLinkId, ownerId = user.id!!, title = "todo-2"),
+                    )
+                    todoRepository.insert(
+                        TodoFixture.createRandomTodoOf(linkId = secondLinkId, ownerId = user.id!!, title = "todo-3"),
+                    )
                     val response =
                         getLinksService.getMemberLinks(
                             loginId = user.id!!,
@@ -232,37 +824,63 @@ class GetLinksServiceTest :
                         )
 
                     response.isEmpty shouldBe false
-                    response.contents.shouldHaveSize(2)
-                    response.contents[0].id shouldBe secondLink.id
-                    response.contents[0].status shouldBe secondLink.status
-                    response.contents[0].thumbnailUrl shouldBe secondLink.thumbnailUrl
-                    response.contents[0].faviconUrl shouldBe secondLink.faviconUrl
-                    response.contents[0].isVideo shouldBe secondLink.isVideo
-                    response.contents[0].folderEmoji shouldBe null
-                    response.contents[0].todoCounts.open shouldBe 2
-                    response.contents[0].todoCounts.completed shouldBe 1
-                    response.contents[1].id shouldBe firstLink.id
-                    response.contents[1].status shouldBe firstLink.status
-                    response.contents[1].folderId shouldBe folder.id
-                    response.contents[1].folderName shouldBe folder.name
-                    response.contents[1].folderEmoji shouldBe folder.emoji
-                    response.contents[1].workModel shouldBe model.model
-                    response.contents[1].todoCounts.open shouldBe 0
-                    response.contents[1].todoCounts.dueSoon shouldBe 0
-                    response.contents[1].todoCounts.overdue shouldBe 0
-                    response.contents[1].todoCounts.completed shouldBe 0
+                    response.contents
+                        .shouldHaveSize(2)
+                    response.contents[0]
+                        .id shouldBe secondLink.id
+                    response.contents[0]
+                        .status shouldBe secondLink.status
+                    response.contents[0]
+                        .thumbnailUrl shouldBe secondLink.thumbnailUrl
+                    response.contents[0]
+                        .faviconUrl shouldBe secondLink.faviconUrl
+                    response.contents[0]
+                        .isVideo shouldBe secondLink.isVideo
+                    response.contents[0]
+                        .folderEmoji shouldBe null
+                    response.contents[0]
+                        .todoCounts.open shouldBe 2
+                    response.contents[0]
+                        .todoCounts.completed shouldBe 1
+                    response.contents[1]
+                        .id shouldBe firstLink.id
+                    response.contents[1]
+                        .status shouldBe firstLink.status
+                    response.contents[1]
+                        .folderId shouldBe folder.id
+                    response.contents[1]
+                        .folderName shouldBe folder.name
+                    response.contents[1]
+                        .folderEmoji shouldBe folder.emoji
+                    response.contents[1]
+                        .workModel shouldBe model.model
+                    response.contents[1]
+                        .todoCounts.open shouldBe 0
+                    response.contents[1]
+                        .todoCounts.dueSoon shouldBe 0
+                    response.contents[1]
+                        .todoCounts.overdue shouldBe 0
+                    response.contents[1]
+                        .todoCounts.completed shouldBe 0
                     todoRepository.findAllByLinkIds(listOf(firstLink.id!!)) shouldBe emptyList()
                 }
             }
 
             When("기본·임박·기한 지남·완료 할 일이 섞여 있으면") {
                 val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 listOf(
                     TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = null),
                     TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = now + 1.hours),
                     TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = now - 1.hours),
-                    TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = now - 1.hours, completedAt = now),
+                    TodoFixture.createRandomTodoOf(
+                        linkId = link.id!!,
+                        ownerId = user.id!!,
+                        reminderAt = now - 1.hours,
+                        completedAt = now,
+                    ),
                 ).forEach { todoRepository.insert(it) }
                 val response =
                     getLinksService.getMemberLinks(
@@ -276,7 +894,10 @@ class GetLinksServiceTest :
                 Then("DB의 전체 할 일 분포와 집계가 일치한다") {
                     val storedTodos = todoRepository.findAllByLinkIds(listOf(link.id!!))
                     storedTodos.size shouldBe 4
-                    val counts = response.contents.single { it.id == link.id }.todoCounts
+                    val counts =
+                        response.contents
+                            .single { it.id == link.id }
+                            .todoCounts
                     counts.open shouldBe 3
                     counts.dueSoon shouldBe 1
                     counts.overdue shouldBe 1
@@ -312,7 +933,8 @@ class GetLinksServiceTest :
                             scrollRequest = ScrollRequest(size = 10),
                         )
 
-                    response.contents.map { it.id } shouldBe listOf(secondLink.id, firstLink.id)
+                    response.contents
+                        .map { it.id } shouldBe listOf(secondLink.id, firstLink.id)
                 }
             }
 
@@ -355,11 +977,19 @@ class GetLinksServiceTest :
                         TodoFixture.createRandomTodoOf(
                             linkId = first.id!!,
                             ownerId = user.id!!,
-                            completedAt = Clock.System.now(),
+                            completedAt =
+                                Clock.System
+                                    .now(),
                         ),
                     )
                     repeat(2) {
-                        todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = second.id!!, ownerId = user.id!!, reminderAt = null))
+                        todoRepository.insert(
+                            TodoFixture.createRandomTodoOf(
+                                linkId = second.id!!,
+                                ownerId = user.id!!,
+                                reminderAt = null,
+                            ),
+                        )
                     }
                     val firstPage =
                         getLinksService.getMemberLinks(
@@ -379,9 +1009,11 @@ class GetLinksServiceTest :
                         )
 
                     firstPage.hasNext shouldBe true
-                    firstPage.contents.map { it.id } shouldBe listOf(third.id, second.id)
+                    firstPage.contents
+                        .map { it.id } shouldBe listOf(third.id, second.id)
                     secondPage.hasNext shouldBe false
-                    secondPage.contents.map { it.id } shouldBe listOf(first.id)
+                    secondPage.contents
+                        .map { it.id } shouldBe listOf(first.id)
                     val contentsById = (firstPage.contents + secondPage.contents).associateBy { it.id }
                     listOf(first, second, third).forEach { link ->
                         val storedLink = linkRepository.findById(link.id!!)!!
@@ -442,8 +1074,10 @@ class GetLinksServiceTest :
                             scrollRequest = ScrollRequest(cursor = firstPage.nextCursor, size = 2),
                         )
 
-                    firstPage.contents.map { it.id } shouldBe listOf(first.id, second.id)
-                    secondPage.contents.map { it.id } shouldBe listOf(third.id)
+                    firstPage.contents
+                        .map { it.id } shouldBe listOf(first.id, second.id)
+                    secondPage.contents
+                        .map { it.id } shouldBe listOf(third.id)
                 }
             }
 
@@ -488,8 +1122,10 @@ class GetLinksServiceTest :
                             scrollRequest = ScrollRequest(cursor = firstPage.nextCursor, size = 2),
                         )
 
-                    firstPage.contents.map { it.title } shouldBe listOf("alpha search a", "alpha search b")
-                    secondPage.contents.map { it.title } shouldBe listOf("alpha search c")
+                    firstPage.contents
+                        .map { it.title } shouldBe listOf("alpha search a", "alpha search b")
+                    secondPage.contents
+                        .map { it.title } shouldBe listOf("alpha search c")
                 }
             }
 
@@ -522,7 +1158,8 @@ class GetLinksServiceTest :
                             scrollRequest = ScrollRequest(size = 10),
                         )
 
-                    response.contents.map { it.id } shouldBe listOf(exact.id, partial.id)
+                    response.contents
+                        .map { it.id } shouldBe listOf(exact.id, partial.id)
                 }
             }
 
@@ -571,8 +1208,10 @@ class GetLinksServiceTest :
                         )
 
                     firstPage.hasNext shouldBe true
-                    firstPage.contents.shouldHaveSize(2)
-                    secondPage.contents.shouldHaveSize(1)
+                    firstPage.contents
+                        .shouldHaveSize(2)
+                    secondPage.contents
+                        .shouldHaveSize(1)
                 }
             }
 
@@ -604,8 +1243,10 @@ class GetLinksServiceTest :
                     )
 
                 Then("바로가기 링크만 isFavorite=true로 반환한다") {
-                    response.contents.map { it.id } shouldBe listOf(favorited.id)
-                    response.contents.all { it.isFavorite } shouldBe true
+                    response.contents
+                        .map { it.id } shouldBe listOf(favorited.id)
+                    response.contents
+                        .all { it.isFavorite } shouldBe true
                 }
             }
 
@@ -637,8 +1278,10 @@ class GetLinksServiceTest :
                     )
 
                 Then("바로가기가 아닌 링크만 반환한다") {
-                    response.contents.map { it.id } shouldBe listOf(notFavorited.id)
-                    response.contents.all { it.isFavorite } shouldBe false
+                    response.contents
+                        .map { it.id } shouldBe listOf(notFavorited.id)
+                    response.contents
+                        .all { it.isFavorite } shouldBe false
                 }
             }
 
@@ -671,7 +1314,9 @@ class GetLinksServiceTest :
                     )
 
                 Then("바로가기 여부와 무관하게 모두 반환한다") {
-                    response.contents.map { it.id }.toSet() shouldBe setOf(favorited.id, notFavorited.id)
+                    response.contents
+                        .map { it.id }
+                        .toSet() shouldBe setOf(favorited.id, notFavorited.id)
                 }
             }
 
@@ -696,9 +1341,11 @@ class GetLinksServiceTest :
                             scrollRequest = ScrollRequest(size = 0),
                         )
 
-                    response.contents.shouldHaveSize(15)
+                    response.contents
+                        .shouldHaveSize(15)
                     response.hasNext shouldBe true
-                    response.nextCursor.shouldNotBeNull()
+                    response.nextCursor
+                        .shouldNotBeNull()
                 }
             }
 
@@ -749,7 +1396,14 @@ class GetLinksServiceTest :
                 val owner = userRepository.insert(UserFixture.createRandomValidUser())
                 member = userRepository.insert(UserFixture.createRandomValidUser())
                 val sharedFolder =
-                    folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = Clock.System.now()))
+                    folderRepository.insert(
+                        FolderFixture.createFolderWith(
+                            ownerId = owner.id!!,
+                            sharedAt =
+                                Clock.System
+                                    .now(),
+                        ),
+                    )
                 folderMemberRepository.insertIfAbsent(
                     FolderMemberFixture.createOwnerMember(folderId = sharedFolder.id!!, userId = owner.id!!),
                 )
@@ -766,7 +1420,9 @@ class GetLinksServiceTest :
                             isVideo = true,
                         ),
                     )
-                todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = sharedLink.id!!, ownerId = owner.id!!, reminderAt = null))
+                todoRepository.insert(
+                    TodoFixture.createRandomTodoOf(linkId = sharedLink.id!!, ownerId = owner.id!!, reminderAt = null),
+                )
             }
 
             When("목록을 조회하면") {
@@ -782,7 +1438,9 @@ class GetLinksServiceTest :
 
                 Then("저장된 이미지 값과 할 일 개수를 볼 수 있다") {
                     val stored = linkRepository.findById(linkId)!!
-                    val content = response.contents.single { it.id == linkId }
+                    val content =
+                        response.contents
+                            .single { it.id == linkId }
                     content.thumbnailUrl shouldBe stored.thumbnailUrl
                     content.faviconUrl shouldBe stored.faviconUrl
                     content.isVideo shouldBe stored.isVideo
@@ -831,8 +1489,10 @@ class GetLinksServiceTest :
                 Then("createdAt 내림차순, 같으면 id 내림차순이다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe storedLatestOrder()
-                    response.contents.map { it.id } shouldBe listOf(links[0].id, links[3].id, links[2].id, links[1].id)
+                    response.contents
+                        .map { it.id } shouldBe storedLatestOrder()
+                    response.contents
+                        .map { it.id } shouldBe listOf(links[0].id, links[3].id, links[2].id, links[1].id)
                 }
             }
 
@@ -842,7 +1502,8 @@ class GetLinksServiceTest :
                 Then("createdAt 오름차순, 같으면 id 오름차순이다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe storedLatestOrder().reversed()
+                    response.contents
+                        .map { it.id } shouldBe storedLatestOrder().reversed()
                 }
             }
 
@@ -867,14 +1528,22 @@ class GetLinksServiceTest :
                     suspend {
                         getLinks(
                             order = "latest",
-                            cursor = createCursor(order = SearchOrder.LATEST, value = LinkSearchCursorValue(id = links[3].id)),
+                            cursor =
+                                createCursor(
+                                    order = SearchOrder.LATEST,
+                                    value = LinkSearchCursorValue(id = links[3].id),
+                                ),
                         )
                     }
 
                 Then("그 id 행의 createdAt 기준으로 이어진다") {
                     val response = get()
 
-                    response.contents.map { it.id } shouldBe storedLatestOrder().dropWhile { it != links[3].id }.drop(1)
+                    response.contents
+                        .map { it.id } shouldBe
+                        storedLatestOrder()
+                            .dropWhile { it != links[3].id }
+                            .drop(1)
                 }
             }
 
@@ -885,7 +1554,11 @@ class GetLinksServiceTest :
                         linkRepository.deleteById(deletedId)
                         getLinks(
                             order = "latest",
-                            cursor = createCursor(order = SearchOrder.LATEST, value = LinkSearchCursorValue(id = deletedId)),
+                            cursor =
+                                createCursor(
+                                    order = SearchOrder.LATEST,
+                                    value = LinkSearchCursorValue(id = deletedId),
+                                ),
                         )
                     }
 
@@ -909,27 +1582,44 @@ class GetLinksServiceTest :
                 val response = search(ownerId = links.ownerId, query = SEARCH_KEYWORD)
 
                 Then("메타데이터 일치(제목·메모) 링크가 먼저, 본문만 일치 링크가 뒤에 오고 각 묶음 안은 요청한 정렬이다") {
-                    response.contents.map { it.id } shouldBe
+                    response.contents
+                        .map { it.id } shouldBe
                         listOf(links.memoOnly, links.titleOnly, links.titleAndBody, links.bodyOnly, links.shortBodyOnly)
-                    response.contents.single { it.id == links.memoOnly }.matchedFields shouldBe listOf(MatchedField.MEMO)
-                    response.contents.single { it.id == links.titleOnly }.matchedFields shouldBe listOf(MatchedField.TITLE)
+                    response.contents
+                        .single { it.id == links.memoOnly }
+                        .matchedFields shouldBe
+                        listOf(MatchedField.MEMO)
+                    response.contents
+                        .single { it.id == links.titleOnly }
+                        .matchedFields shouldBe
+                        listOf(MatchedField.TITLE)
                 }
             }
 
             When("본문만 일치한 항목이면") {
                 val links = fixture
-                val item = search(ownerId = links.ownerId, query = SEARCH_KEYWORD).contents.single { it.id == links.bodyOnly }
+                val item =
+                    search(ownerId = links.ownerId, query = SEARCH_KEYWORD).contents.single {
+                        it.id ==
+                            links.bodyOnly
+                    }
 
                 Then("matchedFields가 [CONTENT]이고 contentSnippet.text가 일치 앞 15자부터 자른 100 유닛 이하 창이며 강조 범위가 유효하다") {
                     item.matchedFields shouldBe listOf(MatchedField.CONTENT)
-                    val snippet = item.contentSnippet.shouldNotBeNull()
+                    val snippet =
+                        item.contentSnippet
+                            .shouldNotBeNull()
                     snippet.text.length shouldBeLessThanOrEqual 100
-                    snippet.highlights.shouldNotBeEmpty()
+                    snippet.highlights
+                        .shouldNotBeEmpty()
                     snippet.highlights.forEach { range ->
                         (0 <= range.start && range.start < range.end && range.end <= snippet.text.length) shouldBe true
-                        snippet.text.substring(range.start, range.end) shouldBe SEARCH_KEYWORD
+                        snippet.text
+                            .substring(range.start, range.end) shouldBe SEARCH_KEYWORD
                     }
-                    snippet.highlights.zipWithNext().forEach { (left, right) -> (left.end <= right.start) shouldBe true }
+                    snippet.highlights.zipWithNext().forEach { (left, right) ->
+                        (left.end <= right.start) shouldBe true
+                    }
                     snippet.text shouldBe
                         "…" +
                         links.bodyOnlyText.substring(
@@ -942,7 +1632,11 @@ class GetLinksServiceTest :
 
             When("본문이 100자 미만인 링크가 본문으로 일치하면") {
                 val links = fixture
-                val item = search(ownerId = links.ownerId, query = SEARCH_KEYWORD).contents.single { it.id == links.shortBodyOnly }
+                val item =
+                    search(ownerId = links.ownerId, query = SEARCH_KEYWORD).contents.single {
+                        it.id ==
+                            links.shortBodyOnly
+                    }
 
                 Then("contentSnippet의 보이는 글자가 본문 길이의 30% 이하(최소 일치어)다") {
                     val visible =
@@ -959,12 +1653,18 @@ class GetLinksServiceTest :
             When("제목과 본문이 모두 일치하면") {
                 val links = fixture
                 val response = search(ownerId = links.ownerId, query = SEARCH_KEYWORD)
-                val item = response.contents.single { it.id == links.titleAndBody }
+                val item =
+                    response.contents
+                        .single { it.id == links.titleAndBody }
 
                 Then("matchedFields에 둘 다 있고 스니펫도 있으며 메타 묶음에 속한다") {
                     item.matchedFields shouldBe listOf(MatchedField.TITLE, MatchedField.CONTENT)
-                    item.contentSnippet.shouldNotBeNull()
-                    response.contents.indexOf(item) shouldBeLessThan response.contents.indexOfFirst { it.id == links.bodyOnly }
+                    item.contentSnippet
+                        .shouldNotBeNull()
+                    response.contents
+                        .indexOf(item) shouldBeLessThan
+                        response.contents
+                            .indexOfFirst { it.id == links.bodyOnly }
                 }
             }
 
@@ -973,8 +1673,10 @@ class GetLinksServiceTest :
                 val response = search(ownerId = links.ownerId, query = SEARCH_KEYWORD.take(1))
 
                 Then("본문만 일치한 링크가 결과에 없다") {
-                    response.contents.map { it.id } shouldBe listOf(links.memoOnly, links.titleOnly, links.titleAndBody)
-                    response.contents.forEach { it.contentSnippet shouldBe null }
+                    response.contents
+                        .map { it.id } shouldBe listOf(links.memoOnly, links.titleOnly, links.titleAndBody)
+                    response.contents
+                        .forEach { it.contentSnippet shouldBe null }
                 }
             }
 
@@ -983,10 +1685,12 @@ class GetLinksServiceTest :
                 val response = search(ownerId = links.ownerId, query = null)
 
                 Then("matchedFields가 비고 contentSnippet이 null이며 순서가 기존과 같다") {
-                    response.contents.map { it.id } shouldBe
+                    response.contents
+                        .map { it.id } shouldBe
                         listOf(links.bodyOnly, links.memoOnly, links.shortBodyOnly, links.titleOnly, links.titleAndBody)
                     response.contents.forEach {
-                        it.matchedFields.shouldBeEmpty()
+                        it.matchedFields
+                            .shouldBeEmpty()
                         it.contentSnippet shouldBe null
                     }
                 }
@@ -994,10 +1698,14 @@ class GetLinksServiceTest :
 
             When("NFD로 입력된 한글 검색어이면") {
                 val links = fixture
-                val response = search(ownerId = links.ownerId, query = Normalizer.normalize(SEARCH_KEYWORD, Normalizer.Form.NFD))
+                val response =
+                    search(ownerId = links.ownerId, query = Normalizer.normalize(SEARCH_KEYWORD, Normalizer.Form.NFD))
 
                 Then("NFC 본문과 일치한다") {
-                    response.contents.single { it.id == links.bodyOnly }.matchedFields shouldBe listOf(MatchedField.CONTENT)
+                    response.contents
+                        .single { it.id == links.bodyOnly }
+                        .matchedFields shouldBe
+                        listOf(MatchedField.CONTENT)
                 }
             }
 
@@ -1025,7 +1733,11 @@ class GetLinksServiceTest :
                             cursor =
                                 createCursor(
                                     order = SearchOrder.LATEST,
-                                    value = LinkSearchCursorValue(id = links.titleOnly, createdAt = RandomFixture.randomPastInstant()),
+                                    value =
+                                        LinkSearchCursorValue(
+                                            id = links.titleOnly,
+                                            createdAt = RandomFixture.randomPastInstant(),
+                                        ),
                                 ),
                         )
                     }
@@ -1096,7 +1808,14 @@ class GetLinksServiceTest :
 
                 Then("동률을 id로 나눠 누락·중복 없이 메타 묶음 다음 본문 묶음 순서로 이어진다") {
                     bySize.values.forEach { ids ->
-                        ids shouldBe listOf(links.memoOnly, links.titleOnly, links.titleAndBody, links.bodyOnly, links.shortBodyOnly)
+                        ids shouldBe
+                            listOf(
+                                links.memoOnly,
+                                links.titleOnly,
+                                links.titleAndBody,
+                                links.bodyOnly,
+                                links.shortBodyOnly,
+                            )
                     }
                 }
             }
@@ -1139,7 +1858,9 @@ class GetLinksServiceTest :
                     )
 
                 Then("대문자 제목도 TITLE로 일치한다") {
-                    response.contents.filter { it.id in ids }.map { it.matchedFields } shouldBe
+                    response.contents
+                        .filter { it.id in ids }
+                        .map { it.matchedFields } shouldBe
                         listOf(listOf(MatchedField.TITLE), listOf(MatchedField.TITLE))
                 }
             }
@@ -1157,7 +1878,8 @@ class GetLinksServiceTest :
                     )
 
                 Then("두 제목의 점수가 같아 id 역순이다") {
-                    response.contents.map { it.id } shouldBe listOf(upperId, lowerId)
+                    response.contents
+                        .map { it.id } shouldBe listOf(upperId, lowerId)
                 }
             }
         }
@@ -1194,7 +1916,8 @@ class GetLinksServiceTest :
                     )
 
                 Then("search_text에만 일치하는 링크는 결과에 없다") {
-                    response.contents.map { it.id } shouldNotContain linkId
+                    response.contents
+                        .map { it.id } shouldNotContain linkId
                 }
             }
         }
@@ -1285,13 +2008,25 @@ class GetLinksServiceTest :
                 val owner = userRepository.insert(UserFixture.createRandomValidUser())
                 searcherId = searcher.id!!
                 val sharedFolder =
-                    folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = Clock.System.now()))
+                    folderRepository.insert(
+                        FolderFixture.createFolderWith(
+                            ownerId = owner.id!!,
+                            sharedAt =
+                                Clock.System
+                                    .now(),
+                        ),
+                    )
                 folderMemberRepository.insertIfAbsent(
                     FolderMemberFixture.createOwnerMember(folderId = sharedFolder.id!!, userId = owner.id!!),
                 )
                 foreignLink =
                     linkRepository.insert(
-                        LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = sharedFolder.id, summary = null, memo = null),
+                        LinkFixture.createRandomLinkOf(
+                            ownerId = owner.id!!,
+                            folderId = sharedFolder.id,
+                            summary = null,
+                            memo = null,
+                        ),
                     )
                 linkContentRepository.insertAll(
                     listOf(
@@ -1315,7 +2050,8 @@ class GetLinksServiceTest :
                     )
 
                 Then("결과에 없다") {
-                    response.contents.map { it.id } shouldNotContain linkId
+                    response.contents
+                        .map { it.id } shouldNotContain linkId
                 }
             }
         }
@@ -1358,12 +2094,25 @@ class GetLinksServiceTest :
                             .shouldNotBeNull()
                             .excerpt
                             .shouldNotBeNull()
-                    val byId = response.contents.associateBy { it.id }
-                    byId.getValue(collectedId).contentExcerpt shouldBe storedExcerpt
-                    byId.getValue(collectedId).contentExcerpt shouldBe
-                        getLinkDetailService.getMemberLinkDetail(loginId, collectedId).content?.excerpt
-                    byId.getValue(pendingId).contentExcerpt shouldBe null
-                    byId.getValue(withoutRowId).contentExcerpt shouldBe null
+                    val byId =
+                        response.contents
+                            .associateBy { it.id }
+                    byId
+                        .getValue(collectedId)
+                        .contentExcerpt shouldBe storedExcerpt
+                    byId
+                        .getValue(collectedId)
+                        .contentExcerpt shouldBe
+                        getLinkDetailService
+                            .getMemberLinkDetail(loginId, collectedId)
+                            .content
+                            ?.excerpt
+                    byId
+                        .getValue(pendingId)
+                        .contentExcerpt shouldBe null
+                    byId
+                        .getValue(withoutRowId)
+                        .contentExcerpt shouldBe null
                 }
             }
         }
@@ -1371,10 +2120,18 @@ class GetLinksServiceTest :
         suspend fun insertSortLinksOf(
             ownerId: Long,
             createdAts: List<Instant>,
-            titles: List<String> = createdAts.map { "${RandomFixture.randomSentenceWithMax(20)} ${RandomFixture.randomId()}" },
+            titles: List<String> =
+                createdAts.map {
+                    "${RandomFixture.randomSentenceWithMax(
+                        20,
+                    )} ${RandomFixture.randomId()}"
+                },
         ): List<Long> =
             createdAts.zip(titles).map { (createdAt, title) ->
-                linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, title = title, createdAt = createdAt)).id!!
+                linkRepository
+                    .insert(
+                        LinkFixture.createRandomLinkOf(ownerId = ownerId, title = title, createdAt = createdAt),
+                    ).id!!
             }
 
         suspend fun listLinks(
@@ -1402,20 +2159,27 @@ class GetLinksServiceTest :
             val pages = mutableListOf<List<Long>>()
             var cursor: String? = null
             do {
-                val page = listLinks(ownerId = ownerId, orderKey = orderKey, order = order, cursor = cursor, size = size)
-                pages += page.contents.map { it.id }
+                val page =
+                    listLinks(ownerId = ownerId, orderKey = orderKey, order = order, cursor = cursor, size = size)
+                pages +=
+                    page.contents
+                        .map { it.id }
                 cursor = page.nextCursor
             } while (cursor != null)
             return pages
         }
 
-        suspend fun insertSortOwner(): Long = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+        suspend fun insertSortOwner(): Long =
+            userRepository
+                .insert(UserFixture.createRandomValidUser())
+                .id!!
 
         Given("로그인 사용자의 저장일·제목이 서로 다른 링크 여러 개") {
             suspend fun insertSortFixture(): Pair<Long, List<Long>> {
                 val ownerId = insertSortOwner()
                 val base = RandomFixture.randomPastInstant()
-                val ids = insertSortLinksOf(ownerId = ownerId, createdAts = listOf(3, 0, 4, 1, 2).map { base + it.hours })
+                val ids =
+                    insertSortLinksOf(ownerId = ownerId, createdAts = listOf(3, 0, 4, 1, 2).map { base + it.hours })
 
                 return ownerId to listOf(ids[2], ids[0], ids[4], ids[3], ids[1])
             }
@@ -1426,8 +2190,10 @@ class GetLinksServiceTest :
                 val legacy = listLinks(ownerId = ownerId, order = "latest")
 
                 Then("저장일 최신순이고 기존 latest와 같은 순서다") {
-                    actual.contents.map { it.id } shouldBe createdAtDesc
-                    legacy.contents.map { it.id } shouldBe createdAtDesc
+                    actual.contents
+                        .map { it.id } shouldBe createdAtDesc
+                    legacy.contents
+                        .map { it.id } shouldBe createdAtDesc
                 }
             }
 
@@ -1436,7 +2202,8 @@ class GetLinksServiceTest :
                 val actual = listLinks(ownerId = ownerId, orderKey = "created_at", order = "asc")
 
                 Then("오래된 링크부터 나온다") {
-                    actual.contents.map { it.id } shouldBe createdAtDesc.reversed()
+                    actual.contents
+                        .map { it.id } shouldBe createdAtDesc.reversed()
                 }
             }
 
@@ -1446,7 +2213,10 @@ class GetLinksServiceTest :
                 val legacy = listLinks(ownerId = ownerId, order = "laxico")
 
                 Then("기존 laxico와 같은 순서다") {
-                    actual.contents.map { it.id } shouldBe legacy.contents.map { it.id }
+                    actual.contents
+                        .map { it.id } shouldBe
+                        legacy.contents
+                            .map { it.id }
                 }
             }
 
@@ -1456,7 +2226,11 @@ class GetLinksServiceTest :
                 val desc = listLinks(ownerId = ownerId, orderKey = "title", order = "desc")
 
                 Then("제목 오름차순의 역순이다") {
-                    desc.contents.map { it.id } shouldBe asc.contents.map { it.id }.reversed()
+                    desc.contents
+                        .map { it.id } shouldBe
+                        asc.contents
+                            .map { it.id }
+                            .reversed()
                 }
             }
 
@@ -1469,8 +2243,14 @@ class GetLinksServiceTest :
                         }
                     }
                 val current =
-                    listOf("created_at" to "desc", "created_at" to "asc", "similarity" to "desc").map { (orderKey, order) ->
-                        listLinks(ownerId = ownerId, orderKey = orderKey, order = order).contents.map { it.id }
+                    listOf(
+                        "created_at" to "desc",
+                        "created_at" to "asc",
+                        "similarity" to "desc",
+                    ).map { (orderKey, order) ->
+                        listLinks(ownerId = ownerId, orderKey = orderKey, order = order)
+                            .contents
+                            .map { it.id }
                     }
 
                 Then("대응하는 기준·방향으로 조회한 것과 같은 순서다") {
@@ -1483,7 +2263,8 @@ class GetLinksServiceTest :
                 val actual = listLinks(ownerId = ownerId, orderKey = "similarity")
 
                 Then("id 내림차순이다") {
-                    actual.contents.map { it.id } shouldBe createdAtDesc.sortedDescending()
+                    actual.contents
+                        .map { it.id } shouldBe createdAtDesc.sortedDescending()
                 }
             }
 
@@ -1506,8 +2287,15 @@ class GetLinksServiceTest :
                     ).contents.map { it.id }
 
                 Then("메타데이터가 일치한 링크가 먼저 오고 그 안에서 제목 내림차순이다") {
-                    desc.take(metadata.size).toSet() shouldBe metadata
-                    desc shouldBe asc.filter { it in metadata }.reversed() + asc.filterNot { it in metadata }.reversed()
+                    desc
+                        .take(metadata.size)
+                        .toSet() shouldBe metadata
+                    desc shouldBe asc
+                        .filter { it in metadata }
+                        .reversed() +
+                        asc
+                            .filterNot { it in metadata }
+                            .reversed()
                 }
             }
         }
@@ -1524,8 +2312,14 @@ class GetLinksServiceTest :
                         titles = List(3) { sameTitle },
                     )
                 insertSortLinksOf(ownerId = ownerId, createdAts = listOf(base, base))
-                val asc = listLinks(ownerId = ownerId, orderKey = "title", order = "asc").contents.map { it.id }
-                val desc = listLinks(ownerId = ownerId, orderKey = "title", order = "desc").contents.map { it.id }
+                val asc =
+                    listLinks(ownerId = ownerId, orderKey = "title", order = "asc")
+                        .contents
+                        .map { it.id }
+                val desc =
+                    listLinks(ownerId = ownerId, orderKey = "title", order = "desc")
+                        .contents
+                        .map { it.id }
 
                 Then("같은 제목끼리는 id가 각각 오름차순·내림차순이다") {
                     asc.filter { it in sameTitleIds } shouldBe sameTitleIds.sorted()
@@ -1537,8 +2331,14 @@ class GetLinksServiceTest :
                 val ownerId = insertSortOwner()
                 val createdAt = RandomFixture.randomPastInstant()
                 val sameCreatedAtIds = insertSortLinksOf(ownerId = ownerId, createdAts = List(3) { createdAt })
-                val asc = listLinks(ownerId = ownerId, orderKey = "created_at", order = "asc").contents.map { it.id }
-                val desc = listLinks(ownerId = ownerId, orderKey = "created_at", order = "desc").contents.map { it.id }
+                val asc =
+                    listLinks(ownerId = ownerId, orderKey = "created_at", order = "asc")
+                        .contents
+                        .map { it.id }
+                val desc =
+                    listLinks(ownerId = ownerId, orderKey = "created_at", order = "desc")
+                        .contents
+                        .map { it.id }
 
                 Then("같은 저장일끼리는 id가 각각 오름차순·내림차순이다") {
                     asc shouldBe sameCreatedAtIds.sorted()
@@ -1558,8 +2358,16 @@ class GetLinksServiceTest :
                     createdAts = List(5) { base + it.hours },
                     titles = listOf(titleA, titleB, titleA, titleB, "c ${RandomFixture.randomId()}"),
                 )
-                val expected = listLinks(ownerId = ownerId, orderKey = "title", order = "desc").contents.map { it.id }
-                val pages = listOf(1, 2, 3).map { allLinkPages(ownerId = ownerId, orderKey = "title", order = "desc", size = it) }
+                val expected =
+                    listLinks(ownerId = ownerId, orderKey = "title", order = "desc")
+                        .contents
+                        .map { it.id }
+                val pages =
+                    listOf(
+                        1,
+                        2,
+                        3,
+                    ).map { allLinkPages(ownerId = ownerId, orderKey = "title", order = "desc", size = it) }
 
                 Then("페이지 경계에 같은 제목이 걸려도 겹치거나 빠지는 링크가 없다") {
                     pages.forEach { it.flatten() shouldBe expected }
@@ -1569,8 +2377,10 @@ class GetLinksServiceTest :
             When("저장일 오름차순으로 다음 커서를 따라 끝까지 조회하면") {
                 val ownerId = insertSortOwner()
                 val base = RandomFixture.randomPastInstant()
-                val ids = insertSortLinksOf(ownerId = ownerId, createdAts = listOf(2, 0, 2, 1, 3).map { base + it.hours })
-                val lastPage = listLinks(ownerId = ownerId, orderKey = "created_at", order = "asc", cursor = null, size = 5)
+                val ids =
+                    insertSortLinksOf(ownerId = ownerId, createdAts = listOf(2, 0, 2, 1, 3).map { base + it.hours })
+                val lastPage =
+                    listLinks(ownerId = ownerId, orderKey = "created_at", order = "asc", cursor = null, size = 5)
                 val pages = allLinkPages(ownerId = ownerId, orderKey = "created_at", order = "asc", size = 2)
 
                 Then("겹치거나 빠지는 링크가 없고 마지막 페이지는 다음 커서가 없다") {
@@ -1583,12 +2393,14 @@ class GetLinksServiceTest :
             When("기존 형식 LATEST 커서(생성 시각 없음)로 저장일 내림차순을 조회하면") {
                 val ownerId = insertSortOwner()
                 val base = RandomFixture.randomPastInstant()
-                val ids = insertSortLinksOf(ownerId = ownerId, createdAts = listOf(3, 0, 4, 1, 2).map { base + it.hours })
+                val ids =
+                    insertSortLinksOf(ownerId = ownerId, createdAts = listOf(3, 0, 4, 1, 2).map { base + it.hours })
                 val cursor = createCursor(order = SearchOrder.LATEST, value = LinkSearchCursorValue(id = ids[0]))
                 val actual = listLinks(ownerId = ownerId, orderKey = "created_at", order = "desc", cursor = cursor)
 
                 Then("커서 링크 다음부터 이어진다") {
-                    actual.contents.map { it.id } shouldBe listOf(ids[4], ids[3], ids[1])
+                    actual.contents
+                        .map { it.id } shouldBe listOf(ids[4], ids[3], ids[1])
                 }
             }
 
@@ -1597,24 +2409,34 @@ class GetLinksServiceTest :
                 insertSortLinksOf(ownerId = ownerId, createdAts = List(5) { RandomFixture.randomPastInstant() })
                 val expected = listLinks(ownerId = ownerId, orderKey = "title").contents
                 val cursor =
-                    createCursor(order = SearchOrder.LAXICO, value = LinkSearchCursorValue(id = expected[1].id, title = expected[1].title))
+                    createCursor(
+                        order = SearchOrder.LAXICO,
+                        value = LinkSearchCursorValue(id = expected[1].id, title = expected[1].title),
+                    )
                 val actual = listLinks(ownerId = ownerId, orderKey = "title", cursor = cursor)
 
                 Then("커서 링크 다음부터 이어진다") {
-                    actual.contents.map { it.id } shouldBe expected.drop(2).map { it.id }
+                    actual.contents
+                        .map { it.id } shouldBe
+                        expected
+                            .drop(2)
+                            .map { it.id }
                 }
             }
 
             When("저장일 내림차순 새 커서로 기존 값 latest를 조회하면") {
                 val ownerId = insertSortOwner()
                 val base = RandomFixture.randomPastInstant()
-                val ids = insertSortLinksOf(ownerId = ownerId, createdAts = listOf(3, 0, 4, 1, 2).map { base + it.hours })
+                val ids =
+                    insertSortLinksOf(ownerId = ownerId, createdAts = listOf(3, 0, 4, 1, 2).map { base + it.hours })
                 val firstPage = listLinks(ownerId = ownerId, orderKey = "created_at", order = "desc", size = 2)
                 val actual = listLinks(ownerId = ownerId, order = "latest", cursor = firstPage.nextCursor)
 
                 Then("커서 링크 다음부터 이어진다") {
-                    firstPage.contents.map { it.id } shouldBe listOf(ids[2], ids[0])
-                    actual.contents.map { it.id } shouldBe listOf(ids[4], ids[3], ids[1])
+                    firstPage.contents
+                        .map { it.id } shouldBe listOf(ids[2], ids[0])
+                    actual.contents
+                        .map { it.id } shouldBe listOf(ids[4], ids[3], ids[1])
                 }
             }
 
@@ -1644,8 +2466,14 @@ class GetLinksServiceTest :
         ): Map<String, Long> {
             val shuffled = titles.shuffled()
             val ids =
-                insertSortLinksOf(ownerId = ownerId, createdAts = shuffled.map { RandomFixture.randomPastInstant() }, titles = shuffled)
-            return shuffled.zip(ids).toMap()
+                insertSortLinksOf(
+                    ownerId = ownerId,
+                    createdAts = shuffled.map { RandomFixture.randomPastInstant() },
+                    titles = shuffled,
+                )
+            return shuffled
+                .zip(ids)
+                .toMap()
         }
 
         Given("한글만 있는 제목, 한글 뒤에 괄호 속 라틴 문자가 붙은 제목, 대소문자가 섞인 라틴 제목, 숫자로 시작하는 제목, 기호로 시작하는 제목의 링크들") {
@@ -1655,14 +2483,18 @@ class GetLinksServiceTest :
                 val actual = listLinks(ownerId = ownerId, orderKey = "title", order = "asc")
 
                 Then("기호 → 숫자 → 한글 → 라틴 → 가나 → 한자 → 그 밖 순이고 섞인 제목은 첫 글자부터, 숫자는 숫자로 비교한 자리에 있다") {
-                    actual.contents.map { it.title } shouldBe SORT_ORDER_TITLES
+                    actual.contents
+                        .map { it.title } shouldBe SORT_ORDER_TITLES
                 }
             }
 
             When("대소문자만 다른 제목이 함께 있을 때 제목 오름차순으로 조회하면") {
                 val ownerId = insertSortOwner()
                 insertSortOrderLinks(ownerId = ownerId, titles = SORT_ORDER_TITLES + CASE_ONLY_TITLE)
-                val actual = listLinks(ownerId = ownerId, orderKey = "title", order = "asc").contents.map { it.title }
+                val actual =
+                    listLinks(ownerId = ownerId, orderKey = "title", order = "asc")
+                        .contents
+                        .map { it.title }
 
                 Then("대소문자만 다른 두 제목이 서로 붙어 있다") {
                     actual.indexOf(CASE_ONLY_TITLE) - actual.indexOf(CASE_ONLY_TITLE.lowercase()) shouldBe 1
@@ -1675,7 +2507,8 @@ class GetLinksServiceTest :
                 val actual = listLinks(ownerId = ownerId, orderKey = "title", order = "desc")
 
                 Then("제목 오름차순의 정확한 역순이다") {
-                    actual.contents.map { it.title } shouldBe SORT_ORDER_TITLES.reversed()
+                    actual.contents
+                        .map { it.title } shouldBe SORT_ORDER_TITLES.reversed()
                 }
             }
 
@@ -1685,7 +2518,8 @@ class GetLinksServiceTest :
                 val actual = listLinks(ownerId = ownerId, order = "laxico")
 
                 Then("제목 오름차순과 같은 순서다") {
-                    actual.contents.map { it.title } shouldBe SORT_ORDER_TITLES
+                    actual.contents
+                        .map { it.title } shouldBe SORT_ORDER_TITLES
                 }
             }
 
@@ -1693,7 +2527,11 @@ class GetLinksServiceTest :
                 val ownerId = insertSortOwner()
                 val titles = SORT_ORDER_TITLES.map { "$SEARCH_KEYWORD $it" }
                 val idByTitle = insertSortOrderLinks(ownerId = ownerId, titles = titles)
-                val bodyOnly = insertSortLinksOf(ownerId = ownerId, createdAts = listOf(RandomFixture.randomPastInstant())).single()
+                val bodyOnly =
+                    insertSortLinksOf(
+                        ownerId = ownerId,
+                        createdAts = listOf(RandomFixture.randomPastInstant()),
+                    ).single()
                 linkContentRepository.insertAll(
                     listOf(
                         LinkContentFixture.createCollectedContentOf(
@@ -1705,7 +2543,8 @@ class GetLinksServiceTest :
                 val actual = listLinks(ownerId = ownerId, query = SEARCH_KEYWORD, orderKey = "title", order = "asc")
 
                 Then("메타데이터가 일치한 링크가 먼저 오고 그 안에서 한국어 사전순이다") {
-                    actual.contents.map { it.id } shouldBe titles.map { idByTitle.getValue(it) } + bodyOnly
+                    actual.contents
+                        .map { it.id } shouldBe titles.map { idByTitle.getValue(it) } + bodyOnly
                 }
             }
         }
@@ -1721,7 +2560,12 @@ class GetLinksServiceTest :
                     titles = titles.shuffled(),
                 )
                 val expected = listLinks(ownerId = ownerId, orderKey = "title", order = "asc").contents
-                val pages = listOf(1, 2, 3).map { allLinkPages(ownerId = ownerId, orderKey = "title", order = "asc", size = it) }
+                val pages =
+                    listOf(
+                        1,
+                        2,
+                        3,
+                    ).map { allLinkPages(ownerId = ownerId, orderKey = "title", order = "asc", size = it) }
 
                 Then("페이지 크기와 상관없이 이어 붙인 결과가 한 번에 조회한 순서와 같고 빠지거나 겹친 링크가 없다") {
                     expected.map { it.title } shouldBe titles
@@ -1737,7 +2581,12 @@ class GetLinksServiceTest :
                     titles = titles.shuffled(),
                 )
                 val expected = listLinks(ownerId = ownerId, orderKey = "title", order = "desc").contents
-                val pages = listOf(1, 2, 3).map { allLinkPages(ownerId = ownerId, orderKey = "title", order = "desc", size = it) }
+                val pages =
+                    listOf(
+                        1,
+                        2,
+                        3,
+                    ).map { allLinkPages(ownerId = ownerId, orderKey = "title", order = "desc", size = it) }
 
                 Then("페이지 크기와 상관없이 이어 붙인 결과가 한 번에 조회한 순서와 같고 빠지거나 겹친 링크가 없다") {
                     expected.map { it.title } shouldBe titles.reversed()
@@ -1749,13 +2598,26 @@ class GetLinksServiceTest :
         Given("다른 사용자의 링크(공유 폴더 아님)가 함께 있을 때") {
             When("어떤 기준·방향으로 조회해도") {
                 val ownerId = insertSortOwner()
-                val mine = insertSortLinksOf(ownerId = ownerId, createdAts = List(3) { RandomFixture.randomPastInstant() })
-                insertSortLinksOf(ownerId = insertSortOwner(), createdAts = List(3) { RandomFixture.randomPastInstant() })
+                val mine =
+                    insertSortLinksOf(ownerId = ownerId, createdAts = List(3) { RandomFixture.randomPastInstant() })
+                insertSortLinksOf(
+                    ownerId = insertSortOwner(),
+                    createdAts = List(3) { RandomFixture.randomPastInstant() },
+                )
                 val seen =
-                    listOf("created_at" to "asc", "created_at" to "desc", "title" to "asc", "title" to "desc", "similarity" to "desc")
-                        .map { (orderKey, order) ->
-                            listLinks(ownerId = ownerId, orderKey = orderKey, order = order).contents.map { it.id }.toSet()
-                        }
+                    listOf(
+                        "created_at" to "asc",
+                        "created_at" to "desc",
+                        "title" to "asc",
+                        "title" to "desc",
+                        "similarity" to "desc",
+                    ).map { (orderKey, order) ->
+                        listLinks(
+                            ownerId = ownerId,
+                            orderKey = orderKey,
+                            order = order,
+                        ).contents.map { it.id }.toSet()
+                    }
 
                 Then("다른 사용자의 링크는 나오지 않는다") {
                     seen.forEach { it shouldBe mine.toSet() }

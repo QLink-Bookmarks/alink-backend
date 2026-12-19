@@ -52,9 +52,18 @@ class GetImportReversalPreviewServiceTest :
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 activeFolder = folderRepository.insert(FolderFixture.createImportedFolderOf(ownerId = user.id!!))
                 sharedFolder = folderRepository.insert(FolderFixture.createImportedFolderOf(ownerId = user.id!!))
-                deletedLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = activeFolder.id))
-                editedLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = activeFolder.id))
-                importedLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = sharedFolder.id))
+                deletedLink =
+                    linkRepository.insert(
+                        LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = activeFolder.id),
+                    )
+                editedLink =
+                    linkRepository.insert(
+                        LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = activeFolder.id),
+                    )
+                importedLink =
+                    linkRepository.insert(
+                        LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = sharedFolder.id),
+                    )
                 bookmarkImport =
                     bookmarkImportRepository.insert(
                         ImportFixture.createBookmarkImportOf(ownerId = user.id!!, linkCount = 3, folderCount = 2),
@@ -87,30 +96,57 @@ class GetImportReversalPreviewServiceTest :
                         ).associateBy { it.linkId }
 
                 linkRepository.deleteById(deletedLink.id!!)
-                addedLaterLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = activeFolder.id))
+                addedLaterLink =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = activeFolder.id),
+                    )
                 folderRepository.update(
-                    sharedFolder.update(name = sharedFolder.name, emoji = sharedFolder.emoji, sharedAt = Clock.System.now()),
+                    sharedFolder.update(
+                        name = sharedFolder.name,
+                        emoji = sharedFolder.emoji,
+                        sharedAt =
+                            Clock.System
+                                .now(),
+                    ),
                 )
             }
 
             When("미리보기를 조회하면") {
                 val get =
                     suspend {
-                        getImportReversalPreviewService.getReversalPreview(loginId = user.id!!, importId = bookmarkImport.id!!)
+                        getImportReversalPreviewService.getReversalPreview(
+                            loginId = user.id!!,
+                            importId = bookmarkImport.id!!,
+                        )
                     }
 
                 Then("지운 링크는 DELETED로 가져올 때 폴더 아래, 수정한 링크는 EDITED, NEW 폴더에 넣은 링크는 ADDED_LATER, 공유한 폴더는 SHARED다") {
-                    val folderById = get().folders.associateBy { it.folderId }
+                    val folderById =
+                        get()
+                            .folders
+                            .associateBy { it.folderId }
 
-                    folderById.getValue(activeFolder.id).state shouldBe ReversalFolderState.ACTIVE
-                    folderById.getValue(activeFolder.id).links.map { it.linkId to it.state } shouldContainExactlyInAnyOrder
+                    folderById
+                        .getValue(activeFolder.id)
+                        .state shouldBe ReversalFolderState.ACTIVE
+                    folderById
+                        .getValue(
+                            activeFolder.id,
+                        ).links
+                        .map { it.linkId to it.state } shouldContainExactlyInAnyOrder
                         listOf(
                             deletedLink.id!! to ReversalLinkState.DELETED,
                             editedLink.id!! to ReversalLinkState.EDITED,
                             addedLaterLink.id!! to ReversalLinkState.ADDED_LATER,
                         )
-                    folderById.getValue(sharedFolder.id).state shouldBe ReversalFolderState.SHARED
-                    folderById.getValue(sharedFolder.id).links.map { it.linkId to it.state } shouldContainExactlyInAnyOrder
+                    folderById
+                        .getValue(sharedFolder.id)
+                        .state shouldBe ReversalFolderState.SHARED
+                    folderById
+                        .getValue(
+                            sharedFolder.id,
+                        ).links
+                        .map { it.linkId to it.state } shouldContainExactlyInAnyOrder
                         listOf(importedLink.id!! to ReversalLinkState.IMPORTED)
                 }
             }
@@ -119,7 +155,9 @@ class GetImportReversalPreviewServiceTest :
                 lateinit var reversedFolder: Folder
 
                 beforeTest {
-                    val now = Clock.System.now()
+                    val now =
+                        Clock.System
+                            .now()
                     reversedFolder = folderRepository.insert(FolderFixture.createImportedFolderOf(ownerId = user.id!!))
                     val reversedImportFolder =
                         bookmarkImportRepository
@@ -133,10 +171,18 @@ class GetImportReversalPreviewServiceTest :
                                     ),
                                 ),
                             ).single()
-                    bookmarkImportRepository.reverseFolders(importFolderIds = listOf(reversedImportFolder.id!!), reversedAt = now)
+                    bookmarkImportRepository.reverseFolders(
+                        importFolderIds = listOf(reversedImportFolder.id!!),
+                        reversedAt = now,
+                    )
                     folderRepository.deleteById(reversedFolder.id!!)
                     bookmarkImportRepository.reverseLinks(
-                        importLinkIds = listOf(importLinkByLinkId.getValue(editedLink.id!!).id!!),
+                        importLinkIds =
+                            listOf(
+                                importLinkByLinkId
+                                    .getValue(editedLink.id!!)
+                                    .id!!,
+                            ),
                         reversedAt = now,
                     )
                     linkRepository.deleteById(editedLink.id!!)
@@ -144,21 +190,33 @@ class GetImportReversalPreviewServiceTest :
 
                 val get =
                     suspend {
-                        getImportReversalPreviewService.getReversalPreview(loginId = user.id!!, importId = bookmarkImport.id!!)
+                        getImportReversalPreviewService.getReversalPreview(
+                            loginId = user.id!!,
+                            importId = bookmarkImport.id!!,
+                        )
                     }
 
                 Then("되돌린 링크·폴더는 REVERSED다") {
                     val folders = get().folders
 
-                    folders.single { it.folderId == reversedFolder.id }.state shouldBe ReversalFolderState.REVERSED
-                    folders.flatMap { it.links }.single { it.linkId == editedLink.id }.state shouldBe ReversalLinkState.REVERSED
+                    folders
+                        .single { it.folderId == reversedFolder.id }
+                        .state shouldBe ReversalFolderState.REVERSED
+                    folders
+                        .flatMap { it.links }
+                        .single { it.linkId == editedLink.id }
+                        .state shouldBe
+                        ReversalLinkState.REVERSED
                 }
             }
 
             When("없는 기록 id면") {
                 val get =
                     suspend {
-                        getImportReversalPreviewService.getReversalPreview(loginId = user.id!!, importId = RandomFixture.randomId())
+                        getImportReversalPreviewService.getReversalPreview(
+                            loginId = user.id!!,
+                            importId = RandomFixture.randomId(),
+                        )
                     }
 
                 Then("예외를 반환한다") {

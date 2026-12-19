@@ -91,7 +91,9 @@ class DeleteFolderMemberServiceTest :
                 member = users.insert(UserFixture.createRandomValidUser())
                 other = users.insert(UserFixture.createRandomValidUser())
                 folder = folders.insert(FolderFixture.createSharedFolderOf(owner.id!!))
-                members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = owner.id!!))
+                members.insertIfAbsent(
+                    FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = owner.id!!),
+                )
                 listOf(member, other).forEach {
                     members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = it.id!!))
                 }
@@ -101,8 +103,14 @@ class DeleteFolderMemberServiceTest :
                         member,
                         other,
                     ).map { links.insert(LinkFixture.createRandomLinkOf(ownerId = it.id!!, folderId = folder.id)) }
-                savedTodos = savedLinks.map { todos.insert(TodoFixture.createRandomTodoOf(linkId = it.id!!, ownerId = it.ownerId)) }
-                savedNotifications = savedTodos.map { notifications.insert(NotificationFixture.createTodoNotificationOf(it)) }
+                savedTodos =
+                    savedLinks.map {
+                        todos.insert(
+                            TodoFixture.createRandomTodoOf(linkId = it.id!!, ownerId = it.ownerId),
+                        )
+                    }
+                savedNotifications =
+                    savedTodos.map { notifications.insert(NotificationFixture.createTodoNotificationOf(it)) }
                 savedJobs = insertAiJobsFor(ownerId = owner.id!!, sourceLinks = savedLinks)
             }
             listOf(false, true).forEach { byOwner ->
@@ -120,37 +128,77 @@ class DeleteFolderMemberServiceTest :
                             shouldNotThrow<BusinessException> { delete() }
                             if (repeated) shouldNotThrow<BusinessException> { delete() }
                             members.findByFolderIdAndUserId(folderId = folder.id!!, userId = member.id!!) shouldBe null
-                            members.findByFolderIdAndUserId(folderId = folder.id!!, userId = owner.id!!)?.role shouldBe MemberRole.OWNER
-                            members.findByFolderIdAndUserId(folderId = folder.id!!, userId = other.id!!)?.role shouldBe MemberRole.MEMBER
-                            folders.findById(folder.id!!)?.ownerId shouldBe owner.id
+                            members
+                                .findByFolderIdAndUserId(folderId = folder.id!!, userId = owner.id!!)
+                                ?.role shouldBe
+                                MemberRole.OWNER
+                            members
+                                .findByFolderIdAndUserId(folderId = folder.id!!, userId = other.id!!)
+                                ?.role shouldBe
+                                MemberRole.MEMBER
+                            folders
+                                .findById(folder.id!!)
+                                ?.ownerId shouldBe owner.id
                             savedLinks.forEach {
-                                val actual = links.findById(it.id!!).shouldNotBeNull()
+                                val actual =
+                                    links
+                                        .findById(it.id!!)
+                                        .shouldNotBeNull()
                                 actual.ownerId shouldBe it.ownerId
                                 actual.folderId shouldBe it.folderId
                                 actual.title shouldBe it.title
                                 actual.updatedAt shouldBe it.updatedAt
                             }
-                            savedTodos.forEach { todos.findById(it.id!!)?.title shouldBe it.title }
-                            savedJobs.forEach { jobs.findById(it.id!!)?.prompt shouldBe it.prompt }
-                            savedNotifications.forEach { notifications.findById(it.id!!)?.willFireAt shouldBe it.willFireAt }
+                            savedTodos.forEach {
+                                todos
+                                    .findById(it.id!!)
+                                    ?.title shouldBe it.title
+                            }
+                            savedJobs.forEach {
+                                jobs
+                                    .findById(it.id!!)
+                                    ?.prompt shouldBe it.prompt
+                            }
+                            savedNotifications.forEach {
+                                notifications
+                                    .findById(it.id!!)
+                                    ?.willFireAt shouldBe
+                                    it.willFireAt
+                            }
                         }
                     }
                 }
             }
             When("caller가 없으면") {
                 val delete =
-                    suspend { service.deleteMember(loginId = RandomFixture.randomId(), folderId = folder.id!!, memberId = member.id!!) }
+                    suspend {
+                        service.deleteMember(
+                            loginId = RandomFixture.randomId(),
+                            folderId = folder.id!!,
+                            memberId = member.id!!,
+                        )
+                    }
                 Then("OWNER_NOT_FOUND이며 멤버가 남는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_OWNER_NOT_FOUND.message) { delete() }
-                    members.findByFolderIdAndUserId(folderId = folder.id!!, userId = member.id!!).shouldNotBeNull()
+                    members
+                        .findByFolderIdAndUserId(folderId = folder.id!!, userId = member.id!!)
+                        .shouldNotBeNull()
                 }
             }
             When("caller는 있지만 source가 없으면") {
                 val delete =
-                    suspend { service.deleteMember(loginId = owner.id!!, folderId = RandomFixture.randomId(), memberId = member.id!!) }
+                    suspend {
+                        service.deleteMember(
+                            loginId = owner.id!!,
+                            folderId = RandomFixture.randomId(),
+                            memberId = member.id!!,
+                        )
+                    }
                 Then("FOLDER_NOT_FOUND이며 기존 폴더는 유지된다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) { delete() }
-                    folders.findById(folder.id!!)?.ownerId shouldBe owner.id
+                    folders
+                        .findById(folder.id!!)
+                        ?.ownerId shouldBe owner.id
                 }
             }
         }

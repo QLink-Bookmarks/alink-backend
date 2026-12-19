@@ -4,7 +4,7 @@ import com.anthropic.backends.AnthropicBackend
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.OkHttpClient
 import com.anthropic.core.http.HttpClient
-import com.qlink.ai.client.ClaudeSdkClient
+import com.qlink.ai.client.claude.ClaudeSdkClient
 import com.qlink.config.ClaudeConfig
 import io.ktor.server.config.ApplicationConfig
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
@@ -20,12 +20,23 @@ internal fun Module.registerClaude(config: ApplicationConfig) {
     single { claudeConfig }
 
     single<HttpClient> {
-        OkHttpClient.builder().backend(AnthropicBackend.builder().build()).build()
+        OkHttpClient
+            .builder()
+            .backend(
+                AnthropicBackend
+                    .builder()
+                    .build(),
+            ).build()
     }
 
     single<AnthropicClient> { get<ClaudeConfig>().client(get()) } onClose { it?.close() }
 
-    single(named<ClaudeSdkClient>()) { Executors.newVirtualThreadPerTaskExecutor().asCoroutineDispatcher() } onClose { it?.close() }
+    single(named<ClaudeSdkClient>()) {
+        Executors
+            .newVirtualThreadPerTaskExecutor()
+            .asCoroutineDispatcher()
+    } onClose
+        { it?.close() }
 
     single {
         ClaudeSdkClient(

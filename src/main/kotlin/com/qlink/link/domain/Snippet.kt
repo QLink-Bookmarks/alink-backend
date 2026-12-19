@@ -65,7 +65,14 @@ class Snippet private constructor(
             val rawEnd = (preferredStart + budget).coerceAtMost(source.length)
             val rawStart = (rawEnd - budget).coerceAtLeast(0)
             val start = if (rawStart > 0 && source[rawStart].isLowSurrogate()) rawStart + 1 else rawStart
-            val end = if (rawEnd in (start + 1) until source.length && source[rawEnd - 1].isHighSurrogate()) rawEnd - 1 else rawEnd
+            val end =
+                if (rawEnd in (start + 1) until source.length &&
+                    source[rawEnd - 1].isHighSurrogate()
+                ) {
+                    rawEnd - 1
+                } else {
+                    rawEnd
+                }
 
             return withEllipses(
                 text = source.substring(start, end),

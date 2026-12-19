@@ -30,6 +30,8 @@ class User(
     val defaultModelId: Long? = null,
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
+    val entryScreen: UserEntryScreen = UserEntryScreen.HOME,
+    val isForgottenExclusionConfirmSkipped: Boolean = false,
 ) {
     init {
         validateUsername(username)
@@ -43,6 +45,8 @@ class User(
         allowsReminder: Boolean?,
         defaultAiProviderId: Long?,
         defaultModelId: Long?,
+        entryScreen: UserEntryScreen? = null,
+        isForgottenExclusionConfirmSkipped: Boolean? = null,
     ): User =
         User(
             id = id,
@@ -60,6 +64,9 @@ class User(
             defaultModelId = defaultModelId ?: this.defaultModelId,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            entryScreen = entryScreen ?: this.entryScreen,
+            isForgottenExclusionConfirmSkipped =
+                isForgottenExclusionConfirmSkipped ?: this.isForgottenExclusionConfirmSkipped,
         )
 
     fun changeProfile(
@@ -84,6 +91,8 @@ class User(
             defaultModelId = defaultModelId,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            entryScreen = entryScreen,
+            isForgottenExclusionConfirmSkipped = isForgottenExclusionConfirmSkipped,
         )
 
     fun changeAgreements(
@@ -106,6 +115,8 @@ class User(
             defaultModelId = defaultModelId,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            entryScreen = entryScreen,
+            isForgottenExclusionConfirmSkipped = isForgottenExclusionConfirmSkipped,
         )
 
     fun hasSameSettings(other: User): Boolean =
@@ -113,7 +124,9 @@ class User(
             accent == other.accent &&
             allowsReminder == other.allowsReminder &&
             defaultAiProviderId == other.defaultAiProviderId &&
-            defaultModelId == other.defaultModelId
+            defaultModelId == other.defaultModelId &&
+            entryScreen == other.entryScreen &&
+            isForgottenExclusionConfirmSkipped == other.isForgottenExclusionConfirmSkipped
 
     private fun validateUsername(username: String) {
         username.requireNotBlank(ErrorCode.USER_USERNAME_BLANK)

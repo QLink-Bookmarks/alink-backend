@@ -1,9 +1,11 @@
 package com.qlink.di
 
+import com.qlink.ai.repository.AiJobFailureRepository
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
+import com.qlink.ai.repository.DbAiJobFailureRepository
 import com.qlink.ai.repository.DbAiJobRepository
 import com.qlink.ai.repository.DbAiProviderRepository
 import com.qlink.ai.repository.DbAvailableModelRepository
@@ -29,7 +31,9 @@ import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.DbFolderMemberRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.repository.DbLinkRepository
+import com.qlink.link.repository.DbLinkViewRepository
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkViewRepository
 import com.qlink.linkcontent.repository.DbLinkContentRepository
 import com.qlink.linkcontent.repository.LinkContentRepository
 import com.qlink.notification.repository.DbNotificationRepository
@@ -46,6 +50,10 @@ fun repositoryModule() =
     module {
         single<LinkRepository> {
             DbLinkRepository()
+        }
+
+        single<LinkViewRepository> {
+            DbLinkViewRepository()
         }
 
         single<FolderRepository> {
@@ -99,6 +107,10 @@ fun repositoryModule() =
 
         single<AiJobRepository> {
             DbAiJobRepository()
+        }
+
+        single<AiJobFailureRepository> {
+            DbAiJobFailureRepository()
         }
 
         single<DailyUsageRepository> {

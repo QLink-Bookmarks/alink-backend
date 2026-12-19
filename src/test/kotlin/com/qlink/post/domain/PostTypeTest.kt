@@ -26,27 +26,41 @@ class PostTypeTest :
 
             When("validateManageable 로 권한을 검증하면") {
                 Then("ANNOUNCEMENT 는 관리자만 허용된다") {
-                    shouldNotThrowAny { PostType.ANNOUNCEMENT.validateManageable(isAdmin = true) }
+                    shouldNotThrowAny {
+                        PostType.ANNOUNCEMENT
+                            .validateManageable(isAdmin = true)
+                    }
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_ANNOUNCEMENT_FORBIDDEN.message) {
-                        PostType.ANNOUNCEMENT.validateManageable(isAdmin = false)
+                        PostType.ANNOUNCEMENT
+                            .validateManageable(isAdmin = false)
                     }
                 }
 
                 Then("FEEDBACK 은 관리자가 아니어도 가능하다") {
-                    shouldNotThrowAny { PostType.FEEDBACK.validateManageable(isAdmin = false) }
+                    shouldNotThrowAny {
+                        PostType.FEEDBACK
+                            .validateManageable(isAdmin = false)
+                    }
                 }
             }
 
             When("validateReadable 로 조회 권한을 검증하면") {
                 Then("FEEDBACK 은 관리자만 조회 가능하다") {
-                    shouldNotThrowAny { PostType.FEEDBACK.validateReadable(isAdmin = true) }
+                    shouldNotThrowAny {
+                        PostType.FEEDBACK
+                            .validateReadable(isAdmin = true)
+                    }
                     shouldThrowWithMessage<BusinessException>(ErrorCode.POST_FEEDBACK_FORBIDDEN.message) {
-                        PostType.FEEDBACK.validateReadable(isAdmin = false)
+                        PostType.FEEDBACK
+                            .validateReadable(isAdmin = false)
                     }
                 }
 
                 Then("ANNOUNCEMENT 는 관리자가 아니어도 조회 가능하다") {
-                    shouldNotThrowAny { PostType.ANNOUNCEMENT.validateReadable(isAdmin = false) }
+                    shouldNotThrowAny {
+                        PostType.ANNOUNCEMENT
+                            .validateReadable(isAdmin = false)
+                    }
                 }
             }
 

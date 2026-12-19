@@ -31,7 +31,10 @@ class CountImportThumbnailTargetsServiceTest :
 
             beforeEach {
                 val user = userRepository.insert(UserFixture.createRandomValidUser())
-                val bookmarkImport = bookmarkImportRepository.insert(ImportFixture.createBookmarkImportOf(ownerId = user.id!!))
+                val bookmarkImport =
+                    bookmarkImportRepository.insert(
+                        ImportFixture.createBookmarkImportOf(ownerId = user.id!!),
+                    )
                 val now = dbNow()
                 val neverStartedCount = RandomFixture.randomInt(1, 5)
                 val staleCount = RandomFixture.randomInt(1, 5)
@@ -56,10 +59,24 @@ class CountImportThumbnailTargetsServiceTest :
 
                 repeat(neverStartedCount) { insertRow() }
                 repeat(staleCount) {
-                    insertRow(startedAt = now - ImportLink.THUMBNAIL_STALE_AFTER - RandomFixture.randomInt(10, 600).minutes)
+                    insertRow(
+                        startedAt =
+                            now - ImportLink.THUMBNAIL_STALE_AFTER -
+                                RandomFixture
+                                    .randomInt(10, 600)
+                                    .minutes,
+                    )
                 }
-                insertRow(startedAt = now - RandomFixture.randomInt(1, 50).minutes)
-                listOf(ThumbnailStatus.DONE, ThumbnailStatus.FAILED, ThumbnailStatus.STOPPED).forEach { insertRow(thumbnailStatus = it) }
+                insertRow(
+                    startedAt =
+                        now -
+                            RandomFixture
+                                .randomInt(1, 50)
+                                .minutes,
+                )
+                listOf(ThumbnailStatus.DONE, ThumbnailStatus.FAILED, ThumbnailStatus.STOPPED).forEach {
+                    insertRow(thumbnailStatus = it)
+                }
             }
 
             When("대기 수를 세면") {

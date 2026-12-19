@@ -11,7 +11,9 @@ class ImageFileTest :
     BehaviorSpec({
         Given("직접 업로드할 파일을 만들 때") {
             When("유효한 이미지를 전달하면") {
-                val type = ImageType.entries.random()
+                val type =
+                    ImageType.entries
+                        .random()
                 val bytes = ImageFixture.validImage(type)
                 val image = ImageFile.of(bytes)
 
@@ -55,7 +57,10 @@ class ImageFileTest :
                     listOf(
                         ImageFixture.ico(),
                         ImageFixture.svg(),
-                        ImageFixture.headerOnlyImage(ImageType.entries.random()),
+                        ImageFixture.headerOnlyImage(
+                            ImageType.entries
+                                .random(),
+                        ),
                     )
                 val create = { bytes: ByteArray -> ImageFile.of(bytes) }
 
@@ -73,7 +78,8 @@ class ImageFileTest :
                 val original = input.copyOf()
                 val image = ImageFile.of(input)
                 input.fill(0)
-                image.bytes.fill(0)
+                image.bytes
+                    .fill(0)
 
                 Then("파일 내부 바이트는 바뀌지 않는다") {
                     image.bytes shouldBe original

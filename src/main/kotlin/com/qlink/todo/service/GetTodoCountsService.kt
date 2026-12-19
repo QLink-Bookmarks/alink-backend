@@ -19,7 +19,9 @@ class GetTodoCountsService(
 ) {
     suspend fun getTodoCounts(loginId: Long): GetTodoCountsResponse =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
             val now =
                 Clock.System
@@ -27,10 +29,16 @@ class GetTodoCountsService(
                     .toJavaInstant()
                     .truncatedTo(ChronoUnit.MICROS)
                     .toKotlinInstant()
-            val counts = todoRepository.findAllByOwnerId(loginId).groupingBy { it.status(now) }.eachCount()
+            val counts =
+                todoRepository
+                    .findAllByOwnerId(loginId)
+                    .groupingBy { it.status(now) }
+                    .eachCount()
 
             GetTodoCountsResponse(
-                all = counts.values.sum(),
+                all =
+                    counts.values
+                        .sum(),
                 active = counts[TodoStatus.ACTIVE] ?: 0,
                 overdue = counts[TodoStatus.OVERDUE] ?: 0,
                 completed = counts[TodoStatus.COMPLETED] ?: 0,

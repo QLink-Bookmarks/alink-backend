@@ -71,7 +71,9 @@ class SendNotificationServiceRegressionTest :
         beforeSpec { loadKoinModules(testModule) }
         afterSpec {
             unloadKoinModules(testModule)
-            GlobalContext.get().declare(originalService)
+            GlobalContext
+                .get()
+                .declare(originalService)
         }
 
         beforeTest {
@@ -97,7 +99,10 @@ class SendNotificationServiceRegressionTest :
                             userId = user.id!!,
                         ),
                     )
-                    notificationId = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!)).id!!
+                    notificationId =
+                        notificationRepository
+                            .insert(NotificationFixture.createRandomNotificationOf(user.id!!))
+                            .id!!
                 }
 
                 Then("외부 발송 없이 실패 완료 상태를 기록한다") {
@@ -125,7 +130,9 @@ class SendNotificationServiceRegressionTest :
                 beforeTest {
                     val userId = user.id!!
                     val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = userId))
-                    val now = Clock.System.now()
+                    val now =
+                        Clock.System
+                            .now()
                     val repeatTime =
                         now
                             .toJavaInstant()
@@ -141,26 +148,43 @@ class SendNotificationServiceRegressionTest :
                                 ownerId = userId,
                                 reminderAt = now - 1.seconds,
                                 repeatUntil = now + 30.days,
-                                repeatDays = RepeatDay.entries.toList(),
+                                repeatDays =
+                                    RepeatDay.entries
+                                        .toList(),
                                 repeatTime = repeatTime,
                             ),
                         )
                     deviceTokenRepository.insert(
                         DeviceTokenFixture.createRandomValidDeviceToken(userId = userId, platform = DevicePlatform.WEB),
                     )
-                    notificationId = notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todo)).id!!
+                    notificationId =
+                        notificationRepository
+                            .insert(NotificationFixture.createTodoNotificationOf(todo))
+                            .id!!
                     next =
                         notificationRepository.insert(
-                            NotificationFixture.createTodoNotificationOf(todo = todo, willFireAt = todo.setNextReminder(now).reminderAt!!),
+                            NotificationFixture.createTodoNotificationOf(
+                                todo = todo,
+                                willFireAt =
+                                    todo
+                                        .setNextReminder(now)
+                                        .reminderAt!!,
+                            ),
                         )
                 }
 
                 Then("기존 알림을 중복 생성하지 않고 액션 예약과 발송 집계를 저장한다") {
                     koinGet<SendNotificationService>().send(notificationId)
 
-                    val pending = notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!)
+                    val pending =
+                        notificationRepository.findPendingByContext(
+                            context = NotificationContext.TODO,
+                            contextId = todo.id!!,
+                        )
                     pending.map { it.id } shouldBe listOf(next.id)
-                    todoRepository.findById(todo.id!!)!!.reminderAt shouldBe next.willFireAt
+                    todoRepository
+                        .findById(todo.id!!)!!
+                        .reminderAt shouldBe next.willFireAt
                     val sent = notificationRepository.findById(notificationId)!!
                     sent.successCount shouldBe 1
                     sent.failureCount shouldBe 0
@@ -171,7 +195,10 @@ class SendNotificationServiceRegressionTest :
                 var notificationId = 0L
 
                 beforeTest {
-                    notificationId = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!)).id!!
+                    notificationId =
+                        notificationRepository
+                            .insert(NotificationFixture.createRandomNotificationOf(user.id!!))
+                            .id!!
                     missingUserId = user.id
                 }
 
@@ -182,7 +209,9 @@ class SendNotificationServiceRegressionTest :
 
                     fcmSender.requests shouldBe emptyList()
                     expoSender.requests shouldBe emptyList()
-                    notificationRepository.findPendingById(notificationId)?.id shouldBe notificationId
+                    notificationRepository
+                        .findPendingById(notificationId)
+                        ?.id shouldBe notificationId
                 }
             }
         }

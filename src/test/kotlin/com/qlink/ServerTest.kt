@@ -8,6 +8,7 @@ import com.qlink.common.transaction.TransactionRunner
 import com.qlink.config.SecurityConfig
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
+import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
 import com.qlink.support.ServiceTestEnvironment
 import com.qlink.support.fixture.FolderFixture
@@ -57,7 +58,9 @@ class ServerTest :
                     config = ServiceTestEnvironment.applicationConfig()
                 }
 
-                client.get("/").status shouldBe HttpStatusCode.OK
+                client
+                    .get("/")
+                    .status shouldBe HttpStatusCode.OK
             }
         }
 
@@ -69,20 +72,30 @@ class ServerTest :
                     .create()
                     .withSubject(userId.toString())
                     .withClaim("role", Role.NORMAL.name)
-                    .sign(Algorithm.HMAC256(SecurityConfig.from(config).jwtSecret))
+                    .sign(
+                        Algorithm.HMAC256(
+                            SecurityConfig
+                                .from(config)
+                                .jwtSecret,
+                        ),
+                    )
             val path = "/api/folders/${RandomFixture.randomId()}/privacy"
 
             testApplication {
                 environment { this.config = config }
 
-                client.get(path).status shouldBe HttpStatusCode.NotFound
+                client
+                    .get(path)
+                    .status shouldBe HttpStatusCode.NotFound
                 val unauthorized = client.put(path)
                 unauthorized.status shouldBe HttpStatusCode.Unauthorized
-                unauthorized.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                unauthorized.headers
+                    .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
 
                 val missingLink = client.get("/api/links/${RandomFixture.randomId()}")
                 missingLink.status shouldBe HttpStatusCode.NotFound
-                missingLink.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                missingLink.headers
+                    .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                 apiErrorCode(missingLink.bodyAsText()) shouldBe ErrorCode.LINK_NOT_FOUND.code
 
                 val malformedBodies =
@@ -96,7 +109,8 @@ class ServerTest :
                         }
 
                     badRequest.status shouldBe HttpStatusCode.BadRequest
-                    badRequest.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                    badRequest.headers
+                        .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                     apiErrorCode(badRequest.bodyAsText()) shouldBe ErrorCode.COMMON_BAD_REQUEST.code
                 }
 
@@ -148,7 +162,8 @@ class ServerTest :
 
                 val publicNotFound = client.get("/api/links?folderId=${RandomFixture.randomId()}&cursor=invalid")
                 publicNotFound.status shouldBe HttpStatusCode.NotFound
-                publicNotFound.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                publicNotFound.headers
+                    .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                 apiErrorCode(publicNotFound.bodyAsText()) shouldBe ErrorCode.FOLDER_NOT_FOUND.code
             }
         }
@@ -161,18 +176,41 @@ class ServerTest :
             val links = koinGet<LinkRepository>()
             val todos = koinGet<TodoRepository>()
             val tx = koinGet<TransactionRunner>()
-            val identities = tx.required { List(3) { users.insert(UserFixture.createRandomValidUser()).id!! } }
+            val identities =
+                tx.required {
+                    List(3) {
+                        users
+                            .insert(UserFixture.createRandomValidUser())
+                            .id!!
+                    }
+                }
             val (owner, member, outsider) = identities
             val (folder, privateFolder) =
                 tx.required {
-                    val shared = folders.insert(FolderFixture.createSharedFolderOf(owner).withPublication()).id!!
+                    val shared =
+                        folders
+                            .insert(
+                                FolderFixture
+                                    .createSharedFolderOf(owner)
+                                    .withPublication(),
+                            ).id!!
                     members.insertIfAbsent(FolderMemberFixture.createMember(folderId = shared, userId = member))
-                    shared to folders.insert(FolderFixture.createValidUnsharedFolder(owner)).id!!
+                    shared to
+                        folders
+                            .insert(FolderFixture.createValidUnsharedFolder(owner))
+                            .id!!
                 }
             val (publicLink, privateLink) =
                 tx.required {
-                    val visible = links.insert(LinkFixture.createRandomLinkOf(ownerId = owner, folderId = folder, isPublic = true)).id!!
-                    val hidden = links.insert(LinkFixture.createRandomLinkOf(ownerId = owner, folderId = folder)).id!!
+                    val visible =
+                        links
+                            .insert(
+                                LinkFixture.createRandomLinkOf(ownerId = owner, folderId = folder, isPublic = true),
+                            ).id!!
+                    val hidden =
+                        links
+                            .insert(LinkFixture.createRandomLinkOf(ownerId = owner, folderId = folder))
+                            .id!!
                     visible to hidden
                 }
             val publicTodo =
@@ -181,7 +219,10 @@ class ServerTest :
                         todos.insert(TodoFixture.createRandomTodoOf(linkId = privateLink, ownerId = member))
                     }
                 }
-            val jwtSecret = SecurityConfig.from(config).jwtSecret
+            val jwtSecret =
+                SecurityConfig
+                    .from(config)
+                    .jwtSecret
 
             fun token(userId: Long): String =
                 JWT
@@ -198,22 +239,42 @@ class ServerTest :
                 testApplication {
                     environment { this.config = config }
 
-                    val publicFolder = client.get(folderPath).readData()
+                    val publicFolder =
+                        client
+                            .get(folderPath)
+                            .readData()
                     publicFolder.keys shouldBe setOf("id", "name", "emoji", "myLinkCounts")
                     publicFolder.getValue("myLinkCounts") shouldBe JsonPrimitive(0)
-                    publicFolder.getValue("id").jsonPrimitive.long shouldBe folder
-                    client.get(folderPath) { bearerAuth(token(outsider)) }.readData() shouldBe publicFolder
+                    publicFolder
+                        .getValue("id")
+                        .jsonPrimitive.long shouldBe folder
+                    client
+                        .get(folderPath) { bearerAuth(token(outsider)) }
+                        .readData() shouldBe publicFolder
                     for (viewer in listOf(owner, member)) {
-                        val memberFolder = client.get(folderPath) { bearerAuth(token(viewer)) }.readData()
-                        memberFolder.getValue("ownerId").jsonPrimitive.long shouldBe owner
+                        val memberFolder =
+                            client
+                                .get(folderPath) { bearerAuth(token(viewer)) }
+                                .readData()
+                        memberFolder
+                            .getValue("ownerId")
+                            .jsonPrimitive.long shouldBe owner
                         memberFolder.getValue("isPublic") shouldBe JsonPrimitive(true)
                         memberFolder.containsKey("turnsPublicAt") shouldBe false
-                        val detail = client.get(detailPath) { bearerAuth(token(viewer)) }.readData()
+                        val detail =
+                            client
+                                .get(detailPath) { bearerAuth(token(viewer)) }
+                                .readData()
                         detail.containsKey("memo") shouldBe true
                         detail.getValue("isPublic") shouldBe JsonPrimitive(true)
                         detail.containsKey("turnsPublicAt") shouldBe false
-                        detail.getValue("isOwner").jsonPrimitive.content shouldBe (viewer == owner).toString()
-                        client.get("/api/links/$privateLink") { bearerAuth(token(viewer)) }.status shouldBe HttpStatusCode.OK
+                        detail
+                            .getValue("isOwner")
+                            .jsonPrimitive.content shouldBe (viewer == owner).toString()
+                        client
+                            .get("/api/links/$privateLink") { bearerAuth(token(viewer)) }
+                            .status shouldBe
+                            HttpStatusCode.OK
                     }
 
                     for (filter in listOf(
@@ -226,7 +287,14 @@ class ServerTest :
                     )) {
                         val rejected = client.get("/api/folders?$filter") { bearerAuth(token(member)) }
                         rejected.status shouldBe HttpStatusCode.BadRequest
-                        val expectedCode = if (filter == "isOwner") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
+                        val expectedCode =
+                            if (filter ==
+                                "isOwner"
+                            ) {
+                                ErrorCode.COMMON_BAD_REQUEST
+                            } else {
+                                ErrorCode.COMMON_INVALID_FILTER
+                            }
                         apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
                     }
                     for (filter in listOf(true, false)) {
@@ -234,8 +302,13 @@ class ServerTest :
                         filtered.status shouldBe HttpStatusCode.OK
                     }
 
-                    val guestDetail = client.get(detailPath).readData()
-                    client.get(detailPath) { bearerAuth(token(outsider)) }.readData() shouldBe guestDetail
+                    val guestDetail =
+                        client
+                            .get(detailPath)
+                            .readData()
+                    client
+                        .get(detailPath) { bearerAuth(token(outsider)) }
+                        .readData() shouldBe guestDetail
                     guestDetail.keys shouldBe
                         setOf(
                             "id",
@@ -253,22 +326,76 @@ class ServerTest :
                         )
                     guestDetail.getValue("todos") shouldBe JsonNull
 
-                    val guestLinks = client.get(linksPath).readData()
-                    client.get(linksPath) { bearerAuth(token(outsider)) }.readData() shouldBe guestLinks
-                    guestLinks.getValue("hasNext").jsonPrimitive.content shouldBe "false"
+                    val guestLinks =
+                        client
+                            .get(linksPath)
+                            .readData()
+                    client
+                        .get(linksPath) { bearerAuth(token(outsider)) }
+                        .readData() shouldBe guestLinks
+                    guestLinks
+                        .getValue("hasNext")
+                        .jsonPrimitive.content shouldBe "false"
                     val listedLink =
                         guestLinks
                             .getValue("contents")
                             .jsonArray
                             .single()
                             .jsonObject
-                    listedLink.keys shouldBe setOf("id", "title", "url", "thumbnailUrl", "faviconUrl", "isVideo", "contentExcerpt")
-                    listedLink.getValue("id").jsonPrimitive.long shouldBe publicLink
-                    val memberLinks = client.get(linksPath) { bearerAuth(token(member)) }.readData()
-                    memberLinks.getValue("hasNext").jsonPrimitive.content shouldBe "true"
+                    listedLink.keys shouldBe
+                        setOf("id", "title", "url", "thumbnailUrl", "faviconUrl", "isVideo", "contentExcerpt")
+                    listedLink
+                        .getValue("id")
+                        .jsonPrimitive.long shouldBe publicLink
+                    val memberLinks =
+                        client
+                            .get(linksPath) { bearerAuth(token(member)) }
+                            .readData()
+                    memberLinks
+                        .getValue("hasNext")
+                        .jsonPrimitive.content shouldBe "true"
+                    val publishedMemberLinksPath = "$linksPath&isPublic=true"
+                    val publishedMemberLinks =
+                        client
+                            .get(publishedMemberLinksPath) { bearerAuth(token(member)) }
+                            .readData()
+                    for (includeTodos in listOf(true, false)) {
+                        client
+                            .get("$linksPath&includeTodos=$includeTodos")
+                            .readData() shouldBe guestLinks
+                    }
+                    val withTodos =
+                        client
+                            .get(
+                                "$publishedMemberLinksPath&includeTodos=true",
+                            ) { bearerAuth(token(member)) }
+                            .readData()
+                    withTodos shouldBe publishedMemberLinks
+                    val publishedMemberLink =
+                        publishedMemberLinks
+                            .getValue("contents")
+                            .jsonArray
+                            .single()
+                            .jsonObject
+                    publishedMemberLink
+                        .getValue("todoCounts")
+                        .jsonObject
+                        .getValue("completed") shouldBe
+                        JsonPrimitive(1)
+                    val linkWithoutTodos =
+                        client
+                            .get("$publishedMemberLinksPath&includeTodos=false") { bearerAuth(token(member)) }
+                            .readContents()
+                            .single()
+                    linkWithoutTodos
+                        .getValue("todoCounts")
+                        .jsonObject shouldBe
+                        JsonObject(listOf("open", "dueSoon", "overdue", "completed").associateWith { JsonPrimitive(0) })
+                    linkWithoutTodos - "todoCounts" shouldBe publishedMemberLink - "todoCounts"
                     for ((filter, id) in listOf(true to publicLink, false to privateLink)) {
                         val filtered = client.get("$linksPath&isPublic=$filter") { bearerAuth(token(member)) }
-                        filtered.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                        filtered.headers
+                            .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                         val entry =
                             filtered
                                 .readData()
@@ -276,11 +403,15 @@ class ServerTest :
                                 .jsonArray
                                 .single()
                                 .jsonObject
-                        entry.getValue("id").jsonPrimitive.long shouldBe id
+                        entry
+                            .getValue("id")
+                            .jsonPrimitive.long shouldBe id
                         entry.getValue("isPublic") shouldBe JsonPrimitive(filter)
                         entry.containsKey("turnsPublicAt") shouldBe false
                     }
-                    client.get("$linksPath&isPublic=true").readData() shouldBe guestLinks
+                    client
+                        .get("$linksPath&isPublic=true")
+                        .readData() shouldBe guestLinks
                     for (viewer in listOf<Long?>(null, outsider)) {
                         val filtered = client.get("$linksPath&isPublic=false") { viewer?.let { bearerAuth(token(it)) } }
                         filtered.status shouldBe HttpStatusCode.OK
@@ -289,7 +420,8 @@ class ServerTest :
                             .getValue("contents")
                             .jsonArray
                             .isEmpty() shouldBe true
-                        filtered.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                        filtered.headers
+                            .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                     }
                     for (filter in listOf(
                         "isPublic",
@@ -298,29 +430,89 @@ class ServerTest :
                         "isPublic=1",
                         "isPublic=true&isPublic=true",
                         "isPublic=true&isPublic=false",
+                        "isRecent=recent",
+                        "isRecent=True",
+                        "isRecent=",
+                        "isRecent=true&isRecent=true",
+                        "isRecent=true&isRecent=false",
                     )) {
                         val rejected = client.get("$linksPath&$filter")
                         rejected.status shouldBe HttpStatusCode.BadRequest
-                        rejected.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
-                        val expectedCode = if (filter == "isPublic") ErrorCode.COMMON_BAD_REQUEST else ErrorCode.COMMON_INVALID_FILTER
+                        rejected.headers
+                            .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                        val expectedCode =
+                            if (filter ==
+                                "isPublic"
+                            ) {
+                                ErrorCode.COMMON_BAD_REQUEST
+                            } else {
+                                ErrorCode.COMMON_INVALID_FILTER
+                            }
                         apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
                     }
-                    val previousCursor = memberLinks.getValue("nextCursor").jsonPrimitive.content
+                    for (filter in listOf(
+                        "includeTodos=",
+                        "includeTodos=True",
+                        "includeTodos=${RandomFixture.randomId()}",
+                        "includeTodos=true&includeTodos=true",
+                        "includeTodos=true&includeTodos=false",
+                    )) {
+                        for (viewer in listOf<Long?>(null, member)) {
+                            val rejected = client.get("$linksPath&$filter") { viewer?.let { bearerAuth(token(it)) } }
+                            rejected.status shouldBe HttpStatusCode.BadRequest
+                            apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                        }
+                    }
+                    for (filter in listOf(
+                        "isOwner",
+                        "isOwner=",
+                        "isOwner=TRUE",
+                        "isOwner=1",
+                        "isOwner=true&isOwner=true",
+                        "isOwner=true&isOwner=false",
+                        "status=",
+                        "status=${RandomFixture.randomId()}",
+                        "status=F&status=F",
+                        "status=F&status=G",
+                    )) {
+                        val rejected = client.get("/api/links?$filter") { bearerAuth(token(member)) }
+                        rejected.status shouldBe HttpStatusCode.BadRequest
+                        val expectedCode =
+                            if (filter ==
+                                "isOwner"
+                            ) {
+                                ErrorCode.COMMON_BAD_REQUEST
+                            } else {
+                                ErrorCode.COMMON_INVALID_FILTER
+                            }
+                        apiErrorCode(rejected.bodyAsText()) shouldBe expectedCode.code
+                    }
+                    val previousCursor =
+                        memberLinks
+                            .getValue("nextCursor")
+                            .jsonPrimitive.content
                     val wrongCursor =
                         client.get("$linksPath&isPublic=true") {
                             bearerAuth(token(member))
-                            url.parameters.append("cursor", previousCursor)
+                            url.parameters
+                                .append("cursor", previousCursor)
                         }
                     wrongCursor.readData().getValue("contents").jsonArray.map { it.jsonObject }.all {
-                        it.getValue("id").jsonPrimitive.long ==
+                        it
+                            .getValue("id")
+                            .jsonPrimitive.long ==
                             publicLink
                     } shouldBe
                         true
 
                     val anonymousTodos = client.get(todosPath)
                     anonymousTodos.status shouldBe HttpStatusCode.Unauthorized
-                    anonymousTodos.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
-                    client.get(todosPath) { bearerAuth(token(outsider)) }.readContents().isEmpty() shouldBe true
+                    anonymousTodos.headers
+                        .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                    client
+                        .get(todosPath) { bearerAuth(token(outsider)) }
+                        .readContents()
+                        .isEmpty() shouldBe true
                     client
                         .get(todosPath) { bearerAuth(token(member)) }
                         .readData()
@@ -334,7 +526,10 @@ class ServerTest :
                     val hiddenLink = client.get("/api/links/$privateLink")
                     hiddenLink.status shouldBe HttpStatusCode.NotFound
                     hiddenLink.bodyAsText() shouldBe missingLink.bodyAsText()
-                    client.get("/api/links/$privateLink") { bearerAuth(token(outsider)) }.bodyAsText() shouldBe missingLink.bodyAsText()
+                    client
+                        .get("/api/links/$privateLink") { bearerAuth(token(outsider)) }
+                        .bodyAsText() shouldBe
+                        missingLink.bodyAsText()
                     val missingFolder = client.get("/api/folders/${RandomFixture.randomId()}")
                     val hiddenFolder = client.get("/api/folders/$privateFolder")
                     hiddenFolder.status shouldBe HttpStatusCode.NotFound
@@ -343,7 +538,8 @@ class ServerTest :
                     for (path in listOf(folderPath, detailPath, linksPath, todosPath)) {
                         val malformed = client.get(path) { bearerAuth("invalid") }
                         malformed.status shouldBe HttpStatusCode.Unauthorized
-                        malformed.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                        malformed.headers
+                            .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                     }
 
                     client
@@ -351,11 +547,26 @@ class ServerTest :
                         .readData()
                         .getValue("contents")
                         .jsonArray.size shouldBe 0
-                    val api = Json.parseToJsonElement(client.get("/openapi").bodyAsText()).jsonObject
-                    val apiPaths = api.getValue("paths").jsonObject
+                    val api =
+                        Json
+                            .parseToJsonElement(
+                                client
+                                    .get("/openapi")
+                                    .bodyAsText(),
+                            ).jsonObject
+                    val apiPaths =
+                        api
+                            .getValue("paths")
+                            .jsonObject
                     for (path in listOf("/api/folders/{id}/privacy", "/api/links/{id}/privacy")) {
-                        apiPaths.getValue(path).jsonObject.containsKey("put") shouldBe true
-                        apiPaths.getValue(path).jsonObject.containsKey("get") shouldBe false
+                        apiPaths
+                            .getValue(path)
+                            .jsonObject
+                            .containsKey("put") shouldBe true
+                        apiPaths
+                            .getValue(path)
+                            .jsonObject
+                            .containsKey("get") shouldBe false
                     }
                     val linkListOperation =
                         apiPaths
@@ -407,8 +618,14 @@ class ServerTest :
                             .jsonObject
                             .getValue("get")
                             .jsonObject
-                    todosOperation.getValue("security").toString().contains("bearerAuth") shouldBe true
-                    todosOperation.getValue("parameters").toString().contains("folderId") shouldBe false
+                    todosOperation
+                        .getValue("security")
+                        .toString()
+                        .contains("bearerAuth") shouldBe true
+                    todosOperation
+                        .getValue("parameters")
+                        .toString()
+                        .contains("folderId") shouldBe false
 
                     val oldRoute = client.get("/api/public-folders/$folder")
                     oldRoute.status shouldBe HttpStatusCode.NotFound
@@ -464,20 +681,49 @@ class ServerTest :
                             setBody("""{"isPublic":$isPublic}""")
                         }.readData()
 
-                    val folderPublication = tx.readOnly { folders.findById(folder)?.turnsPublicAt }
-                    val linkPublication = tx.readOnly { links.findById(publicLink)?.turnsPublicAt }
+                    val folderPublication =
+                        tx.readOnly {
+                            folders
+                                .findById(folder)
+                                ?.turnsPublicAt
+                        }
+                    val linkPublication =
+                        tx.readOnly {
+                            links
+                                .findById(publicLink)
+                                ?.turnsPublicAt
+                        }
                     folderPublication shouldNotBe null
                     linkPublication shouldNotBe null
                     val published = JsonObject(mapOf("isPublic" to JsonPrimitive(true)))
                     setPrivacy(folderPath, true) shouldBe published
-                    tx.readOnly { folders.findById(folder)?.turnsPublicAt } shouldBe folderPublication
+                    tx.readOnly {
+                        folders
+                            .findById(folder)
+                            ?.turnsPublicAt
+                    } shouldBe folderPublication
                     setPrivacy(detailPath, true) shouldBe published
-                    tx.readOnly { links.findById(publicLink)?.turnsPublicAt } shouldBe linkPublication
+                    tx.readOnly {
+                        links
+                            .findById(publicLink)
+                            ?.turnsPublicAt
+                    } shouldBe linkPublication
                     setPrivacy(detailPath, false) shouldBe JsonObject(mapOf("isPublic" to JsonPrimitive(false)))
-                    tx.readOnly { links.findById(publicLink)?.turnsPublicAt } shouldBe null
-                    client.get(detailPath).status shouldBe HttpStatusCode.NotFound
+                    tx.readOnly {
+                        links
+                            .findById(publicLink)
+                            ?.turnsPublicAt
+                    } shouldBe null
+                    client
+                        .get(detailPath)
+                        .status shouldBe HttpStatusCode.NotFound
                     setPrivacy(detailPath, true) shouldBe published
-                    val republished = tx.readOnly { links.findById(publicLink)?.turnsPublicAt }
+                    val republished =
+                        tx.readOnly {
+                            links
+                                .findById(publicLink)
+                                ?.turnsPublicAt
+                        }
                     republished shouldNotBe null
                     republished shouldNotBe linkPublication
 
@@ -489,7 +735,8 @@ class ServerTest :
                             bearerAuth(token(owner))
                             contentType(ContentType.Application.Json)
                             setBody(
-                                """{"folderId":$folder,"url":"$privateUrl","title":"$privateTitle","tags":[],"sourceType":"INPUT",""" +
+                                """{"folderId":$folder,"url":"$privateUrl","title":"$privateTitle",""" +
+                                    """"tags":[],"sourceType":"INPUT",""" +
                                     """"memo":"비공개 메모","isPublic":false,"todos":[{"title":"$privateAction"}]}""",
                             )
                         }
@@ -505,7 +752,10 @@ class ServerTest :
                     val privatePath = "/api/links/$privateId"
 
                     suspend fun assertPrivateAiLink() {
-                        val privateDetail = client.get(privatePath) { bearerAuth(token(owner)) }.readData()
+                        val privateDetail =
+                            client
+                                .get(privatePath) { bearerAuth(token(owner)) }
+                                .readData()
                         privateDetail.getValue("isPublic") shouldBe JsonPrimitive(false)
                         privateDetail
                             .getValue("todos")
@@ -514,11 +764,26 @@ class ServerTest :
                             .jsonObject
                             .getValue("title") shouldBe
                             JsonPrimitive(privateAction)
-                        client.get(privatePath).status shouldBe HttpStatusCode.NotFound
-                        client.get("/api/links?folderId=$folder").readContents().map { it.getValue("id").jsonPrimitive.long } shouldBe
+                        client
+                            .get(privatePath)
+                            .status shouldBe HttpStatusCode.NotFound
+                        client
+                            .get(
+                                "/api/links?folderId=$folder",
+                            ).readContents()
+                            .map {
+                                it
+                                    .getValue("id")
+                                    .jsonPrimitive.long
+                            } shouldBe
                             listOf(publicLink)
-                        client.get("/api/todos").status shouldBe HttpStatusCode.Unauthorized
-                        client.get(detailPath).readData().getValue("todos") shouldBe JsonNull
+                        client
+                            .get("/api/todos")
+                            .status shouldBe HttpStatusCode.Unauthorized
+                        client
+                            .get(detailPath)
+                            .readData()
+                            .getValue("todos") shouldBe JsonNull
                     }
 
                     assertPrivateAiLink()
@@ -541,14 +806,53 @@ class ServerTest :
                             contentType(ContentType.Application.Json)
                             setBody("""{"folderId":$privateFolder}""")
                         }
-                    move.readData().getValue("isPublic") shouldBe JsonPrimitive(false)
-                    client.get(detailPath).status shouldBe HttpStatusCode.NotFound
+                    move
+                        .readData()
+                        .getValue("isPublic") shouldBe JsonPrimitive(false)
+                    client
+                        .get(detailPath)
+                        .status shouldBe HttpStatusCode.NotFound
                     client
                         .get(linksPath)
                         .readData()
                         .getValue("contents")
                         .jsonArray.size shouldBe 0
-                    client.get(todosPath).status shouldBe HttpStatusCode.Unauthorized
+                    client
+                        .get(todosPath)
+                        .status shouldBe HttpStatusCode.Unauthorized
+
+                    val failedLinkId =
+                        tx.required {
+                            links.insert(
+                                LinkFixture.createRandomLinkOf(
+                                    ownerId = owner,
+                                    folderId = folder,
+                                    status = LinkStatus.F,
+                                ),
+                            )
+                            links.insert(LinkFixture.createRandomLinkOf(ownerId = member, status = LinkStatus.C))
+                            links
+                                .insert(LinkFixture.createRandomLinkOf(ownerId = member, status = LinkStatus.F))
+                                .id!!
+                        }
+                    val failedLinks =
+                        client
+                            .get(
+                                "/api/links?isOwner=true&status=F",
+                            ) { bearerAuth(token(member)) }
+                            .readContents()
+                    failedLinks.map {
+                        it
+                            .getValue("id")
+                            .jsonPrimitive.long
+                    } shouldBe listOf(failedLinkId)
+                    failedLinks
+                        .single()
+                        .getValue("status") shouldBe JsonPrimitive("F")
+                    client
+                        .get("/api/links?isOwner=true&status=f") { bearerAuth(token(member)) }
+                        .readContents() shouldBe
+                        failedLinks
                 }
             } finally {
                 ServiceTestEnvironment.start()
@@ -565,9 +869,21 @@ class ServerTest :
             val links = koinGet<LinkRepository>()
             val todos = koinGet<TodoRepository>()
             val tx = koinGet<TransactionRunner>()
-            val identities = tx.required { List(2) { users.insert(UserFixture.createRandomValidUser()).id!! } }
+            val identities =
+                tx.required {
+                    List(2) {
+                        users
+                            .insert(UserFixture.createRandomValidUser())
+                            .id!!
+                    }
+                }
             val (owner, member) = identities
-            val algorithm = Algorithm.HMAC256(SecurityConfig.from(config).jwtSecret)
+            val algorithm =
+                Algorithm.HMAC256(
+                    SecurityConfig
+                        .from(config)
+                        .jwtSecret,
+                )
 
             fun token(userId: Long): String =
                 JWT
@@ -582,14 +898,27 @@ class ServerTest :
                 tx.required {
                     listOf(owner to true, owner to false, member to true).map { (folderOwner, isPublic) ->
                         val collaborator = if (folderOwner == owner) member else owner
-                        val folder = folders.insert(FolderFixture.createSharedFolderOf(folderOwner).withPublication(isPublic))
+                        val folder =
+                            folders.insert(
+                                FolderFixture
+                                    .createSharedFolderOf(folderOwner)
+                                    .withPublication(isPublic),
+                            )
                         val folderId = folder.id!!
-                        members.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folderId, userId = folderOwner))
-                        members.insertIfAbsent(FolderMemberFixture.createMember(folderId = folderId, userId = collaborator))
+                        members.insertIfAbsent(
+                            FolderMemberFixture.createOwnerMember(folderId = folderId, userId = folderOwner),
+                        )
+                        members.insertIfAbsent(
+                            FolderMemberFixture.createMember(folderId = folderId, userId = collaborator),
+                        )
                         for ((writer, linkVisibility) in listOf(owner to isPublic, member to false)) {
                             val link =
                                 links.insert(
-                                    LinkFixture.createRandomLinkOf(ownerId = writer, folderId = folderId, isPublic = linkVisibility),
+                                    LinkFixture.createRandomLinkOf(
+                                        ownerId = writer,
+                                        folderId = folderId,
+                                        isPublic = linkVisibility,
+                                    ),
                                 )
                             todos.insert(TodoFixture.createOverdueCompletedTodoOf(linkId = link.id!!, ownerId = writer))
                         }
@@ -605,24 +934,66 @@ class ServerTest :
                         val folderPath = "/api/folders/$folderId"
                         val linksPath = "/api/links?folderId=$folderId"
                         val todosPath = "/api/todos"
-                        val memberLinks = client.get(linksPath) { bearerAuth(memberToken) }.readContents()
-                        val memberActions = client.get(todosPath) { bearerAuth(memberToken) }.readContents()
+                        val memberLinks =
+                            client
+                                .get(linksPath) { bearerAuth(memberToken) }
+                                .readContents()
+                        val memberActions =
+                            client
+                                .get(todosPath) { bearerAuth(memberToken) }
+                                .readContents()
                         memberLinks.size shouldBe 2
                         memberLinks.all { "todoCounts" in it } shouldBe true
-                        val folderLinkIds = memberLinks.map { it.getValue("id").jsonPrimitive.long }.toSet()
-                        val memberAction = memberActions.single { it.getValue("linkId").jsonPrimitive.long in folderLinkIds }
+                        val folderLinkIds =
+                            memberLinks
+                                .map {
+                                    it
+                                        .getValue("id")
+                                        .jsonPrimitive.long
+                                }.toSet()
+                        val memberAction =
+                            memberActions.single {
+                                it
+                                    .getValue("linkId")
+                                    .jsonPrimitive.long in
+                                    folderLinkIds
+                            }
                         memberAction.containsKey("reminderAt") shouldBe true
-                        val memberLinkId = memberAction.getValue("linkId").jsonPrimitive.long
-                        val memberActionId = memberAction.getValue("id").jsonPrimitive.long
-                        val ownerLinks = client.get(linksPath) { bearerAuth(ownerToken) }.readContents()
-                        val ownerActions = client.get(todosPath) { bearerAuth(ownerToken) }.readContents()
+                        val memberLinkId =
+                            memberAction
+                                .getValue("linkId")
+                                .jsonPrimitive.long
+                        val memberActionId =
+                            memberAction
+                                .getValue("id")
+                                .jsonPrimitive.long
+                        val ownerLinks =
+                            client
+                                .get(linksPath) { bearerAuth(ownerToken) }
+                                .readContents()
+                        val ownerActions =
+                            client
+                                .get(todosPath) { bearerAuth(ownerToken) }
+                                .readContents()
                         ownerLinks.size shouldBe 2
-                        val ownerAction = ownerActions.single { it.getValue("linkId").jsonPrimitive.long in folderLinkIds }
+                        val ownerAction =
+                            ownerActions.single {
+                                it
+                                    .getValue("linkId")
+                                    .jsonPrimitive.long in
+                                    folderLinkIds
+                            }
                         ownerAction.containsKey("reminderAt") shouldBe true
-                        val ownerLinkId = ownerAction.getValue("linkId").jsonPrimitive.long
+                        val ownerLinkId =
+                            ownerAction
+                                .getValue("linkId")
+                                .jsonPrimitive.long
 
                         val ownedLinkPath = "/api/links/$memberLinkId"
-                        val beforeOwnedDetail = client.get(ownedLinkPath) { bearerAuth(memberToken) }.readData()
+                        val beforeOwnedDetail =
+                            client
+                                .get(ownedLinkPath) { bearerAuth(memberToken) }
+                                .readData()
 
                         val accessChange =
                             if (folder.isOwnedBy(member)) {
@@ -639,10 +1010,22 @@ class ServerTest :
                         accessChange.status shouldBe HttpStatusCode.OK
 
                         if (folder.isPublished) {
-                            client.get(folderPath) { bearerAuth(memberToken) }.readData() shouldBe client.get(folderPath).readData()
-                            val guestLinks = client.get(linksPath).readContents()
-                            client.get(linksPath) { bearerAuth(memberToken) }.readContents() shouldBe guestLinks
-                            guestLinks.single().keys shouldBe
+                            client
+                                .get(folderPath) { bearerAuth(memberToken) }
+                                .readData() shouldBe
+                                client
+                                    .get(folderPath)
+                                    .readData()
+                            val guestLinks =
+                                client
+                                    .get(linksPath)
+                                    .readContents()
+                            client
+                                .get(linksPath) { bearerAuth(memberToken) }
+                                .readContents() shouldBe guestLinks
+                            guestLinks
+                                .single()
+                                .keys shouldBe
                                 setOf("id", "title", "url", "thumbnailUrl", "faviconUrl", "isVideo", "contentExcerpt")
                             guestLinks
                                 .single()
@@ -652,28 +1035,63 @@ class ServerTest :
                             for (path in listOf(folderPath, linksPath)) {
                                 val denied = client.get(path) { bearerAuth(memberToken) }
                                 denied.status shouldBe HttpStatusCode.NotFound
-                                denied.headers.getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
+                                denied.headers
+                                    .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                                 apiErrorCode(denied.bodyAsText()) shouldBe ErrorCode.FOLDER_NOT_FOUND.code
-                                denied.bodyAsText() shouldBe client.get(path).bodyAsText()
+                                denied.bodyAsText() shouldBe
+                                    client
+                                        .get(path)
+                                        .bodyAsText()
                             }
                         }
 
-                        client.get(linksPath) { bearerAuth(ownerToken) }.readContents() shouldBe ownerLinks
-                        client.get(todosPath) { bearerAuth(ownerToken) }.readContents() shouldBe ownerActions
-                        client.get(todosPath) { bearerAuth(memberToken) }.readContents() shouldBe memberActions
-                        client.get(todosPath).status shouldBe HttpStatusCode.Unauthorized
-                        val ownedDetail = client.get(ownedLinkPath) { bearerAuth(memberToken) }.readData()
+                        client
+                            .get(linksPath) { bearerAuth(ownerToken) }
+                            .readContents() shouldBe ownerLinks
+                        client
+                            .get(todosPath) { bearerAuth(ownerToken) }
+                            .readContents() shouldBe ownerActions
+                        client
+                            .get(todosPath) { bearerAuth(memberToken) }
+                            .readContents() shouldBe memberActions
+                        client
+                            .get(todosPath)
+                            .status shouldBe HttpStatusCode.Unauthorized
+                        val ownedDetail =
+                            client
+                                .get(ownedLinkPath) { bearerAuth(memberToken) }
+                                .readData()
                         ownedDetail shouldBe beforeOwnedDetail
-                        ownedDetail.getValue("id").jsonPrimitive.long shouldBe memberLinkId
-                        ownedDetail.getValue("isOwner").jsonPrimitive.content shouldBe "true"
+                        ownedDetail
+                            .getValue("id")
+                            .jsonPrimitive.long shouldBe memberLinkId
+                        ownedDetail
+                            .getValue("isOwner")
+                            .jsonPrimitive.content shouldBe "true"
                         ownedDetail.getValue("isPublic") shouldBe JsonPrimitive(false)
                         ownedDetail.containsKey("memo") shouldBe true
-                        client.get(ownedLinkPath).status shouldBe HttpStatusCode.NotFound
+                        client
+                            .get(ownedLinkPath)
+                            .status shouldBe HttpStatusCode.NotFound
 
-                        val personalLinks = client.get("/api/links") { bearerAuth(memberToken) }.readContents()
-                        val personalActions = client.get("/api/todos") { bearerAuth(memberToken) }.readContents()
-                        personalLinks.any { it.getValue("id").jsonPrimitive.long == memberLinkId } shouldBe true
-                        personalActions.any { it.getValue("id").jsonPrimitive.long == memberActionId } shouldBe true
+                        val personalLinks =
+                            client
+                                .get("/api/links") { bearerAuth(memberToken) }
+                                .readContents()
+                        val personalActions =
+                            client
+                                .get("/api/todos") { bearerAuth(memberToken) }
+                                .readContents()
+                        personalLinks.any {
+                            it
+                                .getValue("id")
+                                .jsonPrimitive.long == memberLinkId
+                        } shouldBe true
+                        personalActions.any {
+                            it
+                                .getValue("id")
+                                .jsonPrimitive.long == memberActionId
+                        } shouldBe true
                     }
                 }
             } finally {
@@ -703,4 +1121,7 @@ private suspend fun HttpResponse.readData(): JsonObject {
         .jsonObject
 }
 
-private suspend fun HttpResponse.readContents(): List<JsonObject> = readData().getValue("contents").jsonArray.map { it.jsonObject }
+private suspend fun HttpResponse.readContents(): List<JsonObject> =
+    readData().getValue("contents").jsonArray.map {
+        it.jsonObject
+    }

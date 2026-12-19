@@ -52,13 +52,18 @@ class CreatePostServiceTest :
                     notifications
                         .findByContext(context = NotificationContext.ANNOUNCE, contextId = response.id)
                         .groupingBy { it.userId }
-                        .eachCount() shouldBe users.findAllIds().associateWith { 1 }
+                        .eachCount() shouldBe
+                        users
+                            .findAllIds()
+                            .associateWith { 1 }
                 }
             }
             When("현재 일반 사용자가 공지를 생성하면") {
                 val action = suspend { service.createPost(loginId = normal.id!!, request = request) }
                 Then("권한 오류이며 공지와 알림이 생기지 않는다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.POST_ANNOUNCEMENT_FORBIDDEN.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.POST_ANNOUNCEMENT_FORBIDDEN.message,
+                    ) { action() }
                     posts.search(
                         type = PostType.ANNOUNCEMENT,
                         query = null,
@@ -66,15 +71,25 @@ class CreatePostServiceTest :
                         cursor = null,
                         size = Int.MAX_VALUE - 1,
                     ) shouldBe emptyList()
-                    users.findAllIds().forEach { notifications.countUnread(it) shouldBe 0 }
+                    users
+                        .findAllIds()
+                        .forEach { notifications.countUnread(it) shouldBe 0 }
                 }
             }
             When("일반 사용자가 피드백을 생성하면") {
                 Then("이미지가 저장되고 공지 알림은 생기지 않는다") {
                     val response = service.createPost(loginId = normal.id!!, request = request.copy(type = "FEEDBACK"))
-                    posts.findById(response.id)!!.type shouldBe PostType.FEEDBACK
-                    posts.findImagesByPostId(response.id).map { it.url } shouldBe request.imageUrls
-                    notifications.findByContext(context = NotificationContext.ANNOUNCE, contextId = response.id) shouldBe emptyList()
+                    posts
+                        .findById(response.id)!!
+                        .type shouldBe PostType.FEEDBACK
+                    posts
+                        .findImagesByPostId(response.id)
+                        .map { it.url } shouldBe request.imageUrls
+                    notifications.findByContext(
+                        context = NotificationContext.ANNOUNCE,
+                        contextId = response.id,
+                    ) shouldBe
+                        emptyList()
                 }
             }
         }

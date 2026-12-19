@@ -58,8 +58,12 @@ class FolderSort private constructor(
         }
 
         private fun ofOrder(order: String): FolderSort =
-            SortDirection.from(order)?.let { FolderSort(orderKey = FolderOrderKey.CREATED_AT, direction = it) }
-                ?: SearchOrder.from(order)?.let { legacyOf(it) }
+            SortDirection
+                .from(order)
+                ?.let { FolderSort(orderKey = FolderOrderKey.CREATED_AT, direction = it) }
+                ?: SearchOrder
+                    .from(order)
+                    ?.let { legacyOf(it) }
                 ?: throw BusinessException(ErrorCode.COMMON_INVALID_SORT_ORDER)
 
         private fun legacyOf(order: SearchOrder): FolderSort =

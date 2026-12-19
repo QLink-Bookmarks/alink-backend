@@ -121,7 +121,8 @@ class Folder(
     }
 
     companion object {
-        fun createGuide(ownerId: Long): Folder = Folder(ownerId = ownerId, name = GUIDE_FOLDER_NAME, emoji = GUIDE_FOLDER_EMOJI)
+        fun createGuide(ownerId: Long): Folder =
+            Folder(ownerId = ownerId, name = GUIDE_FOLDER_NAME, emoji = GUIDE_FOLDER_EMOJI)
 
         fun create(
             ownerId: Long,

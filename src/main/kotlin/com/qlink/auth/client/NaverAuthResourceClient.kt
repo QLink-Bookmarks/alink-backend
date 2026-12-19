@@ -29,7 +29,9 @@ class NaverAuthResourceClient(
                 throw BusinessException(ErrorCode.AUTH_PROVIDER_COMMUNICATION_FAILED, it)
             }
 
-        if (!response.status.isSuccess()) {
+        if (!response.status
+                .isSuccess()
+        ) {
             throw BusinessException(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID)
         }
 

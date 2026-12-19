@@ -13,7 +13,9 @@ object FolderMemberFixture {
             folderId = folderId,
             userId = userId,
             userName = userName,
-            joinedAt = Clock.System.now(),
+            joinedAt =
+                Clock.System
+                    .now(),
         )
 
     fun createMember(
@@ -25,6 +27,8 @@ object FolderMemberFixture {
             folderId = folderId,
             userId = userId,
             userName = userName,
-            joinedAt = Clock.System.now(),
+            joinedAt =
+                Clock.System
+                    .now(),
         )
 }

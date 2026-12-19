@@ -22,9 +22,13 @@ class TransferFolderOwnerService(
         ownerId: Long,
     ) {
         tx.required {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.FOLDER_TRANSFER_CALLER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.FOLDER_TRANSFER_CALLER_NOT_FOUND)
             val folder =
-                folderRepository.findAllByIdsForUpdate(listOf(folderId)).singleOrNull()
+                folderRepository
+                    .findAllByIdsForUpdate(listOf(folderId))
+                    .singleOrNull()
                     ?: throw BusinessException(ErrorCode.FOLDER_TRANSFER_FOLDER_NOT_FOUND)
             folder.validateOwner(loginId)
             folder.validateTransferTo(ownerId)

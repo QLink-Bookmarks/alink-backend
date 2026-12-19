@@ -45,7 +45,10 @@ class PatchTodoServiceTest :
 
                 Then("제목이 저장되고 기존 반복 설정과 시간대가 유지된다") {
                     service.patchTodo(todo.ownerId, todo.id!!, request)
-                    val stored = todoRepository.findById(todo.id!!).shouldNotBeNull()
+                    val stored =
+                        todoRepository
+                            .findById(todo.id!!)
+                            .shouldNotBeNull()
 
                     stored.title shouldBe request.title
                     stored.linkId shouldBe todo.linkId
@@ -63,16 +66,25 @@ class PatchTodoServiceTest :
 
                 Then("알림 시각과 반복 시간대를 포함해 응답이 저장값과 같다") {
                     val response = service.patchTodo(todo.ownerId, todo.id!!, request)
-                    val stored = todoRepository.findById(todo.id!!).shouldNotBeNull()
+                    val stored =
+                        todoRepository
+                            .findById(todo.id!!)
+                            .shouldNotBeNull()
 
                     response.id shouldBe stored.id
                     response.title shouldBe stored.title
                     response.completedAt shouldBe stored.completedAt
-                    response.reminderAt shouldBe stored.reminderAt.shouldNotBeNull()
+                    response.reminderAt shouldBe
+                        stored.reminderAt
+                            .shouldNotBeNull()
                     response.repeatUntil shouldBe stored.repeatUntil
                     response.repeatDays shouldBe stored.repeatDays
-                    response.repeatTime shouldBe stored.repeatTime?.toString()
-                    response.repeatTimezone shouldBe stored.repeatTimezone?.id
+                    response.repeatTime shouldBe
+                        stored.repeatTime
+                            ?.toString()
+                    response.repeatTimezone shouldBe
+                        stored.repeatTimezone
+                            ?.id
                 }
             }
         }
@@ -99,7 +111,10 @@ class PatchTodoServiceTest :
 
                 Then("제목이 저장되고 지난 알림 시각이 유지된다") {
                     service.patchTodo(todo.ownerId, todo.id!!, request)
-                    val stored = todoRepository.findById(todo.id!!).shouldNotBeNull()
+                    val stored =
+                        todoRepository
+                            .findById(todo.id!!)
+                            .shouldNotBeNull()
 
                     stored.title shouldBe request.title
                     stored.reminderAt shouldBe todo.reminderAt
@@ -107,33 +122,52 @@ class PatchTodoServiceTest :
             }
 
             When("알림을 미래 시각으로 바꾸면") {
-                val reminderAt = RandomFixture.randomFutureInstantAfterTomorrow().truncatedToSecond()
+                val reminderAt =
+                    RandomFixture
+                        .randomFutureInstantAfterTomorrow()
+                        .truncatedToSecond()
                 val request = PatchTodoRequest(reminderAt = reminderAt)
 
                 Then("액션과 예약된 알림에 새 시각이 저장된다") {
                     service.patchTodo(todo.ownerId, todo.id!!, request)
-                    val stored = todoRepository.findById(todo.id!!).shouldNotBeNull()
+                    val stored =
+                        todoRepository
+                            .findById(todo.id!!)
+                            .shouldNotBeNull()
                     val pending = notificationRepository.findPendingByContext(NotificationContext.TODO, todo.id!!)
 
                     stored.reminderAt shouldBe reminderAt
-                    pending.single().willFireAt shouldBe reminderAt
+                    pending
+                        .single()
+                        .willFireAt shouldBe reminderAt
                 }
             }
 
             When("같은 알림 수정 요청을 두 번 보내면") {
-                val reminderAt = RandomFixture.randomFutureInstantAfterTomorrow().truncatedToSecond()
+                val reminderAt =
+                    RandomFixture
+                        .randomFutureInstantAfterTomorrow()
+                        .truncatedToSecond()
                 val request = PatchTodoRequest(reminderAt = reminderAt)
 
                 Then("저장값은 한 번 보냈을 때와 같고 알림은 하나만 예약된다") {
                     service.patchTodo(todo.ownerId, todo.id!!, request)
-                    val once = todoRepository.findAllByLinkIdForLinkDetail(todo.linkId).single()
+                    val once =
+                        todoRepository
+                            .findAllByLinkIdForLinkDetail(todo.linkId)
+                            .single()
                     service.patchTodo(todo.ownerId, todo.id!!, request)
-                    val twice = todoRepository.findAllByLinkIdForLinkDetail(todo.linkId).single()
+                    val twice =
+                        todoRepository
+                            .findAllByLinkIdForLinkDetail(todo.linkId)
+                            .single()
                     val pending = notificationRepository.findPendingByContext(NotificationContext.TODO, todo.id!!)
 
                     twice shouldBe once
                     once.reminderAt shouldBe reminderAt
-                    pending.single().willFireAt shouldBe reminderAt
+                    pending
+                        .single()
+                        .willFireAt shouldBe reminderAt
                 }
             }
         }

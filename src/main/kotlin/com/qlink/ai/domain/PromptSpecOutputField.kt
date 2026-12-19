@@ -38,11 +38,19 @@ class PromptSpecOutputField(
             now: Instant,
         ): PromptSpecOutputField {
             validateDescription(description)
-            return PromptSpecOutputField(providerId = providerId, field = field, description = description, updatedAt = now)
+            return PromptSpecOutputField(
+                providerId = providerId,
+                field = field,
+                description = description,
+                updatedAt = now,
+            )
         }
 
         private fun validateDescription(description: String) {
-            description.requireNotOver(MAX_DESCRIPTION_LENGTH, ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX)
+            description.requireNotOver(
+                MAX_DESCRIPTION_LENGTH,
+                ErrorCode.AI_PROMPT_SPEC_OUTPUT_FIELD_DESCRIPTION_OVER_MAX,
+            )
         }
     }
 }

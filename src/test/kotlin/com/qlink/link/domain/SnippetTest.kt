@@ -14,9 +14,17 @@ private const val KEYWORD = "본문검색"
 
 private fun filler(length: Int): String = RandomFixture.randomFixedSentence(length)
 
-private fun digits(length: Int): String = (1..length).joinToString("") { RandomFixture.randomInt(0, 9).toString() }
+private fun digits(length: Int): String =
+    (1..length).joinToString("") {
+        RandomFixture
+            .randomInt(0, 9)
+            .toString()
+    }
 
-private fun Snippet.visibleText(): String = text.removePrefix(ELLIPSIS).removeSuffix(ELLIPSIS)
+private fun Snippet.visibleText(): String =
+    text
+        .removePrefix(ELLIPSIS)
+        .removeSuffix(ELLIPSIS)
 
 private fun Snippet.highlightedTexts(): List<String> = highlights.map { text.substring(it.start, it.end) }
 
@@ -24,11 +32,19 @@ class SnippetTest :
     BehaviorSpec({
         Given("100자 본문에서 서버가 자른 창") {
             val before = filler(Snippet.CONTEXT_BEFORE)
-            val source = before + KEYWORD + filler(Snippet.SOURCE_MAX_CODE_POINTS - Snippet.CONTEXT_BEFORE - KEYWORD.length)
+            val source =
+                before + KEYWORD + filler(Snippet.SOURCE_MAX_CODE_POINTS - Snippet.CONTEXT_BEFORE - KEYWORD.length)
             val bodyLength = 100
 
             When("앞뒤가 잘렸으면") {
-                val snippet = Snippet.of(source = source, headCut = true, tailCut = true, keyword = KEYWORD, bodyLength = bodyLength)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = true,
+                        tailCut = true,
+                        keyword = KEYWORD,
+                        bodyLength = bodyLength,
+                    )
 
                 Then("창을 자르지 않고 양끝에 말줄임이 붙는다") {
                     snippet.text shouldBe ELLIPSIS + source + ELLIPSIS
@@ -37,20 +53,41 @@ class SnippetTest :
             }
 
             When("본문이 99자이면") {
-                val snippet = Snippet.of(source = source, headCut = true, tailCut = true, keyword = KEYWORD, bodyLength = 99)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = true,
+                        tailCut = true,
+                        keyword = KEYWORD,
+                        bodyLength = 99,
+                    )
 
                 Then("보이는 글자가 29자이고 일치어를 가운데 둔다") {
-                    snippet.visibleText().length shouldBe 99 * 3 / 10
+                    snippet
+                        .visibleText()
+                        .length shouldBe 99 * 3 / 10
                     snippet.text shouldBe ELLIPSIS + source.substring(3, 32) + ELLIPSIS
                 }
             }
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = source, headCut = true, tailCut = true, keyword = KEYWORD, bodyLength = bodyLength)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = true,
+                        tailCut = true,
+                        keyword = KEYWORD,
+                        bodyLength = bodyLength,
+                    )
 
                 Then("일치어 앞 문맥이 15자 이하다(가운데 정렬하지 않음)") {
-                    snippet.visibleText().substringBefore(KEYWORD) shouldBe before
-                    snippet.visibleText().substringBefore(KEYWORD).length shouldBeLessThanOrEqual Snippet.CONTEXT_BEFORE
+                    snippet
+                        .visibleText()
+                        .substringBefore(KEYWORD) shouldBe before
+                    snippet
+                        .visibleText()
+                        .substringBefore(KEYWORD)
+                        .length shouldBeLessThanOrEqual Snippet.CONTEXT_BEFORE
                 }
             }
         }
@@ -58,10 +95,18 @@ class SnippetTest :
         Given("surrogate 쌍이 많아 말줄임을 붙이면 100 UTF-16 유닛을 넘는 창") {
             val emoji = "😀"
             val before = filler(Snippet.CONTEXT_BEFORE - 1)
-            val source = before + KEYWORD + emoji.repeat(Snippet.SOURCE_MAX_CODE_POINTS - before.length - KEYWORD.length)
+            val source =
+                before + KEYWORD + emoji.repeat(Snippet.SOURCE_MAX_CODE_POINTS - before.length - KEYWORD.length)
 
             When("99번째 유닛이 쌍의 끝이면") {
-                val snippet = Snippet.of(source = source, headCut = true, tailCut = true, keyword = KEYWORD, bodyLength = 1_000)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = true,
+                        tailCut = true,
+                        keyword = KEYWORD,
+                        bodyLength = 1_000,
+                    )
 
                 Then("99유닛에서 surrogate 보존으로 잘리고 말줄임으로 끝나 길이가 100이다") {
                     snippet.text.length shouldBe Snippet.MAX_TEXT_LENGTH
@@ -77,7 +122,14 @@ class SnippetTest :
 
             When("99번째 유닛이 쌍의 가운데면") {
                 val shifted = filler(1) + source
-                val snippet = Snippet.of(source = shifted, headCut = true, tailCut = true, keyword = KEYWORD, bodyLength = 1_000)
+                val snippet =
+                    Snippet.of(
+                        source = shifted,
+                        headCut = true,
+                        tailCut = true,
+                        keyword = KEYWORD,
+                        bodyLength = 1_000,
+                    )
 
                 Then("쌍을 깨지 않고 98유닛에서 잘려 길이가 99이다") {
                     snippet.text.length shouldBe Snippet.MAX_TEXT_LENGTH - 1
@@ -95,10 +147,19 @@ class SnippetTest :
             val source = body.substring(20 - Snippet.CONTEXT_BEFORE)
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = source, headCut = true, tailCut = false, keyword = KEYWORD, bodyLength = body.length)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = true,
+                        tailCut = false,
+                        keyword = KEYWORD,
+                        bodyLength = body.length,
+                    )
 
                 Then("보이는 글자가 15자 이하이고 일치어가 가운데에 있다") {
-                    snippet.visibleText().length shouldBeLessThanOrEqual 15
+                    snippet
+                        .visibleText()
+                        .length shouldBeLessThanOrEqual 15
                     snippet.text shouldBe ELLIPSIS + body.substring(15, 30) + ELLIPSIS
                     snippet.highlightedTexts() shouldContainExactly listOf(KEYWORD)
                 }
@@ -110,7 +171,14 @@ class SnippetTest :
             val body = filler(3) + keyword + filler(2)
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = body, headCut = false, tailCut = false, keyword = keyword, bodyLength = body.length)
+                val snippet =
+                    Snippet.of(
+                        source = body,
+                        headCut = false,
+                        tailCut = false,
+                        keyword = keyword,
+                        bodyLength = body.length,
+                    )
 
                 Then("보이는 글자가 일치어 5자뿐이고 양쪽에 말줄임이 붙는다") {
                     snippet.text shouldBe ELLIPSIS + keyword + ELLIPSIS
@@ -125,7 +193,14 @@ class SnippetTest :
             val source = "${first}ABC$second" + "abc" + "가나" + "aBc" + digits(10)
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = source, headCut = false, tailCut = true, keyword = keyword, bodyLength = 500)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = false,
+                        tailCut = true,
+                        keyword = keyword,
+                        bodyLength = 500,
+                    )
 
                 Then("최종 문자열 기준으로 모든 위치의 범위가 겹치지 않게 나온다") {
                     val start = first.length
@@ -136,8 +211,11 @@ class SnippetTest :
                             Snippet.Highlight(start = secondStart, end = secondStart + 3),
                             Snippet.Highlight(start = secondStart + 5, end = secondStart + 8),
                         )
-                    snippet.highlights.zipWithNext().forEach { (left, right) -> (left.end <= right.start) shouldBe true }
-                    snippet.highlights.forEach { (it.start < it.end && it.end <= snippet.text.length) shouldBe true }
+                    snippet.highlights.zipWithNext().forEach { (left, right) ->
+                        (left.end <= right.start) shouldBe true
+                    }
+                    snippet.highlights
+                        .forEach { (it.start < it.end && it.end <= snippet.text.length) shouldBe true }
                 }
             }
         }
@@ -146,10 +224,18 @@ class SnippetTest :
             val source = "İ" + filler(10) + KEYWORD + filler(10)
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = source, headCut = false, tailCut = false, keyword = KEYWORD, bodyLength = 500)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = false,
+                        tailCut = false,
+                        keyword = KEYWORD,
+                        bodyLength = 500,
+                    )
 
                 Then("범위가 비어 있다") {
-                    snippet.highlights.shouldBeEmpty()
+                    snippet.highlights
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -159,7 +245,14 @@ class SnippetTest :
             val source = "aaa" + digits(5)
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = source, headCut = false, tailCut = false, keyword = keyword, bodyLength = 500)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = false,
+                        tailCut = false,
+                        keyword = keyword,
+                        bodyLength = 500,
+                    )
 
                 Then("겹치는 위치를 다시 세지 않는다") {
                     snippet.highlights shouldContainExactly listOf(Snippet.Highlight(start = 0, end = 2))
@@ -172,11 +265,19 @@ class SnippetTest :
             val source = emojis + KEYWORD + filler(Snippet.SOURCE_MAX_CODE_POINTS - 48 - KEYWORD.length)
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = source, headCut = false, tailCut = true, keyword = KEYWORD, bodyLength = 500)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = false,
+                        tailCut = true,
+                        keyword = KEYWORD,
+                        bodyLength = 500,
+                    )
 
                 Then("최종 문자열에 검색어가 없어 범위가 비어 있다") {
                     snippet.text shouldBe emojis + KEYWORD.take(3) + ELLIPSIS
-                    snippet.highlights.shouldBeEmpty()
+                    snippet.highlights
+                        .shouldBeEmpty()
                 }
             }
         }
@@ -188,7 +289,14 @@ class SnippetTest :
             val source = before + keyword + decoy + filler(10)
 
             When("스니펫을 만들면") {
-                val snippet = Snippet.of(source = source, headCut = false, tailCut = false, keyword = keyword, bodyLength = 500)
+                val snippet =
+                    Snippet.of(
+                        source = source,
+                        headCut = false,
+                        tailCut = false,
+                        keyword = keyword,
+                        bodyLength = 500,
+                    )
 
                 Then("글자 그대로 찾는다") {
                     snippet.highlights shouldContainExactly

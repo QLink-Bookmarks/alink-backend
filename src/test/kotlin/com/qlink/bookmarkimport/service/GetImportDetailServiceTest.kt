@@ -57,9 +57,14 @@ class GetImportDetailServiceTest :
                 user = userRepository.insert(UserFixture.createRandomValidUser())
                 existingFolder = folderRepository.insert(FolderFixture.createValidUnsharedFolder(user.id!!))
                 newFolder = folderRepository.insert(FolderFixture.createImportedFolderOf(ownerId = user.id!!))
-                newFolderLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = newFolder.id))
+                newFolderLink =
+                    linkRepository.insert(
+                        LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = newFolder.id),
+                    )
                 existingFolderLink =
-                    linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = existingFolder.id))
+                    linkRepository.insert(
+                        LinkFixture.createImportedLinkOf(ownerId = user.id!!, folderId = existingFolder.id),
+                    )
                 unfiledLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = user.id!!))
                 bookmarkImport =
                     bookmarkImportRepository.insert(
@@ -90,7 +95,9 @@ class GetImportDetailServiceTest :
                         ImportFixture.createImportLinkOf(
                             importId = bookmarkImport.id!!,
                             linkId = link.id!!,
-                            importFolderId = link.folderId?.let(importFolderIdByFolderId::getValue),
+                            importFolderId =
+                                link.folderId
+                                    ?.let(importFolderIdByFolderId::getValue),
                             url = link.url,
                             title = link.title,
                         )
@@ -119,14 +126,20 @@ class GetImportDetailServiceTest :
 
                     response.id shouldBe bookmarkImport.id
                     response.folders.map { folder ->
-                        Triple(folder.kind, folder.folderId, folder.links.map { it.linkId })
+                        Triple(
+                            folder.kind,
+                            folder.folderId,
+                            folder.links
+                                .map { it.linkId },
+                        )
                     } shouldContainExactly
                         listOf(
                             Triple(ImportFolderKind.NEW, newFolder.id, listOf(newFolderLink.id)),
                             Triple(ImportFolderKind.EXISTING, existingFolder.id, listOf(existingFolderLink.id)),
                             Triple(ImportFolderKind.UNFILED, null, listOf(unfiledLink.id)),
                         )
-                    response.failures.map { Triple(it.title, it.url, it.reason) } shouldContainExactly
+                    response.failures
+                        .map { Triple(it.title, it.url, it.reason) } shouldContainExactly
                         listOf(Triple(failure.title, failure.url, ImportFailureReason.URL_INVALID))
                 }
             }
@@ -134,7 +147,10 @@ class GetImportDetailServiceTest :
             When("가져온 링크를 다른 폴더로 옮겼으면") {
                 beforeTest {
                     tx.required {
-                        Links.update(where = { Links.id eq newFolderLink.id!! }) { it[Links.folderId] = existingFolder.id }
+                        Links.update(where = { Links.id eq newFolderLink.id!! }) {
+                            it[Links.folderId] =
+                                existingFolder.id
+                        }
                     }
                 }
 
@@ -166,7 +182,10 @@ class GetImportDetailServiceTest :
                     }
 
                 Then("지금 이름이다") {
-                    get().folders.single { it.kind == ImportFolderKind.NEW }.name shouldBe renamed
+                    get()
+                        .folders
+                        .single { it.kind == ImportFolderKind.NEW }
+                        .name shouldBe renamed
                 }
             }
 
@@ -182,7 +201,10 @@ class GetImportDetailServiceTest :
                     }
 
                 Then("가져올 때 이름이다") {
-                    get().folders.single { it.kind == ImportFolderKind.NEW }.name shouldBe newImportFolder.name
+                    get()
+                        .folders
+                        .single { it.kind == ImportFolderKind.NEW }
+                        .name shouldBe newImportFolder.name
                 }
             }
 
@@ -204,7 +226,10 @@ class GetImportDetailServiceTest :
             When("상세를 조회하면") {
                 val get =
                     suspend {
-                        getImportDetailService.getImportDetail(loginId = RandomFixture.randomId(), importId = RandomFixture.randomId())
+                        getImportDetailService.getImportDetail(
+                            loginId = RandomFixture.randomId(),
+                            importId = RandomFixture.randomId(),
+                        )
                     }
 
                 Then("예외를 반환한다") {

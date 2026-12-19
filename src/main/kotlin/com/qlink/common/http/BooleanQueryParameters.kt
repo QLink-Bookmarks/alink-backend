@@ -11,7 +11,10 @@ fun ApplicationCall.validateBooleanQueryParameter(
 ): Boolean? {
     if (value == null) return null
 
-    if (request.queryParameters.getAll(name)?.singleOrNull() != value.toString()) {
+    if (request.queryParameters
+            .getAll(name)
+            ?.singleOrNull() != value.toString()
+    ) {
         throw BusinessException(errorCode)
     }
     return value

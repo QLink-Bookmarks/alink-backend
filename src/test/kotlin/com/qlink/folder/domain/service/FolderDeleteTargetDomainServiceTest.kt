@@ -26,16 +26,26 @@ class FolderDeleteTargetDomainServiceTest :
             }
             When("공유 target의 현재 멤버이면") {
                 val validate = {
-                    FolderDeleteTargetDomainService.validateWritable(target = shared, member = member, loginId = callerId)
+                    FolderDeleteTargetDomainService.validateWritable(
+                        target = shared,
+                        member = member,
+                        loginId = callerId,
+                    )
                 }
                 Then("허용한다") { shouldNotThrowAny { validate() } }
             }
             When("다른 사람의 개인 target이면") {
                 val validate = {
-                    FolderDeleteTargetDomainService.validateWritable(target = private, member = null, loginId = callerId)
+                    FolderDeleteTargetDomainService.validateWritable(
+                        target = private,
+                        member = null,
+                        loginId = callerId,
+                    )
                 }
                 Then("target 접근 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message,
+                    ) { validate() }
                 }
             }
             When("공유 target의 멤버가 아니면") {
@@ -43,7 +53,9 @@ class FolderDeleteTargetDomainServiceTest :
                     FolderDeleteTargetDomainService.validateWritable(target = shared, member = null, loginId = callerId)
                 }
                 Then("target 접근 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message,
+                    ) { validate() }
                 }
             }
             listOf(
@@ -67,17 +79,25 @@ class FolderDeleteTargetDomainServiceTest :
                         )
                     }
                     Then("target 접근 오류다") {
-                        shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message) { validate() }
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message,
+                        ) { validate() }
                     }
                 }
             }
             When("공유 해제 target에 stale member만 있으면") {
                 val staleMember = FolderMemberFixture.createMember(folderId = private.id!!, userId = callerId)
                 val validate = {
-                    FolderDeleteTargetDomainService.validateWritable(target = private, member = staleMember, loginId = callerId)
+                    FolderDeleteTargetDomainService.validateWritable(
+                        target = private,
+                        member = staleMember,
+                        loginId = callerId,
+                    )
                 }
                 Then("target 접근 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message) { validate() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_DELETE_TARGET_ACCESS_DENIED.message,
+                    ) { validate() }
                 }
             }
         }

@@ -14,6 +14,11 @@ class GetCommonPromptVariablesService(
         tx.readOnly {
             adminValidator.validate(loginId)
             val common = promptVariableRepository.findCommonQuery()
-            CommonPromptVariablesResponse(variables = common.variables.map { it.toResponse() }, updatedAt = common.updatedAt)
+            CommonPromptVariablesResponse(
+                variables =
+                    common.variables
+                        .map { it.toResponse() },
+                updatedAt = common.updatedAt,
+            )
         }
 }

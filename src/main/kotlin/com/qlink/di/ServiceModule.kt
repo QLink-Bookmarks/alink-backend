@@ -57,7 +57,9 @@ import com.qlink.link.service.GetLinkDetailService
 import com.qlink.link.service.GetLinkVersionService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.PatchLinkService
+import com.qlink.link.service.RecordLinkViewService
 import com.qlink.link.service.SetLinkFavoriteService
+import com.qlink.link.service.SetLinkForgottenExclusionService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.link.service.UpdateLinkService
 import com.qlink.notification.service.GetNotificationsService
@@ -80,6 +82,7 @@ import com.qlink.todo.service.PatchLinkTodosService
 import com.qlink.todo.service.PatchTodoService
 import com.qlink.todo.service.UpdateTodoService
 import com.qlink.user.service.DeleteAccountService
+import com.qlink.user.service.GetMyHomeService
 import com.qlink.user.service.GetMyProfileService
 import com.qlink.user.service.GetMySettingsService
 import com.qlink.user.service.UpdateMyAgreementsService
@@ -247,6 +250,15 @@ fun serviceModule() =
                 tx = get(),
                 userRepository = get(),
                 refreshTokenRepository = get(),
+            )
+        }
+
+        single {
+            GetMyHomeService(
+                tx = get(),
+                userRepository = get(),
+                linkRepository = get(),
+                todoRepository = get(),
             )
         }
 
@@ -493,7 +505,14 @@ fun serviceModule() =
             )
         }
 
-        single { SetLinkPrivacyService(tx = get(), linkRepository = get(), userRepository = get(), folderRepository = get()) }
+        single {
+            SetLinkPrivacyService(
+                tx = get(),
+                linkRepository = get(),
+                userRepository = get(),
+                folderRepository = get(),
+            )
+        }
 
         single {
             UpdateLinkService(
@@ -531,6 +550,23 @@ fun serviceModule() =
 
         single {
             SetLinkFavoriteService(
+                tx = get(),
+                linkRepository = get(),
+                userRepository = get(),
+            )
+        }
+
+        single {
+            RecordLinkViewService(
+                tx = get(),
+                linkRepository = get(),
+                linkViewRepository = get(),
+                userRepository = get(),
+            )
+        }
+
+        single {
+            SetLinkForgottenExclusionService(
                 tx = get(),
                 linkRepository = get(),
                 userRepository = get(),

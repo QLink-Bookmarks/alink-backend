@@ -26,7 +26,10 @@ fun Expression<Instant>.epochMicros(): ExpressionWithColumnType<Long> =
         override val columnType = LongColumnType()
 
         override fun toQueryBuilder(queryBuilder: QueryBuilder) {
-            queryBuilder.append("(EXTRACT(EPOCH FROM ").append(this@epochMicros).append(") * 1000000)::bigint")
+            queryBuilder
+                .append("(EXTRACT(EPOCH FROM ")
+                .append(this@epochMicros)
+                .append(") * 1000000)::bigint")
         }
     }
 

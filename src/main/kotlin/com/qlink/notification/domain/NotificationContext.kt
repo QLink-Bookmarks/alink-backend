@@ -6,6 +6,10 @@ enum class NotificationContext {
     ;
 
     companion object {
-        fun from(value: String): NotificationContext? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): NotificationContext? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

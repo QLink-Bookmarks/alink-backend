@@ -11,7 +11,9 @@ import kotlin.time.Duration.Companion.seconds
 class FolderInviteTest :
     StringSpec({
         "creates a folder invite domain model" {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val folderInvite =
                 FolderInvite(
                     id = 1,
@@ -36,6 +38,9 @@ class FolderInviteTest :
             folderInvite.copy(createdAt = now + 1.seconds) shouldNotBe folderInvite
             folderInvite.copy(updatedAt = now + 2.seconds) shouldNotBe folderInvite
             folderInvite.equals("invite") shouldBe false
-            folderInvite.hashCode() shouldBe folderInvite.copy().hashCode()
+            folderInvite.hashCode() shouldBe
+                folderInvite
+                    .copy()
+                    .hashCode()
         }
     })

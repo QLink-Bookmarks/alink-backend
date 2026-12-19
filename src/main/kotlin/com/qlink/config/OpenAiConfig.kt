@@ -16,7 +16,12 @@ internal class OpenAiConfig(
             ?.takeIf(String::isNotBlank) ?: "https://api.openai.com/v1"
     }
 
-    val webSearch by lazy { WebSearchTool.builder().type(WebSearchTool.Type.WEB_SEARCH).build() }
+    val webSearch by lazy {
+        WebSearchTool
+            .builder()
+            .type(WebSearchTool.Type.WEB_SEARCH)
+            .build()
+    }
 
     fun client(transport: AiSdkHttpTransport): OpenAIClient =
         OpenAIOkHttpClient

@@ -52,6 +52,12 @@ internal data class LinkContentLambdaResponse(
         LinkContentExtraction.Failed(
             code = ContentFailureCode.from(code),
             upstreamStatus = upstreamStatus,
-            retryAfterSeconds = retryAfterSeconds?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt(),
+            retryAfterSeconds =
+                retryAfterSeconds
+                    ?.coerceIn(
+                        0L,
+                        Int.MAX_VALUE
+                            .toLong(),
+                    )?.toInt(),
         )
 }

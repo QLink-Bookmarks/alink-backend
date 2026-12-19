@@ -23,7 +23,8 @@ object AiFixture {
     fun createUserProviderOf(
         userId: Long,
         providerId: Long,
-    ): UserProvider = UserProvider(userId = userId, providerId = providerId, apiKey = RandomFixture.randomFixedSentence(40))
+    ): UserProvider =
+        UserProvider(userId = userId, providerId = providerId, apiKey = RandomFixture.randomFixedSentence(40))
 
     fun createSharedUserProviderOf(
         userId: Long,
@@ -39,7 +40,10 @@ object AiFixture {
     fun createDailyUsageOf(
         userProviderId: Long,
         modelId: Long,
-        usageDate: LocalDate = RandomFixture.randomDateTime().toLocalDate(),
+        usageDate: LocalDate =
+            RandomFixture
+                .randomDateTime()
+                .toLocalDate(),
         requests: Int = RandomFixture.randomInt(1, 100),
         tokens: Int = RandomFixture.randomInt(1, 1000),
     ): DailyUsage =
@@ -59,7 +63,10 @@ object AiFixture {
         AiProvider(
             id = id,
             type = type,
-            activeAt = RandomFixture.randomPastInstant().takeIf { isActive },
+            activeAt =
+                RandomFixture
+                    .randomPastInstant()
+                    .takeIf { isActive },
             baseUrl =
                 when (type) {
                     AiProviderType.GEMINI -> "https://generativelanguage.googleapis.com"
@@ -77,7 +84,10 @@ object AiFixture {
     ): AvailableModel =
         AvailableModel(
             id = id,
-            activeAt = RandomFixture.randomPastInstant().takeIf { isActive },
+            activeAt =
+                RandomFixture
+                    .randomPastInstant()
+                    .takeIf { isActive },
             providerId = providerId,
             model = model,
             priority = priority,
@@ -106,6 +116,7 @@ object AiFixture {
         link: Link,
         userProviderId: Long,
         modelId: Long,
+        startedAt: Instant? = RandomFixture.randomPastInstant(),
     ): AiJob =
         AiJob(
             linkId = link.id!!,
@@ -113,7 +124,7 @@ object AiFixture {
             requestModelId = modelId,
             requestedUrl = link.url,
             prompt = RandomFixture.randomSentenceWithMax(1000),
-            startedAt = RandomFixture.randomPastInstant(),
+            startedAt = startedAt,
         )
 
     fun createAiSummaryCompletionOf(
@@ -131,7 +142,7 @@ object AiFixture {
             responseModelId = job.requestModelId,
             candidateFolderId = candidateFolderId,
             response =
-                AiSummaryClientResponse(
+                AiSummaryClientResponse.Success(
                     linkId = link.id,
                     folderId = candidateFolderId,
                     rawResponse = RandomFixture.randomSentenceWithMax(1000),
@@ -166,7 +177,8 @@ object AiFixture {
             repeatTimezone = repeatTimezone,
         )
 
-    private fun randomAiProviderType(): AiProviderType = AiProviderType.entries[Random.nextInt(AiProviderType.entries.size)]
+    private fun randomAiProviderType(): AiProviderType =
+        AiProviderType.entries[Random.nextInt(AiProviderType.entries.size)]
 }
 
 fun AiProvider.copyForTestActive(isActive: Boolean): AiProvider =
@@ -174,7 +186,10 @@ fun AiProvider.copyForTestActive(isActive: Boolean): AiProvider =
         id = id,
         type = type,
         baseUrl = baseUrl,
-        activeAt = RandomFixture.randomPastInstant().takeIf { isActive },
+        activeAt =
+            RandomFixture
+                .randomPastInstant()
+                .takeIf { isActive },
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
@@ -187,7 +202,10 @@ fun AvailableModel.copyForTestActive(isActive: Boolean): AvailableModel =
         priority = priority,
         rpdLimit = rpdLimit,
         tpdLimit = tpdLimit,
-        activeAt = RandomFixture.randomPastInstant().takeIf { isActive },
+        activeAt =
+            RandomFixture
+                .randomPastInstant()
+                .takeIf { isActive },
         createdAt = createdAt,
         updatedAt = updatedAt,
     )

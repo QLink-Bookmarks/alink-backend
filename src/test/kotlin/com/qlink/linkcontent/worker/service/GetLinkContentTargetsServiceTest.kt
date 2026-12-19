@@ -32,13 +32,19 @@ class GetLinkContentTargetsServiceTest :
 
             beforeEach {
                 now = dbNow()
-                sweepStartedAt = now - RandomFixture.randomInt(5, 10).minutes
+                sweepStartedAt = now -
+                    RandomFixture
+                        .randomInt(5, 10)
+                        .minutes
                 val user = userRepository.insert(UserFixture.createRandomValidUser())
 
                 suspend fun insert(content: (linkId: Long) -> LinkContent): Long {
                     val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                     linkContentRepository.insertAll(listOf(content(link.id!!)))
-                    return linkContentRepository.findByLinkId(link.id).shouldNotBeNull().id!!
+                    return linkContentRepository
+                        .findByLinkId(link.id)
+                        .shouldNotBeNull()
+                        .id!!
                 }
 
                 val bulkOldest =
@@ -71,32 +77,55 @@ class GetLinkContentTargetsServiceTest :
                         LinkContentFixture.createClaimedContentOf(
                             linkId = it,
                             priority = ContentPriority.INTERACTIVE,
-                            startedAt = now - LinkContent.STALE_AFTER - RandomFixture.randomInt(1, 60).minutes,
+                            startedAt =
+                                now - LinkContent.STALE_AFTER -
+                                    RandomFixture
+                                        .randomInt(1, 60)
+                                        .minutes,
                             nextAttemptAt = sweepStartedAt - 3.hours,
                         )
                     }
-                insert { LinkContentFixture.createPendingContentOf(linkId = it, nextAttemptAt = sweepStartedAt + 1.minutes) }
                 insert {
                     LinkContentFixture.createPendingContentOf(
                         linkId = it,
-                        nextAttemptAt = now + RandomFixture.randomInt(1, 60).minutes,
+                        nextAttemptAt =
+                            sweepStartedAt + 1.minutes,
+                    )
+                }
+                insert {
+                    LinkContentFixture.createPendingContentOf(
+                        linkId = it,
+                        nextAttemptAt =
+                            now +
+                                RandomFixture
+                                    .randomInt(1, 60)
+                                    .minutes,
                     )
                 }
                 insert {
                     LinkContentFixture.createClaimedContentOf(
                         linkId = it,
-                        startedAt = now - RandomFixture.randomInt(1, 9).minutes,
+                        startedAt =
+                            now -
+                                RandomFixture
+                                    .randomInt(1, 9)
+                                    .minutes,
                         nextAttemptAt = sweepStartedAt - 4.hours,
                     )
                 }
                 insert { LinkContentFixture.createCollectedContentOf(linkId = it) }
-                insert { LinkContentFixture.createClaimedContentOf(linkId = it).giveUp() }
+                insert {
+                    LinkContentFixture
+                        .createClaimedContentOf(linkId = it)
+                        .giveUp()
+                }
 
                 expectedIds = listOf(interactiveStale, interactiveOlder, interactiveNewer, bulkOldest)
             }
 
             When("sweep 시작 시각과 keyset으로 읽으면") {
-                val getTargets = suspend { service.getTargets(size = 3, dueBefore = sweepStartedAt, after = null, now = now) }
+                val getTargets =
+                    suspend { service.getTargets(size = 3, dueBefore = sweepStartedAt, after = null, now = now) }
 
                 Then("due이고 미실행(또는 stale)인 행만 우선순위·due·id 순으로 size만큼 나온다") {
                     getTargets().map { it.contentId } shouldContainExactly expectedIds.take(3)
@@ -107,7 +136,15 @@ class GetLinkContentTargetsServiceTest :
                 val getNextTargets =
                     suspend {
                         val first = service.getTargets(size = 2, dueBefore = sweepStartedAt, after = null, now = now)
-                        service.getTargets(size = 100, dueBefore = sweepStartedAt, after = first.last().keyset, now = now)
+                        service.getTargets(
+                            size = 100,
+                            dueBefore = sweepStartedAt,
+                            after =
+                                first
+                                    .last()
+                                    .keyset,
+                            now = now,
+                        )
                     }
 
                 Then("그 뒤 행만 나온다") {
@@ -123,24 +160,39 @@ class GetLinkContentTargetsServiceTest :
 
             beforeEach {
                 now = dbNow()
-                sweepStartedAt = now - RandomFixture.randomInt(5, 10).minutes
+                sweepStartedAt = now -
+                    RandomFixture
+                        .randomInt(5, 10)
+                        .minutes
                 val user = userRepository.insert(UserFixture.createRandomValidUser())
-                val dueAt = sweepStartedAt - RandomFixture.randomInt(1, 60).minutes
+                val dueAt =
+                    sweepStartedAt -
+                        RandomFixture
+                            .randomInt(1, 60)
+                            .minutes
                 val priority = LinkContentFixture.randomPriority()
                 tiedIds =
                     (1..3).map {
                         val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                         linkContentRepository.insertAll(
                             listOf(
-                                LinkContentFixture.createPendingContentOf(linkId = link.id!!, priority = priority, nextAttemptAt = dueAt),
+                                LinkContentFixture.createPendingContentOf(
+                                    linkId = link.id!!,
+                                    priority = priority,
+                                    nextAttemptAt = dueAt,
+                                ),
                             ),
                         )
-                        linkContentRepository.findByLinkId(link.id).shouldNotBeNull().id!!
+                        linkContentRepository
+                            .findByLinkId(link.id)
+                            .shouldNotBeNull()
+                            .id!!
                     }
             }
 
             When("읽으면") {
-                val getTargets = suspend { service.getTargets(size = 100, dueBefore = sweepStartedAt, after = null, now = now) }
+                val getTargets =
+                    suspend { service.getTargets(size = 100, dueBefore = sweepStartedAt, after = null, now = now) }
 
                 Then("id 오름차순으로 나온다") {
                     getTargets().map { it.contentId } shouldContainExactly tiedIds.sorted()
@@ -151,11 +203,22 @@ class GetLinkContentTargetsServiceTest :
                 val getNextTargets =
                     suspend {
                         val first = service.getTargets(size = 1, dueBefore = sweepStartedAt, after = null, now = now)
-                        service.getTargets(size = 100, dueBefore = sweepStartedAt, after = first.last().keyset, now = now)
+                        service.getTargets(
+                            size = 100,
+                            dueBefore = sweepStartedAt,
+                            after =
+                                first
+                                    .last()
+                                    .keyset,
+                            now = now,
+                        )
                     }
 
                 Then("동률 행이 빠지지 않고 나머지가 나온다") {
-                    getNextTargets().map { it.contentId } shouldContainExactly tiedIds.sorted().drop(1)
+                    getNextTargets().map { it.contentId } shouldContainExactly
+                        tiedIds
+                            .sorted()
+                            .drop(1)
                 }
             }
         }

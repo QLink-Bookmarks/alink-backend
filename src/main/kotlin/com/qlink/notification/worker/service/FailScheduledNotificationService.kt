@@ -11,7 +11,12 @@ class FailScheduledNotificationService(
     suspend fun fail(notificationId: Long) {
         tx.required {
             val notification = notificationRepository.findPendingById(notificationId) ?: return@required
-            notificationRepository.update(notification.markFailed(Clock.System.now()))
+            notificationRepository.update(
+                notification.markFailed(
+                    Clock.System
+                        .now(),
+                ),
+            )
         }
     }
 }

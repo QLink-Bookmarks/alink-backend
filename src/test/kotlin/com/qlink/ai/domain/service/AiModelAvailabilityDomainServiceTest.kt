@@ -13,7 +13,12 @@ class AiModelAvailabilityDomainServiceTest :
             val provider = AiFixture.createRandomValidAiProvider(id = RandomFixture.randomId())
             val first = AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, id = 1, priority = 1)
             val second = AiFixture.createRandomAvailableModelOf(providerId = provider.id, id = 2, priority = 1)
-            val inactive = AiFixture.createRandomAvailableModelOf(providerId = provider.id, isActive = false, priority = 1)
+            val inactive =
+                AiFixture.createRandomAvailableModelOf(
+                    providerId = provider.id,
+                    isActive = false,
+                    priority = 1,
+                )
             val later = AiFixture.createRandomAvailableModelOf(providerId = provider.id, id = 0, priority = 2)
             val models = listOf(later, second, inactive, first)
 
@@ -56,7 +61,11 @@ class AiModelAvailabilityDomainServiceTest :
                 }
             }
             When("활성 모델이 없으면") {
-                val selected = AiModelAvailabilityDomainService.selectableModels(provider = provider, models = listOf(inactive))
+                val selected =
+                    AiModelAvailabilityDomainService.selectableModels(
+                        provider = provider,
+                        models = listOf(inactive),
+                    )
                 Then("빈 목록을 반환한다") {
                     selected shouldBe emptyList()
                 }

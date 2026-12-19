@@ -48,7 +48,11 @@ class RandomUserNameGenerator {
         )
 
     fun generate(): RandomUserName {
-        val uuid = UUID.randomUUID().toString().replace("-", "")
+        val uuid =
+            UUID
+                .randomUUID()
+                .toString()
+                .replace("-", "")
         val adjective = adjectives.random()
         val noun = nouns.random()
 

@@ -24,7 +24,12 @@ class AiAdminValidatorTest :
             beforeTest {
                 if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
                 superAdmin = users.insert(UserFixture.createRandomValidSuperAdmin())
-                admin = users.insert(UserFixture.createRandomValidUser().copyForTestRole(Role.ADMIN))
+                admin =
+                    users.insert(
+                        UserFixture
+                            .createRandomValidUser()
+                            .copyForTestRole(Role.ADMIN),
+                    )
                 normal = users.insert(UserFixture.createRandomValidUser())
             }
             When("SUPER_ADMIN을 검증하면") {

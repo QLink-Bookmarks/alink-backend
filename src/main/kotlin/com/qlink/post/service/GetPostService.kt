@@ -19,7 +19,11 @@ class GetPostService(
         tx.readOnly {
             val post = postRepository.findById(postId) ?: throw BusinessException(ErrorCode.POST_NOT_FOUND)
             val user = loginId?.let { userRepository.findById(it) }
-            post.validateReadable(user?.role?.isAdmin == true)
+            post.validateReadable(
+                user
+                    ?.role
+                    ?.isAdmin == true,
+            )
 
             val author = userRepository.findById(post.authorId)
             val images = if (post.type.hasImage) postRepository.findImagesByPostId(postId) else emptyList()

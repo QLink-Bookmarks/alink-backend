@@ -19,7 +19,9 @@ class DeleteTodoService(
     ) {
         val exists =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
                 val todo = todoRepository.findById(todoId) ?: return@required false
 

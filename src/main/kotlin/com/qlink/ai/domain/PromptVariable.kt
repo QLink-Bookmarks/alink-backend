@@ -48,7 +48,9 @@ class PromptVariable(
             name: String,
             value: String,
         ) {
-            namePattern.matches(name).requireTrue(ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID)
+            namePattern
+                .matches(name)
+                .requireTrue(ErrorCode.AI_PROMPT_VARIABLE_NAME_INVALID)
             value.requireNotOver(MAX_VALUE_LENGTH, ErrorCode.AI_PROMPT_VARIABLE_VALUE_OVER_MAX)
         }
     }

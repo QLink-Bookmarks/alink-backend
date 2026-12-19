@@ -16,6 +16,11 @@ class MarkNotificationScheduledService(
             val pending =
                 notificationRepository.findPendingById(notificationId)
                     ?: throw BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND)
-            notificationRepository.update(pending.markScheduled(Clock.System.now()))
+            notificationRepository.update(
+                pending.markScheduled(
+                    Clock.System
+                        .now(),
+                ),
+            )
         }
 }

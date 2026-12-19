@@ -32,7 +32,10 @@ class LinkContent(
     val updatedAt: Instant? = null,
 ) {
     val contentLength: Int?
-        get() = page?.text?.length
+        get() =
+            page
+                ?.text
+                ?.length
 
     init {
         if (status == ContentStatus.COLLECTED) {
@@ -53,7 +56,9 @@ class LinkContent(
             startedAt = null,
             failureCode = null,
             page = page,
-            contentHash = page.text.sha256Hex(),
+            contentHash =
+                page.text
+                    .sha256Hex(),
             excerpt = buildExcerpt(page.text),
             collectedAt = now,
         )
@@ -94,7 +99,8 @@ class LinkContent(
             nextAttemptAt = now + RELEASE_DELAY,
         )
 
-    fun giveUp(): LinkContent = finish(status = ContentStatus.FAILED, code = ContentFailureCode.WORKER_GIVE_UP, attempt = attempt)
+    fun giveUp(): LinkContent =
+        finish(status = ContentStatus.FAILED, code = ContentFailureCode.WORKER_GIVE_UP, attempt = attempt)
 
     fun resetForUrl(
         sourceUrl: String,
@@ -130,7 +136,10 @@ class LinkContent(
     }
 
     private fun validateCollected() {
-        val text = page.requirePresent(ErrorCode.LINK_CONTENT_PAGE_REQUIRED).text
+        val text =
+            page
+                .requirePresent(ErrorCode.LINK_CONTENT_PAGE_REQUIRED)
+                .text
         contentHash.requirePresent(ErrorCode.LINK_CONTENT_HASH_REQUIRED)
         collectedAt.requirePresent(ErrorCode.LINK_CONTENT_COLLECTED_AT_REQUIRED)
 
@@ -141,10 +150,18 @@ class LinkContent(
             }
 
             else -> {
-                excerpt.endsWith(ELLIPSIS).requireTrue(ErrorCode.LINK_CONTENT_EXCERPT_SUFFIX_INVALID)
+                excerpt
+                    .endsWith(ELLIPSIS)
+                    .requireTrue(ErrorCode.LINK_CONTENT_EXCERPT_SUFFIX_INVALID)
                 (excerpt.length <= EXCERPT_MAX_LENGTH).requireTrue(ErrorCode.LINK_CONTENT_EXCERPT_OVER_MAX)
-                (excerpt.length - ELLIPSIS.length <= excerptBudget(text.collapseWhitespace().length))
-                    .requireTrue(ErrorCode.LINK_CONTENT_EXCERPT_OVER_BUDGET)
+                (
+                    excerpt.length - ELLIPSIS.length <=
+                        excerptBudget(
+                            text
+                                .collapseWhitespace()
+                                .length,
+                        )
+                ).requireTrue(ErrorCode.LINK_CONTENT_EXCERPT_OVER_BUDGET)
                 (built != null).requireTrue(ErrorCode.LINK_CONTENT_EXCERPT_NOT_ALLOWED)
             }
         }
@@ -220,7 +237,12 @@ class LinkContent(
             create(linkId = linkId, sourceUrl = sourceUrl, priority = ContentPriority.INTERACTIVE, now = now)
                 .complete(page = page, now = now)
 
-        fun clampRetryAfter(seconds: Int): Int = seconds.coerceIn(0, RETRY_AFTER_MAX.inWholeSeconds.toInt())
+        fun clampRetryAfter(seconds: Int): Int =
+            seconds.coerceIn(
+                0,
+                RETRY_AFTER_MAX.inWholeSeconds
+                    .toInt(),
+            )
 
         private fun buildExcerpt(text: String): String? {
             val normalized = text.collapseWhitespace()
@@ -228,7 +250,9 @@ class LinkContent(
                 normalized
                     .takeKeepingSurrogatePairs(excerptBudget(normalized.length))
                     .trimEnd()
-            return head.takeIf { it.isNotEmpty() }?.let { it + ELLIPSIS }
+            return head
+                .takeIf { it.isNotEmpty() }
+                ?.let { it + ELLIPSIS }
         }
 
         private fun excerptBudget(normalizedLength: Int): Int =

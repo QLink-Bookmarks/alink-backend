@@ -39,13 +39,30 @@ class GetTodosService(
         query: String? = null,
     ): ScrollResponse<GetTodosContentResponse> =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
             val sort = TodoSort.of(orderKey = orderKey, order = order)
-            val cursor = scrollRequest.cursor?.let { decodeCursor(encoded = it, sort = sort) }
-            val size = scrollRequest.size.takeIf { it > 0 } ?: DEFAULT_TODO_SCROLL_SIZE
-            val statusFilter = status?.let { parseStatus(status = it, isCompleted = isCompleted, reminderAt = reminderAt) }
-            val reminderFilter = reminderAt?.let { TodoReminderFilter.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
+            val cursor =
+                scrollRequest.cursor
+                    ?.let { decodeCursor(encoded = it, sort = sort) }
+            val size =
+                scrollRequest.size
+                    .takeIf { it > 0 } ?: DEFAULT_TODO_SCROLL_SIZE
+            val statusFilter =
+                status?.let {
+                    parseStatus(
+                        status = it,
+                        isCompleted = isCompleted,
+                        reminderAt = reminderAt,
+                    )
+                }
+            val reminderFilter =
+                reminderAt?.let {
+                    TodoReminderFilter.from(it)
+                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+                }
             val now =
                 Clock.System
                     .now()
@@ -55,7 +72,10 @@ class GetTodosService(
             val queries =
                 todoRepository.search(
                     ownerId = loginId,
-                    query = query?.trim()?.takeIf { it.isNotEmpty() },
+                    query =
+                        query
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() },
                     sort = sort,
                     cursor = cursor,
                     size = size,
@@ -66,13 +86,20 @@ class GetTodosService(
                 )
             val hasNext = queries.size > size
             val contents = queries.take(size)
-            val statusById = todoRepository.findAllByIds(contents.map { it.id }).associate { it.id!! to it.status(now) }
+            val statusById =
+                todoRepository
+                    .findAllByIds(contents.map { it.id })
+                    .associate { it.id!! to it.status(now) }
             val responses = contents.mapNotNull { query -> statusById[query.id]?.let { query.toResponse(it) } }
 
             ScrollResponse(
                 isEmpty = responses.isEmpty(),
                 contents = responses,
-                nextCursor = contents.lastOrNull()?.takeIf { hasNext }?.let { encodeCursor(query = it, sort = sort) },
+                nextCursor =
+                    contents
+                        .lastOrNull()
+                        ?.takeIf { hasNext }
+                        ?.let { encodeCursor(query = it, sort = sort) },
                 hasNext = hasNext,
             )
         }

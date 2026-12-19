@@ -63,8 +63,10 @@ class DbNotificationRepository : NotificationRepository {
             .selectAll()
             .where {
                 (Notifications.id eq notificationId) and
-                    Notifications.firedAt.isNull() and
-                    Notifications.failedAt.isNull()
+                    Notifications.firedAt
+                        .isNull() and
+                    Notifications.failedAt
+                        .isNull()
             }.singleOrNull()
             ?.toNotificationDomain()
 
@@ -77,8 +79,10 @@ class DbNotificationRepository : NotificationRepository {
             .where {
                 (Notifications.willFireAt greaterEq startInclusive.toJavaInstant()) and
                     (Notifications.willFireAt less endExclusive.toJavaInstant()) and
-                    Notifications.firedAt.isNull() and
-                    Notifications.failedAt.isNull()
+                    Notifications.firedAt
+                        .isNull() and
+                    Notifications.failedAt
+                        .isNull()
             }.map { it.toNotificationDomain() }
 
     override suspend fun findByContext(
@@ -101,8 +105,10 @@ class DbNotificationRepository : NotificationRepository {
             .where {
                 (Notifications.context eq context) and
                     (Notifications.contextId eq contextId) and
-                    Notifications.firedAt.isNull() and
-                    Notifications.failedAt.isNull()
+                    Notifications.firedAt
+                        .isNull() and
+                    Notifications.failedAt
+                        .isNull()
             }.map { it.toNotificationDomain() }
 
     override suspend fun search(
@@ -113,7 +119,10 @@ class DbNotificationRepository : NotificationRepository {
         cursor: NotificationSearchCursor?,
         size: Int,
     ): List<SearchNotificationsQuery> {
-        val normalizedQuery = query?.trim()?.takeIf { it.isNotEmpty() }
+        val normalizedQuery =
+            query
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
 
         return Notifications
             .select(
@@ -125,7 +134,9 @@ class DbNotificationRepository : NotificationRepository {
                 Notifications.context,
                 Notifications.contextId,
             ).where {
-                (Notifications.userId eq userId) and Notifications.firedAt.isNotNull()
+                (Notifications.userId eq userId) and
+                    Notifications.firedAt
+                        .isNotNull()
             }.apply {
                 type?.let { typeValue ->
                     andWhere { Notifications.context eq typeValue }
@@ -160,19 +171,29 @@ class DbNotificationRepository : NotificationRepository {
     ): Op<Boolean> =
         when (sort.orderKey) {
             NotificationOrderKey.CREATED_AT -> {
-                Notifications.id.beyond(cursorValue.id!!, sort.direction)
+                Notifications.id
+                    .beyond(cursorValue.id!!, sort.direction)
             }
 
             NotificationOrderKey.FIRED_AT -> {
-                val firedAt = cursorValue.firedAt!!.toJavaInstant()
+                val firedAt =
+                    cursorValue.firedAt!!
+                        .toJavaInstant()
 
-                Notifications.firedAt.beyond(firedAt, sort.direction) or
-                    ((Notifications.firedAt eq firedAt) and Notifications.id.beyond(cursorValue.id!!, sort.direction))
+                Notifications.firedAt
+                    .beyond(firedAt, sort.direction) or
+                    (
+                        (Notifications.firedAt eq firedAt) and
+                            Notifications.id
+                                .beyond(cursorValue.id!!, sort.direction)
+                    )
             }
         }
 
     private fun orderBy(sort: NotificationSort): Array<Pair<Expression<*>, SortOrder>> {
-        val sortOrder = sort.direction.sortOrder()
+        val sortOrder =
+            sort.direction
+                .sortOrder()
 
         return when (sort.orderKey) {
             NotificationOrderKey.CREATED_AT -> arrayOf(Notifications.id to sortOrder)
@@ -197,13 +218,19 @@ class DbNotificationRepository : NotificationRepository {
 
     override suspend fun countUnread(userId: Long): Int =
         Notifications
-            .select(Notifications.id.count())
-            .where {
+            .select(
+                Notifications.id
+                    .count(),
+            ).where {
                 (Notifications.userId eq userId) and
-                    Notifications.firedAt.isNotNull() and
-                    Notifications.readAt.isNull()
-            }.single()[Notifications.id.count()]
-            .toInt()
+                    Notifications.firedAt
+                        .isNotNull() and
+                    Notifications.readAt
+                        .isNull()
+            }.single()[
+            Notifications.id
+                .count(),
+        ].toInt()
 
     override suspend fun update(notification: Notification): Notification =
         Notifications
@@ -223,7 +250,10 @@ class DbNotificationRepository : NotificationRepository {
                 .select(Notifications.id)
                 .where {
                     (Notifications.context eq context) and (Notifications.contextId inList ids) and
-                        Notifications.firedAt.isNull() and Notifications.failedAt.isNull()
+                        Notifications.firedAt
+                            .isNull() and
+                        Notifications.failedAt
+                            .isNull()
                 }.orderBy(Notifications.id to SortOrder.ASC)
                 .forUpdate()
                 .map { it[Notifications.id] }
@@ -243,8 +273,10 @@ class DbNotificationRepository : NotificationRepository {
                 .where {
                     (Notifications.context eq context) and
                         (Notifications.contextId eq contextId) and
-                        Notifications.firedAt.isNull() and
-                        Notifications.failedAt.isNull()
+                        Notifications.firedAt
+                            .isNull() and
+                        Notifications.failedAt
+                            .isNull()
                 }.map { it[Notifications.id] }
 
         if (ids.isNotEmpty()) {

@@ -50,7 +50,9 @@ fun String.requiresEmoji(errorCode: ErrorCode) {
             return@forEach
         }
 
-        codePoint.isEmojiModifier().requireTrue(errorCode)
+        codePoint
+            .isEmojiModifier()
+            .requireTrue(errorCode)
     }
 
     containsEmoji.requireTrue(errorCode)
@@ -59,7 +61,9 @@ fun String.requiresEmoji(errorCode: ErrorCode) {
 private fun Int.isEmojiBase(): Boolean =
     this in 0x2600..0x27BF ||
         this in 0x1F000..0x1FAFF ||
-        Character.getType(this) == Character.OTHER_SYMBOL.toInt()
+        Character.getType(this) ==
+        Character.OTHER_SYMBOL
+            .toInt()
 
 private fun Int.isEmojiModifier(): Boolean =
     this == ZERO_WIDTH_JOINER ||

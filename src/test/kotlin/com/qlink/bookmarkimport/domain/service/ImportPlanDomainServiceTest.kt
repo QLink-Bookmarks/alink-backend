@@ -35,7 +35,8 @@ class ImportPlanDomainServiceTest :
             fun previewOf(
                 folders: List<ImportSourceFolder>,
                 myFolders: List<Folder>,
-            ): ImportPreview = ImportPlanDomainService.preview(ImportFixture.createSource(folders = folders), myFolders, emptyList())
+            ): ImportPreview =
+                ImportPlanDomainService.preview(ImportFixture.createSource(folders = folders), myFolders, emptyList())
 
             When("이름이 내 공유 아닌 폴더와 같으면") {
                 val mine = FolderFixture.createFolderWith(ownerId = ownerId, name = uniqueName())
@@ -43,7 +44,9 @@ class ImportPlanDomainServiceTest :
                 val preview = previewOf(listOf(folder), listOf(mine))
 
                 Then("EXISTING, 그 폴더의 folderId, suggestedName은 그 폴더 이름") {
-                    val actual = preview.folders.single()
+                    val actual =
+                        preview.folders
+                            .single()
                     actual.key shouldBe folder.key
                     actual.matchType shouldBe ImportFolderMatchType.EXISTING
                     actual.folderId shouldBe mine.id
@@ -53,10 +56,13 @@ class ImportPlanDomainServiceTest :
 
             When("앞뒤 공백만 다르면") {
                 val mine = FolderFixture.createFolderWith(ownerId = ownerId, name = uniqueName())
-                val preview = previewOf(listOf(ImportFixture.createSourceFolder(name = "  ${mine.name}\t")), listOf(mine))
+                val preview =
+                    previewOf(listOf(ImportFixture.createSourceFolder(name = "  ${mine.name}\t")), listOf(mine))
 
                 Then("EXISTING") {
-                    preview.folders.single().matchType shouldBe ImportFolderMatchType.EXISTING
+                    preview.folders
+                        .single()
+                        .matchType shouldBe ImportFolderMatchType.EXISTING
                 }
             }
 
@@ -67,16 +73,34 @@ class ImportPlanDomainServiceTest :
 
                 Then("EXISTING") {
                     decomposed shouldNotBe mine.name
-                    preview.folders.single().matchType shouldBe ImportFolderMatchType.EXISTING
+                    preview.folders
+                        .single()
+                        .matchType shouldBe ImportFolderMatchType.EXISTING
                 }
             }
 
             When("대소문자만 다르면") {
-                val mine = FolderFixture.createFolderWith(ownerId = ownerId, name = "folder-${RandomFixture.randomId()}")
-                val preview = previewOf(listOf(ImportFixture.createSourceFolder(name = mine.name.uppercase())), listOf(mine))
+                val mine =
+                    FolderFixture.createFolderWith(
+                        ownerId = ownerId,
+                        name = "folder-${RandomFixture.randomId()}",
+                    )
+                val preview =
+                    previewOf(
+                        listOf(
+                            ImportFixture.createSourceFolder(
+                                name =
+                                    mine.name
+                                        .uppercase(),
+                            ),
+                        ),
+                        listOf(mine),
+                    )
 
                 Then("NEW") {
-                    preview.folders.single().matchType shouldBe ImportFolderMatchType.NEW
+                    preview.folders
+                        .single()
+                        .matchType shouldBe ImportFolderMatchType.NEW
                 }
             }
 
@@ -85,7 +109,9 @@ class ImportPlanDomainServiceTest :
                 val preview = previewOf(listOf(ImportFixture.createSourceFolder(name = mine.name)), listOf(mine))
 
                 Then("SHARED_CONFLICT, folderId는 null, suggestedName은 이름 2") {
-                    val actual = preview.folders.single()
+                    val actual =
+                        preview.folders
+                            .single()
                     actual.matchType shouldBe ImportFolderMatchType.SHARED_CONFLICT
                     actual.folderId shouldBe null
                     actual.suggestedName shouldBe "${mine.name} 2"
@@ -95,10 +121,13 @@ class ImportPlanDomainServiceTest :
             When("이름 2가 내 폴더 이름으로 이미 있으면") {
                 val shared = FolderFixture.createSharedFolderOf(ownerId = ownerId, name = uniqueName())
                 val numbered = FolderFixture.createFolderWith(ownerId = ownerId, name = "${shared.name} 2")
-                val preview = previewOf(listOf(ImportFixture.createSourceFolder(name = shared.name)), listOf(shared, numbered))
+                val preview =
+                    previewOf(listOf(ImportFixture.createSourceFolder(name = shared.name)), listOf(shared, numbered))
 
                 Then("suggestedName은 이름 3") {
-                    preview.folders.single().suggestedName shouldBe "${shared.name} 3"
+                    preview.folders
+                        .single()
+                        .suggestedName shouldBe "${shared.name} 3"
                 }
             }
 
@@ -109,13 +138,16 @@ class ImportPlanDomainServiceTest :
                 val preview = previewOf(listOf(conflict, other), listOf(shared))
 
                 Then("suggestedName은 이름 3") {
-                    preview.folders.single { it.key == conflict.key }.suggestedName shouldBe "${shared.name} 3"
+                    preview.folders
+                        .single { it.key == conflict.key }
+                        .suggestedName shouldBe "${shared.name} 3"
                 }
             }
 
             When("같은 이름의 SHARED_CONFLICT 항목이 둘이면") {
                 val shared = FolderFixture.createSharedFolderOf(ownerId = ownerId, name = uniqueName())
-                val preview = previewOf(List(2) { ImportFixture.createSourceFolder(name = shared.name) }, listOf(shared))
+                val preview =
+                    previewOf(List(2) { ImportFixture.createSourceFolder(name = shared.name) }, listOf(shared))
 
                 Then("두 suggestedName이 서로 다르다") {
                     val (first, second) = preview.folders
@@ -131,7 +163,10 @@ class ImportPlanDomainServiceTest :
                 val preview = previewOf(listOf(ImportFixture.createSourceFolder(name = name)), listOf(shared))
 
                 Then("suggestedName은 원래 이름 끝을 줄여 번호를 붙인 100자다") {
-                    val suggestedName = preview.folders.single().suggestedName
+                    val suggestedName =
+                        preview.folders
+                            .single()
+                            .suggestedName
                     suggestedName shouldHaveLength ImportSourceFolder.NAME_MAX_LENGTH
                     suggestedName shouldBe "${name.take(ImportSourceFolder.NAME_MAX_LENGTH - 2)} 2"
                 }
@@ -144,7 +179,10 @@ class ImportPlanDomainServiceTest :
 
                 Then("이모지를 통째로 빼고 번호를 붙인다") {
                     name shouldHaveLength ImportSourceFolder.NAME_MAX_LENGTH
-                    preview.folders.single().suggestedName shouldBe "${name.take(ImportSourceFolder.NAME_MAX_LENGTH - 3)} 2"
+                    preview.folders
+                        .single()
+                        .suggestedName shouldBe
+                        "${name.take(ImportSourceFolder.NAME_MAX_LENGTH - 3)} 2"
                 }
             }
 
@@ -157,7 +195,9 @@ class ImportPlanDomainServiceTest :
                     )
 
                 Then("NEW, folderId는 null, suggestedName은 앞뒤 공백을 뗀 원래 이름") {
-                    val actual = preview.folders.single()
+                    val actual =
+                        preview.folders
+                            .single()
                     actual.matchType shouldBe ImportFolderMatchType.NEW
                     actual.folderId shouldBe null
                     actual.suggestedName shouldBe name
@@ -184,16 +224,24 @@ class ImportPlanDomainServiceTest :
                     )
 
                 Then("링크 항목이 요청 순서대로 key와 상태를 담는다") {
-                    preview.links.map { it.key } shouldContainExactly links.map { it.key }
-                    preview.links.map { it.status } shouldContainExactly
-                        listOf(ImportPreviewLinkStatus.NEW, ImportPreviewLinkStatus.SAVED, ImportPreviewLinkStatus.IN_FILE_DUPLICATE)
+                    preview.links
+                        .map { it.key } shouldContainExactly links.map { it.key }
+                    preview.links
+                        .map { it.status } shouldContainExactly
+                        listOf(
+                            ImportPreviewLinkStatus.NEW,
+                            ImportPreviewLinkStatus.SAVED,
+                            ImportPreviewLinkStatus.IN_FILE_DUPLICATE,
+                        )
                 }
             }
         }
 
         Given("내 폴더 목록과 시작 폴더 항목") {
             val ownerId = RandomFixture.randomId()
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
 
             fun planOf(
                 folder: ImportSourceFolder,
@@ -222,22 +270,30 @@ class ImportPlanDomainServiceTest :
                 val plan = planOf(folder, listOf(mine))
 
                 Then("그 폴더를 쓰고 새 폴더를 만들지 않으며 항목 createdAt은 쓰지 않는다") {
-                    val target = plan.folders.single()
+                    val target =
+                        plan.folders
+                            .single()
                     target.kind shouldBe ImportFolderKind.EXISTING
                     target.folderId shouldBe mine.id
                     target.name shouldBe mine.name
                     target.createdAt shouldBe null
-                    plan.newFolders.shouldBeEmpty()
-                    plan.links.single().folder shouldBe target
+                    plan.newFolders
+                        .shouldBeEmpty()
+                    plan.links
+                        .single()
+                        .folder shouldBe target
                 }
             }
 
             When("folderId가 내 폴더 목록에 없으면(지워짐·남의 것)") {
                 val folder = ImportFixture.createSourceFolder(folderId = RandomFixture.randomId(), name = uniqueName())
-                val plan = planOf(folder, listOf(FolderFixture.createFolderWith(ownerId = ownerId, name = uniqueName())))
+                val plan =
+                    planOf(folder, listOf(FolderFixture.createFolderWith(ownerId = ownerId, name = uniqueName())))
 
                 Then("name으로 처리한다") {
-                    val target = plan.folders.single()
+                    val target =
+                        plan.folders
+                            .single()
                     target.kind shouldBe ImportFolderKind.NEW
                     target.name shouldBe folder.name
                 }
@@ -250,7 +306,9 @@ class ImportPlanDomainServiceTest :
                 val plan = planOf(folder, listOf(shared, reusable))
 
                 Then("name으로 처리한다") {
-                    val target = plan.folders.single()
+                    val target =
+                        plan.folders
+                            .single()
                     target.kind shouldBe ImportFolderKind.EXISTING
                     target.folderId shouldBe reusable.id
                 }
@@ -261,7 +319,9 @@ class ImportPlanDomainServiceTest :
                 val plan = planOf(ImportFixture.createSourceFolder(name = mine.name), listOf(mine))
 
                 Then("그 폴더를 재사용하고 folderCount에 세지 않는다") {
-                    plan.folders.single().folderId shouldBe mine.id
+                    plan.folders
+                        .single()
+                        .folderId shouldBe mine.id
                     plan.folderCount shouldBe 0
                 }
             }
@@ -271,7 +331,9 @@ class ImportPlanDomainServiceTest :
                 val plan = planOf(ImportFixture.createSourceFolder(name = shared.name), listOf(shared))
 
                 Then("번호를 붙인 이름의 새 폴더를 만든다") {
-                    val target = plan.folders.single()
+                    val target =
+                        plan.folders
+                            .single()
                     target.kind shouldBe ImportFolderKind.NEW
                     target.name shouldBe "${shared.name} 2"
                     plan.folderCount shouldBe 1
@@ -279,11 +341,18 @@ class ImportPlanDomainServiceTest :
             }
 
             When("같은 이름이 없으면") {
-                val folder = ImportFixture.createSourceFolder(name = uniqueName(), createdAt = RandomFixture.randomPastInstant())
-                val plan = planOf(folder, listOf(FolderFixture.createFolderWith(ownerId = ownerId, name = uniqueName())))
+                val folder =
+                    ImportFixture.createSourceFolder(
+                        name = uniqueName(),
+                        createdAt = RandomFixture.randomPastInstant(),
+                    )
+                val plan =
+                    planOf(folder, listOf(FolderFixture.createFolderWith(ownerId = ownerId, name = uniqueName())))
 
                 Then("그 이름의 새 폴더를 만든다") {
-                    val target = plan.folders.single()
+                    val target =
+                        plan.folders
+                            .single()
                     target.kind shouldBe ImportFolderKind.NEW
                     target.name shouldBe folder.name
                     target.createdAt shouldBe folder.createdAt
@@ -306,7 +375,8 @@ class ImportPlanDomainServiceTest :
                     )
 
                 Then("폴더를 만들지 않는다") {
-                    plan.folders.shouldBeEmpty()
+                    plan.folders
+                        .shouldBeEmpty()
                     plan.folderCount shouldBe 0
                 }
             }
@@ -333,10 +403,13 @@ class ImportPlanDomainServiceTest :
                     )
 
                 Then("새 폴더 하나로 합치고 createdAt은 더 이른 값이다") {
-                    val target = plan.folders.single()
+                    val target =
+                        plan.folders
+                            .single()
                     target.name shouldBe name
                     target.createdAt shouldBe earlier
-                    plan.links.map { it.folder } shouldContainExactly listOf(target, target)
+                    plan.links
+                        .map { it.folder } shouldContainExactly listOf(target, target)
                 }
             }
 
@@ -358,7 +431,8 @@ class ImportPlanDomainServiceTest :
                     )
 
                 Then("그 새 폴더를 만들지 않는다") {
-                    plan.folders.shouldBeEmpty()
+                    plan.folders
+                        .shouldBeEmpty()
                     plan.failedCount shouldBe 1
                     plan.skippedCount shouldBe 1
                 }
@@ -368,14 +442,18 @@ class ImportPlanDomainServiceTest :
                 val plan = planOf(ImportFixture.createSourceFolder(createdAt = null), emptyList())
 
                 Then("새 폴더 createdAt은 저장 시각이다") {
-                    plan.folders.single().createdAt shouldBe now
+                    plan.folders
+                        .single()
+                        .createdAt shouldBe now
                 }
             }
         }
 
         Given("내 링크 URL 목록과 시작 링크 항목") {
             val ownerId = RandomFixture.randomId()
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
 
             fun planOf(
                 links: List<ImportSourceLink>,
@@ -392,17 +470,29 @@ class ImportPlanDomainServiceTest :
 
             When("링크가 유효하면") {
                 val folder = ImportFixture.createSourceFolder()
-                val filed = ImportFixture.createSourceLink(folderKey = folder.key, createdAt = RandomFixture.randomPastInstant())
+                val filed =
+                    ImportFixture.createSourceLink(
+                        folderKey = folder.key,
+                        createdAt = RandomFixture.randomPastInstant(),
+                    )
                 val unfiled = ImportFixture.createSourceLink()
                 val plan = planOf(links = listOf(filed, unfiled), folders = listOf(folder))
 
                 Then("가리킨 폴더 대상(null이면 미분류)으로 만들 링크에 담긴다") {
-                    plan.links.map { it.url } shouldContainExactly listOf(filed.url, unfiled.url)
-                    plan.links.map { it.title } shouldContainExactly listOf(filed.title, unfiled.title)
-                    plan.links.map { it.createdAt } shouldContainExactly listOf(filed.createdAt, now)
-                    plan.links[0].folder shouldBe plan.folders.single()
-                    plan.links[1].folder shouldBe null
-                    plan.failures.shouldBeEmpty()
+                    plan.links
+                        .map { it.url } shouldContainExactly listOf(filed.url, unfiled.url)
+                    plan.links
+                        .map { it.title } shouldContainExactly listOf(filed.title, unfiled.title)
+                    plan.links
+                        .map { it.createdAt } shouldContainExactly listOf(filed.createdAt, now)
+                    plan.links[0]
+                        .folder shouldBe
+                        plan.folders
+                            .single()
+                    plan.links[1]
+                        .folder shouldBe null
+                    plan.failures
+                        .shouldBeEmpty()
                 }
             }
 
@@ -416,11 +506,14 @@ class ImportPlanDomainServiceTest :
                 val plan = planOf(links = listOf(tooLong, valid))
 
                 Then("그 링크만 실패로 기록되고 나머지 링크는 그대로 담긴다") {
-                    val failure = plan.failures.single()
+                    val failure =
+                        plan.failures
+                            .single()
                     failure.reason shouldBe ImportFailureReason.URL_INVALID
                     failure.url shouldBe tooLong.url
                     failure.title shouldBe tooLong.title
-                    plan.links.map { it.url } shouldContainExactly listOf(valid.url)
+                    plan.links
+                        .map { it.url } shouldContainExactly listOf(valid.url)
                 }
             }
 
@@ -431,8 +524,11 @@ class ImportPlanDomainServiceTest :
 
                 Then("만들 링크에 담긴다") {
                     url shouldHaveLength ImportSourceLink.URL_MAX_LENGTH
-                    plan.links.single().url shouldBe url
-                    plan.failures.shouldBeEmpty()
+                    plan.links
+                        .single()
+                        .url shouldBe url
+                    plan.failures
+                        .shouldBeEmpty()
                 }
             }
 
@@ -441,29 +537,48 @@ class ImportPlanDomainServiceTest :
                 val plan = planOf(links = listOf(ImportFixture.createSourceLink(title = title)))
 
                 Then("만들 링크에 담긴다") {
-                    plan.links.single().title shouldBe title
-                    plan.failures.shouldBeEmpty()
+                    plan.links
+                        .single()
+                        .title shouldBe title
+                    plan.failures
+                        .shouldBeEmpty()
                 }
             }
 
             When("URL이 공백·잘못된 형식·호스트 없음·스킴 없음·HTTP 아님이면") {
-                val urls = listOf(" ", "https://exa mple.com", "https://.com", "//${ImportFixture.randomKey()}.com/x", "ftp://example.com")
+                val urls =
+                    listOf(
+                        " ",
+                        "https://exa mple.com",
+                        "https://.com",
+                        "//${ImportFixture.randomKey()}.com/x",
+                        "ftp://example.com",
+                    )
                 val plan = planOf(links = urls.map { ImportFixture.createSourceLink(url = it) })
 
                 Then("URL_INVALID 실패") {
-                    plan.failures.map { it.reason } shouldContainExactly List(urls.size) { ImportFailureReason.URL_INVALID }
-                    plan.links.shouldBeEmpty()
+                    plan.failures
+                        .map { it.reason } shouldContainExactly
+                        List(urls.size) { ImportFailureReason.URL_INVALID }
+                    plan.links
+                        .shouldBeEmpty()
                 }
             }
 
             When("URL이 내 링크와 정규화 URL이 같으면") {
                 val saved = ImportFixture.randomUniqueUrl()
-                val plan = planOf(links = listOf(ImportFixture.createSourceLink(url = "$saved/#fragment")), myUrls = listOf(saved))
+                val plan =
+                    planOf(
+                        links = listOf(ImportFixture.createSourceLink(url = "$saved/#fragment")),
+                        myUrls = listOf(saved),
+                    )
 
                 Then("건너뛰어 skippedCount에 센다(실패 아님)") {
                     plan.skippedCount shouldBe 1
-                    plan.failures.shouldBeEmpty()
-                    plan.links.shouldBeEmpty()
+                    plan.failures
+                        .shouldBeEmpty()
+                    plan.links
+                        .shouldBeEmpty()
                 }
             }
 
@@ -482,14 +597,19 @@ class ImportPlanDomainServiceTest :
         Given("기존 폴더·새 폴더·미분류 링크가 있는 계획") {
             val ownerId = RandomFixture.randomId()
             val importId = RandomFixture.randomId()
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val existing = FolderFixture.createFolderWith(ownerId = ownerId, name = "기존 ${RandomFixture.randomId()}")
             val existingSource = ImportFixture.createSourceFolder(folderId = existing.id)
             val newSource = ImportFixture.createSourceFolder(createdAt = RandomFixture.randomPastInstant())
             val links =
                 listOf(
                     ImportFixture.createSourceLink(folderKey = existingSource.key),
-                    ImportFixture.createSourceLink(folderKey = newSource.key, createdAt = RandomFixture.randomPastInstant()),
+                    ImportFixture.createSourceLink(
+                        folderKey = newSource.key,
+                        createdAt = RandomFixture.randomPastInstant(),
+                    ),
                     ImportFixture.createSourceLink(),
                 )
             val plan =
@@ -500,7 +620,14 @@ class ImportPlanDomainServiceTest :
                     myUrls = emptyList(),
                     now = now,
                 )
-            val savedNewFolder = FolderFixture.createFolderWith(ownerId = ownerId, name = plan.newFolders.single().name)
+            val savedNewFolder =
+                FolderFixture.createFolderWith(
+                    ownerId = ownerId,
+                    name =
+                        plan.newFolders
+                            .single()
+                            .name,
+                )
 
             When("새 폴더를 만들면") {
                 val folders = ImportPlanDomainService.newFolders(plan)
@@ -516,12 +643,19 @@ class ImportPlanDomainServiceTest :
             }
 
             When("저장된 새 폴더로 링크를 만들면") {
-                val created = ImportPlanDomainService.links(plan = plan, savedNewFolders = listOf(savedNewFolder), now = now)
+                val created =
+                    ImportPlanDomainService.links(
+                        plan = plan,
+                        savedNewFolders = listOf(savedNewFolder),
+                        now = now,
+                    )
 
                 Then("기존 폴더·저장된 새 폴더·미분류에 sourceType=IMPORT 링크로 만들어진다") {
                     created.map { it.folderId } shouldContainExactly listOf(existing.id, savedNewFolder.id, null)
                     created.map { it.url } shouldContainExactly links.map { it.url }
-                    created.map { it.createdAt } shouldContainExactly plan.links.map { it.createdAt }
+                    created.map { it.createdAt } shouldContainExactly
+                        plan.links
+                            .map { it.createdAt }
                     created.forEach { it.sourceType shouldBe SourceType.IMPORT }
                     created.forEach { it.ownerId shouldBe ownerId }
                 }
@@ -540,12 +674,27 @@ class ImportPlanDomainServiceTest :
 
             When("저장된 링크로 행을 만들면") {
                 val savedLinks =
-                    ImportPlanDomainService.links(plan = plan, savedNewFolders = listOf(savedNewFolder), now = now).map {
-                        LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = it.folderId, url = it.url, title = it.title)
-                    }
+                    ImportPlanDomainService
+                        .links(
+                            plan = plan,
+                            savedNewFolders = listOf(savedNewFolder),
+                            now = now,
+                        ).map {
+                            LinkFixture.createRandomLinkOf(
+                                ownerId = ownerId,
+                                folderId = it.folderId,
+                                url = it.url,
+                                title = it.title,
+                            )
+                        }
                 val savedRows =
                     ImportPlanDomainService.importFolders(plan, importId, listOf(savedNewFolder)).map {
-                        ImportFixture.createImportFolderOf(importId = importId, folderId = it.folderId, kind = it.kind, name = it.name)
+                        ImportFixture.createImportFolderOf(
+                            importId = importId,
+                            folderId = it.folderId,
+                            kind = it.kind,
+                            name = it.name,
+                        )
                     }
                 val rows = ImportPlanDomainService.importLinks(importId, savedLinks, savedRows)
 

@@ -6,6 +6,7 @@ import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.user.domain.UserAccent
+import com.qlink.user.domain.UserEntryScreen
 import com.qlink.user.domain.UserTheme
 import com.qlink.user.dto.UpdateMySettingsRequest
 import com.qlink.user.repository.UserRepository
@@ -22,8 +23,15 @@ class UpdateMySettingsService(
     ) {
         tx.required {
             val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-            val theme = request.theme?.let { UserTheme.fromRequestName(it) }
-            val accent = request.accent?.let { UserAccent.fromRequestName(it) }
+            val theme =
+                request.theme
+                    ?.let { UserTheme.fromRequestName(it) }
+            val accent =
+                request.accent
+                    ?.let { UserAccent.fromRequestName(it) }
+            val entryScreen =
+                request.entryScreen
+                    ?.let { UserEntryScreen.fromRequestName(it) }
 
             val targetProviderId = request.defaultProviderId ?: user.defaultAiProviderId
             val targetModelId = request.defaultModelId ?: user.defaultModelId
@@ -33,13 +41,15 @@ class UpdateMySettingsService(
                 }
 
             request.defaultProviderId?.let {
-                val provider = aiProviderRepository.findById(it) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
+                val provider =
+                    aiProviderRepository.findById(it) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
                 provider.validateActive()
             }
             if (request.defaultModelId != null) {
                 targetModel?.validateActive()
                 val provider =
-                    aiProviderRepository.findById(targetModel!!.providerId) ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
+                    aiProviderRepository.findById(targetModel!!.providerId)
+                        ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND)
                 provider.validateActive()
             }
             targetProviderId?.let { providerId -> targetModel?.validateProvider(providerId) }
@@ -51,6 +61,8 @@ class UpdateMySettingsService(
                     allowsReminder = request.allowsReminder,
                     defaultAiProviderId = request.defaultProviderId,
                     defaultModelId = request.defaultModelId,
+                    entryScreen = entryScreen,
+                    isForgottenExclusionConfirmSkipped = request.isForgottenExclusionConfirmSkipped,
                 )
 
             if (!user.hasSameSettings(changed)) {

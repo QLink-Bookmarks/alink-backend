@@ -32,12 +32,22 @@ class GetNotificationsService(
         scrollRequest: ScrollRequest,
     ): ScrollResponse<GetNotificationsContentResponse> =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.USER_NOT_FOUND)
 
-            val typeFilter = type?.let { NotificationContext.from(it) ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER) }
+            val typeFilter =
+                type?.let {
+                    NotificationContext.from(it)
+                        ?: throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+                }
             val sort = NotificationSort.of(orderKey = orderKey, order = order)
-            val cursor = scrollRequest.cursor?.let { decodeCursor(encoded = it, sort = sort) }
-            val size = scrollRequest.size.takeIf { it > 0 } ?: DEFAULT_NOTIFICATION_SCROLL_SIZE
+            val cursor =
+                scrollRequest.cursor
+                    ?.let { decodeCursor(encoded = it, sort = sort) }
+            val size =
+                scrollRequest.size
+                    .takeIf { it > 0 } ?: DEFAULT_NOTIFICATION_SCROLL_SIZE
             val queries =
                 notificationRepository.search(
                     userId = loginId,
@@ -53,7 +63,12 @@ class GetNotificationsService(
             ScrollResponse(
                 isEmpty = contents.isEmpty(),
                 contents = contents.map { it.toResponse() },
-                nextCursor = contents.lastOrNull()?.takeIf { hasNext }?.let { encodeCursor(query = it, type = typeFilter, sort = sort) },
+                nextCursor =
+                    contents
+                        .lastOrNull()
+                        ?.takeIf {
+                            hasNext
+                        }?.let { encodeCursor(query = it, type = typeFilter, sort = sort) },
                 hasNext = hasNext,
             )
         }

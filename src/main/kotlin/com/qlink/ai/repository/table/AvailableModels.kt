@@ -44,7 +44,9 @@ fun ResultRow.toAvailableModelDomain(): AvailableModel =
     )
 
 fun UpdateBuilder<*>.fromDomain(availableModel: AvailableModel) {
-    this[AvailableModels.activeAt] = availableModel.activeAt?.toJavaInstant()
+    this[AvailableModels.activeAt] =
+        availableModel.activeAt
+            ?.toJavaInstant()
     this[AvailableModels.providerId] = availableModel.providerId
     this[AvailableModels.model] = availableModel.model
     this[AvailableModels.priority] = availableModel.priority
@@ -53,5 +55,8 @@ fun UpdateBuilder<*>.fromDomain(availableModel: AvailableModel) {
 }
 
 fun UpdateBuilder<*>.refreshAvailableModelUpdatedAt() {
-    this[AvailableModels.updatedAt] = Clock.System.now().toJavaInstant()
+    this[AvailableModels.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

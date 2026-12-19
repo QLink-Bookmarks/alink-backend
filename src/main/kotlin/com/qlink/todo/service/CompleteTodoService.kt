@@ -25,7 +25,9 @@ class CompleteTodoService(
     ): CompleteTodoResponse {
         val result =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
                 val todo = todoRepository.findById(todoId) ?: throw BusinessException(ErrorCode.TODO_NOT_FOUND)
                 todo.validateOwner(loginId)
@@ -50,7 +52,8 @@ class CompleteTodoService(
             }
         }
 
-        return result.todo.toResponse()
+        return result.todo
+            .toResponse()
     }
 
     private data class CompleteTodoResult(
@@ -60,7 +63,10 @@ class CompleteTodoService(
 
     private fun Todo.completeBy(isCompleted: Boolean): Todo =
         if (isCompleted) {
-            complete(Clock.System.now())
+            complete(
+                Clock.System
+                    .now(),
+            )
         } else {
             incomplete()
         }

@@ -29,7 +29,11 @@ class PrepareScheduledNotificationsServiceTest :
 
         Given("UTC 날짜 경계 양쪽에 예약된 액션") {
             val date = LocalDate.now(ZoneOffset.UTC)
-            val start = date.atStartOfDay(ZoneOffset.UTC).toInstant().toKotlinInstant()
+            val start =
+                date
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant()
+                    .toKotlinInstant()
             val end =
                 date
                     .plusDays(1)
@@ -45,7 +49,11 @@ class PrepareScheduledNotificationsServiceTest :
                 todos =
                     listOf(start - 1.seconds, start, end - 1.seconds, end).map { reminderAt ->
                         todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id, reminderAt = reminderAt),
+                            TodoFixture.createRandomTodoOf(
+                                linkId = link.id!!,
+                                ownerId = user.id,
+                                reminderAt = reminderAt,
+                            ),
                         )
                     }
             }
@@ -58,17 +66,36 @@ class PrepareScheduledNotificationsServiceTest :
 
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    existingId = notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todos[2])).id
+                    existingId =
+                        notificationRepository
+                            .insert(NotificationFixture.createTodoNotificationOf(todos[2]))
+                            .id
                 }
 
                 Then("UTC 시작을 포함하고 다음 날 시작을 제외한 대기 알림을 조회한다") {
-                    val prepared = service.prepare(startInclusive = start, endExclusive = end).filter { it.userId == todos.first().ownerId }
+                    val prepared =
+                        service.prepare(startInclusive = start, endExclusive = end).filter {
+                            it.userId ==
+                                todos
+                                    .first()
+                                    .ownerId
+                        }
                     val saved = todos.map { notificationsOf(it) }
 
                     saved.map { it.size } shouldBe listOf(0, 1, 1, 0)
-                    saved[2].single().id shouldBe existingId
-                    prepared.map { it.id }.toSet() shouldBe saved.flatten().map { it.id }.toSet()
-                    saved.flatten().map { it.willFireAt } shouldBe listOf(start, end - 1.seconds)
+                    saved[2]
+                        .single()
+                        .id shouldBe existingId
+                    prepared
+                        .map { it.id }
+                        .toSet() shouldBe
+                        saved
+                            .flatten()
+                            .map { it.id }
+                            .toSet()
+                    saved
+                        .flatten()
+                        .map { it.willFireAt } shouldBe listOf(start, end - 1.seconds)
                 }
             }
 
@@ -79,12 +106,23 @@ class PrepareScheduledNotificationsServiceTest :
                 }
 
                 Then("액션과 예약 시각마다 한 건만 저장된다") {
-                    val prepared = service.prepare(startInclusive = start, endExclusive = end).filter { it.userId == todos.first().ownerId }
+                    val prepared =
+                        service.prepare(startInclusive = start, endExclusive = end).filter {
+                            it.userId ==
+                                todos
+                                    .first()
+                                    .ownerId
+                        }
                     val inRange = todos.subList(1, 3)
                     val saved = inRange.map { notificationsOf(it).single() }
 
                     saved.map { it.willFireAt } shouldBe inRange.map { it.reminderAt }
-                    prepared.map { it.id }.toSet() shouldBe saved.map { it.id }.toSet()
+                    prepared
+                        .map { it.id }
+                        .toSet() shouldBe
+                        saved
+                            .map { it.id }
+                            .toSet()
                 }
             }
         }

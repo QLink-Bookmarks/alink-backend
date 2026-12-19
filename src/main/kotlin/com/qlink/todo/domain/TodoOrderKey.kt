@@ -11,6 +11,10 @@ enum class TodoOrderKey(
     ;
 
     companion object {
-        fun from(value: String): TodoOrderKey? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        fun from(value: String): TodoOrderKey? =
+            entries.firstOrNull {
+                it.name
+                    .equals(value, ignoreCase = true)
+            }
     }
 }

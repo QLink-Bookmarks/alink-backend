@@ -1,10 +1,15 @@
 package com.qlink.link.service
 
+import com.qlink.ai.domain.AiFailureDetail
+import com.qlink.ai.domain.AiFailureReason
+import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.scroll.ScrollRequest
@@ -14,6 +19,7 @@ import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkAccess
 import com.qlink.link.domain.LinkStatus
+import com.qlink.link.dto.AiFailureResponse
 import com.qlink.link.dto.LinkContentResponse
 import com.qlink.link.repository.LinkRepository
 import com.qlink.link.service.GetLinksService
@@ -31,6 +37,7 @@ import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.fixture.withPublication
 import com.qlink.support.getMemberLinkDetail
+import com.qlink.support.getMemberLinks
 import com.qlink.support.getPublicLinks
 import com.qlink.support.koinGet
 import com.qlink.todo.domain.RepeatDay
@@ -40,6 +47,7 @@ import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -64,18 +72,232 @@ class GetLinkDetailServiceTest :
         val todoRepository = koinGet<TodoRepository>()
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val availableModelRepository = koinGet<AvailableModelRepository>()
+        val aiJobRepository = koinGet<AiJobRepository>()
+        val userProviderRepository = koinGet<UserProviderRepository>()
         val linkContentRepository = koinGet<LinkContentRepository>()
 
         suspend fun modelFixture(): AvailableModel {
             val provider =
                 AiFixture
                     .createRandomValidAiProvider(type = AiProviderType.CLAUDE)
-                    .let { aiProvider -> aiProviderRepository.findByType(aiProvider.type) ?: aiProviderRepository.insert(aiProvider) }
+                    .let { aiProvider ->
+                        aiProviderRepository.findByType(aiProvider.type)
+                            ?: aiProviderRepository.insert(aiProvider)
+                    }
 
             return availableModelRepository
                 .findAllByProviderId(provider.id!!)
                 .firstOrNull()
                 ?: availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id))
+        }
+
+        suspend fun pendingJobFor(
+            link: Link,
+            model: AvailableModel,
+        ): AiJob {
+            val key =
+                userProviderRepository.insert(
+                    AiFixture.createUserProviderOf(userId = link.ownerId, providerId = model.providerId),
+                )
+            return AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!)
+        }
+
+        Given("공유 폴더의 AI 정리 링크") {
+            var ownerId = 0L
+            var memberId = 0L
+            lateinit var folder: Folder
+            lateinit var requestModel: AvailableModel
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                memberId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId))
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId),
+                )
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId),
+                )
+                requestModel = modelFixture()
+            }
+
+            mapOf(
+                AiFailureDetail.PROVIDER_RATE_LIMITED to AiFailureReason.REQUEST_REJECTED,
+                AiFailureDetail.APP_DAILY_LIMIT_REACHED to AiFailureReason.APP_DAILY_LIMIT,
+                AiFailureDetail.MODEL_INACTIVE to AiFailureReason.APP_MODEL_UNAVAILABLE,
+                null to AiFailureReason.LEGACY,
+            ).forEach { (detail, reason) ->
+                When("마지막 작업의 실패 사유가 $detail 이면") {
+                    lateinit var link: Link
+
+                    beforeTest {
+                        if (it.type != TestType.Test) return@beforeTest
+                        link =
+                            linkRepository.insert(
+                                LinkFixture.createRandomLinkOf(
+                                    ownerId = ownerId,
+                                    folderId = folder.id,
+                                    status = LinkStatus.F,
+                                ),
+                            )
+                        val pending = pendingJobFor(link = link, model = requestModel)
+                        val job =
+                            aiJobRepository.insert(
+                                detail?.let {
+                                    pending.fail(
+                                        completedAt =
+                                            Clock.System
+                                                .now(),
+                                        reasonDetail = it,
+                                    )
+                                }
+                                    ?: pending,
+                            )
+                        linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = job.id!!)
+                        aiJobRepository.insert(
+                            AiFixture.createPendingAiJobOf(
+                                link = link,
+                                userProviderId = job.userProviderId,
+                                modelId = requestModel.id!!,
+                            ),
+                        )
+                    }
+
+                    Then("소유자와 멤버에게 마지막 반영 작업의 대분류와 제공자 ID가 보인다") {
+                        val expected = AiFailureResponse(reason = reason, providerId = requestModel.providerId)
+                        val ownerDetail = getLinkDetailService.getMemberLinkDetail(ownerId, link.id!!)
+                        val memberDetail = getLinkDetailService.getMemberLinkDetail(memberId, link.id!!)
+
+                        ownerDetail.aiFailure shouldBe expected
+                        memberDetail.aiFailure shouldBe expected
+                        val failureJson =
+                            Json
+                                .encodeToJsonElement(ownerDetail)
+                                .jsonObject
+                                .getValue("aiFailure")
+                                .jsonObject
+                        failureJson.keys shouldBe setOf("reason", "providerId")
+                    }
+                }
+            }
+
+            When("실패한 링크가 작업을 가리키지 않으면") {
+                lateinit var link: Link
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    link =
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, status = LinkStatus.F))
+                }
+
+                Then("LEGACY와 null 제공자 ID가 보인다") {
+                    val detail = getLinkDetailService.getMemberLinkDetail(ownerId, link.id!!)
+
+                    detail.aiFailure shouldBe AiFailureResponse(reason = AiFailureReason.LEGACY, providerId = null)
+                    detail.workModel shouldBe null
+                }
+            }
+
+            When("실패·성공·진행 중 작업을 가리키는 링크와 직접 추가한 링크를 조회하면") {
+                lateinit var expectedModels: Map<Long, String?>
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    val providerId = requestModel.providerId
+                    val modelId = requestModel.id!!
+                    val responseModel =
+                        availableModelRepository.insert(
+                            AiFixture.createRandomAvailableModelOf(
+                                providerId = providerId,
+                                priority =
+                                    requestModel.priority + 1,
+                            ),
+                        )
+                    val key =
+                        userProviderRepository.insert(
+                            AiFixture.createUserProviderOf(userId = ownerId, providerId = providerId),
+                        )
+                    val statuses = listOf(LinkStatus.F, LinkStatus.A, LinkStatus.G, LinkStatus.C)
+                    expectedModels =
+                        statuses.associate { status ->
+                            val link =
+                                linkRepository.insert(
+                                    LinkFixture.createRandomLinkOf(ownerId = ownerId, status = status),
+                                )
+                            val linkId = link.id!!
+                            if (status != LinkStatus.C) {
+                                val pending =
+                                    AiFixture.createPendingAiJobOf(
+                                        link = link,
+                                        userProviderId = key.id!!,
+                                        modelId = modelId,
+                                    )
+                                val now =
+                                    Clock.System
+                                        .now()
+                                val job =
+                                    when (status) {
+                                        LinkStatus.F -> {
+                                            pending.fail(
+                                                completedAt = now,
+                                                reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED,
+                                            )
+                                        }
+
+                                        LinkStatus.A -> {
+                                            pending.complete(
+                                                responseModelId = responseModel.id!!,
+                                                response = RandomFixture.randomSentenceWithMax(100),
+                                                completedAt = now,
+                                            )
+                                        }
+
+                                        else -> {
+                                            pending
+                                        }
+                                    }
+                                val jobId =
+                                    aiJobRepository
+                                        .insert(job)
+                                        .id!!
+                                linkRepository.updateAiStatus(linkId = linkId, status = status, lastAiJobId = jobId)
+                            }
+                            linkId to
+                                when (status) {
+                                    LinkStatus.C -> null
+                                    LinkStatus.A -> responseModel.model
+                                    else -> requestModel.model
+                                }
+                        }
+                }
+
+                Then("목록과 상세의 모델 이름이 같고 실패 링크에만 실패 정보가 보인다") {
+                    val list =
+                        getPublicFolderLinksService.getMemberLinks(
+                            loginId = ownerId,
+                            query = null,
+                            folderId = null,
+                            order = null,
+                            scrollRequest = ScrollRequest(),
+                        )
+                    list.contents
+                        .associate { it.id to it.workModel } shouldBe expectedModels
+                    val providerId = requestModel.providerId
+                    val failure = AiFailureResponse(reason = AiFailureReason.REQUEST_REJECTED, providerId = providerId)
+                    expectedModels.forEach { (id, model) ->
+                        val detail = getLinkDetailService.getMemberLinkDetail(ownerId, id)
+                        detail.workModel shouldBe model
+                        detail.aiFailure shouldBe failure.takeIf { detail.status == LinkStatus.F }
+                    }
+                }
+            }
         }
 
         Given("링크 상세 조회 서비스 테스트") {
@@ -93,11 +315,15 @@ class GetLinkDetailServiceTest :
                 lateinit var ownedLink: Link
 
                 beforeTest {
-                    ownedLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id))
+                    ownedLink =
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!, folderId = folder.id))
                 }
 
                 Then("MEMBER와 소유자 여부를 반환한다") {
-                    val stored = linkRepository.findById(ownedLink.id!!).shouldNotBeNull()
+                    val stored =
+                        linkRepository
+                            .findById(ownedLink.id!!)
+                            .shouldNotBeNull()
                     val detail =
                         getLinkDetailService
                             .getMemberLinkDetailOrNull(viewerId = user.id!!, linkId = stored.id!!)
@@ -115,13 +341,14 @@ class GetLinkDetailServiceTest :
                         LinkFixture.createRandomLinkOf(
                             ownerId = user.id!!,
                             folderId = folder.id,
-                            workModelId = model.id,
                             status = LinkStatus.A,
                             thumbnailUrl = RandomFixture.randomPreviewUrl(),
                             faviconUrl = RandomFixture.randomPreviewUrl(kind = "favicon"),
                             isVideo = true,
                         ),
                     )
+                val job = aiJobRepository.insert(pendingJobFor(link = link, model = model))
+                linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.A, lastAiJobId = job.id!!)
                 val otherLink =
                     linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
                 val todos =
@@ -137,7 +364,9 @@ class GetLinkDetailServiceTest :
                                         .toKotlinInstant(),
                                 repeatDays = listOf(RepeatDay.FRI),
                                 repeatTime = LocalTime.of(7, 30),
-                                repeatTimezone = java.time.ZoneId.of("Asia/Seoul"),
+                                repeatTimezone =
+                                    java.time.ZoneId
+                                        .of("Asia/Seoul"),
                             ),
                         ),
                         todoRepository.insert(
@@ -182,7 +411,9 @@ class GetLinkDetailServiceTest :
                     actual.workModel shouldBe model.model
                     actual.todos shouldContainExactly todos.map { it.toExpectedTodo() }
                     actual.isFavorite shouldBe false
-                    Json.encodeToJsonElement(actual).jsonObject["isOwner"] shouldBe JsonPrimitive(true)
+                    Json
+                        .encodeToJsonElement(actual)
+                        .jsonObject["isOwner"] shouldBe JsonPrimitive(true)
                 }
             }
 
@@ -229,7 +460,11 @@ class GetLinkDetailServiceTest :
                     }
 
                 Then("예외를 반환한다") {
-                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = user.id!!, linkId = invalidLinkId) shouldBe null
+                    getLinkDetailService.getMemberLinkDetailOrNull(
+                        viewerId = user.id!!,
+                        linkId = invalidLinkId,
+                    ) shouldBe
+                        null
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) {
                         getDetail()
                     }
@@ -249,7 +484,8 @@ class GetLinkDetailServiceTest :
                     }
 
                 Then("예외를 반환한다") {
-                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = user.id!!, linkId = link.id!!) shouldBe null
+                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = user.id!!, linkId = link.id!!) shouldBe
+                        null
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_NOT_FOUND.message) {
                         getDetail()
                     }
@@ -294,7 +530,9 @@ class GetLinkDetailServiceTest :
                         ),
                     )
                 privateLink =
-                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = sharedFolder.id))
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = sharedFolder.id),
+                    )
             }
 
             When("멤버가 상세를 조회하면") {
@@ -306,13 +544,18 @@ class GetLinkDetailServiceTest :
                     response.thumbnailUrl shouldBe stored.thumbnailUrl
                     response.faviconUrl shouldBe stored.faviconUrl
                     response.isVideo shouldBe stored.isVideo
-                    Json.encodeToJsonElement(response).jsonObject["isOwner"] shouldBe JsonPrimitive(false)
+                    Json
+                        .encodeToJsonElement(response)
+                        .jsonObject["isOwner"] shouldBe JsonPrimitive(false)
                 }
             }
 
             When("소유자가 공개 링크를 멤버 상세로 조회하면") {
                 Then("MEMBER를 반환한다") {
-                    val stored = linkRepository.findById(sharedLink.id!!).shouldNotBeNull()
+                    val stored =
+                        linkRepository
+                            .findById(sharedLink.id!!)
+                            .shouldNotBeNull()
                     val detail =
                         getLinkDetailService
                             .getMemberLinkDetailOrNull(viewerId = stored.ownerId, linkId = stored.id!!)
@@ -332,11 +575,15 @@ class GetLinkDetailServiceTest :
                     folderMemberRepository.insertIfAbsent(
                         FolderMemberFixture.createMember(folderId = folderId, userId = writer.id!!),
                     )
-                    memberLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = writer.id, folderId = folderId))
+                    memberLink =
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = writer.id, folderId = folderId))
                 }
 
                 Then("MEMBER와 소유자가 아님을 반환한다") {
-                    val stored = linkRepository.findById(memberLink.id!!).shouldNotBeNull()
+                    val stored =
+                        linkRepository
+                            .findById(memberLink.id!!)
+                            .shouldNotBeNull()
                     val detail =
                         getLinkDetailService
                             .getMemberLinkDetailOrNull(viewerId = member.id!!, linkId = stored.id!!)
@@ -349,17 +596,30 @@ class GetLinkDetailServiceTest :
 
             When("비회원이 공개 링크를 멤버 상세로 조회하면") {
                 Then("멤버 상세가 없다") {
-                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = outsider.id!!, linkId = sharedLink.id!!) shouldBe null
+                    getLinkDetailService.getMemberLinkDetailOrNull(
+                        viewerId = outsider.id!!,
+                        linkId = sharedLink.id!!,
+                    ) shouldBe
+                        null
                 }
             }
 
             When("비회원이 공개 링크를 공개 상세로 조회하면") {
                 Then("익명과 같은 공개 상세가 보인다") {
                     val linkId = sharedLink.id!!
-                    val stored = linkRepository.findById(linkId).shouldNotBeNull()
+                    val stored =
+                        linkRepository
+                            .findById(linkId)
+                            .shouldNotBeNull()
                     val detail = getLinkDetailService.getPublicLinkDetail(linkId)
-                    val storedFolder = folderRepository.findById(stored.folderId!!).shouldNotBeNull()
-                    val json = Json.encodeToJsonElement(detail).jsonObject
+                    val storedFolder =
+                        folderRepository
+                            .findById(stored.folderId!!)
+                            .shouldNotBeNull()
+                    val json =
+                        Json
+                            .encodeToJsonElement(detail)
+                            .jsonObject
 
                     (detail.title to detail.url) shouldBe (stored.title to stored.url)
                     detail.id shouldBe linkId
@@ -392,7 +652,11 @@ class GetLinkDetailServiceTest :
 
             When("비회원이 비공개 링크를 멤버 상세로 조회하면") {
                 Then("멤버 상세가 없다") {
-                    getLinkDetailService.getMemberLinkDetailOrNull(viewerId = outsider.id!!, linkId = privateLink.id!!) shouldBe null
+                    getLinkDetailService.getMemberLinkDetailOrNull(
+                        viewerId = outsider.id!!,
+                        linkId = privateLink.id!!,
+                    ) shouldBe
+                        null
                 }
             }
 
@@ -406,13 +670,26 @@ class GetLinkDetailServiceTest :
 
             When("게스트가 같은 공개 링크를 조회하면") {
                 Then("공개 목록에는 원문 표시 필드만 들어간다") {
-                    val result = getPublicFolderLinksService.getPublicLinks(sharedLink.folderId!!, null, null, ScrollRequest())
-                    val stored = linkRepository.findById(sharedLink.id!!).shouldNotBeNull()
-                    val item = result.contents.single()
+                    val result =
+                        getPublicFolderLinksService.getPublicLinks(
+                            sharedLink.folderId!!,
+                            null,
+                            null,
+                            ScrollRequest(),
+                        )
+                    val stored =
+                        linkRepository
+                            .findById(sharedLink.id!!)
+                            .shouldNotBeNull()
+                    val item =
+                        result.contents
+                            .single()
 
                     item.title shouldBe stored.title
                     item.url shouldBe stored.url
-                    Json.encodeToJsonElement(item).jsonObject.keys shouldBe
+                    Json
+                        .encodeToJsonElement(item)
+                        .jsonObject.keys shouldBe
                         setOf("id", "title", "url", "thumbnailUrl", "faviconUrl", "isVideo", "contentExcerpt")
                 }
             }
@@ -425,7 +702,14 @@ class GetLinkDetailServiceTest :
                 val owner = userRepository.insert(UserFixture.createRandomValidUser())
                 val member = userRepository.insert(UserFixture.createRandomValidUser())
                 val sharedFolder =
-                    folderRepository.insert(FolderFixture.createFolderWith(ownerId = owner.id!!, sharedAt = Clock.System.now()))
+                    folderRepository.insert(
+                        FolderFixture.createFolderWith(
+                            ownerId = owner.id!!,
+                            sharedAt =
+                                Clock.System
+                                    .now(),
+                        ),
+                    )
                 folderMemberRepository.insertIfAbsent(
                     FolderMemberFixture.createOwnerMember(folderId = sharedFolder.id!!, userId = owner.id!!),
                 )
@@ -434,7 +718,10 @@ class GetLinkDetailServiceTest :
                 )
 
                 suspend fun insertLink(): Long =
-                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = sharedFolder.id)).id!!
+                    linkRepository
+                        .insert(
+                            LinkFixture.createRandomLinkOf(ownerId = owner.id!!, folderId = sharedFolder.id),
+                        ).id!!
 
                 val now = RandomFixture.randomPastInstant()
                 val withoutRow = insertLink()
@@ -448,7 +735,10 @@ class GetLinkDetailServiceTest :
                     listOf(
                         LinkContentFixture.createPendingContentOf(linkId = pending),
                         LinkContentFixture.createCollectedContentOf(linkId = collected, text = collectedText),
-                        LinkContentFixture.createCollectedContentOf(linkId = tinyCollected, text = LinkContentFixture.randomBodyText(3)),
+                        LinkContentFixture.createCollectedContentOf(
+                            linkId = tinyCollected,
+                            text = LinkContentFixture.randomBodyText(3),
+                        ),
                         LinkContentFixture
                             .createClaimedContentOf(linkId = failed)
                             .fail(code = ContentFailureCode.NOT_HTML, retryAfterSeconds = null, now = now),
@@ -494,8 +784,17 @@ class GetLinkDetailServiceTest :
                 val response = getLinkDetailService.getMemberLinkDetail(links.ownerId, links.collected)
 
                 Then("content.excerpt가 발췌이고 isPending이 거짓이며 본문 전체는 응답에 없다") {
-                    val stored = linkContentRepository.findByLinkId(links.collected).shouldNotBeNull()
-                    response.content shouldBe LinkContentResponse(excerpt = stored.excerpt.shouldNotBeNull(), isPending = false)
+                    val stored =
+                        linkContentRepository
+                            .findByLinkId(links.collected)
+                            .shouldNotBeNull()
+                    response.content shouldBe
+                        LinkContentResponse(
+                            excerpt =
+                                stored.excerpt
+                                    .shouldNotBeNull(),
+                            isPending = false,
+                        )
                     Json.encodeToString(response) shouldNotContain links.collectedText
                 }
             }
@@ -505,7 +804,11 @@ class GetLinkDetailServiceTest :
                 val response = getLinkDetailService.getMemberLinkDetail(links.ownerId, links.tinyCollected)
 
                 Then("content.excerpt가 null이고 isPending이 거짓이다") {
-                    linkContentRepository.findByLinkId(links.tinyCollected).shouldNotBeNull().status shouldBe ContentStatus.COLLECTED
+                    linkContentRepository
+                        .findByLinkId(links.tinyCollected)
+                        .shouldNotBeNull()
+                        .status shouldBe
+                        ContentStatus.COLLECTED
                     response.content shouldBe LinkContentResponse(excerpt = null, isPending = false)
                 }
             }
@@ -527,7 +830,8 @@ class GetLinkDetailServiceTest :
                 val asMember = getLinkDetailService.getMemberLinkDetail(links.memberId, links.collected)
 
                 Then("소유자와 같은 content가 나온다") {
-                    asMember.content.shouldNotBeNull()
+                    asMember.content
+                        .shouldNotBeNull()
                     asMember.content shouldBe asOwner.content
                 }
             }

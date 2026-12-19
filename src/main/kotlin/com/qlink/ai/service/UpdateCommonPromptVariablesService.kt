@@ -22,16 +22,25 @@ class UpdateCommonPromptVariablesService(
     ): CommonPromptVariablesResponse =
         tx.required {
             adminValidator.validate(loginId)
-            val current = promptVariableRepository.findCommonVariables().associateBy { it.name }
+            val current =
+                promptVariableRepository
+                    .findCommonVariables()
+                    .associateBy { it.name }
             val prompts = promptSpecRepository.findCurrent()
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val variables =
                 request.variables.map {
                     current[it.name]?.changeValue(value = it.value, now = now)
                         ?: PromptVariable.create(providerId = null, name = it.name, value = it.value, now = now)
                 }
             PromptSpecDomainService.validateVariables(variables)
-            val removedNames = current.keys - variables.map { it.name }.toSet()
+            val removedNames =
+                current.keys -
+                    variables
+                        .map { it.name }
+                        .toSet()
             PromptSpecDomainService.validateCommonVariableRemoval(removedNames = removedNames, prompts = prompts)
             promptVariableRepository.delete(providerId = null, names = removedNames, updatedAt = now, adminId = loginId)
             variables.forEach { variable ->
@@ -42,6 +51,11 @@ class UpdateCommonPromptVariablesService(
                 }
             }
             val saved = promptVariableRepository.findCommonQuery()
-            CommonPromptVariablesResponse(variables = saved.variables.map { it.toResponse() }, updatedAt = saved.updatedAt)
+            CommonPromptVariablesResponse(
+                variables =
+                    saved.variables
+                        .map { it.toResponse() },
+                updatedAt = saved.updatedAt,
+            )
         }
 }

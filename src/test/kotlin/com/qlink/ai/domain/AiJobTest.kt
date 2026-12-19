@@ -34,8 +34,16 @@ class AiJobTest :
 
         Given("실행 대상인지 판단할 AI 작업") {
             val now = RandomFixture.randomPastInstant()
-            val withinStale = AiJob.STALE_AFTER - RandomFixture.randomInt(1, 59).minutes
-            val overStale = AiJob.STALE_AFTER + RandomFixture.randomInt(1, 3600).seconds
+            val withinStale =
+                AiJob.STALE_AFTER -
+                    RandomFixture
+                        .randomInt(1, 59)
+                        .minutes
+            val overStale =
+                AiJob.STALE_AFTER +
+                    RandomFixture
+                        .randomInt(1, 3600)
+                        .seconds
 
             When("P이고 시작한 적 없으며 요청한 지 1시간 미만이면") {
                 val job = AiFixture.createAiJobWith(requestedAt = now - withinStale)
@@ -88,7 +96,12 @@ class AiJobTest :
             When("C나 F면") {
                 val jobs =
                     listOf(AiJobStatus.C, AiJobStatus.F).map { status ->
-                        AiFixture.createAiJobWith(requestedAt = now - overStale, status = status, startedAt = now - overStale)
+                        AiFixture.createAiJobWith(
+                            requestedAt = now - overStale,
+                            status = status,
+                            startedAt =
+                                now - overStale,
+                        )
                     }
 
                 Then("SKIP") {

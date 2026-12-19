@@ -43,8 +43,13 @@ class AcceptFolderInvitationServiceTest :
             JWT
                 .create()
                 .withSubject(folderId.toString())
-                .withExpiresAt(Date.from(Instant.now().minusSeconds(60)))
-                .sign(Algorithm.HMAC256(securityConfig.jwtSecret))
+                .withExpiresAt(
+                    Date.from(
+                        Instant
+                            .now()
+                            .minusSeconds(60),
+                    ),
+                ).sign(Algorithm.HMAC256(securityConfig.jwtSecret))
 
         Given("공유 폴더 초대 수락 서비스 테스트") {
             lateinit var owner: User
@@ -58,7 +63,9 @@ class AcceptFolderInvitationServiceTest :
                     folderRepository.insert(
                         FolderFixture.createFolderWith(
                             ownerId = owner.id!!,
-                            sharedAt = Clock.System.now(),
+                            sharedAt =
+                                Clock.System
+                                    .now(),
                         ),
                     )
             }
@@ -157,7 +164,10 @@ class AcceptFolderInvitationServiceTest :
                         acceptFolderInvitationService.acceptInvitation(
                             loginId = member.id!!,
                             folderId = folder.id!!,
-                            request = AcceptFolderInvitationRequest(invitation = invitationOf(RandomFixture.randomId())),
+                            request =
+                                AcceptFolderInvitationRequest(
+                                    invitation = invitationOf(RandomFixture.randomId()),
+                                ),
                         )
                     }
 

@@ -10,22 +10,42 @@ object ImageFixture {
     private const val WEBP_BASE64 = "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=="
     private const val HEADER_LENGTH = 16
 
-    fun validImage(type: ImageType = ImageType.entries.random()): ByteArray =
+    fun validImage(
+        type: ImageType =
+            ImageType.entries
+                .random(),
+    ): ByteArray =
         when (type) {
-            ImageType.JPEG -> encode("jpeg")
-            ImageType.PNG -> encode("png")
-            ImageType.GIF -> encode("gif")
-            ImageType.WEBP -> Base64.getDecoder().decode(WEBP_BASE64)
+            ImageType.JPEG -> {
+                encode("jpeg")
+            }
+
+            ImageType.PNG -> {
+                encode("png")
+            }
+
+            ImageType.GIF -> {
+                encode("gif")
+            }
+
+            ImageType.WEBP -> {
+                Base64
+                    .getDecoder()
+                    .decode(WEBP_BASE64)
+            }
         }
 
     fun validPngOfSize(size: Int): ByteArray = encode("png").let { it + ByteArray(size - it.size) }
 
-    fun headerOnlyImage(type: ImageType): ByteArray = validImage(type).let { it.copyOf(minOf(HEADER_LENGTH, it.size - 1)) }
+    fun headerOnlyImage(type: ImageType): ByteArray =
+        validImage(type).let { it.copyOf(minOf(HEADER_LENGTH, it.size - 1)) }
 
-    fun ico(): ByteArray = byteArrayOf(0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x10, 0x10, 0x00, 0x00, 0x01, 0x00, 0x20, 0x00)
+    fun ico(): ByteArray =
+        byteArrayOf(0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x10, 0x10, 0x00, 0x00, 0x01, 0x00, 0x20, 0x00)
 
     fun svg(): ByteArray =
-        """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>""".toByteArray()
+        """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>"""
+            .toByteArray()
 
     private fun encode(format: String): ByteArray =
         ByteArrayOutputStream()

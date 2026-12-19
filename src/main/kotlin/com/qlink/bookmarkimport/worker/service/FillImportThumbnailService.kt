@@ -27,7 +27,11 @@ class FillImportThumbnailService(
 
         return when (
             val extraction =
-                previewClient.extract(url = link.url, mode = LinkPreviewMode.PREVIEW, caller = LinkPreviewCaller.IMPORT_THUMBNAIL)
+                previewClient.extract(
+                    url = link.url,
+                    mode = LinkPreviewMode.PREVIEW,
+                    caller = LinkPreviewCaller.IMPORT_THUMBNAIL,
+                )
         ) {
             is LinkPreviewExtraction.Success -> tx.required { complete(row = row, preview = extraction.result) }
             LinkPreviewExtraction.Failed -> tx.required { save(row.failThumbnail()) }
@@ -54,11 +58,16 @@ class FillImportThumbnailService(
         if (!prepared.isThumbnailPending || link == null) return save(prepared)
 
         val status = save(prepared.completeThumbnail()) ?: return null
-        val thumbnailUrl = preview.thumbnailKey?.let(urlResolver::previewUrl)
+        val thumbnailUrl =
+            preview.thumbnailKey
+                ?.let(urlResolver::previewUrl)
         linkRepository.updatePreview(
             link.fillPreview(
                 thumbnailUrl = thumbnailUrl,
-                faviconUrl = preview.faviconKey?.takeIf { thumbnailUrl == null }?.let(urlResolver::faviconUrl),
+                faviconUrl =
+                    preview.faviconKey
+                        ?.takeIf { thumbnailUrl == null }
+                        ?.let(urlResolver::faviconUrl),
                 isVideo = preview.isVideo,
             ),
         )
@@ -66,7 +75,8 @@ class FillImportThumbnailService(
     }
 
     private suspend fun save(row: ImportLink): ThumbnailStatus? =
-        row.thumbnailStatus.takeIf { bookmarkImportRepository.updateThumbnailResult(row) }
+        row.thumbnailStatus
+            .takeIf { bookmarkImportRepository.updateThumbnailResult(row) }
 
     private data class Claim(
         val row: ImportLink,

@@ -34,7 +34,9 @@ data class PromptVariableQuery(
 )
 
 internal fun ResultRow.toPromptVariableQueryOrNull(variables: QueryAlias): PromptVariableQuery? =
-    getOrNull(variables[PromptVariables.name])?.let { PromptVariableQuery(name = it, value = this[variables[PromptVariables.value]]) }
+    getOrNull(variables[PromptVariables.name])?.let {
+        PromptVariableQuery(name = it, value = this[variables[PromptVariables.value]])
+    }
 
 internal fun List<ResultRow>.toPromptSpecQuery(
     system: QueryAlias,
@@ -59,13 +61,21 @@ internal fun List<ResultRow>.toPromptSpecQuery(
         outputDescriptions =
             distinctBy { it.getOrNull(fields[PromptSpecOutputFields.field]) }
                 .mapNotNull { row ->
-                    row.getOrNull(fields[PromptSpecOutputFields.field])?.let { it to row[fields[PromptSpecOutputFields.description]] }
+                    row.getOrNull(fields[PromptSpecOutputFields.field])?.let {
+                        it to
+                            row[fields[PromptSpecOutputFields.description]]
+                    }
                 }.toMap(),
         updatedAt =
             if (systemUpdatedAt == null && userUpdatedAt == null) {
                 null
             } else {
-                listOfNotNull(systemUpdatedAt, userUpdatedAt, latestVariableTime, latestFieldTime).maxOrNull()?.toKotlinInstant()
+                listOfNotNull(
+                    systemUpdatedAt,
+                    userUpdatedAt,
+                    latestVariableTime,
+                    latestFieldTime,
+                ).maxOrNull()?.toKotlinInstant()
             },
     )
 }

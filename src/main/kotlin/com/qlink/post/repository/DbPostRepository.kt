@@ -76,8 +76,13 @@ class DbPostRepository : PostRepository {
         cursor: PostSearchCursor?,
         size: Int,
     ): List<SearchPostsQuery> {
-        val normalizedQuery = query?.trim()?.takeIf { it.isNotEmpty() }
-        val sortOrder = sort.direction.sortOrder()
+        val normalizedQuery =
+            query
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        val sortOrder =
+            sort.direction
+                .sortOrder()
 
         return Posts
             .join(
@@ -91,7 +96,10 @@ class DbPostRepository : PostRepository {
                     andWhere { Posts.title like "%$keyword%" }
                 }
                 cursor?.value?.let { cursorValue ->
-                    andWhere { Posts.id.beyond(cursorValue.id!!, sort.direction) }
+                    andWhere {
+                        Posts.id
+                            .beyond(cursorValue.id!!, sort.direction)
+                    }
                 }
             }.orderBy(Posts.id to sortOrder)
             .limit(size + 1)

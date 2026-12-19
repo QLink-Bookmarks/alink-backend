@@ -46,5 +46,8 @@ fun UpdateBuilder<*>.fromDomain(deviceToken: DeviceToken) {
 }
 
 fun UpdateBuilder<*>.refreshDeviceTokenUpdatedAt() {
-    this[DeviceTokens.updatedAt] = Clock.System.now().toJavaInstant()
+    this[DeviceTokens.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

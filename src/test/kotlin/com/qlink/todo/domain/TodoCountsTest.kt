@@ -13,12 +13,20 @@ import kotlin.time.Duration.Companion.nanoseconds
 class TodoCountsTest :
     BehaviorSpec({
         Given("미완료 할 일의 알림 시각") {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val linkId = RandomFixture.randomId()
             val ownerId = RandomFixture.randomId()
 
             When("기준 시각 직전이면") {
-                val todo = TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = ownerId, reminderAt = now - 1.nanoseconds)
+                val todo =
+                    TodoFixture.createRandomTodoOf(
+                        linkId = linkId,
+                        ownerId = ownerId,
+                        reminderAt =
+                            now - 1.nanoseconds,
+                    )
 
                 Then("기한이 지났다") {
                     todo.isOverdue(now) shouldBe true
@@ -36,7 +44,13 @@ class TodoCountsTest :
             }
 
             When("정확히 24시간 뒤이면") {
-                val todo = TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = ownerId, reminderAt = now + 24.hours)
+                val todo =
+                    TodoFixture.createRandomTodoOf(
+                        linkId = linkId,
+                        ownerId = ownerId,
+                        reminderAt =
+                            now + 24.hours,
+                    )
 
                 Then("임박하지 않았다") {
                     todo.isDueSoon(now) shouldBe false
@@ -71,12 +85,20 @@ class TodoCountsTest :
         }
 
         Given("완료된 할 일") {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val linkId = RandomFixture.randomId()
             val ownerId = RandomFixture.randomId()
 
             When("알림이 과거이면") {
-                val todo = TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = ownerId, reminderAt = now - 1.hours, completedAt = now)
+                val todo =
+                    TodoFixture.createRandomTodoOf(
+                        linkId = linkId,
+                        ownerId = ownerId,
+                        reminderAt = now - 1.hours,
+                        completedAt = now,
+                    )
 
                 Then("기한이 지난 미완료 건으로 세지 않는다") {
                     todo.isOverdue(now) shouldBe false
@@ -84,7 +106,13 @@ class TodoCountsTest :
             }
 
             When("알림이 임박하면") {
-                val todo = TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = ownerId, reminderAt = now + 1.hours, completedAt = now)
+                val todo =
+                    TodoFixture.createRandomTodoOf(
+                        linkId = linkId,
+                        ownerId = ownerId,
+                        reminderAt = now + 1.hours,
+                        completedAt = now,
+                    )
 
                 Then("임박한 미완료 건으로 세지 않는다") {
                     todo.isDueSoon(now) shouldBe false

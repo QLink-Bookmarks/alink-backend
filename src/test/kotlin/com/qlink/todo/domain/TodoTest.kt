@@ -95,7 +95,9 @@ class TodoTest :
                         repeatDays = null,
                         repeatTime = null,
                         repeatTimezone = null,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
                 }
 
@@ -163,7 +165,9 @@ class TodoTest :
                         repeatDays = null,
                         repeatTime = null,
                         repeatTimezone = null,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
 
                 Then("성공한다") {
@@ -194,9 +198,15 @@ class TodoTest :
                         reminderAt = todo.reminderAt,
                         repeatUntil = todo.repeatUntil,
                         repeatDays = todo.repeatDays,
-                        repeatTime = todo.repeatTime?.toString(),
-                        repeatTimezone = todo.repeatTimezone?.id,
-                        now = Clock.System.now(),
+                        repeatTime =
+                            todo.repeatTime
+                                ?.toString(),
+                        repeatTimezone =
+                            todo.repeatTimezone
+                                ?.id,
+                        now =
+                            Clock.System
+                                .now(),
                     )
                 }
 
@@ -209,7 +219,9 @@ class TodoTest :
         }
 
         Given("지난 알림이 있는 반복 없는 액션") {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val reminderAt = RandomFixture.randomPastInstant()
             val todo =
                 TodoFixture.createRandomTodoOf(
@@ -427,7 +439,13 @@ class TodoTest :
                 val title = RandomFixture.randomSentenceWithMax(50)
 
                 Then("제목이 바뀌고 완료 시각은 유지된다") {
-                    val actual = todo.patch(title = title, now = Clock.System.now())
+                    val actual =
+                        todo.patch(
+                            title = title,
+                            now =
+                                Clock.System
+                                    .now(),
+                        )
 
                     actual.title shouldBe title
                     actual.completedAt shouldBe todo.completedAt
@@ -446,7 +464,9 @@ class TodoTest :
                         ownerId = ownerId,
                         completedAt = null,
                     )
-                val completedAt = Clock.System.now()
+                val completedAt =
+                    Clock.System
+                        .now()
                 val actual = todo.complete(completedAt)
 
                 Then("완료 상태가 된다") {
@@ -457,14 +477,20 @@ class TodoTest :
             }
 
             When("완료된 할 일을 다시 완료하면") {
-                val originalCompletedAt = Clock.System.now()
+                val originalCompletedAt =
+                    Clock.System
+                        .now()
                 val todo =
                     TodoFixture.createRandomTodoOf(
                         linkId = linkId,
                         ownerId = ownerId,
                         completedAt = originalCompletedAt,
                     )
-                val actual = todo.complete(Clock.System.now())
+                val actual =
+                    todo.complete(
+                        Clock.System
+                            .now(),
+                    )
 
                 Then("기존 완료 시간이 유지된다") {
                     actual.completedAt shouldBe originalCompletedAt
@@ -477,7 +503,9 @@ class TodoTest :
                     TodoFixture.createRandomTodoOf(
                         linkId = linkId,
                         ownerId = ownerId,
-                        completedAt = Clock.System.now(),
+                        completedAt =
+                            Clock.System
+                                .now(),
                     )
                 val actual = todo.incomplete()
 
@@ -598,7 +626,9 @@ class TodoTest :
                         repeatDays = listOf(RepeatDay.MON),
                         repeatTime = "10:30",
                         repeatTimezone = "Mars/Seoul",
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
                 }
 
@@ -620,7 +650,9 @@ class TodoTest :
                         repeatDays = emptyList(),
                         repeatTime = "10:30",
                         repeatTimezone = null,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
                 }
 
@@ -642,7 +674,9 @@ class TodoTest :
                         repeatDays = listOf(RepeatDay.MON),
                         repeatTime = "9:30",
                         repeatTimezone = null,
-                        now = Clock.System.now(),
+                        now =
+                            Clock.System
+                                .now(),
                     )
                 }
 
@@ -655,7 +689,9 @@ class TodoTest :
         }
 
         Given("미완료 액션의 상태") {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val linkId = RandomFixture.randomId()
             val ownerId = RandomFixture.randomId()
 
@@ -668,7 +704,13 @@ class TodoTest :
             }
 
             When("알림 시각이 기준 시각 직전이면") {
-                val todo = TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = ownerId, reminderAt = now - 1.nanoseconds)
+                val todo =
+                    TodoFixture.createRandomTodoOf(
+                        linkId = linkId,
+                        ownerId = ownerId,
+                        reminderAt =
+                            now - 1.nanoseconds,
+                    )
 
                 Then("OVERDUE") {
                     todo.status(now) shouldBe TodoStatus.OVERDUE
@@ -684,7 +726,13 @@ class TodoTest :
             }
 
             When("알림 시각이 기준 시각 이후이면") {
-                val todo = TodoFixture.createRandomTodoOf(linkId = linkId, ownerId = ownerId, reminderAt = now + 1.nanoseconds)
+                val todo =
+                    TodoFixture.createRandomTodoOf(
+                        linkId = linkId,
+                        ownerId = ownerId,
+                        reminderAt =
+                            now + 1.nanoseconds,
+                    )
 
                 Then("ACTIVE") {
                     todo.status(now) shouldBe TodoStatus.ACTIVE
@@ -693,7 +741,9 @@ class TodoTest :
         }
 
         Given("완료된 액션의 상태") {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
 
             When("알림 시각이 기준 시각보다 지났어도") {
                 val todo =
@@ -711,7 +761,9 @@ class TodoTest :
         }
 
         Given("미완료 반복 액션의 상태") {
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val linkId = RandomFixture.randomId()
             val ownerId = RandomFixture.randomId()
 

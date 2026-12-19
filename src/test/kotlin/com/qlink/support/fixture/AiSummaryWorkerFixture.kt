@@ -27,7 +27,10 @@ fun createAiSummaryWorker(
         channel = channel,
         config =
             WorkerConfig(
-                pollInterval = RandomFixture.randomInt(1, 10).minutes,
+                pollInterval =
+                    RandomFixture
+                        .randomInt(1, 10)
+                        .minutes,
                 importThumbnailConcurrency = RandomFixture.randomInt(1, 10),
                 importThumbnailParallelism = RandomFixture.randomInt(1, 10),
                 importThumbnailBatchSize = RandomFixture.randomInt(1, 100),

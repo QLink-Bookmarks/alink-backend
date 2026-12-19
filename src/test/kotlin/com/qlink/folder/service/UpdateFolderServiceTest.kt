@@ -66,9 +66,18 @@ class UpdateFolderServiceTest :
             isPublic: Boolean,
         ): Instant? {
             val folderId = folder.id!!
-            setFolderPrivacyService.setPrivacy(loginId = folder.ownerId, folderId = folderId, isPublic = isPublic).isPublic shouldBe
+            setFolderPrivacyService
+                .setPrivacy(
+                    loginId = folder.ownerId,
+                    folderId = folderId,
+                    isPublic = isPublic,
+                ).isPublic shouldBe
                 isPublic
-            return tx.readOnly { folderRepository.findById(folderId)?.turnsPublicAt }
+            return tx.readOnly {
+                folderRepository
+                    .findById(folderId)
+                    ?.turnsPublicAt
+            }
         }
 
         Given("공유 비공개 폴더와 기존 링크") {
@@ -78,24 +87,43 @@ class UpdateFolderServiceTest :
             var memberId = 0L
 
             beforeTest {
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                memberId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                memberId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 folder = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId))
                 duplicate = folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId))
-                existing = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = memberId, folderId = folder.id))
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId),
+                )
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = folder.id!!, userId = memberId),
+                )
+                existing =
+                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = memberId, folderId = folder.id))
             }
 
             When("최초 공개하고 새 링크를 저장한 뒤 반복 공개, 철회, 재공개하면") {
                 Then("반복 공개는 유지하고 철회와 재공개는 기존 링크를 비공개로 전환한다") {
                     val folderId = folder.id!!
                     val first = setPublic(folder, true)
-                    linkRepository.findById(existing.id!!)!!.isPublishedIn(first != null) shouldBe false
-                    val created = createLinkService.createLink(memberId, LinkFixture.createValidLinkRequest(folderId = folderId))
+                    linkRepository
+                        .findById(existing.id!!)!!
+                        .isPublishedIn(first != null) shouldBe false
+                    val created =
+                        createLinkService.createLink(
+                            memberId,
+                            LinkFixture.createValidLinkRequest(folderId = folderId),
+                        )
 
                     setPublic(folder, true) shouldBe first
-                    linkRepository.findById(created.id)!!.isPublishedIn(first != null) shouldBe true
+                    linkRepository
+                        .findById(created.id)!!
+                        .isPublishedIn(first != null) shouldBe true
                     setPublic(folder, false) shouldBe null
                     setPublic(folder, false) shouldBe null
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) {
@@ -104,11 +132,22 @@ class UpdateFolderServiceTest :
                     val next = setPublic(folder, true)
                     next shouldNotBe null
                     next shouldNotBe first
-                    folderRepository.findById(folderId)?.turnsPublicAt shouldBe next
-                    folderRepository.findById(folderId)?.sharedAt shouldBe folder.sharedAt
-                    folderMemberRepository.findByFolderIdAndUserId(folderId, memberId)?.role shouldBe MemberRole.MEMBER
-                    linkRepository.findAllByFolderIds(listOf(folderId)).none { it.isPublishedIn(next != null) } shouldBe true
-                    publicLinks.getPublicLinks(folderId, null, null, ScrollRequest()).contents shouldBe emptyList()
+                    folderRepository
+                        .findById(folderId)
+                        ?.turnsPublicAt shouldBe next
+                    folderRepository
+                        .findById(folderId)
+                        ?.sharedAt shouldBe folder.sharedAt
+                    folderMemberRepository
+                        .findByFolderIdAndUserId(folderId, memberId)
+                        ?.role shouldBe MemberRole.MEMBER
+                    linkRepository
+                        .findAllByFolderIds(listOf(folderId))
+                        .none { it.isPublishedIn(next != null) } shouldBe
+                        true
+                    publicLinks
+                        .getPublicLinks(folderId, null, null, ScrollRequest())
+                        .contents shouldBe emptyList()
                 }
             }
 
@@ -118,7 +157,12 @@ class UpdateFolderServiceTest :
 
                 beforeTest {
                     originalVisibility = setPublic(folder, true)
-                    createdId = createLinkService.createLink(memberId, LinkFixture.createValidLinkRequest(folderId = folder.id)).id
+                    createdId =
+                        createLinkService
+                            .createLink(
+                                memberId,
+                                LinkFixture.createValidLinkRequest(folderId = folder.id),
+                            ).id
                 }
                 val update =
                     suspend {
@@ -134,15 +178,24 @@ class UpdateFolderServiceTest :
                     val stored = folderRepository.findById(folder.id!!)!!
                     stored.name shouldBe folder.name
                     stored.turnsPublicAt shouldBe originalVisibility
-                    linkRepository.findById(createdId)!!.isPublishedIn(originalVisibility != null) shouldBe true
+                    linkRepository
+                        .findById(createdId)!!
+                        .isPublishedIn(originalVisibility != null) shouldBe true
                 }
             }
 
             When("공개 폴더의 이름만 변경하면") {
                 Then("기존 폴더와 링크의 공개 시각을 유지한다") {
                     val originalVisibility = setPublic(folder, true)
-                    val created = createLinkService.createLink(memberId, LinkFixture.createValidLinkRequest(folderId = folder.id))
-                    val originalLinkVisibility = linkRepository.findById(created.id)?.turnsPublicAt
+                    val created =
+                        createLinkService.createLink(
+                            memberId,
+                            LinkFixture.createValidLinkRequest(folderId = folder.id),
+                        )
+                    val originalLinkVisibility =
+                        linkRepository
+                            .findById(created.id)
+                            ?.turnsPublicAt
                     val name = RandomFixture.randomSentenceWithMax(100)
 
                     val response =
@@ -157,7 +210,9 @@ class UpdateFolderServiceTest :
                     stored.name shouldBe name
                     stored.turnsPublicAt shouldBe originalVisibility
                     originalLinkVisibility shouldNotBe null
-                    linkRepository.findById(created.id)?.turnsPublicAt shouldBe originalLinkVisibility
+                    linkRepository
+                        .findById(created.id)
+                        ?.turnsPublicAt shouldBe originalLinkVisibility
                 }
             }
 
@@ -169,7 +224,9 @@ class UpdateFolderServiceTest :
 
                 Then("폴더를 찾을 수 없고 공개 상태가 유지된다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) { update() }
-                    folderRepository.findById(folder.id!!)?.turnsPublicAt shouldBe null
+                    folderRepository
+                        .findById(folder.id!!)
+                        ?.turnsPublicAt shouldBe null
                 }
             }
         }
@@ -183,7 +240,10 @@ class UpdateFolderServiceTest :
                     CoroutineScope(Dispatchers.IO)
                         .async {
                             tx.required {
-                                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                                val ownerId =
+                                    userRepository
+                                        .insert(UserFixture.createRandomValidUser())
+                                        .id!!
                                 folderRepository.insert(FolderFixture.createValidUnsharedFolder(ownerId))
                             }
                         }.await()
@@ -191,7 +251,9 @@ class UpdateFolderServiceTest :
 
             afterTest { (testCase, _) ->
                 if (testCase.type != TestType.Test) return@afterTest
-                CoroutineScope(Dispatchers.IO).async { tx.required { userRepository.deleteById(folder.ownerId) } }.await()
+                CoroutineScope(
+                    Dispatchers.IO,
+                ).async { tx.required { userRepository.deleteById(folder.ownerId) } }.await()
             }
 
             When("두 공개 요청이 겹치면") {
@@ -209,7 +271,11 @@ class UpdateFolderServiceTest :
                                 )
                             first shouldNotBe null
                             second shouldBe first
-                            tx.readOnly { folderRepository.findById(folderId)?.turnsPublicAt } shouldBe first
+                            tx.readOnly {
+                                folderRepository
+                                    .findById(folderId)
+                                    ?.turnsPublicAt
+                            } shouldBe first
                         }.await()
                 }
             }
@@ -230,7 +296,12 @@ class UpdateFolderServiceTest :
                                         folder.ownerId,
                                         LinkFixture.createValidLinkRequest(folderId = folder.id),
                                     ).id
-                            linkPublicationAt = tx.readOnly { linkRepository.findById(linkId)?.turnsPublicAt }
+                            linkPublicationAt =
+                                tx.readOnly {
+                                    linkRepository
+                                        .findById(linkId)
+                                        ?.turnsPublicAt
+                                }
                         }.await()
                 }
 
@@ -247,10 +318,16 @@ class UpdateFolderServiceTest :
                         .async {
                             folderPublicationAt shouldNotBe null
                             linkPublicationAt shouldNotBe null
-                            shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DUPLICATE_NAME.message) { revoke() }
+                            shouldThrowWithMessage<BusinessException>(
+                                ErrorCode.FOLDER_DUPLICATE_NAME.message,
+                            ) { revoke() }
                             tx.readOnly {
-                                folderRepository.findById(folder.id!!)?.turnsPublicAt shouldBe folderPublicationAt
-                                linkRepository.findById(linkId)?.turnsPublicAt shouldBe linkPublicationAt
+                                folderRepository
+                                    .findById(folder.id!!)
+                                    ?.turnsPublicAt shouldBe folderPublicationAt
+                                linkRepository
+                                    .findById(linkId)
+                                    ?.turnsPublicAt shouldBe linkPublicationAt
                             }
                         }.await()
                 }
@@ -263,7 +340,10 @@ class UpdateFolderServiceTest :
                             val folderId = folder.id!!
                             val create =
                                 suspend {
-                                    createLinkService.createLink(folder.ownerId, LinkFixture.createValidLinkRequest(folderId = folderId))
+                                    createLinkService.createLink(
+                                        folder.ownerId,
+                                        LinkFixture.createValidLinkRequest(folderId = folderId),
+                                    )
                                 }
                             var createdBeforePublish: Long? = null
                             val published =
@@ -287,12 +367,26 @@ class UpdateFolderServiceTest :
                                     afterWaiting = { setPublic(folder, false) },
                                     action = create,
                                 ).id
-                            val stored = tx.readOnly { linkRepository.findAllByFolderIds(listOf(folderId)).associateBy { it.id } }
-                            stored.getValue(createdBeforePublish).turnsPublicAt shouldBe null
+                            val stored =
+                                tx.readOnly {
+                                    linkRepository
+                                        .findAllByFolderIds(
+                                            listOf(folderId),
+                                        ).associateBy { it.id }
+                                }
+                            stored
+                                .getValue(createdBeforePublish)
+                                .turnsPublicAt shouldBe null
                             published shouldNotBe null
-                            stored.getValue(createdWhilePublic).turnsPublicAt shouldBe null
-                            stored.getValue(createdPrivate).turnsPublicAt shouldBe null
-                            stored.getValue(createdAfterRevoke).turnsPublicAt shouldBe null
+                            stored
+                                .getValue(createdWhilePublic)
+                                .turnsPublicAt shouldBe null
+                            stored
+                                .getValue(createdPrivate)
+                                .turnsPublicAt shouldBe null
+                            stored
+                                .getValue(createdAfterRevoke)
+                                .turnsPublicAt shouldBe null
                             shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) {
                                 publicLinks.getPublicLinks(folderId, null, null, ScrollRequest())
                             }
@@ -304,7 +398,10 @@ class UpdateFolderServiceTest :
                                     ).none { it.isPublishedIn(next != null) }
                             } shouldBe
                                 true
-                            publicLinks.getPublicLinks(folderId, null, null, ScrollRequest()).contents shouldBe emptyList()
+                            publicLinks
+                                .getPublicLinks(folderId, null, null, ScrollRequest())
+                                .contents shouldBe
+                                emptyList()
                         }.await()
                 }
             }
@@ -319,12 +416,18 @@ class UpdateFolderServiceTest :
                                         folder
                                     } else {
                                         tx.required {
-                                            folderRepository.insert(FolderFixture.createValidUnsharedFolder(folder.ownerId))
+                                            folderRepository.insert(
+                                                FolderFixture.createValidUnsharedFolder(folder.ownerId),
+                                            )
                                         }
                                     }
                                 val folderId = privateFolder.id!!
                                 var published: Instant? = null
-                                val request = LinkFixture.createValidLinkRequest(folderId = folderId, isPublic = visibility)
+                                val request =
+                                    LinkFixture.createValidLinkRequest(
+                                        folderId = folderId,
+                                        isPublic = visibility,
+                                    )
                                 val result =
                                     runWhileFolderLocked(
                                         tx = tx,
@@ -350,28 +453,47 @@ class UpdateFolderServiceTest :
                             val request =
                                 LinkFixture.createValidLinkRequest(
                                     folderId = folderId,
-                                    todos = listOf(CreateLinkTodoRequest(title = RandomFixture.randomSentenceWithMax(50))),
+                                    todos =
+                                        listOf(
+                                            CreateLinkTodoRequest(title = RandomFixture.randomSentenceWithMax(50)),
+                                        ),
                                 )
                             var createdId: Long? = null
                             val result =
                                 runWhileFolderLocked(
                                     tx = tx,
                                     holdLock = { folderRepository.findAllByIdsForKeyShare(listOf(folderId)) },
-                                    afterWaiting = { createdId = createLinkService.createLink(folder.ownerId, request).id },
+                                    afterWaiting = {
+                                        createdId =
+                                            createLinkService
+                                                .createLink(folder.ownerId, request)
+                                                .id
+                                    },
                                     action = { setPublic(folder, false) },
                                 )
                             val linkId = createdId!!
                             result shouldBe null
                             tx.readOnly {
-                                linkRepository.findById(linkId)!!.turnsPublicAt shouldBe null
-                                todoRepository.findAllByLinkId(linkId).size shouldBe 1
+                                linkRepository
+                                    .findById(linkId)!!
+                                    .turnsPublicAt shouldBe null
+                                todoRepository
+                                    .findAllByLinkId(linkId)
+                                    .size shouldBe 1
                             }
                             shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) {
                                 publicLinks.getPublicLinks(folderId, null, null, ScrollRequest())
                             }
                             val next = setPublic(folder, true)
-                            tx.readOnly { linkRepository.findById(linkId)!!.isPublishedIn(next != null) } shouldBe false
-                            publicLinks.getPublicLinks(folderId, null, null, ScrollRequest()).contents shouldBe emptyList()
+                            tx.readOnly {
+                                linkRepository
+                                    .findById(linkId)!!
+                                    .isPublishedIn(next != null)
+                            } shouldBe false
+                            publicLinks
+                                .getPublicLinks(folderId, null, null, ScrollRequest())
+                                .contents shouldBe
+                                emptyList()
                         }.await()
                 }
             }
@@ -390,12 +512,21 @@ class UpdateFolderServiceTest :
                                             LinkFixture.createValidLinkRequest(
                                                 folderId = folderId,
                                                 isPublic = false,
-                                                todos = listOf(CreateLinkTodoRequest(title = RandomFixture.randomSentenceWithMax(50))),
+                                                todos =
+                                                    listOf(
+                                                        CreateLinkTodoRequest(
+                                                            title = RandomFixture.randomSentenceWithMax(50),
+                                                        ),
+                                                    ),
                                             ),
                                         ).id
                                 val publishLink =
                                     suspend {
-                                        setLinkPrivacyService.setPrivacy(loginId = folder.ownerId, linkId = linkId, isPublic = true)
+                                        setLinkPrivacyService.setPrivacy(
+                                            loginId = folder.ownerId,
+                                            linkId = linkId,
+                                            isPublic = true,
+                                        )
                                     }
 
                                 if (revokeFirst) {
@@ -405,7 +536,9 @@ class UpdateFolderServiceTest :
                                             holdLock = { setPublic(folder, false) },
                                             action = { runCatching { publishLink() } },
                                         )
-                                    shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message) {
+                                    shouldThrowWithMessage<BusinessException>(
+                                        ErrorCode.LINK_PUBLIC_FOLDER_REQUIRED.message,
+                                    ) {
                                         result.getOrThrow()
                                     }
                                 } else {
@@ -416,10 +549,22 @@ class UpdateFolderServiceTest :
                                         action = { setPublic(folder, false) },
                                     )
                                 }
-                                tx.readOnly { folderRepository.findById(folderId)?.turnsPublicAt } shouldBe null
+                                tx.readOnly {
+                                    folderRepository
+                                        .findById(folderId)
+                                        ?.turnsPublicAt
+                                } shouldBe null
                                 val next = setPublic(folder, true)
-                                tx.readOnly { linkRepository.findById(linkId)!!.isPublishedIn(next != null) } shouldBe false
-                                publicLinks.getPublicLinks(folderId, null, null, ScrollRequest()).contents shouldBe emptyList()
+                                tx.readOnly {
+                                    linkRepository
+                                        .findById(linkId)!!
+                                        .isPublishedIn(next != null)
+                                } shouldBe
+                                    false
+                                publicLinks
+                                    .getPublicLinks(folderId, null, null, ScrollRequest())
+                                    .contents shouldBe
+                                    emptyList()
                             }
                         }.await()
                 }
@@ -451,7 +596,9 @@ class UpdateFolderServiceTest :
                                                 turnsPublicAt = source.turnsPublicAt,
                                             ),
                                         )
-                                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
+                                    todoRepository.insert(
+                                        TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId),
+                                    )
                                     source to link
                                 }
                             setPublic(folder, true) shouldNotBe null
@@ -464,7 +611,11 @@ class UpdateFolderServiceTest :
                                         copyLinkService.copyLink(
                                             loginId = ownerId,
                                             linkId = link.id!!,
-                                            request = CopyLinkRequest(fromFolderId = source.id!!, toFolderId = folderId),
+                                            request =
+                                                CopyLinkRequest(
+                                                    fromFolderId = source.id!!,
+                                                    toFolderId = folderId,
+                                                ),
                                         )
                                     },
                                 )
@@ -482,13 +633,18 @@ class UpdateFolderServiceTest :
 
                             move.isPublic shouldBe false
                             val stored = tx.readOnly { linkRepository.findAllByFolderIds(listOf(folderId)) }
-                            stored.map { it.id }.toSet() shouldBe setOf(link.id, copy.id)
+                            stored
+                                .map { it.id }
+                                .toSet() shouldBe setOf(link.id, copy.id)
                             stored.none { it.turnsPublicAt != null } shouldBe true
                             shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_NOT_FOUND.message) {
                                 publicLinks.getPublicLinks(folderId, null, null, ScrollRequest())
                             }
                             setPublic(folder, true) shouldNotBe null
-                            publicLinks.getPublicLinks(folderId, null, null, ScrollRequest()).contents shouldBe emptyList()
+                            publicLinks
+                                .getPublicLinks(folderId, null, null, ScrollRequest())
+                                .contents shouldBe
+                                emptyList()
                         }.await()
                 }
             }
@@ -691,21 +847,41 @@ class UpdateFolderServiceTest :
             var recipientId = 0L
 
             beforeTest {
-                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
-                recipientId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                recipientId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 folder =
                     folderRepository.insert(
-                        FolderFixture.createSharedFolderOf(ownerId).withPublication(),
+                        FolderFixture
+                            .createSharedFolderOf(ownerId)
+                            .withPublication(),
                     )
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId))
-                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = folder.id!!, userId = recipientId))
-                transferFolderOwnerService.transferOwner(loginId = ownerId, folderId = folder.id!!, ownerId = recipientId)
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createOwnerMember(folderId = folder.id!!, userId = ownerId),
+                )
+                folderMemberRepository.insertIfAbsent(
+                    FolderMemberFixture.createMember(folderId = folder.id!!, userId = recipientId),
+                )
+                transferFolderOwnerService.transferOwner(
+                    loginId = ownerId,
+                    folderId = folder.id!!,
+                    ownerId = recipientId,
+                )
             }
 
             When("이전 소유자가 이전 전에 준비한 공개 철회 요청을 보내면") {
                 val update =
                     suspend {
-                        setFolderPrivacyService.setPrivacy(loginId = folder.ownerId, folderId = folder.id!!, isPublic = false)
+                        setFolderPrivacyService.setPrivacy(
+                            loginId = folder.ownerId,
+                            folderId = folder.id!!,
+                            isPublic = false,
+                        )
                     }
 
                 Then("폴더를 찾을 수 없고 새 소유자의 공개 상태와 주소가 그대로다") {
@@ -714,7 +890,9 @@ class UpdateFolderServiceTest :
                     stored.ownerId shouldBe recipientId
                     stored.turnsPublicAt shouldNotBe null
                     stored.turnsPublicAt shouldBe folder.turnsPublicAt
-                    foldersService.getPublicFolder(folderId = folder.id!!).name shouldBe folder.name
+                    foldersService
+                        .getPublicFolder(folderId = folder.id!!)
+                        .name shouldBe folder.name
                 }
             }
         }
@@ -738,13 +916,27 @@ class UpdateFolderServiceTest :
                 )
             }
             When("새 소유자가 폴더를 수정하면 (회귀)") {
-                val request = UpdateFolderRequest(name = RandomFixture.randomSentenceWithMax(100), emoji = RandomFixture.randomEmoji())
+                val request =
+                    UpdateFolderRequest(
+                        name = RandomFixture.randomSentenceWithMax(100),
+                        emoji = RandomFixture.randomEmoji(),
+                    )
                 val update =
-                    suspend { updateFolderService.updateFolder(loginId = target.id!!, folderId = transferred.id!!, request = request) }
+                    suspend {
+                        updateFolderService.updateFolder(
+                            loginId = target.id!!,
+                            folderId = transferred.id!!,
+                            request = request,
+                        )
+                    }
                 Then("현재 소유권을 유지하며 변경 내용이 저장된다") {
                     update()
-                    folderRepository.findById(transferred.id!!)?.ownerId shouldBe target.id
-                    folderRepository.findById(transferred.id!!)?.name shouldBe request.name
+                    folderRepository
+                        .findById(transferred.id!!)
+                        ?.ownerId shouldBe target.id
+                    folderRepository
+                        .findById(transferred.id!!)
+                        ?.name shouldBe request.name
                 }
             }
         }

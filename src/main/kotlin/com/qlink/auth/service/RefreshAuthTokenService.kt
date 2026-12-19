@@ -25,14 +25,19 @@ class RefreshAuthTokenService(
         refreshToken: String?,
         scope: AuthSessionScope = AuthSessionScope.CHANNEL,
     ): RotatedAuthTokenResult {
-        val token = refreshToken?.takeIf { it.isNotBlank() } ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_MISSING)
+        val token =
+            refreshToken?.takeIf { it.isNotBlank() } ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_MISSING)
         val claims = authTokenService.verifyRefreshToken(token)
         if (claims.scope != scope) throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID)
-        val now = Clock.System.now()
+        val now =
+            Clock.System
+                .now()
 
         val result =
             tx.required {
-                val user = userRepository.findById(claims.userId) ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID)
+                val user =
+                    userRepository.findById(claims.userId)
+                        ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID)
                 if (scope == AuthSessionScope.ADMIN && !user.role.isAdmin) {
                     refreshTokenRepository.deleteByUserIdAndFamilyId(userId = claims.userId, familyId = claims.familyId)
                     return@required RefreshResult.Failure(ErrorCode.AUTH_ADMIN_REQUIRED)
@@ -89,8 +94,16 @@ class RefreshAuthTokenService(
             }
 
         return when (result) {
-            is RefreshResult.Success -> result.user.toRotatedAuthTokenResult(refreshToken = result.refreshToken, now = now)
-            is RefreshResult.Failure -> throw BusinessException(result.errorCode)
+            is RefreshResult.Success -> {
+                result.user.toRotatedAuthTokenResult(
+                    refreshToken = result.refreshToken,
+                    now = now,
+                )
+            }
+
+            is RefreshResult.Failure -> {
+                throw BusinessException(result.errorCode)
+            }
         }
     }
 
@@ -109,7 +122,10 @@ class RefreshAuthTokenService(
             refreshToken =
                 IssuedRefreshToken(
                     token = refreshToken.token,
-                    maxAge = (refreshToken.expiredAt - now).inWholeSeconds.toInt(),
+                    maxAge =
+                        (refreshToken.expiredAt - now)
+                            .inWholeSeconds
+                            .toInt(),
                 ),
         )
     }

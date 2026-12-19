@@ -44,7 +44,8 @@ fun Application.configureRouting() {
     sendPipeline.intercept(ApplicationSendPipeline.After) {
         val headers = context.response.headers
         val contentHeaders = (subject as? OutgoingContent)?.headers
-        if (context.attributes.contains(ApiRouteCall) &&
+        if (context.attributes
+                .contains(ApiRouteCall) &&
             !headers.contains(HttpHeaders.CacheControl) &&
             contentHeaders?.contains(HttpHeaders.CacheControl) != true
         ) {
@@ -64,7 +65,8 @@ fun Application.configureRouting() {
             install(
                 createRouteScopedPlugin("ApiCacheControl") {
                     on(CallSetup) { call ->
-                        call.attributes.put(ApiRouteCall, Unit)
+                        call.attributes
+                            .put(ApiRouteCall, Unit)
                     }
                 },
             )
@@ -84,4 +86,5 @@ fun Application.configureRouting() {
     }
 }
 
-fun ApplicationCall.jwtPrincipalOrGuest(): JwtPrincipal = principal<JwtPrincipal>() ?: JwtPrincipal(userId = 0, role = Role.GUEST)
+fun ApplicationCall.jwtPrincipalOrGuest(): JwtPrincipal =
+    principal<JwtPrincipal>() ?: JwtPrincipal(userId = 0, role = Role.GUEST)

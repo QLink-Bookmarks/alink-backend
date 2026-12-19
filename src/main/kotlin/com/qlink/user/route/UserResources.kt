@@ -8,6 +8,11 @@ class UserResources {
     class Me(
         val parent: UserResources = UserResources(),
     ) {
+        @Resource("home")
+        class Home(
+            val parent: Me = Me(),
+        )
+
         @Resource("settings")
         class Settings(
             val parent: Me = Me(),

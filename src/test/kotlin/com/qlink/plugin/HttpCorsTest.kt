@@ -65,7 +65,8 @@ class HttpCorsTest :
 
                     Then("거절한다") {
                         response.status shouldBe HttpStatusCode.Forbidden
-                        response.headers[HttpHeaders.AccessControlAllowOrigin].shouldBeNull()
+                        response.headers[HttpHeaders.AccessControlAllowOrigin]
+                            .shouldBeNull()
                     }
                 }
             }
@@ -128,7 +129,8 @@ class HttpCorsTest :
 
                     Then("거절한다") {
                         response.status shouldBe HttpStatusCode.Forbidden
-                        response.headers[HttpHeaders.AccessControlAllowOrigin].shouldBeNull()
+                        response.headers[HttpHeaders.AccessControlAllowOrigin]
+                            .shouldBeNull()
                     }
                 }
             }
@@ -176,7 +178,8 @@ class HttpCorsTest :
 
                 Then("거절한다") {
                     response.status shouldBe HttpStatusCode.Forbidden
-                    response.headers[HttpHeaders.AccessControlAllowOrigin].shouldBeNull()
+                    response.headers[HttpHeaders.AccessControlAllowOrigin]
+                        .shouldBeNull()
                 }
             }
 
@@ -190,7 +193,8 @@ class HttpCorsTest :
 
                     Then("거절한다") {
                         response.status shouldBe HttpStatusCode.Forbidden
-                        response.headers[HttpHeaders.AccessControlAllowOrigin].shouldBeNull()
+                        response.headers[HttpHeaders.AccessControlAllowOrigin]
+                            .shouldBeNull()
                     }
                 }
             }
@@ -206,7 +210,8 @@ class HttpCorsTest :
 
                 Then("익스텐션 출처를 거절하고 기존 출처를 그대로 허용한다") {
                     extensionResponse.status shouldBe HttpStatusCode.Forbidden
-                    extensionResponse.headers[HttpHeaders.AccessControlAllowOrigin].shouldBeNull()
+                    extensionResponse.headers[HttpHeaders.AccessControlAllowOrigin]
+                        .shouldBeNull()
                     existingResponse.status shouldBe HttpStatusCode.OK
                     existingResponse.headers[HttpHeaders.AccessControlAllowOrigin] shouldBe existingOrigin
                 }
@@ -254,4 +259,5 @@ private suspend fun corsResponse(
 
 private fun baseConfig() = requireNotNull(YamlConfig("application.yaml"))
 
-private fun profileConfig(profile: String) = baseConfig().mergeWith(requireNotNull(YamlConfig("application-$profile.yaml")))
+private fun profileConfig(profile: String) =
+    baseConfig().mergeWith(requireNotNull(YamlConfig("application-$profile.yaml")))

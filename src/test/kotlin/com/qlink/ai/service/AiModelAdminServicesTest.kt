@@ -60,8 +60,12 @@ class AiModelAdminServicesTest :
                 provider = providers.insert(AiFixture.createRandomValidAiProvider())
                 model = models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!))
                 key = keys.insert(AiFixture.createUserProviderOf(userId = normal.id!!, providerId = provider.id!!))
-                link = links.insert(LinkFixture.createRandomLinkOf(ownerId = normal.id!!, workModelId = model.id))
-                job = jobs.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!))
+                link = links.insert(LinkFixture.createRandomLinkOf(ownerId = normal.id!!))
+                job =
+                    jobs.insert(
+                        AiFixture.createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!),
+                    )
+                links.updateAiStatus(linkId = link.id!!, status = link.status, lastAiJobId = job.id!!)
                 usage = usages.insert(AiFixture.createDailyUsageOf(userProviderId = key.id!!, modelId = model.id!!))
                 normal =
                     users.update(
@@ -92,14 +96,19 @@ class AiModelAdminServicesTest :
                     }
                     val action = suspend { createModel.createAvailableModel(loginId = admin.id!!, request = request) }
                     Then("활성 모델과 설정이 저장된다") {
-                        val saved = models.findById(action().id).shouldNotBeNull()
+                        val saved =
+                            models
+                                .findById(action().id)
+                                .shouldNotBeNull()
                         saved.providerId shouldBe provider.id
                         saved.model shouldBe request.model
                         saved.priority shouldBe request.priority
                         saved.rpdLimit shouldBe request.rpdLimit
                         saved.tpdLimit shouldBe request.tpdLimit
                         saved.isActive shouldBe true
-                        models.findAllByProviderId(provider.id!!).size shouldBe 2
+                        models
+                            .findAllByProviderId(provider.id!!)
+                            .size shouldBe 2
                     }
                 }
             }
@@ -118,7 +127,10 @@ class AiModelAdminServicesTest :
                     }
                 Then("중복 오류이며 기존 모델만 남는다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_DUPLICATE.message) { action() }
-                    models.findAllByProviderId(provider.id!!).single().shouldBeStoredAs(model)
+                    models
+                        .findAllByProviderId(provider.id!!)
+                        .single()
+                        .shouldBeStoredAs(model)
                 }
             }
             When("다른 제공자에 같은 식별자로 추가하면") {
@@ -127,7 +139,13 @@ class AiModelAdminServicesTest :
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
                     other =
                         providers.insert(
-                            AiFixture.createRandomValidAiProvider(type = AiProviderType.entries.first { it != provider.type }),
+                            AiFixture.createRandomValidAiProvider(
+                                type =
+                                    AiProviderType.entries.first {
+                                        it !=
+                                            provider.type
+                                    },
+                            ),
                         )
                 }
                 val action =
@@ -143,10 +161,15 @@ class AiModelAdminServicesTest :
                         )
                     }
                 Then("새 제공자 아래 저장되고 원본도 남는다") {
-                    val saved = models.findById(action().id).shouldNotBeNull()
+                    val saved =
+                        models
+                            .findById(action().id)
+                            .shouldNotBeNull()
                     saved.providerId shouldBe other.id
                     saved.model shouldBe model.model
-                    models.findById(model.id!!)!!.shouldBeStoredAs(model)
+                    models
+                        .findById(model.id!!)!!
+                        .shouldBeStoredAs(model)
                 }
             }
             When("제한과 우선순위를 수정하면") {
@@ -160,10 +183,20 @@ class AiModelAdminServicesTest :
                             tpdLimit = model.tpdLimit!! + 1,
                         )
                 }
-                val action = suspend { updateModel.updateAvailableModel(loginId = admin.id!!, id = model.id!!, request = request) }
+                val action =
+                    suspend {
+                        updateModel.updateAvailableModel(
+                            loginId = admin.id!!,
+                            id = model.id!!,
+                            request = request,
+                        )
+                    }
                 Then("설정과 수정 시각만 바뀌고 식별자와 모든 참조는 유지된다") {
                     val result = action()
-                    val saved = models.findById(model.id!!).shouldNotBeNull()
+                    val saved =
+                        models
+                            .findById(model.id!!)
+                            .shouldNotBeNull()
                     saved.id shouldBe model.id
                     saved.providerId shouldBe model.providerId
                     saved.model shouldBe model.model
@@ -174,15 +207,26 @@ class AiModelAdminServicesTest :
                     saved.updatedAt shouldNotBe model.updatedAt
                     result.id shouldBe saved.id
                     result.updatedAt shouldBe saved.updatedAt
-                    val savedUser = users.findById(normal.id!!).shouldNotBeNull()
+                    val savedUser =
+                        users
+                            .findById(normal.id!!)
+                            .shouldNotBeNull()
                     savedUser.defaultAiProviderId shouldBe normal.defaultAiProviderId
                     savedUser.defaultModelId shouldBe normal.defaultModelId
                     savedUser.updatedAt shouldBe normal.updatedAt
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
-                    val savedJob = jobs.findById(job.id!!).shouldNotBeNull()
+                    links
+                        .findById(link.id!!)!!
+                        .lastAiJobId shouldBe job.id
+                    val savedJob =
+                        jobs
+                            .findById(job.id!!)
+                            .shouldNotBeNull()
                     savedJob.requestModelId shouldBe job.requestModelId
                     savedJob.responseModelId shouldBe job.responseModelId
-                    val savedKey = keys.findById(key.id!!).shouldNotBeNull()
+                    val savedKey =
+                        keys
+                            .findById(key.id!!)
+                            .shouldNotBeNull()
                     savedKey.apiKey shouldBe key.apiKey
                     savedKey.providerId shouldBe key.providerId
                     val savedUsage =
@@ -200,7 +244,9 @@ class AiModelAdminServicesTest :
             When("같은 우선순위를 설정하고 제한을 생략하면") {
                 beforeTest {
                     if (it.type != io.kotest.core.test.TestType.Test) return@beforeTest
-                    models.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority))
+                    models.insert(
+                        AiFixture.createRandomAvailableModelOf(providerId = provider.id!!, priority = model.priority),
+                    )
                 }
                 val action =
                     suspend {
@@ -212,10 +258,16 @@ class AiModelAdminServicesTest :
                     }
                 Then("동률을 허용하며 기존 제한은 해제된다") {
                     action()
-                    val saved = models.findById(model.id!!).shouldNotBeNull()
+                    val saved =
+                        models
+                            .findById(model.id!!)
+                            .shouldNotBeNull()
                     saved.rpdLimit shouldBe null
                     saved.tpdLimit shouldBe null
-                    models.findAllByProviderId(provider.id!!).map { it.priority } shouldBe listOf(model.priority, model.priority)
+                    models
+                        .findAllByProviderId(provider.id!!)
+                        .map { it.priority } shouldBe
+                        listOf(model.priority, model.priority)
                 }
             }
             When("비활성화 후 같은 상태를 반복하고 재활성화하면") {
@@ -229,20 +281,36 @@ class AiModelAdminServicesTest :
                     }
                 Then("상태가 저장되고 반복 시각과 식별자 및 이력은 보존된다") {
                     val first = action()
-                    val inactive = models.findById(model.id!!).shouldNotBeNull()
+                    val inactive =
+                        models
+                            .findById(model.id!!)
+                            .shouldNotBeNull()
                     inactive.isActive shouldBe false
                     first.updatedAt shouldBe inactive.updatedAt
                     action() shouldBe first
-                    models.findById(model.id!!)!!.shouldBeStoredAs(inactive)
-                    val savedUser = users.findById(normal.id!!).shouldNotBeNull()
+                    models
+                        .findById(model.id!!)!!
+                        .shouldBeStoredAs(inactive)
+                    val savedUser =
+                        users
+                            .findById(normal.id!!)
+                            .shouldNotBeNull()
                     savedUser.defaultAiProviderId shouldBe normal.defaultAiProviderId
                     savedUser.defaultModelId shouldBe normal.defaultModelId
                     savedUser.updatedAt shouldBe normal.updatedAt
-                    links.findById(link.id!!)!!.workModelId shouldBe model.id
-                    val savedJob = jobs.findById(job.id!!).shouldNotBeNull()
+                    links
+                        .findById(link.id!!)!!
+                        .lastAiJobId shouldBe job.id
+                    val savedJob =
+                        jobs
+                            .findById(job.id!!)
+                            .shouldNotBeNull()
                     savedJob.requestModelId shouldBe job.requestModelId
                     savedJob.responseModelId shouldBe job.responseModelId
-                    val savedKey = keys.findById(key.id!!).shouldNotBeNull()
+                    val savedKey =
+                        keys
+                            .findById(key.id!!)
+                            .shouldNotBeNull()
                     savedKey.apiKey shouldBe key.apiKey
                     savedKey.providerId shouldBe key.providerId
                     val savedUsage =
@@ -261,21 +329,33 @@ class AiModelAdminServicesTest :
                             id = model.id!!,
                             request = UpdateAiActiveRequest(isActive = true),
                         )
-                    val saved = models.findById(model.id!!).shouldNotBeNull()
+                    val saved =
+                        models
+                            .findById(model.id!!)
+                            .shouldNotBeNull()
                     saved.id shouldBe model.id
                     saved.providerId shouldBe model.providerId
                     saved.model shouldBe model.model
                     saved.priority shouldBe model.priority
                     saved.rpdLimit shouldBe model.rpdLimit
                     saved.tpdLimit shouldBe model.tpdLimit
-                    saved.activeAt.shouldNotBeNull()
+                    saved.activeAt
+                        .shouldNotBeNull()
                     restored.id shouldBe model.id
                     restored.isActive shouldBe true
                     restored.updatedAt shouldBe saved.updatedAt
                 }
             }
             listOf(ErrorCode.AI_ADMIN_REQUIRED, ErrorCode.AI_ADMIN_USER_NOT_FOUND).forEach { errorCode ->
-                val loginId = { if (errorCode == ErrorCode.AI_ADMIN_REQUIRED) normal.id!! else RandomFixture.randomId() }
+                val loginId = {
+                    if (errorCode ==
+                        ErrorCode.AI_ADMIN_REQUIRED
+                    ) {
+                        normal.id!!
+                    } else {
+                        RandomFixture.randomId()
+                    }
+                }
                 val actions: Map<String, suspend () -> Any> =
                     mapOf(
                         "생성" to {
@@ -308,8 +388,13 @@ class AiModelAdminServicesTest :
                     When("$name 요청이 ${errorCode.name} 조건이면") {
                         Then("거절하고 모델과 제공자를 보존한다") {
                             shouldThrowWithMessage<BusinessException>(errorCode.message) { action() }
-                            models.findAllByProviderId(provider.id!!).single().shouldBeStoredAs(model)
-                            providers.findById(provider.id!!)!!.shouldBeStoredAs(provider)
+                            models
+                                .findAllByProviderId(provider.id!!)
+                                .single()
+                                .shouldBeStoredAs(model)
+                            providers
+                                .findById(provider.id!!)!!
+                                .shouldBeStoredAs(provider)
                         }
                     }
                 }
@@ -328,8 +413,13 @@ class AiModelAdminServicesTest :
                         )
                     }
                 Then("모델 생성 제공자 없음 오류가 발생한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND.message) { action() }
-                    models.findAllByProviderId(provider.id!!).single().shouldBeStoredAs(model)
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND.message,
+                    ) { action() }
+                    models
+                        .findAllByProviderId(provider.id!!)
+                        .single()
+                        .shouldBeStoredAs(model)
                 }
             }
             When("없는 모델의 설정을 수정하면") {
@@ -343,7 +433,9 @@ class AiModelAdminServicesTest :
                     }
                 Then("모델 없음 오류가 발생한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_MODEL_NOT_FOUND.message) { action() }
-                    models.findById(model.id!!)!!.shouldBeStoredAs(model)
+                    models
+                        .findById(model.id!!)!!
+                        .shouldBeStoredAs(model)
                 }
             }
             When("없는 모델의 상태를 변경하면") {
@@ -357,7 +449,9 @@ class AiModelAdminServicesTest :
                     }
                 Then("모델 없음 오류가 발생한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_MODEL_NOT_FOUND.message) { action() }
-                    models.findById(model.id!!)!!.shouldBeStoredAs(model)
+                    models
+                        .findById(model.id!!)!!
+                        .shouldBeStoredAs(model)
                 }
             }
         }

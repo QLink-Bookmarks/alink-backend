@@ -8,6 +8,9 @@ fun dbNow(): Instant =
     requireNotNull(
         TransactionManager.current().exec("SELECT LOCALTIMESTAMP") { result ->
             result.next()
-            result.getTimestamp(1).toInstant().toKotlinInstant()
+            result
+                .getTimestamp(1)
+                .toInstant()
+                .toKotlinInstant()
         },
     )

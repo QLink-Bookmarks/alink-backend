@@ -33,11 +33,19 @@ class GetPostsService(
         tx.readOnly {
             val postType = PostType.from(type ?: DEFAULT_POST_TYPE)
             val user = loginId?.let { userRepository.findById(it) }
-            postType.validateReadable(user?.role?.isAdmin == true)
+            postType.validateReadable(
+                user
+                    ?.role
+                    ?.isAdmin == true,
+            )
 
             val sort = PostSort.of(orderKey = orderKey, order = order)
-            val cursor = scrollRequest.cursor?.let { decodeCursor(encoded = it, sort = sort) }
-            val size = scrollRequest.size.takeIf { it > 0 } ?: DEFAULT_POST_SCROLL_SIZE
+            val cursor =
+                scrollRequest.cursor
+                    ?.let { decodeCursor(encoded = it, sort = sort) }
+            val size =
+                scrollRequest.size
+                    .takeIf { it > 0 } ?: DEFAULT_POST_SCROLL_SIZE
             val queries =
                 postRepository.search(
                     type = postType,
@@ -52,7 +60,14 @@ class GetPostsService(
             ScrollResponse(
                 isEmpty = contents.isEmpty(),
                 contents = contents.map { it.toResponse() },
-                nextCursor = contents.lastOrNull()?.takeIf { hasNext }?.let { encodeCursor(query = it, type = postType, sort = sort) },
+                nextCursor =
+                    contents.lastOrNull()?.takeIf { hasNext }?.let {
+                        encodeCursor(
+                            query = it,
+                            type = postType,
+                            sort = sort,
+                        )
+                    },
                 hasNext = hasNext,
             )
         }

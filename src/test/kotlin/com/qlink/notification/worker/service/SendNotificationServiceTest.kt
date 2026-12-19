@@ -69,7 +69,9 @@ class SendNotificationServiceTest :
         beforeSpec { loadKoinModules(testModule) }
         afterSpec {
             unloadKoinModules(testModule)
-            GlobalContext.get().declare(originalService)
+            GlobalContext
+                .get()
+                .declare(originalService)
         }
 
         beforeTest {
@@ -92,7 +94,10 @@ class SendNotificationServiceTest :
                             linkId = link.id!!,
                             ownerId = user.id!!,
                             title = RandomFixture.randomSentenceWithMax(50),
-                            reminderAt = Clock.System.now().minus(1.seconds),
+                            reminderAt =
+                                Clock.System
+                                    .now()
+                                    .minus(1.seconds),
                         ),
                     )
 
@@ -129,8 +134,10 @@ class SendNotificationServiceTest :
                     result.successCount shouldBe 2
                     result.failureCount shouldBe 0
 
-                    fcmSender.requests.map { it.token } shouldBe listOf("fcm-success-token")
-                    expoSender.requests.map { it.token } shouldBe listOf("expo-success-token")
+                    fcmSender.requests
+                        .map { it.token } shouldBe listOf("fcm-success-token")
+                    expoSender.requests
+                        .map { it.token } shouldBe listOf("expo-success-token")
 
                     val saved = notificationRepository.findById(notificationId.toLong())
                     saved shouldNotBe null
@@ -189,7 +196,10 @@ class SendNotificationServiceTest :
                             token = "not-called-token",
                         ),
                     )
-                    notificationId = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!)).id!!
+                    notificationId =
+                        notificationRepository
+                            .insert(NotificationFixture.createRandomNotificationOf(user.id!!))
+                            .id!!
                 }
 
                 Then("외부 발송 없이 실패 완료 상태를 기록한다") {
@@ -211,7 +221,10 @@ class SendNotificationServiceTest :
                 lateinit var notificationId: Number
 
                 beforeTest {
-                    notificationId = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!)).id!!
+                    notificationId =
+                        notificationRepository
+                            .insert(NotificationFixture.createRandomNotificationOf(user.id!!))
+                            .id!!
                 }
 
                 Then("외부 발송 없이 실패 완료 상태를 기록한다") {
@@ -248,9 +261,17 @@ class SendNotificationServiceTest :
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
                                 title = RandomFixture.randomSentenceWithMax(50),
-                                reminderAt = Clock.System.now().minus(1.seconds),
-                                repeatUntil = Clock.System.now().plus(30.days),
-                                repeatDays = RepeatDay.entries.toList(),
+                                reminderAt =
+                                    Clock.System
+                                        .now()
+                                        .minus(1.seconds),
+                                repeatUntil =
+                                    Clock.System
+                                        .now()
+                                        .plus(30.days),
+                                repeatDays =
+                                    RepeatDay.entries
+                                        .toList(),
                                 repeatTime = repeatTime,
                             ),
                         )
@@ -276,9 +297,14 @@ class SendNotificationServiceTest :
                         )
 
                     notifications.shouldHaveSize(1)
-                    notifications.single().willFireAt shouldNotBe todo.reminderAt
+                    notifications
+                        .single()
+                        .willFireAt shouldNotBe todo.reminderAt
                     val savedTodo = todoRepository.findById(todo.id!!)!!
-                    savedTodo.reminderAt shouldBe notifications.single().willFireAt
+                    savedTodo.reminderAt shouldBe
+                        notifications
+                            .single()
+                            .willFireAt
                     val savedNotification = notificationRepository.findById(notificationId.toLong())!!
                     savedNotification.firedAt shouldNotBe null
                     savedNotification.successCount shouldBe 1
@@ -297,7 +323,10 @@ class SendNotificationServiceTest :
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
                                 title = RandomFixture.randomSentenceWithMax(50),
-                                reminderAt = Clock.System.now().minus(1.seconds),
+                                reminderAt =
+                                    Clock.System
+                                        .now()
+                                        .minus(1.seconds),
                             ),
                         )
                     deviceTokenRepository.insert(
@@ -329,7 +358,10 @@ class SendNotificationServiceTest :
                 beforeTest {
                     notificationId = insertOneTimeTodoNotification().toLong()
                     notification = notificationRepository.findById(notificationId)!!
-                    notificationRepository.deletePendingByContext(context = NotificationContext.TODO, contextId = notification.contextId)
+                    notificationRepository.deletePendingByContext(
+                        context = NotificationContext.TODO,
+                        contextId = notification.contextId,
+                    )
                 }
                 val send = suspend { koinGet<SendNotificationService>().send(notificationId) }
                 Then("NOTIFICATION_NOT_FOUND이며 발송과 다음 예약이 없다") {
@@ -357,9 +389,17 @@ class SendNotificationServiceTest :
                             TodoFixture.createRandomTodoOf(
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
-                                reminderAt = Clock.System.now().minus(1.seconds),
-                                repeatUntil = Clock.System.now().plus(30.days),
-                                repeatDays = RepeatDay.entries.toList(),
+                                reminderAt =
+                                    Clock.System
+                                        .now()
+                                        .minus(1.seconds),
+                                repeatUntil =
+                                    Clock.System
+                                        .now()
+                                        .plus(30.days),
+                                repeatDays =
+                                    RepeatDay.entries
+                                        .toList(),
                                 repeatTime =
                                     Clock.System
                                         .now()
@@ -372,7 +412,10 @@ class SendNotificationServiceTest :
                     pending = notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todo = todo))
                     unrelated = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!))
                     deviceTokenRepository.insert(
-                        DeviceTokenFixture.createRandomValidDeviceToken(userId = user.id!!, platform = DevicePlatform.WEB),
+                        DeviceTokenFixture.createRandomValidDeviceToken(
+                            userId = user.id!!,
+                            platform = DevicePlatform.WEB,
+                        ),
                     )
                     fcmSender.beforeSuccess = {
                         linkRepository.deleteById(link.id!!)
@@ -382,9 +425,17 @@ class SendNotificationServiceTest :
                     koinGet<SendNotificationService>().send(pending.id!!)
                     linkRepository.findById(link.id!!) shouldBe null
                     todoRepository.findById(todo.id!!) shouldBe null
-                    notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!) shouldHaveSize 0
-                    notificationRepository.findById(pending.id!!)!!.firedAt shouldNotBe null
-                    notificationRepository.findById(unrelated.id!!)!!.willFireAt shouldBe unrelated.willFireAt
+                    notificationRepository.findPendingByContext(
+                        context = NotificationContext.TODO,
+                        contextId = todo.id!!,
+                    ) shouldHaveSize
+                        0
+                    notificationRepository
+                        .findById(pending.id!!)!!
+                        .firedAt shouldNotBe null
+                    notificationRepository
+                        .findById(unrelated.id!!)!!
+                        .willFireAt shouldBe unrelated.willFireAt
                     fcmSender.requests shouldHaveSize 1
                 }
             }
@@ -397,10 +448,16 @@ class SendNotificationServiceTest :
                     val notification = notificationRepository.findById(notificationId)!!
                     todo = todoRepository.findById(notification.contextId)!!
                     deviceTokenRepository.insert(
-                        DeviceTokenFixture.createRandomValidDeviceToken(userId = user.id!!, platform = DevicePlatform.WEB),
+                        DeviceTokenFixture.createRandomValidDeviceToken(
+                            userId = user.id!!,
+                            platform = DevicePlatform.WEB,
+                        ),
                     )
                     fcmSender.beforeSuccess = {
-                        notificationRepository.deletePendingByContext(context = NotificationContext.TODO, contextId = todo.id!!)
+                        notificationRepository.deletePendingByContext(
+                            context = NotificationContext.TODO,
+                            contextId = todo.id!!,
+                        )
                         linkRepository.deleteById(todo.linkId)
                     }
                 }
@@ -408,7 +465,11 @@ class SendNotificationServiceTest :
                     koinGet<SendNotificationService>().send(notificationId)
                     notificationRepository.findById(notificationId) shouldBe null
                     todoRepository.findById(todo.id!!) shouldBe null
-                    notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!) shouldHaveSize 0
+                    notificationRepository.findPendingByContext(
+                        context = NotificationContext.TODO,
+                        contextId = todo.id!!,
+                    ) shouldHaveSize
+                        0
                 }
             }
 

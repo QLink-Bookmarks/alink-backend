@@ -31,11 +31,19 @@ class GetTodoCountsServiceTest :
         val linkRepository = koinGet<LinkRepository>()
         val todoRepository = koinGet<TodoRepository>()
 
-        suspend fun insertOwner(): Long = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+        suspend fun insertOwner(): Long =
+            userRepository
+                .insert(UserFixture.createRandomValidUser())
+                .id!!
 
         suspend fun insertTodosOf(ownerId: Long): Long {
-            val linkId = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId)).id!!
-            val now = Clock.System.now()
+            val linkId =
+                linkRepository
+                    .insert(LinkFixture.createRandomLinkOf(ownerId = ownerId))
+                    .id!!
+            val now =
+                Clock.System
+                    .now()
 
             suspend fun insert(
                 reminderAt: Instant? = null,
@@ -104,7 +112,12 @@ class GetTodoCountsServiceTest :
                 val ownerId = insertOwner()
                 insertTodosOf(ownerId)
                 val actual = getTodoCountsService.getTodoCounts(ownerId)
-                val listed = listOf("active", "overdue", "completed").map { countByListing(ownerId = ownerId, status = it) }
+                val listed =
+                    listOf(
+                        "active",
+                        "overdue",
+                        "completed",
+                    ).map { countByListing(ownerId = ownerId, status = it) }
 
                 Then("개수와 같다") {
                     listed shouldBe listOf(actual.active, actual.overdue, actual.completed)
@@ -114,13 +127,20 @@ class GetTodoCountsServiceTest :
             When("같은 요청을 두 번 보내면") {
                 val ownerId = insertOwner()
                 insertTodosOf(ownerId)
-                val before = todoRepository.findAllByOwnerId(ownerId).map { it.id to it.completedAt }.toSet()
+                val before =
+                    todoRepository
+                        .findAllByOwnerId(ownerId)
+                        .map { it.id to it.completedAt }
+                        .toSet()
                 val first = getTodoCountsService.getTodoCounts(ownerId)
                 val second = getTodoCountsService.getTodoCounts(ownerId)
 
                 Then("같은 값이고 저장된 액션은 그대로다") {
                     second shouldBe first
-                    todoRepository.findAllByOwnerId(ownerId).map { it.id to it.completedAt }.toSet() shouldBe before
+                    todoRepository
+                        .findAllByOwnerId(ownerId)
+                        .map { it.id to it.completedAt }
+                        .toSet() shouldBe before
                 }
             }
 
@@ -129,7 +149,12 @@ class GetTodoCountsServiceTest :
                 val activeTodoId = insertTodosOf(ownerId)
                 val before = getTodoCountsService.getTodoCounts(ownerId)
                 val todo = todoRepository.findById(activeTodoId)!!
-                todoRepository.update(todo.complete(Clock.System.now()))
+                todoRepository.update(
+                    todo.complete(
+                        Clock.System
+                            .now(),
+                    ),
+                )
                 val after = getTodoCountsService.getTodoCounts(ownerId)
 
                 Then("그 액션의 이전 상태 개수가 하나 줄고 completed가 하나 늘며 all은 같다") {
@@ -160,7 +185,10 @@ class GetTodoCountsServiceTest :
                 val actual = getTodoCountsService.getTodoCounts(ownerId)
 
                 Then("다른 사용자의 액션은 세지 않는다") {
-                    actual.all shouldBe todoRepository.findAllByOwnerId(ownerId).size
+                    actual.all shouldBe
+                        todoRepository
+                            .findAllByOwnerId(ownerId)
+                            .size
                     actual shouldBe GetTodoCountsResponse(all = 8, active = 4, overdue = 2, completed = 2)
                 }
             }

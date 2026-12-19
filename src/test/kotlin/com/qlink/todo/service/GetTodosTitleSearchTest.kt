@@ -102,14 +102,19 @@ class GetTodosTitleSearchTest :
             When("제목의 연속한 일부로 검색하면") {
                 Then("제목과 일치하는 본인 액션을 조회한다") {
                     val expected = todos.findAllByIds(listOf(activeId, overdueId, completedId))
-                    search(ownerId = link.ownerId, query = keyword).ids() shouldContainExactlyInAnyOrder expected.map { it.id }
+                    search(ownerId = link.ownerId, query = keyword).ids() shouldContainExactlyInAnyOrder
+                        expected.map { it.id }
                 }
             }
 
             When("연결된 링크 제목에만 있는 단어로 검색하면") {
                 Then("저장된 액션이 결과에 나오지 않는다") {
-                    todos.findAllByLinkId(link.id!!).isNotEmpty() shouldBe true
-                    search(ownerId = link.ownerId, query = linkOnlyKeyword).contents.shouldBeEmpty()
+                    todos
+                        .findAllByLinkId(link.id!!)
+                        .isNotEmpty() shouldBe true
+                    search(ownerId = link.ownerId, query = linkOnlyKeyword)
+                        .contents
+                        .shouldBeEmpty()
                 }
             }
 
@@ -131,21 +136,35 @@ class GetTodosTitleSearchTest :
 
             When("제목 검색어를 각 상태 필터와 함께 보내면") {
                 Then("제목과 선택한 상태에 모두 일치하는 행을 조회한다") {
-                    val filters = mapOf(TodoStatus.ACTIVE to activeId, TodoStatus.OVERDUE to overdueId, TodoStatus.COMPLETED to completedId)
+                    val filters =
+                        mapOf(
+                            TodoStatus.ACTIVE to activeId,
+                            TodoStatus.OVERDUE to overdueId,
+                            TodoStatus.COMPLETED to completedId,
+                        )
                     for ((status, id) in filters) {
-                        val expected = todos.findById(id).shouldNotBeNull()
+                        val expected =
+                            todos
+                                .findById(id)
+                                .shouldNotBeNull()
                         val response = search(ownerId = link.ownerId, query = keyword, status = status.name)
                         response.ids() shouldContainExactly listOf(expected.id)
-                        response.contents.single().status shouldBe status
+                        response.contents
+                            .single()
+                            .status shouldBe status
                     }
                 }
             }
 
             When("제목 검색어를 기존 완료 여부 필터와 함께 보내면") {
                 Then("제목과 완료 여부에 모두 일치하는 본인 액션을 조회한다") {
-                    val completed = todos.findById(completedId).shouldNotBeNull()
+                    val completed =
+                        todos
+                            .findById(completedId)
+                            .shouldNotBeNull()
                     val incomplete = todos.findAllByIds(listOf(activeId, overdueId))
-                    search(ownerId = link.ownerId, query = keyword, isCompleted = true).ids() shouldContainExactly listOf(completed.id)
+                    search(ownerId = link.ownerId, query = keyword, isCompleted = true).ids() shouldContainExactly
+                        listOf(completed.id)
                     search(ownerId = link.ownerId, query = keyword, isCompleted = false)
                         .ids() shouldContainExactlyInAnyOrder incomplete.map { it.id }
                 }
@@ -153,17 +172,29 @@ class GetTodosTitleSearchTest :
 
             When("제목 검색어를 기존 알림 시점 필터와 함께 보내면") {
                 Then("제목과 미완료 알림 시점에 모두 일치하는 본인 액션을 조회한다") {
-                    val overdue = todos.findById(overdueId).shouldNotBeNull()
-                    val upcoming = todos.findById(activeId).shouldNotBeNull()
-                    search(ownerId = link.ownerId, query = keyword, reminderAt = "overdue").ids() shouldContainExactly listOf(overdue.id)
-                    search(ownerId = link.ownerId, query = keyword, reminderAt = "upcoming").ids() shouldContainExactly listOf(upcoming.id)
+                    val overdue =
+                        todos
+                            .findById(overdueId)
+                            .shouldNotBeNull()
+                    val upcoming =
+                        todos
+                            .findById(activeId)
+                            .shouldNotBeNull()
+                    search(ownerId = link.ownerId, query = keyword, reminderAt = "overdue").ids() shouldContainExactly
+                        listOf(overdue.id)
+                    search(ownerId = link.ownerId, query = keyword, reminderAt = "upcoming").ids() shouldContainExactly
+                        listOf(upcoming.id)
                 }
             }
 
             When("타인에게도 같은 제목이 있는 검색어를 보내면") {
                 Then("본인 소유 일치 행만 조회한다") {
-                    val expected = todos.findById(activeId).shouldNotBeNull()
-                    search(ownerId = link.ownerId, query = expected.title).ids() shouldContainExactly listOf(expected.id)
+                    val expected =
+                        todos
+                            .findById(activeId)
+                            .shouldNotBeNull()
+                    search(ownerId = link.ownerId, query = expected.title).ids() shouldContainExactly
+                        listOf(expected.id)
                 }
             }
 
@@ -171,14 +202,16 @@ class GetTodosTitleSearchTest :
                 Then("빈 목록이고 다음 커서가 없다") {
                     val page = search(ownerId = link.ownerId, query = RandomFixture.randomUuid())
                     page.isEmpty shouldBe true
-                    page.contents.shouldBeEmpty()
+                    page.contents
+                        .shouldBeEmpty()
                     page.hasNext shouldBe false
                     page.nextCursor shouldBe null
                 }
             }
 
             When("제목 검색어를 잘못된 상태 값과 함께 보내면") {
-                val get = suspend { search(ownerId = link.ownerId, query = keyword, status = RandomFixture.randomUuid()) }
+                val get =
+                    suspend { search(ownerId = link.ownerId, query = keyword, status = RandomFixture.randomUuid()) }
 
                 Then("필터 오류를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
@@ -203,7 +236,10 @@ class GetTodosTitleSearchTest :
             When("제목에 들어 있는 특수 문자를 검색하면") {
                 Then("해당 문자를 실제 제목에 포함한 행만 조회한다") {
                     for ((character, id) in mapOf("%" to percentId, "_" to underscoreId, "\\" to backslashId)) {
-                        val expected = todos.findById(id).shouldNotBeNull()
+                        val expected =
+                            todos
+                                .findById(id)
+                                .shouldNotBeNull()
                         search(ownerId = link.ownerId, query = character).ids() shouldContainExactly listOf(expected.id)
                     }
                 }
@@ -211,14 +247,24 @@ class GetTodosTitleSearchTest :
         }
 
         Given("같은 알림 시각에 제목 일치 행과 비일치 행을 섞어 저장한 사용자") {
-            val keyword = RandomFixture.randomUuid().take(8)
-            val reminder = Clock.System.now() + 3.days
+            val keyword =
+                RandomFixture
+                    .randomUuid()
+                    .take(8)
+            val reminder =
+                Clock.System
+                    .now() + 3.days
             lateinit var link: Link
             lateinit var matchingIds: List<Long>
 
             beforeTest {
                 link = insertLink()
-                val first = insertTodo(link = link, title = "$keyword ${RandomFixture.randomUuid().take(8)}", reminderAt = reminder)
+                val first =
+                    insertTodo(
+                        link = link,
+                        title = "$keyword ${RandomFixture.randomUuid().take(8)}",
+                        reminderAt = reminder,
+                    )
                 insertTodo(link = link, title = RandomFixture.randomUuid(), reminderAt = reminder)
                 val second = insertTodo(link = link, title = keyword, reminderAt = reminder)
                 val third = insertTodo(link = link, title = keyword, reminderAt = reminder)
@@ -229,15 +275,25 @@ class GetTodosTitleSearchTest :
 
             When("기본 목록의 첫 페이지 밖에 있는 단 하나의 일치 제목을 검색하면") {
                 Then("일치 행을 검색 결과의 첫 페이지에서 조회한다") {
-                    val expected = todos.findById(matchingIds.first()).shouldNotBeNull()
-                    search(ownerId = link.ownerId, query = null, size = 1).ids().contains(expected.id) shouldBe false
-                    search(ownerId = link.ownerId, query = expected.title, size = 1).ids() shouldContainExactly listOf(expected.id)
+                    val expected =
+                        todos
+                            .findById(matchingIds.first())
+                            .shouldNotBeNull()
+                    search(ownerId = link.ownerId, query = null, size = 1)
+                        .ids()
+                        .contains(expected.id) shouldBe false
+                    search(ownerId = link.ownerId, query = expected.title, size = 1).ids() shouldContainExactly
+                        listOf(expected.id)
                 }
             }
 
             When("제목과 상태 일치 행 수가 페이지 크기와 같으면") {
                 Then("모든 일치 행이 첫 페이지에 나오고 다음 커서가 없다") {
-                    val expected = todos.findAllByIds(matchingIds).map { it.id!! }.sortedDescending()
+                    val expected =
+                        todos
+                            .findAllByIds(matchingIds)
+                            .map { it.id!! }
+                            .sortedDescending()
                     val page = search(ownerId = link.ownerId, query = keyword, status = "active", size = expected.size)
                     page.ids() shouldContainExactly expected
                     page.hasNext shouldBe false
@@ -260,11 +316,27 @@ class GetTodosTitleSearchTest :
 
             When("일치 행이 페이지 크기를 넘겨 같은 조건으로 커서를 이어 보내면") {
                 Then("빠짐과 중복 없이 정렬과 같은 방향의 ID 순서로 이어진다") {
-                    val ascending = todos.findAllByIds(matchingIds).map { it.id!! }.sorted()
+                    val ascending =
+                        todos
+                            .findAllByIds(matchingIds)
+                            .map { it.id!! }
+                            .sorted()
                     for ((order, expected) in mapOf("asc" to ascending, "desc" to ascending.reversed())) {
                         val first = page(order = order)
-                        val second = page(order = order, cursor = first.nextCursor.shouldNotBeNull())
-                        val third = page(order = order, cursor = second.nextCursor.shouldNotBeNull())
+                        val second =
+                            page(
+                                order = order,
+                                cursor =
+                                    first.nextCursor
+                                        .shouldNotBeNull(),
+                            )
+                        val third =
+                            page(
+                                order = order,
+                                cursor =
+                                    second.nextCursor
+                                        .shouldNotBeNull(),
+                            )
                         (first.ids() + second.ids() + third.ids()) shouldContainExactly expected
                         first.hasNext shouldBe true
                         second.hasNext shouldBe true
@@ -276,8 +348,15 @@ class GetTodosTitleSearchTest :
 
             When("같은 제목과 상태, 정렬, 커서로 다시 조회하면") {
                 Then("같은 페이지 행과 다음 페이지 여부를 얻는다") {
-                    val expected = todos.findAllByIds(matchingIds).map { it.id!! }.sorted()[1]
-                    val cursor = page(order = "asc").nextCursor.shouldNotBeNull()
+                    val expected =
+                        todos
+                            .findAllByIds(matchingIds)
+                            .map { it.id!! }
+                            .sorted()[1]
+                    val cursor =
+                        page(order = "asc")
+                            .nextCursor
+                            .shouldNotBeNull()
                     val second = page(order = "asc", cursor = cursor)
                     second.ids() shouldContainExactly listOf(expected)
                     second.hasNext shouldBe true

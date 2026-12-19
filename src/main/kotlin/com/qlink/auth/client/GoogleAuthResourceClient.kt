@@ -52,7 +52,9 @@ class GoogleAuthResourceClient(
                 throw BusinessException(ErrorCode.AUTH_PROVIDER_COMMUNICATION_FAILED, it)
             }
 
-        if (!response.status.isSuccess()) {
+        if (!response.status
+                .isSuccess()
+        ) {
             throw BusinessException(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID)
         }
 
@@ -70,7 +72,11 @@ class GoogleAuthResourceClient(
     }
 
     suspend fun getAdminSubject(token: String): String {
-        if (googleConfig.adminClientIds.isEmpty()) throw BusinessException(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID)
+        if (googleConfig.adminClientIds
+                .isEmpty()
+        ) {
+            throw BusinessException(ErrorCode.AUTH_PROVIDER_TOKEN_INVALID)
+        }
         return idTokenVerifier.verifyAndGetSubject(idToken = token, allowedAudiences = googleConfig.adminClientIds)
     }
 

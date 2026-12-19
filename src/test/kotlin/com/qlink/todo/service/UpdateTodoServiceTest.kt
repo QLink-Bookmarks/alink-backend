@@ -90,7 +90,9 @@ class UpdateTodoServiceTest :
                             contextId = todo.id!!,
                         )
                     notifications.size shouldBe 1
-                    notifications.single().willFireAt shouldBe actual.reminderAt
+                    notifications
+                        .single()
+                        .willFireAt shouldBe actual.reminderAt
                 }
             }
 
@@ -114,8 +116,15 @@ class UpdateTodoServiceTest :
             }
 
             When("반복 설정이 있는 할 일 수정을") {
-                val ignoredReminderAt = RandomFixture.pastDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                val repeatUntil = Clock.System.now().plus(30.days)
+                val ignoredReminderAt =
+                    RandomFixture
+                        .pastDateTime(3, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
+                val repeatUntil =
+                    Clock.System
+                        .now()
+                        .plus(30.days)
                 lateinit var updateRequest: UpdateTodoRequest
                 val update =
                     suspend {
@@ -138,17 +147,21 @@ class UpdateTodoServiceTest :
                     val actual = todoRepository.findById(todo.id!!)
 
                     response.reminderAt shouldNotBe ignoredReminderAt
-                    response.repeatUntil.truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
+                    response.repeatUntil
+                        .truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
                     response.repeatDays shouldBe updateRequest.repeatDays
                     response.repeatTime shouldBe "09:15"
 
                     actual shouldNotBe null
                     actual!!.reminderAt shouldNotBe ignoredReminderAt
                     actual.reminderAt shouldNotBe null
-                    actual.repeatUntil.truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
+                    actual.repeatUntil
+                        .truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
                     actual.repeatDays shouldBe updateRequest.repeatDays
-                    actual.repeatTime.toString() shouldBe "09:15"
-                    actual.repeatTimezone?.id shouldBe "Asia/Seoul"
+                    actual.repeatTime
+                        .toString() shouldBe "09:15"
+                    actual.repeatTimezone
+                        ?.id shouldBe "Asia/Seoul"
 
                     val notifications =
                         notificationRepository.findPendingByContext(
@@ -156,8 +169,12 @@ class UpdateTodoServiceTest :
                             contextId = todo.id!!,
                         )
                     notifications.size shouldBe 1
-                    notifications.single().willFireAt shouldBe actual.reminderAt
-                    notifications.single().willFireAt shouldNotBe ignoredReminderAt
+                    notifications
+                        .single()
+                        .willFireAt shouldBe actual.reminderAt
+                    notifications
+                        .single()
+                        .willFireAt shouldNotBe ignoredReminderAt
                 }
             }
 

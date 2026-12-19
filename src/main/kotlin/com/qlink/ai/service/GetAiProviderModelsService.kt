@@ -36,12 +36,17 @@ class GetAiProviderModelsService(
         }
 
     private suspend fun getMyProviderModels(loginId: Long): List<AiProviderModelsResponse> {
-        userRepository.emptyById(loginId).requireFalse(ErrorCode.USER_NOT_FOUND)
+        userRepository
+            .emptyById(loginId)
+            .requireFalse(ErrorCode.USER_NOT_FOUND)
 
         val userProviders = userProviderRepository.findAllByUserId(loginId)
         val superAdminProviders = userProviderRepository.findAllByRole(Role.SUPER_ADMIN)
         val userProvidersByProviderId = userProviders.associateBy { it.providerId }
-        val defaultProvidersByProviderId = superAdminProviders.distinctBy { it.providerId }.associateBy { it.providerId }
+        val defaultProvidersByProviderId =
+            superAdminProviders
+                .distinctBy { it.providerId }
+                .associateBy { it.providerId }
 
         return (userProvidersByProviderId.keys + defaultProvidersByProviderId.keys)
             .map { providerId ->
@@ -49,8 +54,10 @@ class GetAiProviderModelsService(
                     userProvider = userProvidersByProviderId[providerId],
                     defaultProvider = defaultProvidersByProviderId[providerId],
                 )
-            }.filter { it.models.isNotEmpty() }
-            .sortedWith(compareBy({ it.providerType.name }, { it.providerId }))
+            }.filter {
+                it.models
+                    .isNotEmpty()
+            }.sortedWith(compareBy({ it.providerType.name }, { it.providerId }))
     }
 
     private suspend fun getAvailableProviderModels(): List<AiProviderModelsResponse> =
@@ -75,15 +82,18 @@ class GetAiProviderModelsService(
                                 )
                             },
                 )
-            }.filter { it.models.isNotEmpty() }
-            .sortedWith(compareBy({ it.providerType.name }, { it.providerId }))
+            }.filter {
+                it.models
+                    .isNotEmpty()
+            }.sortedWith(compareBy({ it.providerType.name }, { it.providerId }))
 
     private suspend fun Long.toResponse(
         userProvider: UserProvider?,
         defaultProvider: UserProvider?,
     ): AiProviderModelsResponse {
         val providerId = this
-        val provider = aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_USER_PROVIDER_NOT_FOUND)
+        val provider =
+            aiProviderRepository.findById(providerId) ?: throw BusinessException(ErrorCode.AI_USER_PROVIDER_NOT_FOUND)
         val models =
             AiModelAvailabilityDomainService.selectableModels(
                 provider = provider,

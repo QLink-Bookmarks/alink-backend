@@ -16,7 +16,14 @@ class ImportLinkTest :
             val title = RandomFixture.randomSentenceWithMax(300)
 
             When("만들면") {
-                val row = ImportLink.create(importId = importId, linkId = linkId, importFolderId = importFolderId, url = url, title = title)
+                val row =
+                    ImportLink.create(
+                        importId = importId,
+                        linkId = linkId,
+                        importFolderId = importFolderId,
+                        url = url,
+                        title = title,
+                    )
 
                 Then("썸네일 작업은 PENDING, startedAt·reversedAt은 null") {
                     row.thumbnailStatus shouldBe ThumbnailStatus.PENDING
@@ -32,13 +39,24 @@ class ImportLinkTest :
         }
 
         Given("가져오기 링크 행") {
-            val row = ImportFixture.createImportLinkOf(importId = RandomFixture.randomId(), linkId = RandomFixture.randomId())
+            val row =
+                ImportFixture.createImportLinkOf(
+                    importId = RandomFixture.randomId(),
+                    linkId = RandomFixture.randomId(),
+                )
 
             When("되돌리기로 지웠으면") {
-                val reversed = row.reverse(Clock.System.now())
+                val reversed =
+                    row.reverse(
+                        Clock.System
+                            .now(),
+                    )
                 val state =
                     reversed.reversalState(
-                        ImportFixture.createReversalFactsOf(deletedLinkIds = setOf(row.linkId), editedLinkIds = setOf(row.linkId)),
+                        ImportFixture.createReversalFactsOf(
+                            deletedLinkIds = setOf(row.linkId),
+                            editedLinkIds = setOf(row.linkId),
+                        ),
                     )
 
                 Then("REVERSED") {
@@ -101,7 +119,9 @@ class ImportLinkTest :
                 )
 
             When("PENDING 행을 되돌리면") {
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val reversed = rowOf(ThumbnailStatus.PENDING).reverse(now)
 
                 Then("STOPPED, reversedAt이 채워진다") {
@@ -111,7 +131,9 @@ class ImportLinkTest :
             }
 
             When("DONE·FAILED 행을 되돌리면") {
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val done = rowOf(ThumbnailStatus.DONE).reverse(now)
                 val failed = rowOf(ThumbnailStatus.FAILED).reverse(now)
 

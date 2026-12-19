@@ -31,15 +31,19 @@ internal class LinkContentHostGate(
         until: Instant,
     ) {
         if (host !in cooldowns && cooldowns.size >= MAX_HOSTS) {
-            cooldowns.minByOrNull { it.value }?.let { cooldowns.remove(it.key) }
+            cooldowns
+                .minByOrNull { it.value }
+                ?.let { cooldowns.remove(it.key) }
         }
         cooldowns[host] = maxOf(until, cooldowns[host] ?: until)
     }
 
     @Synchronized
     fun earliestCooldownEnd(now: Instant): Instant? {
-        cooldowns.entries.removeIf { it.value <= now }
-        return cooldowns.values.minOrNull()
+        cooldowns.entries
+            .removeIf { it.value <= now }
+        return cooldowns.values
+            .minOrNull()
     }
 
     suspend fun awaitTurn(host: String) {
@@ -51,12 +55,20 @@ internal class LinkContentHostGate(
     private fun reserve(host: String): Duration {
         val now = clock.now()
         val at = maxOf(now, nextAllowed.remove(host) ?: now)
-        if (nextAllowed.size >= MAX_HOSTS) nextAllowed.remove(nextAllowed.keys.first())
+        if (nextAllowed.size >= MAX_HOSTS) {
+            nextAllowed.remove(
+                nextAllowed.keys
+                    .first(),
+            )
+        }
         nextAllowed[host] = at + minInterval + jitter()
         return at - now
     }
 
-    private fun jitter(): Duration = Random.nextLong(0, minInterval.inWholeMilliseconds / 2 + 1).milliseconds
+    private fun jitter(): Duration =
+        Random
+            .nextLong(0, minInterval.inWholeMilliseconds / 2 + 1)
+            .milliseconds
 
     private companion object {
         const val MAX_HOSTS = 200

@@ -139,7 +139,9 @@ class AvailableModelTest :
                     )
                 }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE.message,
+                    ) { action() }
                 }
             }
             When("우선순위 음수") {
@@ -154,7 +156,9 @@ class AvailableModelTest :
                     )
                 }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE.message,
+                    ) { action() }
                 }
             }
             When("rpd 0") {
@@ -169,7 +173,9 @@ class AvailableModelTest :
                     )
                 }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message,
+                    ) { action() }
                 }
             }
             When("tpd 음수") {
@@ -184,11 +190,17 @@ class AvailableModelTest :
                     )
                 }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message,
+                    ) { action() }
                 }
             }
             When("설정을 바꾸면 식별자 유지와 제한 해제") {
-                val original = AiFixture.createRandomAvailableModelOf(providerId = RandomFixture.randomId(), id = RandomFixture.randomId())
+                val original =
+                    AiFixture.createRandomAvailableModelOf(
+                        providerId = RandomFixture.randomId(),
+                        id = RandomFixture.randomId(),
+                    )
                 val now = RandomFixture.randomFutureInstantAfterTomorrow()
                 val priority = RandomFixture.randomInt(1, 100)
                 val action = { original.change(priority = priority, rpdLimit = null, tpdLimit = null, now = now) }
@@ -214,7 +226,9 @@ class AvailableModelTest :
                     )
                 }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE.message,
+                    ) { action() }
                 }
             }
             When("잘못된 변경 1/0/null") {
@@ -228,7 +242,9 @@ class AvailableModelTest :
                     )
                 }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message,
+                    ) { action() }
                 }
             }
             When("잘못된 변경 1/null/0") {
@@ -242,11 +258,17 @@ class AvailableModelTest :
                     )
                 }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE.message,
+                    ) { action() }
                 }
             }
             When("활성 상태를 false로 변경") {
-                val original = AiFixture.createRandomAvailableModelOf(providerId = RandomFixture.randomId(), id = RandomFixture.randomId())
+                val original =
+                    AiFixture.createRandomAvailableModelOf(
+                        providerId = RandomFixture.randomId(),
+                        id = RandomFixture.randomId(),
+                    )
                 val now = RandomFixture.randomFutureInstantAfterTomorrow()
                 val action = { original.changeActive(isActive = false, now = now) }
                 Then("규칙에 맞게 처리한다") {
@@ -282,13 +304,22 @@ class AvailableModelTest :
             }
             When("같은 활성 상태를 요청하면") {
                 val original = AiFixture.createRandomAvailableModelOf(providerId = RandomFixture.randomId())
-                val action = { original.changeActive(isActive = true, now = RandomFixture.randomFutureInstantAfterTomorrow()) }
+                val action = {
+                    original.changeActive(
+                        isActive = true,
+                        now = RandomFixture.randomFutureInstantAfterTomorrow(),
+                    )
+                }
                 Then("원래 모델과 변경 시각을 유지한다") {
                     action() shouldBeSameInstanceAs original
                 }
             }
             When("비활성 모델 검증") {
-                val original = AiFixture.createRandomAvailableModelOf(providerId = RandomFixture.randomId(), isActive = false)
+                val original =
+                    AiFixture.createRandomAvailableModelOf(
+                        providerId = RandomFixture.randomId(),
+                        isActive = false,
+                    )
                 val action = { original.validateActive() }
                 Then("규칙에 맞게 처리한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.AI_MODEL_INACTIVE.message) { action() }

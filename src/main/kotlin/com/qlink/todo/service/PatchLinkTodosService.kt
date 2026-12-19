@@ -29,15 +29,28 @@ class PatchLinkTodosService(
     ): LinkTodosResponse {
         val result =
             tx.required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.TODO_OWNER_NOT_FOUND)
 
-                val link = linkRepository.findByIdForUpdate(linkId) ?: throw BusinessException(ErrorCode.TODO_LINK_NOT_FOUND)
-                val existingTodos = todoRepository.findAllByLinkId(linkId).associateBy { it.id!! }
+                val link =
+                    linkRepository.findByIdForUpdate(linkId) ?: throw BusinessException(ErrorCode.TODO_LINK_NOT_FOUND)
+                val existingTodos =
+                    todoRepository
+                        .findAllByLinkId(linkId)
+                        .associateBy { it.id!! }
 
                 link.validateOwner(loginId)
-                val updateIds = request.todosToUpdate.orEmpty().map { it.id }
-                val deleteIds = request.todoIdsToDelete.orEmpty()
-                (updateIds + deleteIds).isDistinct().requireTrue(ErrorCode.TODO_DUPLICATE_ID)
+                val updateIds =
+                    request.todosToUpdate
+                        .orEmpty()
+                        .map { it.id }
+                val deleteIds =
+                    request.todoIdsToDelete
+                        .orEmpty()
+                (updateIds + deleteIds)
+                    .isDistinct()
+                    .requireTrue(ErrorCode.TODO_DUPLICATE_ID)
 
                 deleteIds.forEachIndexed { index, todoId ->
                     rejectedAs("todoIdsToDelete[$index]") {
@@ -46,7 +59,9 @@ class PatchLinkTodosService(
                     }
                 }
 
-                val now = Clock.System.now()
+                val now =
+                    Clock.System
+                        .now()
                 val todosToUpdate =
                     request.todosToUpdate.orEmpty().mapIndexed { index, item ->
                         rejectedAs("todosToUpdate[$index]") {
@@ -93,9 +108,12 @@ class PatchLinkTodosService(
                 )
             }
 
-        result.deletedTodoIds.forEach { scheduleTodoNotificationService.cancelForTodo(it) }
-        result.updatedTodos.forEach { scheduleTodoNotificationService.replaceForTodo(it) }
-        result.createdTodos.forEach { scheduleTodoNotificationService.createForTodo(it) }
+        result.deletedTodoIds
+            .forEach { scheduleTodoNotificationService.cancelForTodo(it) }
+        result.updatedTodos
+            .forEach { scheduleTodoNotificationService.replaceForTodo(it) }
+        result.createdTodos
+            .forEach { scheduleTodoNotificationService.createForTodo(it) }
 
         return result.response
     }

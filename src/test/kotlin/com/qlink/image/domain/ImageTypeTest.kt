@@ -9,7 +9,9 @@ class ImageTypeTest :
     BehaviorSpec({
         Given("실제 이미지 바이트") {
             When("JPEG·PNG·GIF·WEBP를 판별하면") {
-                val detected = ImageType.entries.associateWith { ImageType.detect(ImageFixture.validImage(it)) }
+                val detected =
+                    ImageType.entries
+                        .associateWith { ImageType.detect(ImageFixture.validImage(it)) }
 
                 Then("각각의 실제 형식을 반환한다") {
                     detected.forEach { (expected, actual) -> actual shouldBe expected }
@@ -17,7 +19,9 @@ class ImageTypeTest :
             }
 
             When("이미지 헤더는 있지만 디코딩할 수 없으면") {
-                val detected = ImageType.entries.map { ImageType.detect(ImageFixture.headerOnlyImage(it)) }
+                val detected =
+                    ImageType.entries
+                        .map { ImageType.detect(ImageFixture.headerOnlyImage(it)) }
 
                 Then("형식을 반환하지 않는다") {
                     detected.forEach { it.shouldBeNull() }

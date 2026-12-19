@@ -18,6 +18,17 @@ data class GetMyProfileResponse(
 )
 
 @Serializable
+data class GetMyHomeResponse(
+    val linkCount: Int,
+    val favoriteCount: Int,
+    val recentLinkCount: Int,
+    val dueTodoCount: Int,
+    val frequentLinkCount: Int,
+    val forgottenLinkCount: Int,
+    val failedLinkCount: Int,
+)
+
+@Serializable
 data class GetMySettingsResponse(
     val display: UserDisplaySettingsResponse,
     val behavior: UserBehaviorSettingsResponse,
@@ -40,6 +51,8 @@ data class UserDisplaySettingsResponse(
 @Serializable
 data class UserBehaviorSettingsResponse(
     val allowsReminderNotification: Boolean,
+    val entryScreen: String,
+    val isForgottenExclusionConfirmSkipped: Boolean,
 )
 
 @Serializable

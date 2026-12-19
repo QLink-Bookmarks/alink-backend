@@ -48,13 +48,34 @@ class GetPublicFolderLinksServiceTest :
             val size = 1
 
             beforeTest {
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
-                folder = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
-                other = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
-                links.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = other.id, isPublic = other.isPublished))
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                folder =
+                    folders.insert(
+                        FolderFixture
+                            .createValidUnsharedFolder(ownerId)
+                            .withPublication(),
+                    )
+                other =
+                    folders.insert(
+                        FolderFixture
+                            .createValidUnsharedFolder(ownerId)
+                            .withPublication(),
+                    )
+                links.insert(
+                    LinkFixture.createRandomLinkOf(
+                        ownerId = ownerId,
+                        folderId = other.id,
+                        isPublic = other.isPublished,
+                    ),
+                )
                 links.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = null))
                 val createdAt = RandomFixture.randomPastInstant()
-                links.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folder.id, createdAt = createdAt))
+                links.insert(
+                    LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folder.id, createdAt = createdAt),
+                )
                 savedLinks =
                     listOf(createdAt, createdAt, createdAt - 1.days).map {
                         links.insert(
@@ -74,13 +95,37 @@ class GetPublicFolderLinksServiceTest :
                     val result = service.getPublicLinks(folder.id!!, null, null, ScrollRequest())
                     val stored = savedLinks.map { links.findById(it.id!!)!! }
 
-                    result.contents.toSet() shouldBe
-                        stored.map { it.toPublicListItem() }.toSet()
+                    result.contents
+                        .toSet() shouldBe
+                        stored
+                            .map { it.toPublicListItem() }
+                            .toSet()
                     result.contents.forEach {
-                        Json.encodeToJsonElement(it).jsonObject.keys shouldBe
+                        Json
+                            .encodeToJsonElement(it)
+                            .jsonObject.keys shouldBe
                             setOf("id", "title", "url", "thumbnailUrl", "faviconUrl", "isVideo", "contentExcerpt")
                     }
                     result.hasNext shouldBe false
+                }
+            }
+
+            When("외부 열람자가 최근 링크 필터를 사용하면") {
+                val get =
+                    suspend {
+                        service.getPublicLinks(
+                            folderId = folder.id!!,
+                            query = null,
+                            isFavorite = null,
+                            orderKey = null,
+                            order = null,
+                            scrollRequest = ScrollRequest(),
+                            isRecent = true,
+                        )
+                    }
+
+                Then("잘못된 필터 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
                 }
             }
 
@@ -120,27 +165,58 @@ class GetPublicFolderLinksServiceTest :
 
                     val ownerId = folder.ownerId
                     val ownerPage = readMember(viewerId = ownerId, isPublic = true)
-                    val ownerCursor = ownerPage.nextCursor.shouldNotBeNull()
+                    val ownerCursor =
+                        ownerPage.nextCursor
+                            .shouldNotBeNull()
                     val ownerNext = readMember(viewerId = ownerId, isPublic = true, cursor = ownerCursor)
-                    val publicIds = savedLinks.map { it.id }.toSet()
+                    val publicIds =
+                        savedLinks
+                            .map { it.id }
+                            .toSet()
                     (ownerPage.contents + ownerNext.contents).forEach {
                         (it.id in publicIds) shouldBe true
-                        it.isPublic shouldBe (links.findById(it.id)?.turnsPublicAt != null)
+                        it.isPublic shouldBe (
+                            links
+                                .findById(it.id)
+                                ?.turnsPublicAt != null
+                        )
                     }
                     val private = readMember(viewerId = ownerId, isPublic = false)
                     private.hasNext shouldBe false
-                    private.contents.single().isPublic shouldBe false
-                    val query = savedLinks.first().title
+                    private.contents
+                        .single()
+                        .isPublic shouldBe false
+                    val query =
+                        savedLinks
+                            .first()
+                            .title
                     val matching = readMember(viewerId = ownerId, isPublic = true, query = query)
-                    matching.contents.single().id shouldBe savedLinks.first().id
+                    matching.contents
+                        .single()
+                        .id shouldBe
+                        savedLinks
+                            .first()
+                            .id
                     val excluded = readMember(viewerId = ownerId, isPublic = false, query = query)
                     excluded.isEmpty shouldBe true
 
                     val guest = readPublic(isPublic = true)
-                    guest.contents.single().id shouldBe ownerPage.contents.single().id
-                    val guestCursor = guest.nextCursor.shouldNotBeNull()
+                    guest.contents
+                        .single()
+                        .id shouldBe
+                        ownerPage.contents
+                            .single()
+                            .id
+                    val guestCursor =
+                        guest.nextCursor
+                            .shouldNotBeNull()
                     val guestNext = readPublic(isPublic = true, cursor = guestCursor)
-                    guestNext.contents.single().id shouldBe ownerNext.contents.single().id
+                    guestNext.contents
+                        .single()
+                        .id shouldBe
+                        ownerNext.contents
+                            .single()
+                            .id
                     val empty = readPublic(isPublic = false)
                     empty.contents shouldBe emptyList()
                     empty.isEmpty shouldBe true
@@ -161,9 +237,15 @@ class GetPublicFolderLinksServiceTest :
 
             When("이전 인증 커서가 범위 밖 ID로 생성 시각을 복원하려고 하면") {
                 Then("다른 폴더, 다른 소유자, 현재 검색 범위 밖 ID가 모두 없는 행과 같은 오류를 반환한다") {
-                    val otherOwner = users.insert(UserFixture.createRandomValidUser()).id!!
+                    val otherOwner =
+                        users
+                            .insert(UserFixture.createRandomValidUser())
+                            .id!!
                     val otherOwnerLink = links.insert(LinkFixture.createRandomLinkOf(ownerId = otherOwner))
-                    val wrongFolderLink = links.findAllByFolderIds(listOf(other.id!!)).single()
+                    val wrongFolderLink =
+                        links
+                            .findAllByFolderIds(listOf(other.id!!))
+                            .single()
 
                     suspend fun read(
                         id: Long,
@@ -202,24 +284,50 @@ class GetPublicFolderLinksServiceTest :
                         read(id = RandomFixture.randomId(), folderId = folder.id)
                     }
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_MALFORMED.message) {
-                        read(id = savedLinks.first().id!!, folderId = folder.id, isFavorite = true)
+                        read(
+                            id =
+                                savedLinks
+                                    .first()
+                                    .id!!,
+                            folderId = folder.id,
+                            isFavorite = true,
+                        )
                     }
-                    val filtered = read(id = savedLinks.first().id!!, folderId = folder.id, isPublic = true)
-                    filtered.contents.all { it.isPublic } shouldBe true
+                    val filtered =
+                        read(
+                            id =
+                                savedLinks
+                                    .first()
+                                    .id!!,
+                            folderId = folder.id,
+                            isPublic = true,
+                        )
+                    filtered.contents
+                        .all { it.isPublic } shouldBe true
                 }
             }
 
             When("조회 사이에 링크가 다른 폴더로 이동하고 또 다른 링크가 삭제되면") {
                 Then("이동하거나 삭제된 링크가 다음 조회에서 빠진다") {
                     val folderId = folder.id!!
-                    service.getPublicLinks(folderId, null, null, ScrollRequest()).contents.size shouldBe savedLinks.size
+                    service
+                        .getPublicLinks(folderId, null, null, ScrollRequest())
+                        .contents.size shouldBe savedLinks.size
                     val (moved, deleted, retained) = savedLinks
-                    links.assignFolderByIds(linkIds = listOf(moved.id!!), folderId = other.id, now = Clock.System.now())
+                    links.assignFolderByIds(
+                        linkIds = listOf(moved.id!!),
+                        folderId = other.id,
+                        now =
+                            Clock.System
+                                .now(),
+                    )
                     links.deleteById(deleted.id!!)
 
                     val result = service.getPublicLinks(folderId, null, null, ScrollRequest())
 
-                    links.findById(moved.id)?.folderId shouldBe other.id
+                    links
+                        .findById(moved.id)
+                        ?.folderId shouldBe other.id
                     links.findById(deleted.id) shouldBe null
                     result.contents shouldBe
                         listOf(retained.toPublicListItem())
@@ -230,7 +338,13 @@ class GetPublicFolderLinksServiceTest :
                 Then("철회 중에는 404이고 재공개 뒤에도 이전 링크가 노출되지 않는다") {
                     val folderId = folder.id!!
                     val first = service.getPublicLinks(folderId, null, null, ScrollRequest(size = size))
-                    val next = ScrollRequest(cursor = first.nextCursor.shouldNotBeNull(), size = size)
+                    val next =
+                        ScrollRequest(
+                            cursor =
+                                first.nextCursor
+                                    .shouldNotBeNull(),
+                            size = size,
+                        )
                     setFolderPrivacy.setPrivacy(
                         loginId = folder.ownerId,
                         folderId = folderId,
@@ -244,15 +358,25 @@ class GetPublicFolderLinksServiceTest :
                         folderId = folderId,
                         isPublic = true,
                     )
-                    service.getPublicLinks(folderId, null, null, next).contents shouldBe emptyList()
-                    links.findAllByFolderIds(listOf(folderId)).none { it.turnsPublicAt != null } shouldBe true
+                    service
+                        .getPublicLinks(folderId, null, null, next)
+                        .contents shouldBe emptyList()
+                    links
+                        .findAllByFolderIds(listOf(folderId))
+                        .none { it.turnsPublicAt != null } shouldBe true
                 }
             }
 
             When("같은 생성 시각의 링크가 페이지 경계에 있으면") {
                 Then("정렬 방향마다 생성 시각과 ID 순으로 중복과 누락 없이 이어진다") {
                     val folderId = folder.id!!
-                    val stored = savedLinks.map { links.findById(it.id!!)!! }.sortedWith(compareBy({ it.createdAt }, { it.id }))
+                    val stored =
+                        savedLinks
+                            .map {
+                                links.findById(
+                                    it.id!!,
+                                )!!
+                            }.sortedWith(compareBy({ it.createdAt }, { it.id }))
                     for ((order, expected) in listOf("asc" to stored, "desc" to stored.reversed())) {
                         val first = service.getPublicLinks(folderId, null, order, ScrollRequest(size = size))
                         val second =
@@ -260,14 +384,24 @@ class GetPublicFolderLinksServiceTest :
                                 folderId,
                                 null,
                                 order,
-                                ScrollRequest(cursor = first.nextCursor.shouldNotBeNull(), size = size),
+                                ScrollRequest(
+                                    cursor =
+                                        first.nextCursor
+                                            .shouldNotBeNull(),
+                                    size = size,
+                                ),
                             )
                         val third =
                             service.getPublicLinks(
                                 folderId,
                                 null,
                                 order,
-                                ScrollRequest(cursor = second.nextCursor.shouldNotBeNull(), size = size),
+                                ScrollRequest(
+                                    cursor =
+                                        second.nextCursor
+                                            .shouldNotBeNull(),
+                                    size = size,
+                                ),
                             )
 
                         (first.contents + second.contents + third.contents) shouldBe
@@ -281,12 +415,38 @@ class GetPublicFolderLinksServiceTest :
             When("다른 공개 폴더의 조회에 받은 커서의 경계를 수정해서 쓰면") {
                 Then("요청한 폴더에서 현재 공개된 링크만 반환한다") {
                     val first = service.getPublicLinks(folder.id!!, null, null, ScrollRequest(size = size))
-                    val cursor = Base64CursorCodec.decode<LinkSearchCursor>(first.nextCursor.shouldNotBeNull())
-                    val private = links.insert(LinkFixture.createRandomLinkOf(ownerId = folder.ownerId, folderId = other.id))
-                    val modified = cursor.copy(value = cursor.value.copy(id = private.id, createdAt = Clock.System.now()))
-                    val page = service.getPublicLinks(other.id!!, null, null, ScrollRequest(cursor = Base64CursorCodec.encode(modified)))
+                    val cursor =
+                        Base64CursorCodec.decode<LinkSearchCursor>(
+                            first.nextCursor
+                                .shouldNotBeNull(),
+                        )
+                    val private =
+                        links.insert(
+                            LinkFixture.createRandomLinkOf(ownerId = folder.ownerId, folderId = other.id),
+                        )
+                    val modified =
+                        cursor.copy(
+                            value =
+                                cursor.value
+                                    .copy(
+                                        id = private.id,
+                                        createdAt =
+                                            Clock.System
+                                                .now(),
+                                    ),
+                        )
+                    val page =
+                        service.getPublicLinks(
+                            other.id!!,
+                            null,
+                            null,
+                            ScrollRequest(cursor = Base64CursorCodec.encode(modified)),
+                        )
 
-                    val visible = links.findAllByFolderIds(listOf(other.id!!)).single { it.turnsPublicAt != null }
+                    val visible =
+                        links
+                            .findAllByFolderIds(listOf(other.id!!))
+                            .single { it.turnsPublicAt != null }
                     page.contents shouldBe listOf(visible.toPublicListItem())
                 }
             }
@@ -305,7 +465,12 @@ class GetPublicFolderLinksServiceTest :
                             value = LinkSearchCursorValue(id = first.id, createdAt = first.createdAt),
                         )
 
-                    for (incomplete in listOf(cursor.value.copy(createdAt = null), cursor.value.copy(id = null))) {
+                    for (incomplete in listOf(
+                        cursor.value
+                            .copy(createdAt = null),
+                        cursor.value
+                            .copy(id = null),
+                    )) {
                         shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_CURSOR_FIELD_MISSING.message) {
                             read(Base64CursorCodec.encode(cursor.copy(value = incomplete)))
                         }
@@ -317,8 +482,16 @@ class GetPublicFolderLinksServiceTest :
                 Then("다음 공개 링크를 읽고 커서는 정렬과 페이지 경계만 담는다") {
                     val folderId = folder.id!!
                     val first = service.getPublicLinks(folderId, null, null, ScrollRequest(size = size))
-                    val cursor = first.nextCursor.shouldNotBeNull()
-                    val second = service.getPublicLinks(folderId, null, null, ScrollRequest(cursor = cursor, size = size))
+                    val cursor =
+                        first.nextCursor
+                            .shouldNotBeNull()
+                    val second =
+                        service.getPublicLinks(
+                            folderId,
+                            null,
+                            null,
+                            ScrollRequest(cursor = cursor, size = size),
+                        )
                     val expected =
                         savedLinks
                             .map { links.findById(it.id!!)!! }
@@ -326,7 +499,11 @@ class GetPublicFolderLinksServiceTest :
 
                     second.contents shouldBe
                         listOf(expected.toPublicListItem())
-                    Json.encodeToJsonElement(second.contents.single()).jsonObject.keys shouldBe
+                    Json
+                        .encodeToJsonElement(
+                            second.contents
+                                .single(),
+                        ).jsonObject.keys shouldBe
                         setOf("id", "title", "url", "thumbnailUrl", "faviconUrl", "isVideo", "contentExcerpt")
                     val boundary =
                         Json
@@ -337,7 +514,9 @@ class GetPublicFolderLinksServiceTest :
                                     .decodeToString(),
                             ).jsonObject
                     boundary.keys shouldBe setOf("orderKey", "direction", "value")
-                    boundary.getValue("value").jsonObject.keys shouldBe setOf("id", "createdAt")
+                    boundary
+                        .getValue("value")
+                        .jsonObject.keys shouldBe setOf("id", "createdAt")
                 }
             }
         }
@@ -346,8 +525,16 @@ class GetPublicFolderLinksServiceTest :
             lateinit var folder: Folder
 
             beforeTest {
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
-                folder = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                folder =
+                    folders.insert(
+                        FolderFixture
+                            .createValidUnsharedFolder(ownerId)
+                            .withPublication(),
+                    )
             }
 
             When("링크를 조회하면") {
@@ -367,9 +554,20 @@ class GetPublicFolderLinksServiceTest :
             var outsiderId: Long? = null
 
             beforeTest {
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
-                outsiderId = users.insert(UserFixture.createRandomValidUser()).id!!
-                folder = folders.insert(FolderFixture.createValidUnsharedFolder(ownerId).withPublication())
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                outsiderId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                folder =
+                    folders.insert(
+                        FolderFixture
+                            .createValidUnsharedFolder(ownerId)
+                            .withPublication(),
+                    )
                 val title = RandomFixture.randomFixedSentence(20)
                 for ((prefix, published) in listOf("Z" to true, "a" to true, "a" to true, "M" to false, "b" to true)) {
                     links.insert(
@@ -386,8 +584,17 @@ class GetPublicFolderLinksServiceTest :
             When("외부인이 제목순으로 한 링크씩 조회하면") {
                 Then("현재 공개 행을 회원과 동일한 제목 및 ID 순서로 양방향에서 모두 읽는다") {
                     val folderId = folder.id!!
-                    val stored = links.findAllByFolderIds(listOf(folderId)).filter { it.turnsPublicAt != null }
-                    val ascending = stored.sortedWith(compareBy({ it.title.lowercase() }, { it.id }))
+                    val stored =
+                        links
+                            .findAllByFolderIds(listOf(folderId))
+                            .filter { it.turnsPublicAt != null }
+                    val ascending =
+                        stored.sortedWith(
+                            compareBy({
+                                it.title
+                                    .lowercase()
+                            }, { it.id }),
+                        )
 
                     suspend fun readMember(
                         viewerId: Long,
@@ -404,12 +611,18 @@ class GetPublicFolderLinksServiceTest :
                         isPublic = true,
                     )
 
-                    for ((direction, expected) in listOf(SortDirection.ASC to ascending, SortDirection.DESC to ascending.reversed())) {
+                    for ((direction, expected) in listOf(
+                        SortDirection.ASC to ascending,
+                        SortDirection.DESC to ascending.reversed(),
+                    )) {
                         val memberFirst = readMember(viewerId = folder.ownerId, direction = direction).shouldNotBeNull()
                         for (viewerId in listOf(null, outsiderId)) {
                             var cursor: String? = null
                             for ((index, link) in expected.withIndex()) {
-                                viewerId?.let { readMember(viewerId = it, direction = direction, cursor = cursor) shouldBe null }
+                                viewerId?.let {
+                                    readMember(viewerId = it, direction = direction, cursor = cursor) shouldBe
+                                        null
+                                }
                                 val page =
                                     service.getPublicLinks(
                                         folderId = folderId,
@@ -445,13 +658,18 @@ class GetPublicFolderLinksServiceTest :
             lateinit var folderIds: List<Long>
 
             beforeTest {
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 folderIds = PublicFolderFixture.createUnavailableIds(folders = folders, ownerId = ownerId)
             }
 
             When("유효하지 않은 커서와 함께 링크를 조회하면") {
                 val cursor = RandomFixture.randomFixedSentence(20)
-                val read: suspend (Long) -> Unit = { service.getPublicLinks(it, null, null, ScrollRequest(cursor = cursor)) }
+                val read: suspend (
+                    Long,
+                ) -> Unit = { service.getPublicLinks(it, null, null, ScrollRequest(cursor = cursor)) }
 
                 Then("커서 검사보다 모든 주소에서 같은 공개 폴더 오류가 우선한다") {
                     for (folderId in folderIds) {

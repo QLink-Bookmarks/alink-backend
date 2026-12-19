@@ -26,7 +26,10 @@ class GetPublicFolderServiceTest :
             lateinit var folder: Folder
 
             beforeTest {
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 folder =
                     folders.insert(
                         FolderFixture.createFolderWith(ownerId = ownerId, emoji = null, isPublic = true),
@@ -41,7 +44,10 @@ class GetPublicFolderServiceTest :
                     response.name shouldBe stored.name
                     response.emoji shouldBe stored.emoji
                     response.myLinkCounts shouldBe 0
-                    Json.encodeToJsonElement(response).jsonObject.keys shouldBe setOf("id", "name", "emoji", "myLinkCounts")
+                    Json
+                        .encodeToJsonElement(response)
+                        .jsonObject.keys shouldBe
+                        setOf("id", "name", "emoji", "myLinkCounts")
                 }
             }
         }
@@ -50,7 +56,10 @@ class GetPublicFolderServiceTest :
             lateinit var folderIds: List<Long>
 
             beforeTest {
-                val ownerId = users.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId =
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
                 folderIds = PublicFolderFixture.createUnavailableIds(folders = folders, ownerId = ownerId)
             }
 

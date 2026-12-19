@@ -6,6 +6,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.response.ApiResponse
 import com.qlink.common.response.EmptySuccessResponse
 import com.qlink.common.response.ErrorDetail
+import com.qlink.user.dto.GetMyHomeResponse
 import com.qlink.user.dto.GetMyProfileResponse
 import com.qlink.user.dto.GetMySettingsResponse
 import com.qlink.user.dto.UpdateMyAgreementsRequest
@@ -13,6 +14,26 @@ import com.qlink.user.dto.UpdateMyProfileRequest
 import com.qlink.user.dto.UpdateMySettingsRequest
 import io.github.smiley4.ktoropenapi.config.RouteConfig
 import io.ktor.http.HttpStatusCode
+
+internal fun getMyHomeDocs(): RouteConfig.() -> Unit =
+    {
+        summary = "내 홈 요약 조회 API"
+        response {
+            code(HttpStatusCode.OK) {
+                description =
+                    "전체 링크, 즐겨찾기, 최근에 저장한 링크, 오늘의 액션, 자주 찾는 링크, 잊고 있던 링크 개수 조회 성공. " +
+                    "failedLinkCount는 로그인한 사용자가 소유한 링크 중 AI 정리에 실패한 링크의 개수예요."
+                body<ApiResponse<GetMyHomeResponse>>()
+            }
+            authErrorResponse()
+            code(HttpStatusCode.NotFound) {
+                description = "로그인 사용자 조회 실패"
+                body<ApiResponse<ErrorDetail>> {
+                    examples(ErrorCode.USER_NOT_FOUND)
+                }
+            }
+        }
+    }
 
 internal fun getMyProfileDocs(): RouteConfig.() -> Unit =
     {
@@ -120,8 +141,10 @@ internal fun updateMySettingsDocs(): RouteConfig.() -> Unit =
                 description = "사용자 설정 변경 요청 유효성 검증 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(
+                        ErrorCode.COMMON_BAD_REQUEST,
                         ErrorCode.USER_THEME_NOT_SUPPORTED,
                         ErrorCode.USER_ACCENT_NOT_SUPPORTED,
+                        ErrorCode.USER_ENTRY_SCREEN_NOT_SUPPORTED,
                         ErrorCode.AI_MODEL_DIFFERENT_PROVIDER,
                     )
                 }

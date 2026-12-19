@@ -22,8 +22,11 @@ import com.qlink.support.truncatedToSecond
 import com.qlink.todo.domain.RepeatDay
 import com.qlink.todo.domain.Todo
 import com.qlink.todo.domain.TodoOrderKey
+import com.qlink.todo.domain.TodoSort
 import com.qlink.todo.domain.TodoStatus
 import com.qlink.todo.dto.GetTodosContentResponse
+import com.qlink.todo.dto.SearchTodosQuery
+import com.qlink.todo.dto.TodoReminderFilter
 import com.qlink.todo.dto.TodoSearchCursor
 import com.qlink.todo.dto.TodoSearchCursorValue
 import com.qlink.todo.repository.TodoRepository
@@ -43,6 +46,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.update
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
@@ -151,7 +156,9 @@ class GetTodosServiceTest :
 
         suspend fun insertMixedTodos(): MixedTodos {
             val owner = insertOwner()
-            val now = Clock.System.now()
+            val now =
+                Clock.System
+                    .now()
             val base = RandomFixture.randomPastInstant()
 
             suspend fun insertAt(
@@ -174,11 +181,122 @@ class GetTodosServiceTest :
                 overdue = insertAt(createdHours = 0, reminderAt = now - 2.hours),
                 upcoming = insertAt(createdHours = 6, reminderAt = now + 2.hours),
                 upcomingLater = insertAt(createdHours = 1, reminderAt = now + 5.hours),
-                completedEarlier = insertAt(createdHours = 5, reminderAt = now - 30.hours, completedAt = now - 20.hours),
+                completedEarlier =
+                    insertAt(
+                        createdHours = 5,
+                        reminderAt = now - 30.hours,
+                        completedAt = now - 20.hours,
+                    ),
                 completedLater = insertAt(createdHours = 2, completedAt = now - 10.hours),
                 repeatOverdue = insertAt(createdHours = 4, reminderAt = now - 1.hours, repeatUntil = now + 30.days),
                 repeatEnded = insertAt(createdHours = 7, repeatUntil = now - 1.days),
             )
+        }
+
+        Given("기한이 지났거나 임박한 액션과 오늘의 액션 범위 밖의 액션을 가진 사용자") {
+            val now =
+                Clock.System
+                    .now()
+                    .truncatedToSecond()!!
+            lateinit var owner: TodoOwner
+            var overdue = 0L
+            var dueSoon = 0L
+            var later = 0L
+
+            beforeTest {
+                owner = insertOwner()
+                overdue = insertTodoOf(owner = owner, reminderAt = now - 1.hours)
+                dueSoon = insertTodoOf(owner = owner, reminderAt = now + 1.hours)
+                later = insertTodoOf(owner = owner, reminderAt = now + 25.hours)
+                insertTodoOf(owner = owner, reminderAt = null)
+                insertTodoOf(owner = owner, reminderAt = now - 2.hours, completedAt = now - 1.hours)
+            }
+
+            When("reminderAt=due로 조회하면") {
+                Then("기한이 지났거나 24시간 안인 미완료 액션만 반환한다") {
+                    getTodos(ownerId = owner.userId, reminderAt = "DuE").ids() shouldContainExactlyInAnyOrder
+                        listOf(overdue, dueSoon)
+                }
+            }
+
+            When("reminderAt=due를 알림 시각 오름차순으로 조회하면") {
+                Then("기한이 이른 액션을 먼저 반환한다") {
+                    getTodos(
+                        ownerId = owner.userId,
+                        reminderAt = "due",
+                        isCompleted = false,
+                        orderKey = "reminder_at",
+                        order = "asc",
+                    ).ids() shouldContainExactly listOf(overdue, dueSoon)
+                }
+            }
+
+            When("조회 시각부터 정확히 24시간 뒤인 액션이 있으면") {
+                beforeTest { insertTodoOf(owner = owner, reminderAt = now + 24.hours) }
+
+                Then("due 필터에서 24시간 경계의 액션을 제외한다") {
+                    val fixedTimeRepository =
+                        object : TodoRepository by todoRepository {
+                            override suspend fun search(
+                                ownerId: Long,
+                                query: String?,
+                                sort: TodoSort,
+                                cursor: TodoSearchCursor?,
+                                size: Int,
+                                status: TodoStatus?,
+                                isCompleted: Boolean?,
+                                reminderAt: TodoReminderFilter?,
+                                now: Instant,
+                            ): List<SearchTodosQuery> =
+                                todoRepository.search(
+                                    ownerId = ownerId,
+                                    query = query,
+                                    sort = sort,
+                                    cursor = cursor,
+                                    size = size,
+                                    status = status,
+                                    isCompleted = isCompleted,
+                                    reminderAt = reminderAt,
+                                    now = fixedNow,
+                                )
+
+                            private val fixedNow = now
+                        }
+                    val fixedTimeApplication =
+                        koinApplication {
+                            modules(
+                                module {
+                                    single {
+                                        GetTodosService(
+                                            tx = koinGet(),
+                                            todoRepository = fixedTimeRepository,
+                                            userRepository = userRepository,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    try {
+                        koinGet<GetTodosService>(fixedTimeApplication.koin)
+                            .getTodos(
+                                loginId = owner.userId,
+                                scrollRequest = ScrollRequest(),
+                                isCompleted = null,
+                                reminderAt = "due",
+                            ).ids() shouldContainExactlyInAnyOrder listOf(overdue, dueSoon)
+                    } finally {
+                        fixedTimeApplication.close()
+                    }
+                }
+            }
+
+            When("기존 overdue와 upcoming 필터로 조회하면") {
+                Then("overdue는 지난 액션, upcoming은 상한 없이 남은 액션을 반환한다") {
+                    getTodos(ownerId = owner.userId, reminderAt = "overdue").ids() shouldContainExactly listOf(overdue)
+                    getTodos(ownerId = owner.userId, reminderAt = "upcoming").ids() shouldContainExactlyInAnyOrder
+                        listOf(dueSoon, later)
+                }
+            }
         }
 
         Given("할 일 목록 조회 서비스 테스트") {
@@ -216,13 +334,24 @@ class GetTodosServiceTest :
                     actual.isEmpty shouldBe false
                     actual.hasNext shouldBe false
                     actual.nextCursor shouldBe null
-                    actual.contents.map { it.id } shouldContainExactly listOf(second.id!!, first.id!!)
-                    actual.contents.first().linkId shouldBe expectedLinkId
-                    actual.contents.first().linkUrl shouldBe expectedLinkUrl
-                    actual.contents.first().linkTitle shouldBe expectedLinkTitle
+                    actual.contents
+                        .map { it.id } shouldContainExactly listOf(second.id!!, first.id!!)
+                    actual.contents
+                        .first()
+                        .linkId shouldBe expectedLinkId
+                    actual.contents
+                        .first()
+                        .linkUrl shouldBe expectedLinkUrl
+                    actual.contents
+                        .first()
+                        .linkTitle shouldBe expectedLinkTitle
                     val storedLink = linkRepository.findById(expectedLinkId)!!
-                    actual.contents.first().linkThumbnailUrl shouldBe storedLink.thumbnailUrl
-                    actual.contents.first().linkFaviconUrl shouldBe storedLink.faviconUrl
+                    actual.contents
+                        .first()
+                        .linkThumbnailUrl shouldBe storedLink.thumbnailUrl
+                    actual.contents
+                        .first()
+                        .linkFaviconUrl shouldBe storedLink.faviconUrl
                 }
             }
 
@@ -247,15 +376,21 @@ class GetTodosServiceTest :
                     )
 
                 Then("다음 할 일부터 반환한다") {
-                    firstPage.contents.map { it.id } shouldContainExactly listOf(second.id!!)
+                    firstPage.contents
+                        .map { it.id } shouldContainExactly listOf(second.id!!)
                     firstPage.hasNext shouldBe true
-                    secondPage.contents.map { it.id } shouldContainExactly listOf(first.id!!)
+                    secondPage.contents
+                        .map { it.id } shouldContainExactly listOf(first.id!!)
                     secondPage.hasNext shouldBe false
                 }
             }
 
             When("반복 설정이 있는 할 일 목록 조회를") {
-                val repeatUntil = RandomFixture.futureDateTime(30, TimeUnit.DAYS).toInstant().toKotlinInstant()
+                val repeatUntil =
+                    RandomFixture
+                        .futureDateTime(30, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
                 val todo =
                     insertTodo(
                         linkId = link.id!!,
@@ -264,7 +399,9 @@ class GetTodosServiceTest :
                         repeatUntil = repeatUntil,
                         repeatDays = listOf(RepeatDay.TUE, RepeatDay.THU),
                         repeatTime = LocalTime.of(8, 45),
-                        repeatTimezone = java.time.ZoneId.of("Asia/Seoul"),
+                        repeatTimezone =
+                            java.time.ZoneId
+                                .of("Asia/Seoul"),
                     )
                 val actual =
                     getTodosService.getMemberTodos(
@@ -276,17 +413,25 @@ class GetTodosServiceTest :
                     )
 
                 Then("반복 종료일, 요일, 시간을 반환한다") {
-                    val content = actual.contents.first { it.id == todo.id!! }
+                    val content =
+                        actual.contents
+                            .first { it.id == todo.id!! }
 
-                    content.repeatUntil.truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
+                    content.repeatUntil
+                        .truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
                     content.repeatDays shouldBe listOf(RepeatDay.TUE, RepeatDay.THU)
                     content.repeatTime shouldBe "08:45"
                 }
             }
 
             When("완료 여부 필터를 적용하면") {
-                val completedAt = RandomFixture.randomDateTime().toInstant().toKotlinInstant()
-                val completed = insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "done", completedAt = completedAt)
+                val completedAt =
+                    RandomFixture
+                        .randomDateTime()
+                        .toInstant()
+                        .toKotlinInstant()
+                val completed =
+                    insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "done", completedAt = completedAt)
                 val incomplete = insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "todo")
                 val completedResult =
                     getTodosService.getMemberTodos(
@@ -306,20 +451,33 @@ class GetTodosServiceTest :
                     )
 
                 Then("조건에 맞는 할 일만 반환한다") {
-                    completedResult.contents.map { it.id } shouldContainExactly listOf(completed.id!!)
+                    completedResult.contents
+                        .map { it.id } shouldContainExactly listOf(completed.id!!)
                     completedResult.contents
                         .first()
                         .completedAt
                         .truncatedToSecond() shouldBe completedAt.truncatedToSecond()
-                    incompleteResult.contents.map { it.id } shouldContainExactly listOf(incomplete.id!!)
-                    incompleteResult.contents.first().completedAt shouldBe null
+                    incompleteResult.contents
+                        .map { it.id } shouldContainExactly listOf(incomplete.id!!)
+                    incompleteResult.contents
+                        .first()
+                        .completedAt shouldBe null
                 }
             }
 
             When("알림 예정 필터를 적용하면") {
-                val upcomingAt = RandomFixture.futureDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                val overdueAt = RandomFixture.pastDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                val upcoming = insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "upcoming", reminderAt = upcomingAt)
+                val upcomingAt =
+                    RandomFixture
+                        .futureDateTime(3, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
+                val overdueAt =
+                    RandomFixture
+                        .pastDateTime(3, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
+                val upcoming =
+                    insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "upcoming", reminderAt = upcomingAt)
                 insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "overdue", reminderAt = overdueAt)
                 val actual =
                     getTodosService.getMemberTodos(
@@ -331,15 +489,25 @@ class GetTodosServiceTest :
                     )
 
                 Then("미완료이면서 현재 이후 알림인 할 일만 반환한다") {
-                    actual.contents.map { it.id } shouldContainExactly listOf(upcoming.id!!)
+                    actual.contents
+                        .map { it.id } shouldContainExactly listOf(upcoming.id!!)
                 }
             }
 
             When("기한 지남 필터를 적용하면") {
-                val upcomingAt = RandomFixture.futureDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
-                val overdueAt = RandomFixture.pastDateTime(3, TimeUnit.DAYS).toInstant().toKotlinInstant()
+                val upcomingAt =
+                    RandomFixture
+                        .futureDateTime(3, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
+                val overdueAt =
+                    RandomFixture
+                        .pastDateTime(3, TimeUnit.DAYS)
+                        .toInstant()
+                        .toKotlinInstant()
                 insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "upcoming", reminderAt = upcomingAt)
-                val overdue = insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "overdue", reminderAt = overdueAt)
+                val overdue =
+                    insertTodo(linkId = link.id!!, ownerId = user.id!!, title = "overdue", reminderAt = overdueAt)
                 val completedOverdue =
                     insertTodo(
                         linkId = link.id!!,
@@ -358,8 +526,11 @@ class GetTodosServiceTest :
                     )
 
                 Then("미완료이면서 현재 이전 알림인 할 일만 반환한다") {
-                    actual.contents.map { it.id } shouldContainExactly listOf(overdue.id!!)
-                    actual.contents.map { it.id }.contains(completedOverdue.id!!) shouldBe false
+                    actual.contents
+                        .map { it.id } shouldContainExactly listOf(overdue.id!!)
+                    actual.contents
+                        .map { it.id }
+                        .contains(completedOverdue.id!!) shouldBe false
                 }
             }
 
@@ -458,7 +629,9 @@ class GetTodosServiceTest :
                 val actual = getTodos(ownerId = todos.ownerId, orderKey = "created_at", order = "asc")
 
                 Then("만든 날 값과 무관하게 id 오름차순이다") {
-                    actual.ids() shouldContainExactly todos.idDesc.reversed()
+                    actual.ids() shouldContainExactly
+                        todos.idDesc
+                            .reversed()
                 }
             }
 
@@ -468,8 +641,15 @@ class GetTodosServiceTest :
 
                 Then("알림 임박 순이고 알림 없는 액션은 맨 뒤다") {
                     actual.ids() shouldContainExactly
-                        listOf(todos.completedEarlier, todos.overdue, todos.repeatOverdue, todos.upcoming, todos.upcomingLater) +
-                        todos.withoutReminder.sorted()
+                        listOf(
+                            todos.completedEarlier,
+                            todos.overdue,
+                            todos.repeatOverdue,
+                            todos.upcoming,
+                            todos.upcomingLater,
+                        ) +
+                        todos.withoutReminder
+                            .sorted()
                 }
             }
 
@@ -479,8 +659,15 @@ class GetTodosServiceTest :
 
                 Then("알림 늦은 순이고 알림 없는 액션은 여전히 맨 뒤다") {
                     actual.ids() shouldContainExactly
-                        listOf(todos.upcomingLater, todos.upcoming, todos.repeatOverdue, todos.overdue, todos.completedEarlier) +
-                        todos.withoutReminder.sortedDescending()
+                        listOf(
+                            todos.upcomingLater,
+                            todos.upcoming,
+                            todos.repeatOverdue,
+                            todos.overdue,
+                            todos.completedEarlier,
+                        ) +
+                        todos.withoutReminder
+                            .sortedDescending()
                 }
             }
 
@@ -491,8 +678,13 @@ class GetTodosServiceTest :
 
                 Then("완료일 순이고 미완료 액션은 두 방향 모두 맨 뒤다") {
                     desc.ids() shouldContainExactly
-                        listOf(todos.completedLater, todos.completedEarlier) + todos.incomplete.sortedDescending()
-                    asc.ids() shouldContainExactly listOf(todos.completedEarlier, todos.completedLater) + todos.incomplete.sorted()
+                        listOf(todos.completedLater, todos.completedEarlier) +
+                        todos.incomplete
+                            .sortedDescending()
+                    asc.ids() shouldContainExactly
+                        listOf(todos.completedEarlier, todos.completedLater) +
+                        todos.incomplete
+                            .sorted()
                 }
             }
 
@@ -501,9 +693,13 @@ class GetTodosServiceTest :
                 val actual = getTodos(ownerId = todos.ownerId)
 
                 Then("각 액션의 status가 상태 규칙대로이고 createdAt이 저장된 값이다") {
-                    actual.contents.associate { it.id to it.status } shouldBe todos.statusById
+                    actual.contents
+                        .associate { it.id to it.status } shouldBe todos.statusById
                     actual.contents.forEach { content ->
-                        content.createdAt shouldBe todoRepository.findById(content.id)!!.createdAt
+                        content.createdAt shouldBe
+                            todoRepository
+                                .findById(content.id)!!
+                                .createdAt
                     }
                 }
             }
@@ -514,7 +710,9 @@ class GetTodosServiceTest :
 
                 Then("미완료이면서 알림 시각이 지나지 않은 액션(알림 없음 포함)만 나온다") {
                     actual.ids() shouldContainExactlyInAnyOrder todos.active
-                    actual.contents.map { it.status }.toSet() shouldBe setOf(TodoStatus.ACTIVE)
+                    actual.contents
+                        .map { it.status }
+                        .toSet() shouldBe setOf(TodoStatus.ACTIVE)
                 }
             }
 
@@ -524,7 +722,9 @@ class GetTodosServiceTest :
 
                 Then("미완료이면서 알림 시각이 지난 액션만 나온다") {
                     actual.ids() shouldContainExactlyInAnyOrder todos.overdueIds
-                    actual.contents.map { it.status }.toSet() shouldBe setOf(TodoStatus.OVERDUE)
+                    actual.contents
+                        .map { it.status }
+                        .toSet() shouldBe setOf(TodoStatus.OVERDUE)
                 }
             }
 
@@ -534,7 +734,9 @@ class GetTodosServiceTest :
 
                 Then("완료된 액션만 나온다") {
                     actual.ids() shouldContainExactlyInAnyOrder todos.completed
-                    actual.contents.map { it.status }.toSet() shouldBe setOf(TodoStatus.COMPLETED)
+                    actual.contents
+                        .map { it.status }
+                        .toSet() shouldBe setOf(TodoStatus.COMPLETED)
                 }
             }
 
@@ -550,7 +752,8 @@ class GetTodosServiceTest :
 
             When("status=completed와 완료일 내림차순으로 조회하면") {
                 val todos = insertMixedTodos()
-                val actual = getTodos(ownerId = todos.ownerId, status = "completed", orderKey = "completed_at", order = "desc")
+                val actual =
+                    getTodos(ownerId = todos.ownerId, status = "completed", orderKey = "completed_at", order = "desc")
 
                 Then("완료된 액션만 최근 완료 순으로 나온다") {
                     actual.ids() shouldContainExactly listOf(todos.completedLater, todos.completedEarlier)
@@ -610,7 +813,9 @@ class GetTodosServiceTest :
                 Then("회차 시각이 지난 반복 액션만 OVERDUE로 나온다") {
                     actual.ids() shouldContain todos.repeatOverdue
                     actual.ids() shouldNotContain todos.repeatEnded
-                    actual.contents.first { it.id == todos.repeatOverdue }.status shouldBe TodoStatus.OVERDUE
+                    actual.contents
+                        .first { it.id == todos.repeatOverdue }
+                        .status shouldBe TodoStatus.OVERDUE
                 }
             }
 
@@ -621,7 +826,9 @@ class GetTodosServiceTest :
                 Then("반복이 끝난 액션이 ACTIVE로 나온다") {
                     actual.ids() shouldContain todos.repeatEnded
                     actual.ids() shouldNotContain todos.repeatOverdue
-                    actual.contents.first { it.id == todos.repeatEnded }.status shouldBe TodoStatus.ACTIVE
+                    actual.contents
+                        .first { it.id == todos.repeatEnded }
+                        .status shouldBe TodoStatus.ACTIVE
                 }
             }
         }
@@ -629,7 +836,9 @@ class GetTodosServiceTest :
         Given("같은 알림 시각의 액션들과 만든 날 값이 id와 반대 순서인 액션들") {
             When("알림일 오름차순·내림차순으로 조회하면") {
                 val owner = insertOwner()
-                val reminderAt = Clock.System.now() + 3.hours
+                val reminderAt =
+                    Clock.System
+                        .now() + 3.hours
                 val ids = List(3) { insertTodoOf(owner = owner, reminderAt = reminderAt) }
                 val asc = getTodos(ownerId = owner.userId, orderKey = "reminder_at", order = "asc")
                 val desc = getTodos(ownerId = owner.userId, orderKey = "reminder_at", order = "desc")
@@ -662,7 +871,10 @@ class GetTodosServiceTest :
             When("알림일 오름차순으로 다음 커서를 따라 끝까지 조회하면") {
                 val todos = insertMixedTodos()
                 val expected = getTodos(ownerId = todos.ownerId, orderKey = "reminder_at").ids()
-                val pages = listOf(1, 2, 3).map { size -> allPages(ownerId = todos.ownerId, orderKey = "reminder_at", size = size) }
+                val pages =
+                    listOf(1, 2, 3).map { size ->
+                        allPages(ownerId = todos.ownerId, orderKey = "reminder_at", size = size)
+                    }
 
                 Then("알림 있는 구간에서 알림 없는 구간으로 넘어가는 경계를 포함해 겹치거나 빠지는 액션이 없다") {
                     pages.forEach { it.flatten() shouldContainExactly expected }
@@ -679,7 +891,11 @@ class GetTodosServiceTest :
                     }
 
                 Then("다음 페이지가 알림 없는 구간에서 겹치거나 빠지지 않고 이어진다") {
-                    pages.first().last() shouldBe todos.withoutReminder.max()
+                    pages
+                        .first()
+                        .last() shouldBe
+                        todos.withoutReminder
+                            .max()
                     pages.flatten() shouldContainExactly expected
                     pagesBySize.forEach { it.flatten() shouldContainExactly expected }
                 }
@@ -688,7 +904,10 @@ class GetTodosServiceTest :
             When("완료일 내림차순으로 다음 커서를 따라 끝까지 조회하면") {
                 val todos = insertMixedTodos()
                 val expected = getTodos(ownerId = todos.ownerId, orderKey = "completed_at").ids()
-                val pages = listOf(1, 2, 3).map { size -> allPages(ownerId = todos.ownerId, orderKey = "completed_at", size = size) }
+                val pages =
+                    listOf(1, 2, 3).map { size ->
+                        allPages(ownerId = todos.ownerId, orderKey = "completed_at", size = size)
+                    }
 
                 Then("완료·미완료 경계를 포함해 겹치거나 빠지는 액션이 없다") {
                     pages.forEach { it.flatten() shouldContainExactly expected }
@@ -698,11 +917,17 @@ class GetTodosServiceTest :
             When("기존 형식 id만 든 LATEST 커서로 정렬 없이 조회하면") {
                 val todos = insertMixedTodos()
                 val cursorId = todos.idDesc[2]
-                val legacyCursor = SearchCursorCodec.encode(order = SearchOrder.LATEST, value = TodoSearchCursorValue(id = cursorId))
+                val legacyCursor =
+                    SearchCursorCodec.encode(
+                        order = SearchOrder.LATEST,
+                        value = TodoSearchCursorValue(id = cursorId),
+                    )
                 val actual = getTodos(ownerId = todos.ownerId, cursor = legacyCursor)
 
                 Then("커서 액션 다음부터 id 내림차순으로 이어진다") {
-                    actual.ids() shouldContainExactly todos.idDesc.drop(3)
+                    actual.ids() shouldContainExactly
+                        todos.idDesc
+                            .drop(3)
                 }
             }
 
@@ -717,14 +942,21 @@ class GetTodosServiceTest :
                             value =
                                 buildJsonObject {
                                     put("id", cursorId)
-                                    put("createdAt", RandomFixture.randomPastInstant().toString())
+                                    put(
+                                        "createdAt",
+                                        RandomFixture
+                                            .randomPastInstant()
+                                            .toString(),
+                                    )
                                 },
                         ),
                     )
                 val actual = getTodos(ownerId = todos.ownerId, cursor = cursor)
 
                 Then("만든 날 값은 무시하고 커서 액션 다음부터 id 내림차순으로 이어진다") {
-                    actual.ids() shouldContainExactly todos.idDesc.drop(3)
+                    actual.ids() shouldContainExactly
+                        todos.idDesc
+                            .drop(3)
                 }
             }
 
@@ -732,11 +964,17 @@ class GetTodosServiceTest :
                 val todos = insertMixedTodos()
                 val deletedId = todos.idDesc[2]
                 todoRepository.deleteById(deletedId)
-                val legacyCursor = SearchCursorCodec.encode(order = SearchOrder.LATEST, value = TodoSearchCursorValue(id = deletedId))
+                val legacyCursor =
+                    SearchCursorCodec.encode(
+                        order = SearchOrder.LATEST,
+                        value = TodoSearchCursorValue(id = deletedId),
+                    )
                 val actual = getTodos(ownerId = todos.ownerId, cursor = legacyCursor)
 
                 Then("예외 없이 지운 액션 다음부터 id 내림차순으로 이어진다") {
-                    actual.ids() shouldContainExactly todos.idDesc.drop(3)
+                    actual.ids() shouldContainExactly
+                        todos.idDesc
+                            .drop(3)
                 }
             }
 
@@ -747,7 +985,12 @@ class GetTodosServiceTest :
                         TodoSearchCursor(
                             orderKey = TodoOrderKey.REMINDER_AT,
                             direction = SortDirection.ASC,
-                            value = TodoSearchCursorValue(reminderAt = Clock.System.now()),
+                            value =
+                                TodoSearchCursorValue(
+                                    reminderAt =
+                                        Clock.System
+                                            .now(),
+                                ),
                         ),
                     )
                 val get = suspend { getTodos(ownerId = todos.ownerId, orderKey = "reminder_at", cursor = cursor) }
@@ -763,7 +1006,9 @@ class GetTodosServiceTest :
         Given("목록을 읽은 뒤 상태를 정하기 전에 다른 기기에서 지운 액션") {
             When("조회하면") {
                 val todos = insertMixedTodos()
-                val deletedId = todos.idDesc.first()
+                val deletedId =
+                    todos.idDesc
+                        .first()
                 val racingService =
                     GetTodosService(
                         tx = koinGet(),
@@ -785,7 +1030,9 @@ class GetTodosServiceTest :
                     )
 
                 Then("지운 액션만 빠지고 나머지는 그대로 나온다") {
-                    actual.ids() shouldContainExactly todos.idDesc.drop(1)
+                    actual.ids() shouldContainExactly
+                        todos.idDesc
+                            .drop(1)
                 }
             }
         }
@@ -793,13 +1040,19 @@ class GetTodosServiceTest :
         Given("상태 필터에 맞는 액션이 없을 때") {
             When("status=overdue로 조회하면") {
                 val owner = insertOwner()
-                insertTodoOf(owner = owner, reminderAt = Clock.System.now() + 3.hours)
+                insertTodoOf(
+                    owner = owner,
+                    reminderAt =
+                        Clock.System
+                            .now() + 3.hours,
+                )
                 insertTodoOf(owner = owner, reminderAt = null)
                 val actual = getTodos(ownerId = owner.userId, status = "overdue")
 
                 Then("빈 목록이고 다음 커서가 없다") {
                     actual.isEmpty shouldBe true
-                    actual.contents.shouldBeEmpty()
+                    actual.contents
+                        .shouldBeEmpty()
                     actual.hasNext shouldBe false
                     actual.nextCursor shouldBe null
                 }
@@ -855,7 +1108,16 @@ private class MixedTodos(
     val repeatEnded: Long,
 ) {
     val createdAtDesc: List<Long> =
-        listOf(repeatEnded, upcoming, completedEarlier, repeatOverdue, noReminder, completedLater, upcomingLater, overdue)
+        listOf(
+            repeatEnded,
+            upcoming,
+            completedEarlier,
+            repeatOverdue,
+            noReminder,
+            completedLater,
+            upcomingLater,
+            overdue,
+        )
     val idDesc: List<Long> =
         listOf(
             noReminder,

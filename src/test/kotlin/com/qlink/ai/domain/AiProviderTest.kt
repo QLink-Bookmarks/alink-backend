@@ -13,6 +13,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -33,7 +34,8 @@ class AiProviderTest :
                 val url = base + "a".repeat(255 - base.length)
                 val action = { AiProvider.create(type = AiProviderType.OPENAI, baseUrl = url) }
                 Then("규칙에 맞게 처리한다") {
-                    action().baseUrl.length shouldBe 255
+                    action()
+                        .baseUrl.length shouldBe 255
                 }
             }
             When("주소가 256자이면") {
@@ -41,17 +43,25 @@ class AiProviderTest :
                 val url = base + "a".repeat(256 - base.length)
                 val action = { AiProvider.create(type = AiProviderType.OPENAI, baseUrl = url) }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message,
+                    ) { action() }
                 }
             }
             When("잘못된 주소로 생성하면") {
                 val action = { AiProvider.create(type = AiProviderType.OPENAI, baseUrl = RandomFixture.randomUrl()) }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message,
+                    ) { action() }
                 }
             }
             When("주소를 변경하면 식별자가 유지된다") {
-                val original = AiFixture.createRandomValidAiProvider(type = AiProviderType.OPENAI, id = RandomFixture.randomId())
+                val original =
+                    AiFixture.createRandomValidAiProvider(
+                        type = AiProviderType.OPENAI,
+                        id = RandomFixture.randomId(),
+                    )
                 val now = RandomFixture.randomFutureInstantAfterTomorrow()
                 val action = { original.changeBaseUrl(baseUrl = "https://api.openai.com/v2/", now = now) }
                 Then("규칙에 맞게 처리한다") {
@@ -66,9 +76,16 @@ class AiProviderTest :
             }
             When("잘못된 주소로 변경하면") {
                 val original = AiFixture.createRandomValidAiProvider()
-                val action = { original.changeBaseUrl(baseUrl = "http://localhost", now = RandomFixture.randomPastInstant()) }
+                val action = {
+                    original.changeBaseUrl(
+                        baseUrl = "http://localhost",
+                        now = RandomFixture.randomPastInstant(),
+                    )
+                }
                 Then("규칙에 맞게 처리한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message) { action() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.AI_PROVIDER_BASE_URL_INVALID.message,
+                    ) { action() }
                 }
             }
             When("상태 false에서 true, 실행 어댑터 true") {
@@ -120,7 +137,11 @@ class AiProviderTest :
             When("기존 활성 제공자에 같은 상태를 보내면 어댑터가 없어도 변경하지 않는다") {
                 val original = AiFixture.createRandomValidAiProvider(isActive = true, id = RandomFixture.randomId())
                 val action = {
-                    original.changeActive(isActive = true, isExecutable = false, now = RandomFixture.randomFutureInstantAfterTomorrow())
+                    original.changeActive(
+                        isActive = true,
+                        isExecutable = false,
+                        now = RandomFixture.randomFutureInstantAfterTomorrow(),
+                    )
                 }
                 Then("원래 상태와 변경 시각을 유지한다") {
                     action() shouldBeSameInstanceAs original
@@ -148,16 +169,65 @@ class AiProviderTest :
                     val provider = AiFixture.createRandomValidAiProvider(type = type)
                     val outputFields = PromptFixture.legacyOutputFields(type)
                     Then("기존 schema와 JSON 문자열이 같다") {
-                        provider.renderOutputSchema(outputFields) shouldBe PromptFixture.legacyOutputSchema(type).toString()
+                        provider.renderOutputSchema(outputFields) shouldBe
+                            PromptFixture
+                                .legacyOutputSchema(type)
+                                .toString()
+                    }
+                }
+                When("${type.name}에 원문 접근 상태 설명이 있으면") {
+                    val provider = AiFixture.createRandomValidAiProvider(type = type, id = RandomFixture.randomId())
+                    val sourceAccess =
+                        PromptFixture.outputField(
+                            providerId = provider.id!!,
+                            field = SummaryOutputField.SOURCE_ACCESS,
+                            description = RandomFixture.randomSentenceWithMax(100),
+                        )
+                    Then("필수 문자열에 일곱 가지 원문 접근 상태를 선언한다") {
+                        val schema =
+                            Json
+                                .parseToJsonElement(
+                                    provider.renderOutputSchema(listOf(sourceAccess)),
+                                ).jsonObject
+                        val field =
+                            schema
+                                .getValue("properties")
+                                .jsonObject
+                                .getValue("sourceAccess")
+                                .jsonObject
+                        field.getValue("type") shouldBe JsonPrimitive("string")
+                        field
+                            .getValue("enum")
+                            .jsonArray
+                            .map { it.jsonPrimitive.content } shouldBe
+                            listOf(
+                                "OK",
+                                "LOGIN_REQUIRED",
+                                "BOT_BLOCKED",
+                                "PAYWALL",
+                                "UNAVAILABLE",
+                                "NOT_FOUND",
+                                "UNSUPPORTED_CONTENT",
+                            )
+                        schema
+                            .getValue("required")
+                            .jsonArray
+                            .map { it.jsonPrimitive.content } shouldBe
+                            listOf("sourceAccess")
                     }
                 }
             }
 
             val field = SummaryOutputField.TODO_TITLE
-            val type = AiProviderType.entries.random()
+            val type =
+                AiProviderType.entries
+                    .random()
             val provider = AiFixture.createRandomValidAiProvider(type = type)
             val defaults = PromptFixture.legacyOutputFields(type)
-            val defaultDescription = defaults.single { it.field == field }.description
+            val defaultDescription =
+                defaults
+                    .single { it.field == field }
+                    .description
 
             fun outputFieldsWithTodoTitle(description: String): List<PromptSpecOutputField> =
                 defaults.map {
@@ -192,7 +262,10 @@ class AiProviderTest :
                         PromptFixture
                             .legacyOutputSchema(type)
                             .toString()
-                            .replaceFirst(JsonPrimitive(defaultDescription).toString(), JsonPrimitive(description).toString())
+                            .replaceFirst(
+                                JsonPrimitive(defaultDescription).toString(),
+                                JsonPrimitive(description).toString(),
+                            )
                 }
             }
 

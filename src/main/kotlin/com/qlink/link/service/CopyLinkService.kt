@@ -34,7 +34,9 @@ class CopyLinkService(
     ): CopyLinkResponse =
         tx
             .required {
-                userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
 
                 val folders =
                     folderRepository
@@ -76,7 +78,9 @@ class CopyLinkService(
                                 Link.resolveNewVisibility(
                                     folderIsPublic = target?.isPublished == true,
                                     isPublic = link.isPublishedIn(source.isPublished) && target?.isPublished == true,
-                                    now = Clock.System.now(),
+                                    now =
+                                        Clock.System
+                                            .now(),
                                 ),
                         ),
                     )
@@ -86,7 +90,9 @@ class CopyLinkService(
                             linkId = copiedLink.id!!,
                             sourceUrl = copiedLink.url,
                             priority = ContentPriority.INTERACTIVE,
-                            now = Clock.System.now(),
+                            now =
+                                Clock.System
+                                    .now(),
                         ),
                     ),
                 )

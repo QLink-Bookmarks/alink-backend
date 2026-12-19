@@ -28,7 +28,9 @@ class GetAiSharedKeyService(
                     .findFirstSharedByProviderId(providerId)
                     ?.let { credential ->
                         val key =
-                            apiKeyCipher.decrypt(credential.apiKey)?.takeIf { it.length > 4 }
+                            apiKeyCipher
+                                .decrypt(credential.apiKey)
+                                ?.takeIf { it.length > 4 }
                                 ?: throw BusinessException(ErrorCode.AI_API_KEY_MISSING)
                         key.takeLast(4)
                     }

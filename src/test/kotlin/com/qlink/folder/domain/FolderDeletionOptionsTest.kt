@@ -35,12 +35,19 @@ class FolderDeletionOptionsTest :
             When("move에 target을 생략하면") {
                 val parse = { FolderDeletionOptions.from(onDelete = "move", targetFolderId = null) }
                 Then("필수 target 오류다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.FOLDER_DELETE_TARGET_REQUIRED.message) { parse() }
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.FOLDER_DELETE_TARGET_REQUIRED.message,
+                    ) { parse() }
                 }
             }
             listOf(null, "null", "cascade").forEach { raw ->
                 When("$raw 옵션에 target을 제공하면") {
-                    val parse = { FolderDeletionOptions.from(onDelete = raw, targetFolderId = RandomFixture.randomId()) }
+                    val parse = {
+                        FolderDeletionOptions.from(
+                            onDelete = raw,
+                            targetFolderId = RandomFixture.randomId(),
+                        )
+                    }
                     Then("잘못된 요청 오류다") {
                         shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_BAD_REQUEST.message) { parse() }
                     }

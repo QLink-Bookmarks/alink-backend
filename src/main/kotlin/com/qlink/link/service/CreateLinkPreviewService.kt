@@ -25,11 +25,18 @@ class CreateLinkPreviewService(
         url: String,
     ): CreateLinkPreviewResponse {
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.LINK_PREVIEW_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.LINK_PREVIEW_OWNER_NOT_FOUND)
         }
         if (!isAbsoluteHttpUrl(url)) throw BusinessException(ErrorCode.LINK_PREVIEW_URL_INVALID)
 
-        val extraction = previewClient.extract(url = url, mode = LinkPreviewMode.PREVIEW, caller = LinkPreviewCaller.LINK_PREVIEW)
+        val extraction =
+            previewClient.extract(
+                url = url,
+                mode = LinkPreviewMode.PREVIEW,
+                caller = LinkPreviewCaller.LINK_PREVIEW,
+            )
         return createResponse(url = url, result = (extraction as? LinkPreviewExtraction.Success)?.result)
     }
 
@@ -39,10 +46,13 @@ class CreateLinkPreviewService(
     ): CreateLinkPreviewResponse {
         if (result == null) return CreateLinkPreviewResponse(url = url)
 
-        val thumbnailUrl = result.thumbnailKey?.let(urlResolver::previewUrl)
+        val thumbnailUrl =
+            result.thumbnailKey
+                ?.let(urlResolver::previewUrl)
         val faviconUrl =
             if (thumbnailUrl == null) {
-                result.faviconKey?.let(urlResolver::faviconUrl)
+                result.faviconKey
+                    ?.let(urlResolver::faviconUrl)
             } else {
                 null
             }
@@ -63,6 +73,11 @@ class CreateLinkPreviewService(
     private fun isAbsoluteHttpUrl(value: String): Boolean =
         runCatching { URI(value) }.getOrNull()?.let {
             it.isAbsolute && it.host != null && it.userInfo == null &&
-                (it.scheme.equals("http", ignoreCase = true) || it.scheme.equals("https", ignoreCase = true))
+                (
+                    it.scheme
+                        .equals("http", ignoreCase = true) ||
+                        it.scheme
+                            .equals("https", ignoreCase = true)
+                )
         } ?: false
 }

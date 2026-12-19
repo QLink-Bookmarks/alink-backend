@@ -13,9 +13,12 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 object LinkContentFixture {
-    fun randomPriority(): ContentPriority = ContentPriority.entries.random()
+    fun randomPriority(): ContentPriority =
+        ContentPriority.entries
+            .random()
 
-    fun randomBodyText(length: Int = RandomFixture.randomInt(100, 2_000)): String = RandomFixture.randomFixedSentence(length)
+    fun randomBodyText(length: Int = RandomFixture.randomInt(100, 2_000)): String =
+        RandomFixture.randomFixedSentence(length)
 
     fun createCollectedPage(
         text: String = randomBodyText(),
@@ -110,8 +113,12 @@ object LinkContentFixture {
         linkId: Long,
         sourceUrl: String,
     ): LinkContent {
-        val now = Clock.System.now()
-        repository.insertAll(listOf(createPendingContentOf(linkId = linkId, sourceUrl = sourceUrl, nextAttemptAt = now)))
+        val now =
+            Clock.System
+                .now()
+        repository.insertAll(
+            listOf(createPendingContentOf(linkId = linkId, sourceUrl = sourceUrl, nextAttemptAt = now)),
+        )
         val pending = repository.findByLinkId(linkId)!!
         val claimed = repository.claim(contentId = pending.id!!, staleAfter = LinkContent.STALE_AFTER, now = now)!!
         repository.updateCollectResult(claimed.complete(page = createCollectedPage(), now = now))

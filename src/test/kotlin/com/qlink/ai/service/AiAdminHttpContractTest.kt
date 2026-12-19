@@ -6,7 +6,8 @@ import com.qlink.ai.client.AiClient
 import com.qlink.ai.client.AiClientRouter
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.ai.repository.table.AiProviders
@@ -93,7 +94,8 @@ class AiAdminHttpContractTest :
                             nonAdmin = users.insert(UserFixture.createRandomValidUser())
                             admin = users.insert(UserFixture.createRandomValidSuperAdmin())
                             nextAdmin = users.insert(UserFixture.createRandomValidSuperAdmin())
-                            provider = providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.OPENAI))
+                            provider =
+                                providers.insert(AiFixture.createRandomValidAiProvider(type = AiProviderType.OPENAI))
                         }
                     }.await()
             }
@@ -116,13 +118,20 @@ class AiAdminHttpContractTest :
             When("공용 키를 HTTP로 요청하면") {
                 Then("관리자 권한을 확인하고 계약의 응답 구조를 반환한다") {
                     val config = ServiceTestEnvironment.applicationConfig()
-                    val jwt = Algorithm.HMAC256(SecurityConfig.from(config).jwtSecret)
+                    val jwt =
+                        Algorithm.HMAC256(
+                            SecurityConfig
+                                .from(config)
+                                .jwtSecret,
+                        )
 
                     fun token(user: User) =
                         JWT
                             .create()
-                            .withSubject(user.id.toString())
-                            .withClaim("role", Role.SUPER_ADMIN.name)
+                            .withSubject(
+                                user.id
+                                    .toString(),
+                            ).withClaim("role", Role.SUPER_ADMIN.name)
                             .sign(jwt)
 
                     val providerId = provider.id!!
@@ -135,10 +144,18 @@ class AiAdminHttpContractTest :
                         environment { this.config = MapApplicationConfig() }
                         application { configureAiHttpContract(config = config, vendor = vendor) }
 
-                        client.get(keyPath).status shouldBe HttpStatusCode.Unauthorized
-                        client.get(keyPath) { bearerAuth(token(nonAdmin)) }.status shouldBe HttpStatusCode.Forbidden
-                        client.get(keyPath) { bearerAuth(adminToken) }.successData() shouldBe
-                            Json.parseToJsonElement("""{"lastFour":null}""").jsonObject
+                        client
+                            .get(keyPath)
+                            .status shouldBe HttpStatusCode.Unauthorized
+                        client
+                            .get(keyPath) { bearerAuth(token(nonAdmin)) }
+                            .status shouldBe HttpStatusCode.Forbidden
+                        client
+                            .get(keyPath) { bearerAuth(adminToken) }
+                            .successData() shouldBe
+                            Json
+                                .parseToJsonElement("""{"lastFour":null}""")
+                                .jsonObject
 
                         val malformed =
                             client.put(keyPath) {
@@ -147,7 +164,9 @@ class AiAdminHttpContractTest :
                                 setBody("""{"apiKey":"$apiKey" """)
                             }
                         malformed.status shouldBe HttpStatusCode.BadRequest
-                        malformed.bodyAsText().contains(apiKey) shouldBe false
+                        malformed
+                            .bodyAsText()
+                            .contains(apiKey) shouldBe false
 
                         val masked = buildJsonObject { put("lastFour", apiKey.takeLast(4)) }
                         client
@@ -156,8 +175,13 @@ class AiAdminHttpContractTest :
                                 contentType(ContentType.Application.Json)
                                 setBody(buildJsonObject { put("apiKey", apiKey) }.toString())
                             }.successData() shouldBe masked
-                        client.get(keyPath) { bearerAuth(adminToken) }.successData() shouldBe masked
-                        (vendor.requestedApiKeys.single() == apiKey) shouldBe true
+                        client
+                            .get(keyPath) { bearerAuth(adminToken) }
+                            .successData() shouldBe masked
+                        (
+                            vendor.requestedApiKeys
+                                .single() == apiKey
+                        ) shouldBe true
                     }
                 }
             }
@@ -165,13 +189,20 @@ class AiAdminHttpContractTest :
             When("두 관리자의 최초 등록 요청이 같은 제공자에서 겹치면") {
                 Then("공용 행 한 건을 만들고 첫 관리자와 행 ID를 유지한다") {
                     val config = ServiceTestEnvironment.applicationConfig()
-                    val jwt = Algorithm.HMAC256(SecurityConfig.from(config).jwtSecret)
+                    val jwt =
+                        Algorithm.HMAC256(
+                            SecurityConfig
+                                .from(config)
+                                .jwtSecret,
+                        )
 
                     fun token(user: User) =
                         JWT
                             .create()
-                            .withSubject(user.id.toString())
-                            .withClaim("role", user.role.name)
+                            .withSubject(
+                                user.id
+                                    .toString(),
+                            ).withClaim("role", user.role.name)
                             .sign(jwt)
 
                     val providerId = provider.id!!
@@ -182,13 +213,14 @@ class AiAdminHttpContractTest :
                     val secondValidating = CompletableDeferred<Unit>()
                     val vendor =
                         object : AiClient by FakeAiClient() {
-                            override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
+                            override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
                                 if (validatingRequests.incrementAndGet() == 1) {
                                     firstValidating.complete(Unit)
                                     withTimeout(10_000) { finishFirstValidation.await() }
                                 } else {
                                     secondValidating.complete(Unit)
                                 }
+                                return AiApiKeyClientResponse.Success
                             }
                         }
 
@@ -274,7 +306,12 @@ private fun Application.configureAiHttpContract(
 
 private suspend fun HttpResponse.successData(): JsonObject {
     status shouldBe HttpStatusCode.OK
-    val envelope = Json.parseToJsonElement(bodyAsText()).jsonObject
+    val envelope =
+        Json
+            .parseToJsonElement(bodyAsText())
+            .jsonObject
     envelope.getValue("success") shouldBe JsonPrimitive(true)
-    return envelope.getValue("data").jsonObject
+    return envelope
+        .getValue("data")
+        .jsonObject
 }

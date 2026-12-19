@@ -12,6 +12,7 @@ import com.qlink.link.dto.CopyLinkRequest
 import com.qlink.link.dto.CreateLinkRequest
 import com.qlink.link.dto.PatchLinkRequest
 import com.qlink.link.dto.SetLinkFavoriteRequest
+import com.qlink.link.dto.SetLinkForgottenExclusionRequest
 import com.qlink.link.dto.SetLinkPrivacyRequest
 import com.qlink.link.dto.UpdateLinkRequest
 import com.qlink.link.service.CopyLinkService
@@ -21,7 +22,9 @@ import com.qlink.link.service.GetLinkDetailService
 import com.qlink.link.service.GetLinkVersionService
 import com.qlink.link.service.GetLinksService
 import com.qlink.link.service.PatchLinkService
+import com.qlink.link.service.RecordLinkViewService
 import com.qlink.link.service.SetLinkFavoriteService
+import com.qlink.link.service.SetLinkForgottenExclusionService
 import com.qlink.link.service.SetLinkPrivacyService
 import com.qlink.link.service.UpdateLinkService
 import com.qlink.plugin.respondMissingAccessToken
@@ -53,6 +56,8 @@ fun Route.linkRoutes() {
     val patchLinkTodosService by inject<PatchLinkTodosService>()
     val deleteLinkService by inject<DeleteLinkService>()
     val setLinkFavoriteService by inject<SetLinkFavoriteService>()
+    val recordLinkViewService by inject<RecordLinkViewService>()
+    val setLinkForgottenExclusionService by inject<SetLinkForgottenExclusionService>()
     val copyLinkService by inject<CopyLinkService>()
     val updateLinkAiSummaryService by inject<UpdateLinkAiSummaryService>()
 
@@ -73,7 +78,10 @@ fun Route.linkRoutes() {
 
     authenticate(optional = true) {
         get<LinkResources>(getLinksDocs()) { resource ->
-            val viewerId = call.principal<JwtPrincipal>()?.userId
+            val viewerId =
+                call
+                    .principal<JwtPrincipal>()
+                    ?.userId
             if (viewerId == null && (resource.folderId == null || resource.folderId == 0L)) {
                 call.respondMissingAccessToken()
                 return@get
@@ -84,6 +92,43 @@ fun Route.linkRoutes() {
                     name = "isPublic",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
+            val isRecent =
+                call.validateBooleanQueryParameter(
+                    value = resource.isRecent,
+                    name = "isRecent",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val isFrequent =
+                call.validateBooleanQueryParameter(
+                    value = resource.isFrequent,
+                    name = "isFrequent",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val isForgotten =
+                call.validateBooleanQueryParameter(
+                    value = resource.isForgotten,
+                    name = "isForgotten",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val isOwner =
+                call.validateBooleanQueryParameter(
+                    value = resource.isOwner,
+                    name = "isOwner",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val includeTodos =
+                call.validateBooleanQueryParameter(
+                    value = resource.includeTodos,
+                    name = "includeTodos",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                ) ?: true
+            val status = resource.status
+            val statusValues =
+                call.request.queryParameters
+                    .getAll("status")
+            if (status != null && statusValues?.size != 1) {
+                throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+            }
             val scrollRequest = ScrollRequest(cursor = resource.cursor, size = resource.size)
             val member =
                 viewerId?.let {
@@ -93,9 +138,15 @@ fun Route.linkRoutes() {
                         folderId = resource.folderId,
                         isFavorite = resource.isFavorite,
                         isPublic = isPublic,
+                        isRecent = isRecent,
+                        isFrequent = isFrequent,
+                        isForgotten = isForgotten,
+                        status = status,
+                        isOwner = isOwner,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,
+                        includeTodos = includeTodos,
                     )
                 }
             if (member != null) {
@@ -105,9 +156,15 @@ fun Route.linkRoutes() {
                 val public =
                     getLinksService.getPublicLinks(
                         folderId = folderId,
+                        viewerId = viewerId,
                         query = resource.query,
                         isFavorite = resource.isFavorite,
                         isPublic = isPublic,
+                        isRecent = isRecent,
+                        isFrequent = isFrequent,
+                        isForgotten = isForgotten,
+                        status = status,
+                        isOwner = isOwner,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,
@@ -117,8 +174,17 @@ fun Route.linkRoutes() {
         }
 
         get<LinkResources.ById>(getLinkDetailDocs()) { resource ->
-            val viewerId = call.principal<JwtPrincipal>()?.userId
-            val member = viewerId?.let { getLinkDetailService.getMemberLinkDetailOrNull(viewerId = it, linkId = resource.id) }
+            val viewerId =
+                call
+                    .principal<JwtPrincipal>()
+                    ?.userId
+            val member =
+                viewerId?.let {
+                    getLinkDetailService.getMemberLinkDetailOrNull(
+                        viewerId = it,
+                        linkId = resource.id,
+                    )
+                }
             if (member != null) {
                 call.respondSuccess(HttpStatusCode.OK, member)
             } else {
@@ -177,7 +243,11 @@ fun Route.linkRoutes() {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<SetLinkPrivacyRequest>()
             val response =
-                setLinkPrivacyService.setPrivacy(loginId = principal.userId, linkId = resource.parent.id, isPublic = request.isPublic)
+                setLinkPrivacyService.setPrivacy(
+                    loginId = principal.userId,
+                    linkId = resource.parent.id,
+                    isPublic = request.isPublic,
+                )
 
             call.respondSuccess(HttpStatusCode.OK, response)
         }
@@ -188,6 +258,27 @@ fun Route.linkRoutes() {
             val principal = call.principal<JwtPrincipal>()!!
             val request = call.receive<SetLinkFavoriteRequest>()
             setLinkFavoriteService.setFavorite(principal.userId, resource.parent.id, request.isFavorite)
+
+            call.respondSuccess(HttpStatusCode.OK)
+        }
+    }
+
+    authenticate {
+        post<LinkResources.ById.Views>(recordLinkViewDocs()) { resource ->
+            val principal = call.principal<JwtPrincipal>()!!
+            recordLinkViewService.recordView(loginId = principal.userId, linkId = resource.parent.id)
+
+            call.respondSuccess(HttpStatusCode.Created)
+        }
+
+        put<LinkResources.ById.ForgottenExclusion>(setLinkForgottenExclusionDocs()) { resource ->
+            val principal = call.principal<JwtPrincipal>()!!
+            val request = call.receive<SetLinkForgottenExclusionRequest>()
+            setLinkForgottenExclusionService.setForgottenExclusion(
+                loginId = principal.userId,
+                linkId = resource.parent.id,
+                isExcluded = request.isExcluded,
+            )
 
             call.respondSuccess(HttpStatusCode.OK)
         }

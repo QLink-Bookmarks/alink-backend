@@ -1,5 +1,7 @@
 package com.qlink.ai.repository.table
 
+import com.qlink.ai.domain.AiFailureDetail
+import com.qlink.ai.domain.AiFailureReason
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.folder.repository.table.Folders
@@ -19,7 +21,12 @@ object AiJobs : Table("ai_jobs") {
     val linkId = reference("link_id", Links.id, onDelete = ReferenceOption.CASCADE)
     val userProviderId = reference("user_provider_id", UserProviders.id, onDelete = ReferenceOption.RESTRICT)
     val requestModelId = reference("request_model_id", AvailableModels.id, onDelete = ReferenceOption.RESTRICT)
-    val responseModelId = reference("response_model_id", AvailableModels.id, onDelete = ReferenceOption.SET_NULL).nullable()
+    val responseModelId =
+        reference(
+            "response_model_id",
+            AvailableModels.id,
+            onDelete = ReferenceOption.SET_NULL,
+        ).nullable()
     val requestedUrl = text("requested_url")
     val prompt = text("prompt")
     val fixedFolderId = reference("fixed_folder_id", Folders.id, onDelete = ReferenceOption.SET_NULL).nullable()
@@ -27,6 +34,8 @@ object AiJobs : Table("ai_jobs") {
     val outputSchema = text("output_schema").nullable()
     val response = text("response").nullable()
     val status = enumerationByName<AiJobStatus>("status", 1).default(AiJobStatus.P)
+    val reason = enumerationByName<AiFailureReason>("reason", 30).nullable()
+    val reasonDetail = enumerationByName<AiFailureDetail>("reason_detail", 40).nullable()
     val requestedAt = timestamp("requested_at").defaultExpression(CurrentTimestamp)
     val startedAt = timestamp("started_at").nullable()
     val completedAt = timestamp("completed_at").nullable()
@@ -63,6 +72,7 @@ fun ResultRow.toAiJobDomain(): AiJob =
         completedAt = this[AiJobs.completedAt]?.toKotlinInstant(),
         createdAt = this[AiJobs.createdAt].toKotlinInstant(),
         updatedAt = this[AiJobs.updatedAt].toKotlinInstant(),
+        reasonDetail = this[AiJobs.reasonDetail],
     )
 
 fun UpdateBuilder<*>.fromNewDomain(aiJob: AiJob) {
@@ -81,11 +91,21 @@ fun UpdateBuilder<*>.fromDomain(aiJob: AiJob) {
     this[AiJobs.prompt] = aiJob.prompt
     this[AiJobs.response] = aiJob.response
     this[AiJobs.status] = aiJob.status
-    aiJob.requestedAt?.let { this[AiJobs.requestedAt] = it.toJavaInstant() }
-    this[AiJobs.startedAt] = aiJob.startedAt?.toJavaInstant()
-    this[AiJobs.completedAt] = aiJob.completedAt?.toJavaInstant()
+    this[AiJobs.reason] = aiJob.reason
+    this[AiJobs.reasonDetail] = aiJob.reasonDetail
+    aiJob.requestedAt
+        ?.let { this[AiJobs.requestedAt] = it.toJavaInstant() }
+    this[AiJobs.startedAt] =
+        aiJob.startedAt
+            ?.toJavaInstant()
+    this[AiJobs.completedAt] =
+        aiJob.completedAt
+            ?.toJavaInstant()
 }
 
 fun UpdateBuilder<*>.refreshAiJobUpdatedAt() {
-    this[AiJobs.updatedAt] = Clock.System.now().toJavaInstant()
+    this[AiJobs.updatedAt] =
+        Clock.System
+            .now()
+            .toJavaInstant()
 }

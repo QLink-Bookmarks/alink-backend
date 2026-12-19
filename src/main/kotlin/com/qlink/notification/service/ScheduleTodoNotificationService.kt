@@ -44,8 +44,10 @@ class ScheduleTodoNotificationService(
                 )
             }
 
-        result.deletedIds.forEach(taskScheduler::cancel)
-        result.notification?.let { taskScheduler.scheduleIfToday(it) }
+        result.deletedIds
+            .forEach(taskScheduler::cancel)
+        result.notification
+            ?.let { taskScheduler.scheduleIfToday(it) }
     }
 
     private suspend fun buildTodoNotification(todo: Todo): Notification? {

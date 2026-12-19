@@ -56,9 +56,16 @@ class CreateImportReversalServiceTest :
 
         suspend fun reversalStateOf(importId: Long): List<Any?> =
             listOf(
-                bookmarkImportRepository.findById(importId)?.let { listOf(it.reversedAt, it.updatedAt) },
-                bookmarkImportRepository.findLinksByImportId(importId).map { listOf(it.id, it.thumbnailStatus, it.reversedAt) },
-                bookmarkImportRepository.findFoldersByImportId(importId).map { listOf(it.id, it.reversedAt) },
+                bookmarkImportRepository
+                    .findById(importId)
+                    ?.let { listOf(it.reversedAt, it.updatedAt) },
+                bookmarkImportRepository
+                    .findLinksByImportId(
+                        importId,
+                    ).map { listOf(it.id, it.thumbnailStatus, it.reversedAt) },
+                bookmarkImportRepository
+                    .findFoldersByImportId(importId)
+                    .map { listOf(it.id, it.reversedAt) },
             )
 
         class ImportedItems(
@@ -83,15 +90,23 @@ class CreateImportReversalServiceTest :
                 linkRepository.insert(
                     LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = existingFolder.id),
                 )
-            val pendingNewFolderLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = ownerId, folderId = newFolder.id))
-            val doneNewFolderLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = ownerId, folderId = newFolder.id))
+            val pendingNewFolderLink =
+                linkRepository.insert(
+                    LinkFixture.createImportedLinkOf(ownerId = ownerId, folderId = newFolder.id),
+                )
+            val doneNewFolderLink =
+                linkRepository.insert(
+                    LinkFixture.createImportedLinkOf(ownerId = ownerId, folderId = newFolder.id),
+                )
             val existingFolderLink =
                 linkRepository.insert(
                     LinkFixture.createImportedLinkOf(ownerId = ownerId, folderId = existingFolder.id),
                 )
             val unfiledLink = linkRepository.insert(LinkFixture.createImportedLinkOf(ownerId = ownerId))
             val bookmarkImport =
-                bookmarkImportRepository.insert(ImportFixture.createBookmarkImportOf(ownerId = ownerId, linkCount = 4, folderCount = 1))
+                bookmarkImportRepository.insert(
+                    ImportFixture.createBookmarkImportOf(ownerId = ownerId, linkCount = 4, folderCount = 1),
+                )
             val importFolderIdByFolderId =
                 bookmarkImportRepository
                     .insertFolders(
@@ -115,14 +130,26 @@ class CreateImportReversalServiceTest :
                     ImportFixture.createImportLinkOf(
                         importId = bookmarkImport.id,
                         linkId = link.id!!,
-                        importFolderId = link.folderId?.let(importFolderIdByFolderId::getValue),
+                        importFolderId =
+                            link.folderId
+                                ?.let(importFolderIdByFolderId::getValue),
                         url = link.url,
                         title = link.title,
-                        thumbnailStatus = if (link == doneNewFolderLink) ThumbnailStatus.DONE else ThumbnailStatus.PENDING,
+                        thumbnailStatus =
+                            if (link ==
+                                doneNewFolderLink
+                            ) {
+                                ThumbnailStatus.DONE
+                            } else {
+                                ThumbnailStatus.PENDING
+                            },
                     )
                 },
             )
-            val addedLaterLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = newFolder.id))
+            val addedLaterLink =
+                linkRepository.insert(
+                    LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = newFolder.id),
+                )
 
             return ImportedItems(
                 bookmarkImport = bookmarkImport,
@@ -146,9 +173,15 @@ class CreateImportReversalServiceTest :
                     CoroutineScope(Dispatchers.IO)
                         .async {
                             tx.required {
-                                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                                val ownerId =
+                                    userRepository
+                                        .insert(UserFixture.createRandomValidUser())
+                                        .id!!
                                 val committed = insertImportedItemsOf(ownerId)
-                                folderRepository.update(committed.newFolder.withPublication())
+                                folderRepository.update(
+                                    committed.newFolder
+                                        .withPublication(),
+                                )
                                 committed
                             }
                         }.await()
@@ -174,7 +207,12 @@ class CreateImportReversalServiceTest :
                                 tx = tx,
                                 holdLock = { linkRepository.findByIdForUpdate(linkId) },
                                 afterWaiting = {
-                                    setLinkPrivacyService.setPrivacy(loginId = ownerId, linkId = linkId, isPublic = true).isPublic shouldBe
+                                    setLinkPrivacyService
+                                        .setPrivacy(
+                                            loginId = ownerId,
+                                            linkId = linkId,
+                                            isPublic = true,
+                                        ).isPublic shouldBe
                                         true
                                 },
                                 action = {
@@ -188,7 +226,10 @@ class CreateImportReversalServiceTest :
 
                             tx.readOnly {
                                 folderRepository.findById(folderId) shouldBe null
-                                val stored = linkRepository.findById(linkId).shouldNotBeNull()
+                                val stored =
+                                    linkRepository
+                                        .findById(linkId)
+                                        .shouldNotBeNull()
                                 stored.folderId shouldBe null
                                 stored.turnsPublicAt shouldBe null
                             }
@@ -204,12 +245,20 @@ class CreateImportReversalServiceTest :
                             val linkId = items.addedLaterLink.id!!
                             val ownerId = items.newFolder.ownerId
                             val request = ImportRequestFixture.createReversalRequest(folderIds = listOf(folderId))
-                            setLinkPrivacyService.setPrivacy(loginId = ownerId, linkId = linkId, isPublic = true).isPublic shouldBe true
+                            setLinkPrivacyService
+                                .setPrivacy(
+                                    loginId = ownerId,
+                                    linkId = linkId,
+                                    isPublic = true,
+                                ).isPublic shouldBe
+                                true
 
                             runWhileFolderLocked(
                                 tx = tx,
                                 holdLock = {
-                                    TransactionManager.current().maxAttempts = 1
+                                    TransactionManager
+                                        .current()
+                                        .maxAttempts = 1
                                     folderRepository.findAllByIdsForUpdate(listOf(folderId))
                                 },
                                 afterWaiting = {
@@ -223,7 +272,9 @@ class CreateImportReversalServiceTest :
                                 },
                                 action = {
                                     tx.required {
-                                        TransactionManager.current().maxAttempts = 1
+                                        TransactionManager
+                                            .current()
+                                            .maxAttempts = 1
                                         createImportReversalService.createReversal(
                                             loginId = ownerId,
                                             importId = items.bookmarkImport.id!!,
@@ -235,7 +286,10 @@ class CreateImportReversalServiceTest :
 
                             tx.readOnly {
                                 folderRepository.findById(folderId) shouldBe null
-                                val stored = linkRepository.findById(linkId).shouldNotBeNull()
+                                val stored =
+                                    linkRepository
+                                        .findById(linkId)
+                                        .shouldNotBeNull()
                                 stored.folderId shouldBe null
                                 stored.turnsPublicAt shouldBe null
                             }
@@ -267,23 +321,48 @@ class CreateImportReversalServiceTest :
                         )
                     }
 
-                Then("고른 링크·폴더가 지워지고, 가져오기 링크 행은 reversed_at이 채워지며 PENDING이던 행은 STOPPED, 가져오기 폴더 행·기록의 reversed_at이 채워진다") {
+                Then(
+                    "고른 링크·폴더가 지워지고, 가져오기 링크 행은 reversed_at이 채워지며 PENDING이던 행은 STOPPED, 가져오기 폴더 행·기록의 reversed_at이 채워진다",
+                ) {
                     reverse()
 
-                    linkRepository.findAllByIds(listOf(items.pendingNewFolderLink.id!!, items.doneNewFolderLink.id!!)).shouldBeEmpty()
+                    linkRepository
+                        .findAllByIds(
+                            listOf(items.pendingNewFolderLink.id!!, items.doneNewFolderLink.id!!),
+                        ).shouldBeEmpty()
                     folderRepository.findById(items.newFolder.id!!) shouldBe null
-                    val rowByLinkId = bookmarkImportRepository.findLinksByImportId(items.bookmarkImport.id!!).associateBy { it.linkId }
-                    rowByLinkId.getValue(items.pendingNewFolderLink.id!!).reversedAt.shouldNotBeNull()
-                    rowByLinkId.getValue(items.pendingNewFolderLink.id!!).thumbnailStatus shouldBe ThumbnailStatus.STOPPED
-                    rowByLinkId.getValue(items.doneNewFolderLink.id!!).reversedAt.shouldNotBeNull()
-                    rowByLinkId.getValue(items.doneNewFolderLink.id!!).thumbnailStatus shouldBe ThumbnailStatus.DONE
-                    rowByLinkId.getValue(items.unfiledLink.id!!).reversedAt shouldBe null
+                    val rowByLinkId =
+                        bookmarkImportRepository
+                            .findLinksByImportId(
+                                items.bookmarkImport.id!!,
+                            ).associateBy { it.linkId }
+                    rowByLinkId
+                        .getValue(items.pendingNewFolderLink.id!!)
+                        .reversedAt
+                        .shouldNotBeNull()
+                    rowByLinkId
+                        .getValue(items.pendingNewFolderLink.id!!)
+                        .thumbnailStatus shouldBe
+                        ThumbnailStatus.STOPPED
+                    rowByLinkId
+                        .getValue(items.doneNewFolderLink.id!!)
+                        .reversedAt
+                        .shouldNotBeNull()
+                    rowByLinkId
+                        .getValue(items.doneNewFolderLink.id!!)
+                        .thumbnailStatus shouldBe ThumbnailStatus.DONE
+                    rowByLinkId
+                        .getValue(items.unfiledLink.id!!)
+                        .reversedAt shouldBe null
                     bookmarkImportRepository
                         .findFoldersByImportId(items.bookmarkImport.id!!)
                         .single { it.folderId == items.newFolder.id }
                         .reversedAt
                         .shouldNotBeNull()
-                    bookmarkImportRepository.findById(items.bookmarkImport.id!!)?.reversedAt.shouldNotBeNull()
+                    bookmarkImportRepository
+                        .findById(items.bookmarkImport.id!!)
+                        ?.reversedAt
+                        .shouldNotBeNull()
                 }
             }
 
@@ -293,7 +372,10 @@ class CreateImportReversalServiceTest :
                         createImportReversalService.createReversal(
                             loginId = user.id!!,
                             importId = items.bookmarkImport.id!!,
-                            request = ImportRequestFixture.createReversalRequest(folderIds = listOf(items.newFolder.id!!)),
+                            request =
+                                ImportRequestFixture.createReversalRequest(
+                                    folderIds = listOf(items.newFolder.id!!),
+                                ),
                         )
                     }
 
@@ -302,9 +384,18 @@ class CreateImportReversalServiceTest :
 
                     folderRepository.findById(items.newFolder.id!!) shouldBe null
                     linkRepository
-                        .findAllByIds(listOf(items.pendingNewFolderLink.id!!, items.doneNewFolderLink.id!!, items.addedLaterLink.id!!))
-                        .map { it.id to it.folderId } shouldContainExactlyInAnyOrder
-                        listOf(items.pendingNewFolderLink.id to null, items.doneNewFolderLink.id to null, items.addedLaterLink.id to null)
+                        .findAllByIds(
+                            listOf(
+                                items.pendingNewFolderLink.id!!,
+                                items.doneNewFolderLink.id!!,
+                                items.addedLaterLink.id!!,
+                            ),
+                        ).map { it.id to it.folderId } shouldContainExactlyInAnyOrder
+                        listOf(
+                            items.pendingNewFolderLink.id to null,
+                            items.doneNewFolderLink.id to null,
+                            items.addedLaterLink.id to null,
+                        )
                 }
             }
 
@@ -314,7 +405,10 @@ class CreateImportReversalServiceTest :
                         createImportReversalService.createReversal(
                             loginId = user.id!!,
                             importId = items.bookmarkImport.id!!,
-                            request = ImportRequestFixture.createReversalRequest(linkIds = listOf(items.existingFolderLink.id!!)),
+                            request =
+                                ImportRequestFixture.createReversalRequest(
+                                    linkIds = listOf(items.existingFolderLink.id!!),
+                                ),
                         )
                     }
 
@@ -322,8 +416,13 @@ class CreateImportReversalServiceTest :
                     reverse()
 
                     linkRepository.findById(items.existingFolderLink.id!!) shouldBe null
-                    folderRepository.findById(items.existingFolder.id!!)?.name shouldBe items.existingFolder.name
-                    linkRepository.findAllByFolderIds(listOf(items.existingFolder.id!!)).map { it.id } shouldContainExactlyInAnyOrder
+                    folderRepository
+                        .findById(items.existingFolder.id!!)
+                        ?.name shouldBe items.existingFolder.name
+                    linkRepository
+                        .findAllByFolderIds(
+                            listOf(items.existingFolder.id!!),
+                        ).map { it.id } shouldContainExactlyInAnyOrder
                         listOf(items.existingFolderOwnLink.id)
                 }
             }
@@ -334,7 +433,10 @@ class CreateImportReversalServiceTest :
                         createImportReversalService.createReversal(
                             loginId = user.id!!,
                             importId = items.bookmarkImport.id!!,
-                            request = ImportRequestFixture.createReversalRequest(linkIds = listOf(items.unfiledLink.id!!)),
+                            request =
+                                ImportRequestFixture.createReversalRequest(
+                                    linkIds = listOf(items.unfiledLink.id!!),
+                                ),
                         )
                     }
 
@@ -343,7 +445,10 @@ class CreateImportReversalServiceTest :
 
                     summary.status shouldBe ImportStatus.PARTIALLY_UNDONE
                     summary.isReversible shouldBe true
-                    bookmarkImportRepository.findById(items.bookmarkImport.id!!)?.reversedAt.shouldNotBeNull()
+                    bookmarkImportRepository
+                        .findById(items.bookmarkImport.id!!)
+                        ?.reversedAt
+                        .shouldNotBeNull()
                     linkRepository.findById(items.unfiledLink.id!!) shouldBe null
                 }
             }
@@ -356,7 +461,9 @@ class CreateImportReversalServiceTest :
                             importId = items.bookmarkImport.id!!,
                             request =
                                 ImportRequestFixture.createReversalRequest(
-                                    linkIds = items.importedLinks.map { it.id!! },
+                                    linkIds =
+                                        items.importedLinks
+                                            .map { it.id!! },
                                     folderIds = listOf(items.newFolder.id!!),
                                 ),
                         )
@@ -368,8 +475,16 @@ class CreateImportReversalServiceTest :
                     summary.status shouldBe ImportStatus.UNDONE
                     summary.isReversible shouldBe false
                     summary.progress shouldBe 1.0
-                    linkRepository.findAllByIds(items.importedLinks.map { it.id!! }).shouldBeEmpty()
-                    bookmarkImportRepository.findLinksByImportId(items.bookmarkImport.id!!).all { it.reversedAt != null } shouldBe true
+                    linkRepository
+                        .findAllByIds(
+                            items.importedLinks
+                                .map { it.id!! },
+                        ).shouldBeEmpty()
+                    bookmarkImportRepository
+                        .findLinksByImportId(
+                            items.bookmarkImport.id!!,
+                        ).all { it.reversedAt != null } shouldBe
+                        true
                 }
             }
 
@@ -381,9 +496,19 @@ class CreateImportReversalServiceTest :
                                 linkIds = listOf(items.pendingNewFolderLink.id!!, items.unfiledLink.id!!),
                                 folderIds = listOf(items.newFolder.id!!),
                             )
-                        val first = createImportReversalService.createReversal(user.id!!, items.bookmarkImport.id!!, request)
+                        val first =
+                            createImportReversalService.createReversal(
+                                user.id!!,
+                                items.bookmarkImport.id!!,
+                                request,
+                            )
                         val stateAfterFirst = reversalStateOf(items.bookmarkImport.id!!)
-                        val second = createImportReversalService.createReversal(user.id!!, items.bookmarkImport.id!!, request)
+                        val second =
+                            createImportReversalService.createReversal(
+                                user.id!!,
+                                items.bookmarkImport.id!!,
+                                request,
+                            )
 
                         Triple(first to second, stateAfterFirst, reversalStateOf(items.bookmarkImport.id!!))
                     }
@@ -406,7 +531,11 @@ class CreateImportReversalServiceTest :
                                     val committed = tx.required { insertImportedItemsOf(owner.id!!) }
                                     val request =
                                         ImportRequestFixture.createReversalRequest(
-                                            linkIds = listOf(committed.pendingNewFolderLink.id!!, committed.unfiledLink.id!!),
+                                            linkIds =
+                                                listOf(
+                                                    committed.pendingNewFolderLink.id!!,
+                                                    committed.unfiledLink.id!!,
+                                                ),
                                             folderIds = listOf(committed.newFolder.id!!),
                                         )
                                     coroutineScope {
@@ -454,7 +583,10 @@ class CreateImportReversalServiceTest :
                         createImportReversalService.createReversal(
                             loginId = user.id!!,
                             importId = RandomFixture.randomId(),
-                            request = ImportRequestFixture.createReversalRequest(linkIds = listOf(RandomFixture.randomId())),
+                            request =
+                                ImportRequestFixture.createReversalRequest(
+                                    linkIds = listOf(RandomFixture.randomId()),
+                                ),
                         )
                     }
 
@@ -473,7 +605,10 @@ class CreateImportReversalServiceTest :
                         createImportReversalService.createReversal(
                             loginId = RandomFixture.randomId(),
                             importId = RandomFixture.randomId(),
-                            request = ImportRequestFixture.createReversalRequest(linkIds = listOf(RandomFixture.randomId())),
+                            request =
+                                ImportRequestFixture.createReversalRequest(
+                                    linkIds = listOf(RandomFixture.randomId()),
+                                ),
                         )
                     }
 

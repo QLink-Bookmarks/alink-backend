@@ -72,7 +72,10 @@ class BookmarkImport(
     ): ImportReversalTargets {
         (linkIds.isNotEmpty() || folderIds.isNotEmpty()).requireTrue(ErrorCode.IMPORT_REVERSAL_ITEMS_EMPTY)
 
-        val newFolderByFolderId = folders.filter { it.kind == ImportFolderKind.NEW }.associateBy { it.folderId }
+        val newFolderByFolderId =
+            folders
+                .filter { it.kind == ImportFolderKind.NEW }
+                .associateBy { it.folderId }
         val linkByLinkId = links.associateBy { it.linkId }
         val selectedFolders =
             folderIds.distinct().map {
@@ -90,8 +93,15 @@ class BookmarkImport(
             .requireTrue(ErrorCode.IMPORT_REVERSAL_FOLDER_SHARED)
 
         return ImportReversalTargets(
-            folderIds = folderStates.filter { (folder, state) -> folder.isRemovable(state) }.map { (folder, _) -> folder.folderId },
-            linkIds = selectedLinks.filter { it.isRemovable(it.reversalState(facts)) }.map { it.linkId },
+            folderIds =
+                folderStates
+                    .filter { (folder, state) ->
+                        folder.isRemovable(state)
+                    }.map { (folder, _) -> folder.folderId },
+            linkIds =
+                selectedLinks
+                    .filter { it.isRemovable(it.reversalState(facts)) }
+                    .map { it.linkId },
         )
     }
 

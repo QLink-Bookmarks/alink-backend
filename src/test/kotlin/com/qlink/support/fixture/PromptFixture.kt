@@ -45,11 +45,14 @@ object PromptFixture {
 
     fun userTemplate(): String =
         RandomFixture.randomSentenceWithMax(100) + " " +
-            ServerPromptVariable.entries.joinToString(" ") { "{{${it.placeholderName}}}" }
+            ServerPromptVariable.entries
+                .joinToString(" ") { "{{${it.placeholderName}}}" }
 
     fun outputField(
         providerId: Long = RandomFixture.randomId(),
-        field: SummaryOutputField = SummaryOutputField.entries.random(),
+        field: SummaryOutputField =
+            SummaryOutputField.entries
+                .random(),
         description: String = RandomFixture.randomSentenceWithMax(100),
         updatedAt: Instant? = null,
     ): PromptSpecOutputField =
@@ -79,7 +82,10 @@ object PromptFixture {
         providerId: Long = RandomFixture.randomId(),
         updatedAt: Instant? = null,
     ): List<PromptSpecOutputField> {
-        val root = legacyOutputSchema(type).getValue("properties").jsonObject
+        val root =
+            legacyOutputSchema(type)
+                .getValue("properties")
+                .jsonObject
         val todos =
             root
                 .getValue("todos")
@@ -88,12 +94,28 @@ object PromptFixture {
                 .jsonObject
                 .getValue("properties")
                 .jsonObject
-        return SummaryOutputField.entries.map { field ->
-            val property = (if (field.path.startsWith("todos[].")) todos else root).getValue(field.path.substringAfterLast('.')).jsonObject
+        return (SummaryOutputField.entries - SummaryOutputField.SOURCE_ACCESS).map { field ->
+            val property =
+                (
+                    if (field.path.startsWith(
+                            "todos[].",
+                        )
+                    ) {
+                        todos
+                    } else {
+                        root
+                    }
+                ).getValue(
+                    field.path
+                        .substringAfterLast('.'),
+                ).jsonObject
             outputField(
                 providerId = providerId,
                 field = field,
-                description = property.getValue("description").jsonPrimitive.content,
+                description =
+                    property
+                        .getValue("description")
+                        .jsonPrimitive.content,
                 updatedAt = updatedAt,
             )
         }
@@ -102,12 +124,26 @@ object PromptFixture {
     fun spec(
         providerId: Long? = RandomFixture.randomId(),
         type: PromptSpecType = PromptSpecType.SYSTEM,
-        content: String = if (type == PromptSpecType.SYSTEM) RandomFixture.randomSentenceWithMax(100) else userTemplate(),
+        content: String =
+            if (type ==
+                PromptSpecType.SYSTEM
+            ) {
+                RandomFixture.randomSentenceWithMax(100)
+            } else {
+                userTemplate()
+            },
         updatedAt: Instant = RandomFixture.randomPastInstant(),
         id: Long? = null,
         createdAt: Instant? = null,
     ): PromptSpec =
-        PromptSpec(id = id, providerId = providerId, type = type, content = content, createdAt = createdAt, updatedAt = updatedAt)
+        PromptSpec(
+            id = id,
+            providerId = providerId,
+            type = type,
+            content = content,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+        )
 
     suspend fun storeSpec(
         adminId: Long,
@@ -117,13 +153,25 @@ object PromptFixture {
         variables: List<PromptVariable> = emptyList(),
         isActive: Boolean = true,
     ): AiProvider {
-        val provider = koinGet<AiProviderRepository>().insert(AiFixture.createRandomValidAiProvider(type = type, isActive = isActive))
+        val provider =
+            koinGet<AiProviderRepository>().insert(
+                AiFixture.createRandomValidAiProvider(type = type, isActive = isActive),
+            )
         val providerId = provider.id!!
         val updatedAt = RandomFixture.randomPastInstant()
         val specs = koinGet<PromptSpecRepository>()
-        specs.insert(spec = spec(providerId = providerId, content = systemPrompt, updatedAt = updatedAt), adminId = adminId)
         specs.insert(
-            spec = spec(providerId = providerId, type = PromptSpecType.USER, content = userPromptTemplate, updatedAt = updatedAt),
+            spec = spec(providerId = providerId, content = systemPrompt, updatedAt = updatedAt),
+            adminId = adminId,
+        )
+        specs.insert(
+            spec =
+                spec(
+                    providerId = providerId,
+                    type = PromptSpecType.USER,
+                    content = userPromptTemplate,
+                    updatedAt = updatedAt,
+                ),
             adminId = adminId,
         )
         val variableRepository = koinGet<PromptVariableRepository>()
@@ -133,7 +181,10 @@ object PromptFixture {
         }
         val fieldRepository = koinGet<PromptSpecOutputFieldRepository>()
         SummaryOutputField.entries.forEach {
-            fieldRepository.insert(field = outputField(providerId = providerId, field = it, updatedAt = updatedAt), adminId = adminId)
+            fieldRepository.insert(
+                field = outputField(providerId = providerId, field = it, updatedAt = updatedAt),
+                adminId = adminId,
+            )
         }
         return provider
     }
@@ -152,7 +203,9 @@ object PromptFixture {
         providerId: Long,
         type: AiProviderType,
     ) {
-        val now = Clock.System.now()
+        val now =
+            Clock.System
+                .now()
         insertPromptRow(
             providerId = providerId,
             type = PromptSpecType.SYSTEM,
@@ -176,7 +229,10 @@ object PromptFixture {
             "DROP TABLE prompt_specs, prompt_variables, prompt_spec_output_fields, " +
                 "prompt_specs_history, prompt_variables_history, prompt_spec_output_fields_history",
         )
-        val migration = javaClass.getResource("/db/migration/V20__prompt_specs.sql")!!.readText()
+        val migration =
+            javaClass
+                .getResource("/db/migration/V20__prompt_specs.sql")!!
+                .readText()
         migration
             .split(';')
             .map(String::trim)
@@ -217,7 +273,9 @@ object PromptFixture {
         updateRequest(
             systemPrompt = query.systemPrompt!!,
             userPromptTemplate = query.userPromptTemplate!!,
-            variables = query.variables.map { variableRequest(name = it.name, value = it.value) },
+            variables =
+                query.variables
+                    .map { variableRequest(name = it.name, value = it.value) },
             outputFields =
                 query.outputDescriptions.map { (field, description) ->
                     PromptSpecOutputFieldRequest(field = field, description = description)

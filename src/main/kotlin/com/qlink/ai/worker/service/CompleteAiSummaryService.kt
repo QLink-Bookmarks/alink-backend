@@ -65,7 +65,9 @@ class CompleteAiSummaryService(
                     job.complete(
                         responseModelId = completion.responseModelId,
                         response = response.rawResponse,
-                        completedAt = Clock.System.now(),
+                        completedAt =
+                            Clock.System
+                                .now(),
                     ),
                 )
                 val usageDate = LocalDate.now(ZoneOffset.UTC)
@@ -102,7 +104,7 @@ class CompleteAiSummaryService(
                             sourceType = link.sourceType,
                             previewPublicBaseUrl = urlResolver.publicBaseUrl,
                             previewEnvironment = urlResolver.environment,
-                        ).copyAiStatus(status = LinkStatus.A, workModelId = completion.responseModelId)
+                        ).copyAiStatus(status = LinkStatus.A, lastAiJobId = snapshot.jobId)
                 linkRepository.updateAiResult(
                     linkId = link.id!!,
                     folderId = summarizedLink.folderId,
@@ -110,8 +112,10 @@ class CompleteAiSummaryService(
                     summary = summarizedLink.summary,
                     tags = summarizedLink.tags,
                     status = summarizedLink.status,
-                    workModelId = summarizedLink.workModelId,
-                    clearPublication = link.hasFolderChangedSince(folderId) && (link.folderId == null || candidate?.isPublished != true),
+                    lastAiJobId = summarizedLink.lastAiJobId,
+                    clearPublication =
+                        link.hasFolderChangedSince(folderId) &&
+                            (link.folderId == null || candidate?.isPublished != true),
                 )
                 val todos =
                     response.todos.map {
@@ -131,13 +135,17 @@ class CompleteAiSummaryService(
             } ?: return AiSummaryCompletionResult()
 
         return try {
-            applied.createdTodos.forEach { scheduleTodoNotificationService.createForTodo(it) }
+            applied.createdTodos
+                .forEach { scheduleTodoNotificationService.createForTodo(it) }
             rescheduleOtherTodos(linkId = completion.snapshot.linkId, createdTodos = applied.createdTodos)
             AiSummaryCompletionResult(folderKeptAfterMove = applied.folderKeptAfterMove)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            log.warn("[AI_SUMMARY] Todo notification scheduling failed after completion. jobId=${completion.snapshot.jobId}", error)
+            log.warn(
+                "[AI_SUMMARY] Todo notification scheduling failed after completion. jobId=${completion.snapshot.jobId}",
+                error,
+            )
             AiSummaryCompletionResult(schedulingFailed = true, folderKeptAfterMove = applied.folderKeptAfterMove)
         }
     }

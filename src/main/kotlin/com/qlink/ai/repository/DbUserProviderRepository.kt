@@ -47,7 +47,9 @@ class DbUserProviderRepository : UserProviderRepository {
             ?.toUserProviderDomain()
 
     override suspend fun insertIfAbsent(userProvider: UserProvider): Boolean =
-        UserProviders.insertIgnore { it.fromDomain(userProvider) }.insertedCount == 1
+        UserProviders
+            .insertIgnore { it.fromDomain(userProvider) }
+            .insertedCount == 1
 
     override suspend fun findByUserIdAndProviderId(
         userId: Long,

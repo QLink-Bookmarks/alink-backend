@@ -25,13 +25,20 @@ class FailScheduledNotificationServiceTest :
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
-                userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                userId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
             }
 
             When("대상 알림이 대기 중이면") {
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    notificationId = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(userId = userId)).id!!
+                    notificationId =
+                        notificationRepository
+                            .insert(
+                                NotificationFixture.createRandomNotificationOf(userId = userId),
+                            ).id!!
                 }
 
                 val action = suspend { service.fail(notificationId) }
@@ -50,14 +57,24 @@ class FailScheduledNotificationServiceTest :
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     val firedAt = RandomFixture.randomPastInstant()
-                    val notification = NotificationFixture.createRandomNotificationOf(userId = userId, firedAt = firedAt)
-                    notificationId = notificationRepository.insert(notification).id!!
+                    val notification =
+                        NotificationFixture.createRandomNotificationOf(
+                            userId = userId,
+                            firedAt = firedAt,
+                        )
+                    notificationId =
+                        notificationRepository
+                            .insert(notification)
+                            .id!!
                 }
 
                 val action = suspend { service.fail(notificationId) }
 
                 Then("기존 처리 결과가 보존된다") {
-                    val firedAt = notificationRepository.findById(notificationId)!!.firedAt
+                    val firedAt =
+                        notificationRepository
+                            .findById(notificationId)!!
+                            .firedAt
                     shouldNotThrow<BusinessException> { action() }
 
                     val saved = notificationRepository.findById(notificationId)!!

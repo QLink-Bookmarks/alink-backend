@@ -61,7 +61,8 @@ class FolderDeletionImportHistoryServiceTest :
                 client.reset()
                 owner = users.insert(UserFixture.createRandomValidUser())
                 source = folders.insert(FolderFixture.createImportedFolderOf(owner.id!!))
-                importedLink = links.insert(LinkFixture.createImportedLinkOf(ownerId = owner.id!!, folderId = source.id))
+                importedLink =
+                    links.insert(LinkFixture.createImportedLinkOf(ownerId = owner.id!!, folderId = source.id))
                 unrelated =
                     links.insert(
                         LinkFixture.createRandomLinkOf(
@@ -100,48 +101,82 @@ class FolderDeletionImportHistoryServiceTest :
                                 ),
                             ),
                         ).single()
-                failure = imports.insertFailures(listOf(ImportFixture.createImportFailureOf(bookmarkImport.id!!))).single()
+                failure =
+                    imports
+                        .insertFailures(listOf(ImportFixture.createImportFailureOf(bookmarkImport.id!!)))
+                        .single()
             }
 
             suspend fun verifySnapshots() {
-                val actual = imports.findById(bookmarkImport.id!!).shouldNotBeNull()
+                val actual =
+                    imports
+                        .findById(bookmarkImport.id!!)
+                        .shouldNotBeNull()
                 actual.linkCount shouldBe bookmarkImport.linkCount
                 actual.folderCount shouldBe bookmarkImport.folderCount
                 actual.skippedCount shouldBe bookmarkImport.skippedCount
                 actual.failedCount shouldBe bookmarkImport.failedCount
                 actual.fileName shouldBe bookmarkImport.fileName
                 actual.reversedAt shouldBe bookmarkImport.reversedAt
-                val savedFolder = imports.findFoldersByImportId(bookmarkImport.id!!).single()
+                val savedFolder =
+                    imports
+                        .findFoldersByImportId(bookmarkImport.id!!)
+                        .single()
                 savedFolder.id shouldBe folderRow.id
                 savedFolder.name shouldBe folderRow.name
                 savedFolder.reversedAt shouldBe null
-                val savedLink = imports.findLinkById(linkRow.id!!).shouldNotBeNull()
+                val savedLink =
+                    imports
+                        .findLinkById(linkRow.id!!)
+                        .shouldNotBeNull()
                 savedLink.linkId shouldBe importedLink.id
                 savedLink.title shouldBe linkRow.title
                 savedLink.url shouldBe linkRow.url
                 savedLink.reversedAt shouldBe null
-                val savedFailure = imports.findFailuresByImportId(bookmarkImport.id!!).single()
+                val savedFailure =
+                    imports
+                        .findFailuresByImportId(bookmarkImport.id!!)
+                        .single()
                 savedFailure.title shouldBe failure.title
                 savedFailure.url shouldBe failure.url
                 savedFailure.reason shouldBe failure.reason
-                links.findById(unrelated.id!!)?.thumbnailUrl shouldBe unrelated.thumbnailUrl
+                links
+                    .findById(unrelated.id!!)
+                    ?.thumbnailUrl shouldBe unrelated.thumbnailUrl
             }
             When("cascade 후 import snapshot을 조회하면") {
-                val delete = suspend { deletion.deleteFolder(loginId = owner.id!!, folderId = source.id!!, onDelete = "cascade") }
+                val delete =
+                    suspend {
+                        deletion.deleteFolder(
+                            loginId = owner.id!!,
+                            folderId = source.id!!,
+                            onDelete = "cascade",
+                        )
+                    }
                 Then("이력·총계는 보존되고 현재 실체만 DELETED로 판정한다") {
                     shouldNotThrow<BusinessException> { delete() }
                     verifySnapshots()
                     val snapshot = detail.getImportDetail(loginId = owner.id!!, importId = bookmarkImport.id!!)
                     snapshot.linkCount shouldBe bookmarkImport.linkCount
-                    snapshot.folders.single().name shouldBe folderRow.name
+                    snapshot.folders
+                        .single()
+                        .name shouldBe folderRow.name
                     snapshot.folders
                         .single()
                         .links
                         .single()
                         .title shouldBe linkRow.title
-                    val state = preview.getReversalPreview(loginId = owner.id!!, importId = bookmarkImport.id!!).folders.single()
+                    val state =
+                        preview
+                            .getReversalPreview(
+                                loginId = owner.id!!,
+                                importId = bookmarkImport.id!!,
+                            ).folders
+                            .single()
                     state.state shouldBe ReversalFolderState.DELETED
-                    state.links.single().state shouldBe ReversalLinkState.DELETED
+                    state.links
+                        .single()
+                        .state shouldBe ReversalLinkState.DELETED
                     links.findById(importedLink.id!!) shouldBe null
                     folders.findById(source.id!!) shouldBe null
                 }
@@ -155,7 +190,11 @@ class FolderDeletionImportHistoryServiceTest :
                             reversal.createReversal(
                                 loginId = owner.id!!,
                                 importId = bookmarkImport.id!!,
-                                request = CreateImportReversalRequest(linkIds = listOf(importedLink.id!!), folderIds = listOf(source.id!!)),
+                                request =
+                                    CreateImportReversalRequest(
+                                        linkIds = listOf(importedLink.id!!),
+                                        folderIds = listOf(source.id!!),
+                                    ),
                             )
                         }
                     }
@@ -181,7 +220,9 @@ class FolderDeletionImportHistoryServiceTest :
                     }
                 Then("thumbnailStatus만 STOPPED가 되고 실체는 재생성되지 않는다") {
                     shouldNotThrow<BusinessException> { deleteAndFill() }
-                    imports.findLinkById(linkRow.id!!)?.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
+                    imports
+                        .findLinkById(linkRow.id!!)
+                        ?.thumbnailStatus shouldBe ThumbnailStatus.STOPPED
                     links.findById(importedLink.id!!) shouldBe null
                     client.calls.size shouldBe 0
                     verifySnapshots()

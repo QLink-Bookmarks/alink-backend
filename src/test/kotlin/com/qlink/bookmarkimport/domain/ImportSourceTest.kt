@@ -20,12 +20,15 @@ class ImportSourceTest :
         Given("가져오기 원본을 만들 때") {
             When("링크 1개 이상, 링크·폴더 key가 각각 겹치지 않고, folderKey가 모두 폴더 항목을 가리키면") {
                 val folder = ImportFixture.createSourceFolder()
-                val links = listOf(ImportFixture.createSourceLink(folderKey = folder.key), ImportFixture.createSourceLink())
+                val links =
+                    listOf(ImportFixture.createSourceLink(folderKey = folder.key), ImportFixture.createSourceLink())
                 val source = ImportSource(folders = listOf(folder), links = links)
 
                 Then("원본이 만들어진다") {
-                    source.folders.map { it.key } shouldContainExactly listOf(folder.key)
-                    source.links.map { it.key } shouldContainExactly links.map { it.key }
+                    source.folders
+                        .map { it.key } shouldContainExactly listOf(folder.key)
+                    source.links
+                        .map { it.key } shouldContainExactly links.map { it.key }
                 }
             }
 
@@ -40,7 +43,10 @@ class ImportSourceTest :
             }
 
             When("링크가 정확히 3,000개면") {
-                val source = ImportFixture.createSource(links = ImportFixture.createSourceLinks(ImportSource.LINKS_MAX_COUNT))
+                val source =
+                    ImportFixture.createSource(
+                        links = ImportFixture.createSourceLinks(ImportSource.LINKS_MAX_COUNT),
+                    )
 
                 Then("원본이 만들어진다") {
                     source.links shouldHaveSize ImportSource.LINKS_MAX_COUNT
@@ -48,7 +54,12 @@ class ImportSourceTest :
             }
 
             When("링크가 3,001개면") {
-                val create = { ImportFixture.createSource(links = ImportFixture.createSourceLinks(ImportSource.LINKS_MAX_COUNT + 1)) }
+                val create = {
+                    ImportFixture.createSource(
+                        links =
+                            ImportFixture.createSourceLinks(ImportSource.LINKS_MAX_COUNT + 1),
+                    )
+                }
 
                 Then("예외가 발생한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.IMPORT_LINKS_OVER_MAX.message) {
@@ -61,12 +72,16 @@ class ImportSourceTest :
                 val source = ImportFixture.createSource(folders = emptyList())
 
                 Then("원본이 만들어진다") {
-                    source.folders.shouldBeEmpty()
+                    source.folders
+                        .shouldBeEmpty()
                 }
             }
 
             When("폴더 항목이 정확히 3,000개면") {
-                val source = ImportFixture.createSource(folders = ImportFixture.createSourceFolders(ImportSource.FOLDERS_MAX_COUNT))
+                val source =
+                    ImportFixture.createSource(
+                        folders = ImportFixture.createSourceFolders(ImportSource.FOLDERS_MAX_COUNT),
+                    )
 
                 Then("원본이 만들어진다") {
                     source.folders shouldHaveSize ImportSource.FOLDERS_MAX_COUNT
@@ -74,7 +89,12 @@ class ImportSourceTest :
             }
 
             When("폴더 항목이 3,001개면") {
-                val create = { ImportFixture.createSource(folders = ImportFixture.createSourceFolders(ImportSource.FOLDERS_MAX_COUNT + 1)) }
+                val create = {
+                    ImportFixture.createSource(
+                        folders =
+                            ImportFixture.createSourceFolders(ImportSource.FOLDERS_MAX_COUNT + 1),
+                    )
+                }
 
                 Then("예외가 발생한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.IMPORT_FOLDERS_OVER_MAX.message) {
@@ -87,7 +107,11 @@ class ImportSourceTest :
                 val key = ImportFixture.randomKey()
                 val create = {
                     ImportFixture.createSource(
-                        links = listOf(ImportFixture.createSourceLink(key = key), ImportFixture.createSourceLink(key = key)),
+                        links =
+                            listOf(
+                                ImportFixture.createSourceLink(key = key),
+                                ImportFixture.createSourceLink(key = key),
+                            ),
                     )
                 }
 
@@ -102,7 +126,11 @@ class ImportSourceTest :
                 val key = ImportFixture.randomKey()
                 val create = {
                     ImportFixture.createSource(
-                        folders = listOf(ImportFixture.createSourceFolder(key = key), ImportFixture.createSourceFolder(key = key)),
+                        folders =
+                            listOf(
+                                ImportFixture.createSourceFolder(key = key),
+                                ImportFixture.createSourceFolder(key = key),
+                            ),
                     )
                 }
 
@@ -122,13 +150,21 @@ class ImportSourceTest :
                     )
 
                 Then("원본이 만들어진다") {
-                    source.folders.single().key shouldBe key
-                    source.links.single().key shouldBe key
+                    source.folders
+                        .single()
+                        .key shouldBe key
+                    source.links
+                        .single()
+                        .key shouldBe key
                 }
             }
 
             When("폴더 이름이 공백뿐이면") {
-                val create = { ImportFixture.createSource(folders = listOf(ImportFixture.createSourceFolder(name = "   "))) }
+                val create = {
+                    ImportFixture.createSource(
+                        folders = listOf(ImportFixture.createSourceFolder(name = "   ")),
+                    )
+                }
 
                 Then("예외가 발생한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.IMPORT_FOLDER_NAME_BLANK.message) {
@@ -142,23 +178,38 @@ class ImportSourceTest :
                 val source = ImportFixture.createSource(folders = listOf(ImportFixture.createSourceFolder(name = name)))
 
                 Then("원본이 만들어진다") {
-                    source.folders.single().name shouldBe name
+                    source.folders
+                        .single()
+                        .name shouldBe name
                 }
             }
 
             When("NFC로 정규화한 폴더 이름이 정확히 100자면") {
-                val decomposed = Normalizer.normalize("가".repeat(ImportSourceFolder.NAME_MAX_LENGTH), Normalizer.Form.NFD)
-                val source = ImportFixture.createSource(folders = listOf(ImportFixture.createSourceFolder(name = decomposed)))
+                val decomposed =
+                    Normalizer.normalize(
+                        "가".repeat(ImportSourceFolder.NAME_MAX_LENGTH),
+                        Normalizer.Form.NFD,
+                    )
+                val source =
+                    ImportFixture.createSource(
+                        folders = listOf(ImportFixture.createSourceFolder(name = decomposed)),
+                    )
 
                 Then("원본이 만들어진다") {
                     decomposed.length shouldBe ImportSourceFolder.NAME_MAX_LENGTH * 2
-                    source.folders.single().name shouldBe decomposed
+                    source.folders
+                        .single()
+                        .name shouldBe decomposed
                 }
             }
 
             When("폴더 이름이 101자면") {
                 val name = RandomFixture.randomFixedSentence(ImportSourceFolder.NAME_MAX_LENGTH + 1)
-                val create = { ImportFixture.createSource(folders = listOf(ImportFixture.createSourceFolder(name = name))) }
+                val create = {
+                    ImportFixture.createSource(
+                        folders = listOf(ImportFixture.createSourceFolder(name = name)),
+                    )
+                }
 
                 Then("예외가 발생한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.IMPORT_FOLDER_NAME_OVER_MAX.message) {
@@ -191,7 +242,9 @@ class ImportSourceTest :
                 val folders = source.foldersOf(source.links)
 
                 Then("그 링크는 미분류로 담긴다") {
-                    source.links.single().folderKey shouldBe null
+                    source.links
+                        .single()
+                        .folderKey shouldBe null
                     folders.shouldBeEmpty()
                 }
             }
@@ -207,7 +260,8 @@ class ImportSourceTest :
                         .previewLinkStatuses(listOf("https://$host/saved"))
 
                 Then("NEW") {
-                    preview.values.single() shouldBe ImportPreviewLinkStatus.NEW
+                    preview.values
+                        .single() shouldBe ImportPreviewLinkStatus.NEW
                 }
             }
 
@@ -221,7 +275,8 @@ class ImportSourceTest :
                         .previewLinkStatuses(listOf(saved))
 
                 Then("SAVED") {
-                    preview.values.single() shouldBe ImportPreviewLinkStatus.SAVED
+                    preview.values
+                        .single() shouldBe ImportPreviewLinkStatus.SAVED
                 }
             }
 
@@ -232,7 +287,8 @@ class ImportSourceTest :
                         .previewLinkStatuses(listOf("https://$host/path?a=1"))
 
                 Then("NEW") {
-                    preview.values.single() shouldBe ImportPreviewLinkStatus.NEW
+                    preview.values
+                        .single() shouldBe ImportPreviewLinkStatus.NEW
                 }
             }
 
@@ -242,10 +298,14 @@ class ImportSourceTest :
                         ImportFixture.createSourceLink(url = "https://$host/same"),
                         ImportFixture.createSourceLink(url = "HTTPS://${host.uppercase()}:443/same/#top"),
                     )
-                val preview = ImportFixture.createSource(links = links).previewLinkStatuses(emptyList())
+                val preview =
+                    ImportFixture
+                        .createSource(links = links)
+                        .previewLinkStatuses(emptyList())
 
                 Then("뒤 링크만 IN_FILE_DUPLICATE") {
-                    preview.keys.toList() shouldContainExactly links.map { it.key }
+                    preview.keys
+                        .toList() shouldContainExactly links.map { it.key }
                     preview.values shouldContainExactly
                         listOf(ImportPreviewLinkStatus.NEW, ImportPreviewLinkStatus.IN_FILE_DUPLICATE)
                 }
@@ -254,7 +314,10 @@ class ImportSourceTest :
             When("정규화할 수 없는 같은 URL이 내 링크와 요청에 있으면") {
                 val broken = "https://exa mple ${RandomFixture.randomId()}"
                 val links = List(2) { ImportFixture.createSourceLink(url = broken) }
-                val preview = ImportFixture.createSource(links = links).previewLinkStatuses(listOf(broken))
+                val preview =
+                    ImportFixture
+                        .createSource(links = links)
+                        .previewLinkStatuses(listOf(broken))
 
                 Then("중복으로 보지 않고 모두 NEW") {
                     preview.values shouldContainExactly
@@ -268,13 +331,19 @@ class ImportSourceTest :
                 links: List<ImportSourceLink>,
                 myUrls: List<String> = emptyList(),
                 failedKeys: Set<String> = emptySet(),
-            ): List<ImportSourceLink> = ImportFixture.createSource(links = links).newLinks(failedKeys, myUrls)
+            ): List<ImportSourceLink> =
+                ImportFixture
+                    .createSource(links = links)
+                    .newLinks(failedKeys, myUrls)
 
             When("내 링크와 정규화 URL이 같으면") {
                 val saved = ImportFixture.randomUniqueUrl()
                 val other = ImportFixture.createSourceLink()
                 val links =
-                    newLinksOf(links = listOf(ImportFixture.createSourceLink(url = "$saved/#fragment"), other), myUrls = listOf(saved))
+                    newLinksOf(
+                        links = listOf(ImportFixture.createSourceLink(url = "$saved/#fragment"), other),
+                        myUrls = listOf(saved),
+                    )
 
                 Then("빠진다") {
                     links.map { it.key } shouldContainExactly listOf(other.key)

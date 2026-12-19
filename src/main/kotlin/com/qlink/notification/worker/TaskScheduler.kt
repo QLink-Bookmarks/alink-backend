@@ -62,7 +62,10 @@ class TaskScheduler(
     }
 
     fun scheduleIfToday(notification: Notification) {
-        if (notification.isPending && notification.willFireAt.isInUtcDate(utcToday())) {
+        if (notification.isPending &&
+            notification.willFireAt
+                .isInUtcDate(utcToday())
+        ) {
             schedule(notification.requireId())
         }
     }
@@ -80,7 +83,9 @@ class TaskScheduler(
     }
 
     fun cancel(notificationId: Long) {
-        notificationJobs.remove(notificationId)?.cancel()
+        notificationJobs
+            .remove(notificationId)
+            ?.cancel()
     }
 
     private suspend fun startDailyBatch() {
@@ -102,7 +107,9 @@ class TaskScheduler(
                 )
 
             notifications.forEach { schedule(it.id!!) }
-            log.info("[TASK_SCHEDULER] Pending notifications have been scheduled. date=$date, count=${notifications.size}")
+            log.info(
+                "[TASK_SCHEDULER] Pending notifications have been scheduled. date=$date, count=${notifications.size}",
+            )
         }.onFailure { error ->
             if (error is CancellationException) throw error
             log.warn("[TASK_SCHEDULER] Failed to schedule pending notifications. date=$date", error)
@@ -127,8 +134,8 @@ class TaskScheduler(
         when (exception) {
             is BusinessException -> {
                 log.warn(
-                    "[TASK_SCHEDULER] Failed to send notification by business exception. notificationId=$notificationId, " +
-                        "errorCode=${exception.errorCode.code}",
+                    "[TASK_SCHEDULER] Failed to send notification by business exception. " +
+                        "notificationId=$notificationId, errorCode=${exception.errorCode.code}",
                     exception,
                 )
             }
@@ -143,11 +150,24 @@ class TaskScheduler(
     }
 
     private suspend fun delayUntilNextDailyBatch() {
-        delay((nextDailyBatchAt() - Clock.System.now()).coerceAtLeast(ZERO))
+        delay(
+            (
+                nextDailyBatchAt() -
+                    Clock.System
+                        .now()
+            ).coerceAtLeast(ZERO),
+        )
     }
 
-    private fun nextDailyBatchAt(now: Instant = Clock.System.now()): Instant {
-        val zonedNow = now.toJavaInstant().atZone(UTC)
+    private fun nextDailyBatchAt(
+        now: Instant =
+            Clock.System
+                .now(),
+    ): Instant {
+        val zonedNow =
+            now
+                .toJavaInstant()
+                .atZone(UTC)
         val todayBatch =
             zonedNow
                 .toLocalDate()
@@ -163,7 +183,12 @@ class TaskScheduler(
         }
     }
 
-    private fun Notification.delayFromNow(): Duration = (willFireAt - Clock.System.now()).coerceAtLeast(ZERO)
+    private fun Notification.delayFromNow(): Duration =
+        (
+            willFireAt -
+                Clock.System
+                    .now()
+        ).coerceAtLeast(ZERO)
 
     private fun Notification.requireId(): Long = id ?: throw BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND)
 
@@ -180,7 +205,14 @@ class TaskScheduler(
     }
 
     private fun LocalDate.utcBounds(): Pair<Instant, Instant> {
-        val start = atStartOfDay(UTC).toInstant().toKotlinInstant()
-        return start to plusDays(1).atStartOfDay(UTC).toInstant().toKotlinInstant()
+        val start =
+            atStartOfDay(UTC)
+                .toInstant()
+                .toKotlinInstant()
+        return start to
+            plusDays(1)
+                .atStartOfDay(UTC)
+                .toInstant()
+                .toKotlinInstant()
     }
 }

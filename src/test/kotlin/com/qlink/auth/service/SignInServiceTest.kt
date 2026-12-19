@@ -38,7 +38,12 @@ class SignInServiceTest :
         val securityConfig = koinGet<SecurityConfig>()
 
         suspend fun insertKakaoUser(): Long {
-            val userId = requireNotNull(userRepository.insert(UserFixture.createRandomValidUser()).id)
+            val userId =
+                requireNotNull(
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id,
+                )
             val providerId = "kakao-${RandomFixture.randomId()}"
             authProviderRepository.insert(
                 AuthProvider(
@@ -57,18 +62,25 @@ class SignInServiceTest :
                 val userId = insertKakaoUser()
 
                 val result = service.signIn(AuthRequestFixture.createKakaoSignInRequest(platform = AuthPlatform.WEB))
-                val persistedRefreshToken = result.cookie?.let { refreshTokenRepository.findByToken(it.token) }
+                val persistedRefreshToken =
+                    result.cookie
+                        ?.let { refreshTokenRepository.findByToken(it.token) }
 
                 Then("응답 본문의 refresh token은 null이고 쿠키로 보낼 refresh token이 그 사용자의 token으로 저장된다") {
-                    result.response.refreshToken.shouldBeNull()
+                    result.response.refreshToken
+                        .shouldBeNull()
                     persistedRefreshToken.shouldNotBeNull()
                     persistedRefreshToken.userId shouldBe userId
                 }
 
                 Then("쿠키 수명이 저장된 그 token의 만료 시각까지 남은 시간과 같고 refresh token 수명 설정과 같다") {
-                    val cookie = result.cookie.shouldNotBeNull()
+                    val cookie =
+                        result.cookie
+                            .shouldNotBeNull()
                     persistedRefreshToken.shouldNotBeNull()
-                    cookie.maxAge.toLong() shouldBe (persistedRefreshToken.expiredAt - persistedRefreshToken.issuedAt).inWholeSeconds
+                    cookie.maxAge
+                        .toLong() shouldBe
+                        (persistedRefreshToken.expiredAt - persistedRefreshToken.issuedAt).inWholeSeconds
                     cookie.maxAge shouldBe securityConfig.refreshDurationSeconds
                 }
             }
@@ -77,10 +89,13 @@ class SignInServiceTest :
                 val userId = insertKakaoUser()
 
                 val result = service.signIn(AuthRequestFixture.createKakaoSignInRequest(platform = AuthPlatform.NATIVE))
-                val persistedRefreshToken = result.response.refreshToken?.let { refreshTokenRepository.findByToken(it) }
+                val persistedRefreshToken =
+                    result.response.refreshToken
+                        ?.let { refreshTokenRepository.findByToken(it) }
 
                 Then("응답 본문의 refresh token이 그 사용자의 token으로 저장된다") {
-                    result.cookie.shouldBeNull()
+                    result.cookie
+                        .shouldBeNull()
                     persistedRefreshToken.shouldNotBeNull()
                     persistedRefreshToken.userId shouldBe userId
                 }
@@ -99,15 +114,21 @@ class SignInServiceTest :
                         providerType = AuthProviderType.KAKAO,
                         providerId = providerId,
                     )
-                val persistedRefreshToken = result.cookie?.let { refreshTokenRepository.findByToken(it.token) }
+                val persistedRefreshToken =
+                    result.cookie
+                        ?.let { refreshTokenRepository.findByToken(it.token) }
 
                 Then(
                     "사용자와 인증 제공자를 저장하고, 응답 본문의 refresh token은 null이며 쿠키로 보낼 token이 그 사용자의 token으로 저장되고 쿠키 수명이 그 token의 만료 시각까지 남은 시간과 같다",
                 ) {
-                    result.response.accessToken.shouldNotBeNull()
-                    result.response.refreshToken.shouldBeNull()
+                    result.response.accessToken
+                        .shouldNotBeNull()
+                    result.response.refreshToken
+                        .shouldBeNull()
                     authProvider.shouldNotBeNull()
-                    userRepository.findById(authProvider.userId).shouldNotBeNull()
+                    userRepository
+                        .findById(authProvider.userId)
+                        .shouldNotBeNull()
                     persistedRefreshToken.shouldNotBeNull()
                     persistedRefreshToken.userId shouldBe authProvider.userId
                     result.cookie
@@ -143,8 +164,10 @@ class SignInServiceTest :
 
                 Then("회원가입 후 응답 본문의 refresh token을 발급하고 저장한다") {
                     authResourceClient.requestedTokens shouldContain "oauth-token"
-                    result.cookie.shouldBeNull()
-                    response.accessToken.shouldNotBeNull()
+                    result.cookie
+                        .shouldBeNull()
+                    response.accessToken
+                        .shouldNotBeNull()
                     response.allowsPrivacy shouldBe false
                     response.allowsAiUsage shouldBe false
                     authProvider.shouldNotBeNull()
@@ -199,7 +222,8 @@ class SignInServiceTest :
                 val user = userRepository.findById(refreshTokenClaims.userId)
 
                 Then("access token userinfo의 sub로 회원가입 후 token을 발급한다") {
-                    result.response.accessToken.shouldNotBeNull()
+                    result.response.accessToken
+                        .shouldNotBeNull()
                     authProvider.shouldNotBeNull()
                     authProvider.providerType shouldBe AuthProviderType.GOOGLE
                     authProvider.userId shouldBe refreshTokenClaims.userId
@@ -221,7 +245,10 @@ class SignInServiceTest :
                             platform = AuthPlatform.NATIVE,
                         ),
                     )
-                val refreshTokenClaims = authTokenService.verifyRefreshToken(requireNotNull(result.response.refreshToken))
+                val refreshTokenClaims =
+                    authTokenService.verifyRefreshToken(
+                        requireNotNull(result.response.refreshToken),
+                    )
                 val authProvider =
                     authProviderRepository.findByProvider(
                         providerType = AuthProviderType.GOOGLE,
@@ -230,7 +257,8 @@ class SignInServiceTest :
                 val user = userRepository.findById(refreshTokenClaims.userId)
 
                 Then("id_token의 sub로 회원가입 후 token을 발급한다") {
-                    result.response.accessToken.shouldNotBeNull()
+                    result.response.accessToken
+                        .shouldNotBeNull()
                     authProvider.shouldNotBeNull()
                     authProvider.providerType shouldBe AuthProviderType.GOOGLE
                     authProvider.userId shouldBe refreshTokenClaims.userId
@@ -253,7 +281,10 @@ class SignInServiceTest :
                             platform = AuthPlatform.NATIVE,
                         ),
                     )
-                val refreshTokenClaims = authTokenService.verifyRefreshToken(requireNotNull(result.response.refreshToken))
+                val refreshTokenClaims =
+                    authTokenService.verifyRefreshToken(
+                        requireNotNull(result.response.refreshToken),
+                    )
                 val authProvider =
                     authProviderRepository.findByProvider(
                         providerType = AuthProviderType.NAVER,
@@ -262,7 +293,8 @@ class SignInServiceTest :
                 val user = userRepository.findById(refreshTokenClaims.userId)
 
                 Then("naver userinfo의 id로 회원가입 후 token을 발급한다") {
-                    result.response.accessToken.shouldNotBeNull()
+                    result.response.accessToken
+                        .shouldNotBeNull()
                     authProvider.shouldNotBeNull()
                     authProvider.providerType shouldBe AuthProviderType.NAVER
                     authProvider.userId shouldBe refreshTokenClaims.userId
@@ -305,7 +337,10 @@ class SignInServiceTest :
                             platform = AuthPlatform.NATIVE,
                         ),
                     )
-                val refreshTokenClaims = authTokenService.verifyRefreshToken(requireNotNull(result.response.refreshToken))
+                val refreshTokenClaims =
+                    authTokenService.verifyRefreshToken(
+                        requireNotNull(result.response.refreshToken),
+                    )
                 val authProvider =
                     authProviderRepository.findByProvider(
                         providerType = AuthProviderType.APPLE,
@@ -314,7 +349,8 @@ class SignInServiceTest :
                 val user = userRepository.findById(refreshTokenClaims.userId)
 
                 Then("id_token의 sub로 회원가입 후 token을 발급한다") {
-                    result.response.accessToken.shouldNotBeNull()
+                    result.response.accessToken
+                        .shouldNotBeNull()
                     authProvider.shouldNotBeNull()
                     authProvider.providerType shouldBe AuthProviderType.APPLE
                     authProvider.userId shouldBe refreshTokenClaims.userId

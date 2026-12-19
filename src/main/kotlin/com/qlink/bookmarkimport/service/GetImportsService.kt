@@ -25,19 +25,33 @@ class GetImportsService(
         scrollRequest: ScrollRequest,
     ): ScrollResponse<ImportSummary> =
         tx.readOnly {
-            userRepository.emptyById(loginId).requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.IMPORT_OWNER_NOT_FOUND)
 
-            val cursor = scrollRequest.cursor?.let(::decodeCursor)
-            val size = scrollRequest.size.takeIf { it > 0 } ?: DEFAULT_SCROLL_SIZE
+            val cursor =
+                scrollRequest.cursor
+                    ?.let(::decodeCursor)
+            val size =
+                scrollRequest.size
+                    .takeIf { it > 0 } ?: DEFAULT_SCROLL_SIZE
             val imports = bookmarkImportRepository.search(ownerId = loginId, cursor = cursor, size = size)
             val hasNext = imports.size > size
             val contents = imports.take(size)
-            val countsByImportId = bookmarkImportRepository.countItems(contents.map { it.id!! }).associateBy { it.importId }
+            val countsByImportId =
+                bookmarkImportRepository
+                    .countItems(
+                        contents.map { it.id!! },
+                    ).associateBy { it.importId }
 
             ScrollResponse(
                 isEmpty = contents.isEmpty(),
                 contents = contents.map { it.toSummary(countsByImportId.getValue(it.id!!)) },
-                nextCursor = contents.lastOrNull()?.takeIf { hasNext }?.let(::encodeCursor),
+                nextCursor =
+                    contents
+                        .lastOrNull()
+                        ?.takeIf { hasNext }
+                        ?.let(::encodeCursor),
                 hasNext = hasNext,
             )
         }

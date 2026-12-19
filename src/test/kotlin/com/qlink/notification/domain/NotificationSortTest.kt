@@ -68,7 +68,11 @@ class NotificationSortTest :
             }
 
             When("기준·방향을 대소문자를 섞어 보내면") {
-                val actual = NotificationSort.of(orderKey = RandomFixture.randomCase("fired_at"), order = RandomFixture.randomCase("asc"))
+                val actual =
+                    NotificationSort.of(
+                        orderKey = RandomFixture.randomCase("fired_at"),
+                        order = RandomFixture.randomCase("asc"),
+                    )
 
                 Then("소문자로 보낸 것과 같은 정렬이다") {
                     actual.orderKey shouldBe NotificationOrderKey.FIRED_AT
@@ -95,7 +99,12 @@ class NotificationSortTest :
             }
 
             When("기존 값 earliest·laxico·similar이면") {
-                val ofs = listOf("earliest", "laxico", "similar").map { { NotificationSort.of(orderKey = null, order = it) } }
+                val ofs =
+                    listOf(
+                        "earliest",
+                        "laxico",
+                        "similar",
+                    ).map { { NotificationSort.of(orderKey = null, order = it) } }
 
                 Then("예외를 반환한다") {
                     ofs.forEach { of ->
@@ -142,7 +151,11 @@ class NotificationSortTest :
 
             When("같은 기준·방향의 커서이면") {
                 val validate = {
-                    sort.validateCursor(orderKey = NotificationOrderKey.CREATED_AT, direction = SortDirection.DESC, order = null)
+                    sort.validateCursor(
+                        orderKey = NotificationOrderKey.CREATED_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
                 }
 
                 Then("예외 없이 통과한다") {
@@ -160,7 +173,11 @@ class NotificationSortTest :
 
             When("방향이 다른 커서이면") {
                 val validate = {
-                    sort.validateCursor(orderKey = NotificationOrderKey.CREATED_AT, direction = SortDirection.ASC, order = null)
+                    sort.validateCursor(
+                        orderKey = NotificationOrderKey.CREATED_AT,
+                        direction = SortDirection.ASC,
+                        order = null,
+                    )
                 }
 
                 Then("예외를 반환한다") {
@@ -182,7 +199,11 @@ class NotificationSortTest :
 
             When("발송일 내림차순 커서이면") {
                 val validate = {
-                    sort.validateCursor(orderKey = NotificationOrderKey.FIRED_AT, direction = SortDirection.DESC, order = null)
+                    sort.validateCursor(
+                        orderKey = NotificationOrderKey.FIRED_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
                 }
 
                 Then("예외를 반환한다") {
@@ -208,7 +229,11 @@ class NotificationSortTest :
 
             When("같은 기준·방향의 커서이면") {
                 val validate = {
-                    sort.validateCursor(orderKey = NotificationOrderKey.FIRED_AT, direction = SortDirection.DESC, order = null)
+                    sort.validateCursor(
+                        orderKey = NotificationOrderKey.FIRED_AT,
+                        direction = SortDirection.DESC,
+                        order = null,
+                    )
                 }
 
                 Then("예외 없이 통과한다") {

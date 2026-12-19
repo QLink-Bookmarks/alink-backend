@@ -8,7 +8,13 @@ object AiModelAvailabilityDomainService {
         provider: AiProvider,
         models: List<AvailableModel>,
     ): List<AvailableModel> =
-        if (provider.isActive) models.filter { it.isActive }.sortedWith(compareBy({ it.priority }, { it.id })) else emptyList()
+        if (provider.isActive) {
+            models.filter { it.isActive }.sortedWith(
+                compareBy({ it.priority }, { it.id }),
+            )
+        } else {
+            emptyList()
+        }
 
     fun defaultModel(
         provider: AiProvider,
