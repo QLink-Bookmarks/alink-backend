@@ -6,6 +6,7 @@ import com.qlink.link.domain.LinkStatus
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.dto.LinkChangeAggregateQuery
 import com.qlink.link.dto.LinkDetailQuery
+import com.qlink.link.dto.LinkListFiltersQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkViewFiltersQuery
 import com.qlink.link.dto.PublicLinkDetailQuery
@@ -46,6 +47,8 @@ interface LinkRepository {
         sort: LinkSort,
         cursor: LinkSearchCursor?,
         limit: Int,
+        viewerId: Long?,
+        listFilters: LinkListFiltersQuery,
     ): List<PublicLinkQuery>
 
     suspend fun findAllByIdsForUpdate(linkIds: List<Long>): List<Link>
@@ -95,6 +98,7 @@ interface LinkRepository {
         viewFilters: LinkViewFiltersQuery,
         isPublic: Boolean? = null,
         linkId: Long? = null,
+        listFilters: LinkListFiltersQuery = LinkListFiltersQuery(),
     ): List<SearchLinksQuery>
 
     suspend fun update(link: Link): Link
@@ -125,15 +129,21 @@ interface LinkRepository {
         summary: String?,
         tags: List<String>,
         status: LinkStatus,
-        workModelId: Long?,
+        lastAiJobId: Long?,
         clearPublication: Boolean = false,
+    )
+
+    suspend fun updateAiStatus(
+        linkId: Long,
+        status: LinkStatus,
+        lastAiJobId: Long,
     )
 
     suspend fun updateAiFailure(
         linkId: Long,
         title: String,
-        summary: String?,
         status: LinkStatus,
+        lastAiJobId: Long,
     )
 
     suspend fun updatePreview(link: Link): Boolean

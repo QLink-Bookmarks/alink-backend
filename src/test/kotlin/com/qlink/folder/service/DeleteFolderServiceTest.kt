@@ -213,7 +213,7 @@ class DeleteFolderServiceTest :
             actual.isVideo shouldBe original.isVideo
             actual.sourceType shouldBe original.sourceType
             actual.status shouldBe original.status
-            actual.workModelId shouldBe original.workModelId
+            actual.lastAiJobId shouldBe original.lastAiJobId
             actual.favoriteAt shouldBe original.favoriteAt
             actual.createdAt shouldBe original.createdAt
             actual.updatedAt!! shouldBeGreaterThan original.updatedAt!!

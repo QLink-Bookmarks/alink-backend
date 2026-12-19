@@ -2,6 +2,8 @@ package com.qlink.ai.service
 
 import com.qlink.ai.client.AiClientRouter
 import com.qlink.ai.domain.UserProvider
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.dto.PutAiSharedKeyRequest
 import com.qlink.ai.dto.PutAiSharedKeyResponse
 import com.qlink.ai.repository.AiProviderRepository
@@ -33,11 +35,17 @@ class PutAiSharedKeyService(
                 aiProviderRepository.findById(providerId = providerId, forUpdate = true)
                     ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
 
-            aiClientRouter.validateApiKey(
-                providerType = provider.type,
-                baseUrl = provider.baseUrl,
-                apiKey = request.apiKey,
-            )
+            val keyCheck =
+                aiClientRouter.checkApiKey(
+                    AiApiKeyClientRequest(
+                        providerType = provider.type,
+                        baseUrl = provider.baseUrl,
+                        apiKey = request.apiKey,
+                    ),
+                )
+            if (keyCheck is AiApiKeyClientResponse.Failure) {
+                throw BusinessException(keyCheck.kind.errorCode)
+            }
             val encryptedKey = apiKeyCipher.encrypt(request.apiKey)
             val existing = userProviderRepository.findFirstSharedByProviderId(providerId)
             if (existing != null) {

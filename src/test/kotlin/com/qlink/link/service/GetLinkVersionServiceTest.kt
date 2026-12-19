@@ -2,6 +2,7 @@
 
 package com.qlink.link.service
 
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.UserProviderRepository
@@ -17,6 +18,7 @@ import com.qlink.link.domain.Link
 import com.qlink.link.domain.LinkStatus
 import com.qlink.link.repository.LinkRepository
 import com.qlink.support.BaseServiceTest
+import com.qlink.support.fixture.AiFixture
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.ImportFixture
@@ -47,6 +49,7 @@ class GetLinkVersionServiceTest :
         val todos = koinGet<TodoRepository>()
         val imports = koinGet<BookmarkImportRepository>()
         val getVersion = koinGet<GetLinkVersionService>()
+        val jobs = koinGet<AiJobRepository>()
 
         suspend fun version(userId: Long): String = getVersion.getLinkVersion(userId).version
 
@@ -56,7 +59,6 @@ class GetLinkVersionServiceTest :
             ownerId: Long,
             folderId: Long? = null,
             status: LinkStatus = LinkStatus.C,
-            modelId: Long? = null,
         ): Link =
             links.insert(
                 LinkFixture.createRandomLinkOf(
@@ -65,7 +67,6 @@ class GetLinkVersionServiceTest :
                     thumbnailUrl = null,
                     sourceType = LinkFixture.randomRequestSourceType(),
                     status = status,
-                    workModelId = modelId,
                 ),
             )
 
@@ -284,14 +285,18 @@ class GetLinkVersionServiceTest :
 
                 beforeTest {
                     target = folders.insert(FolderFixture.createValidUnsharedFolder(userId))
-                    val (_, model) = insertVersionAiContext(userId)
+                    val (provider, model) = insertVersionAiContext(userId)
                     pendingLink =
                         insertLink(
                             ownerId = userId,
                             folderId = folder.id,
                             status = LinkStatus.G,
-                            modelId = model.id,
                         )
+                    val job =
+                        jobs.insert(
+                            AiFixture.createPendingAiJobOf(link = pendingLink, userProviderId = provider.id!!, modelId = model.id!!),
+                        )
+                    pendingLink = links.update(pendingLink.copyAiStatus(status = LinkStatus.G, lastAiJobId = job.id))
                 }
 
                 val change =
@@ -303,7 +308,7 @@ class GetLinkVersionServiceTest :
                             summary = RandomFixture.randomSentenceWithMax(1000),
                             tags = pendingLink.tags,
                             status = LinkStatus.A,
-                            workModelId = pendingLink.workModelId,
+                            lastAiJobId = pendingLink.lastAiJobId,
                             clearPublication = true,
                         )
                     }
@@ -849,17 +854,18 @@ class GetLinkVersionServiceTest :
             }
 
             When("이전 멤버가 폴더에 남긴 자기 링크의 주소를 바꾸면") {
-                var modelId = 0L
+                var jobId = 0L
                 val url = RandomFixture.randomUrl()
 
                 beforeTest {
-                    val (_, model) = insertVersionAiContext(formerMemberId)
-                    modelId = model.id!!
+                    val (provider, model) = insertVersionAiContext(formerMemberId)
+                    jobId =
+                        jobs.insert(AiFixture.createPendingAiJobOf(link = link, userProviderId = provider.id!!, modelId = model.id!!)).id!!
                 }
 
                 Then("링크의 폴더는 유지되고 소유자의 버전이 그대로다") {
                     val before = version(userId)
-                    links.update(linkWithUrl(link = link, url = url).copyAiStatus(status = LinkStatus.G, workModelId = modelId))
+                    links.update(linkWithUrl(link = link, url = url).copyAiStatus(status = LinkStatus.G, lastAiJobId = jobId))
                     val updated = links.findById(link.id!!)!!
                     updated.folderId shouldBe folder.id
                     updated.url shouldBe url

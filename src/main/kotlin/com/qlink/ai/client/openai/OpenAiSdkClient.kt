@@ -1,4 +1,4 @@
-package com.qlink.ai.client
+package com.qlink.ai.client.openai
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.openai.client.OpenAIClient
@@ -16,13 +16,18 @@ import com.openai.models.responses.ResponseInputItem
 import com.openai.models.responses.ResponseInputText
 import com.openai.models.responses.ResponseTextConfig
 import com.openai.models.responses.WebSearchTool
+import com.qlink.ai.client.AiClient
+import com.qlink.ai.client.AiClientReply
+import com.qlink.ai.client.AiClientReply.Failure
+import com.qlink.ai.client.summaryTransportFailure
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiApiKeyClientFailureKind
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.dto.AiSummaryClientRequest
-import com.qlink.ai.dto.AiSummaryClientResponse
-import com.qlink.common.error.BusinessException
-import com.qlink.common.error.ErrorCode
 import com.qlink.config.AiSdkHttpTransport
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okio.blackholeSink
 import okio.buffer
 import okio.source
@@ -38,8 +43,7 @@ internal class OpenAiSdkClient(
     override val providerType: AiProviderType = AiProviderType.OPENAI
     private val mapper = ObjectMapper()
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
-        request.validatePrompt()
+    override suspend fun send(request: AiSummaryClientRequest): AiClientReply {
         val input =
             EasyInputMessage
                 .builder()
@@ -59,51 +63,64 @@ internal class OpenAiSdkClient(
                 .text(textConfig(request.outputSchema))
                 .build()
         val body =
-            execute(summarizing = true) {
-                client
-                    .responses()
-                    .withRawResponse()
-                    .create(params)
-                    .use { it.body().bufferedReader(Charsets.UTF_8).readText() }
-            }
-        return parseOpenAiSummary(body)
-    }
-
-    override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
-        val params = ModelListParams.builder().putAdditionalHeader("Authorization", "Bearer ${request.apiKey}").build()
-        execute {
-            client
-                .models()
-                .withRawResponse()
-                .list(params)
-                .use {
-                    it
-                        .body()
-                        .source()
-                        .buffer()
-                        .readAll(blackholeSink())
+            try {
+                transport.execute {
+                    client
+                        .responses()
+                        .withRawResponse()
+                        .create(params)
+                        .use { it.body().bufferedReader(Charsets.UTF_8).readText() }
                 }
-        }
+            } catch (failure: OpenAIServiceException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(
+                    openAiSummaryHttpFailure(
+                        status = failure.statusCode(),
+                        diagnostics = diagnostics(failure),
+                    ),
+                )
+            } catch (failure: OpenAIIoException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(summaryTransportFailure(failure))
+            } catch (failure: IOException) {
+                currentCoroutineContext().ensureActive()
+                return Failure(summaryTransportFailure(failure))
+            }
+        return openAiSummaryReply(body)
     }
 
-    private suspend fun <T> execute(
-        summarizing: Boolean = false,
-        block: () -> T,
-    ): T =
-        try {
-            transport.execute(block)
+    override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
+        val params = ModelListParams.builder().putAdditionalHeader("Authorization", "Bearer ${request.apiKey}").build()
+        return try {
+            transport.execute {
+                client
+                    .models()
+                    .withRawResponse()
+                    .list(params)
+                    .use {
+                        it
+                            .body()
+                            .source()
+                            .buffer()
+                            .readAll(blackholeSink())
+                    }
+            }
+            AiApiKeyClientResponse.Success
         } catch (failure: OpenAIServiceException) {
-            val diagnostics =
-                listOfNotNull(
-                    readDiagnostic { failure.code().orElse(null) },
-                    readDiagnostic { failure.type().orElse(null) },
-                )
-            throw BusinessException(openAiHttpError(status = failure.statusCode(), diagnostics = diagnostics, summarizing = summarizing))
+            AiApiKeyClientResponse.Failure(
+                openAiApiKeyFailure(
+                    status = failure.statusCode(),
+                    diagnostics = diagnostics(failure),
+                ),
+            )
         } catch (_: OpenAIIoException) {
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            currentCoroutineContext().ensureActive()
+            AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.TEMPORARY_UNAVAILABLE)
         } catch (_: IOException) {
-            throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
+            currentCoroutineContext().ensureActive()
+            AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.TEMPORARY_UNAVAILABLE)
         }
+    }
 
     private fun textConfig(outputSchema: String): ResponseTextConfig {
         val schema = ResponseFormatTextJsonSchemaConfig.Schema.builder()
@@ -121,6 +138,12 @@ internal class OpenAiSdkClient(
                     .build(),
             ).build()
     }
+
+    private fun diagnostics(failure: OpenAIServiceException): List<String> =
+        listOfNotNull(
+            readDiagnostic { failure.code().orElse(null) },
+            readDiagnostic { failure.type().orElse(null) },
+        )
 
     private fun readDiagnostic(read: () -> String?): String? =
         try {

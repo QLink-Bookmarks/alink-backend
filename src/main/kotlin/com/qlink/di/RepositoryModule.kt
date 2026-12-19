@@ -1,9 +1,11 @@
 package com.qlink.di
 
+import com.qlink.ai.repository.AiJobFailureRepository
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.DailyUsageRepository
+import com.qlink.ai.repository.DbAiJobFailureRepository
 import com.qlink.ai.repository.DbAiJobRepository
 import com.qlink.ai.repository.DbAiProviderRepository
 import com.qlink.ai.repository.DbAvailableModelRepository
@@ -105,6 +107,10 @@ fun repositoryModule() =
 
         single<AiJobRepository> {
             DbAiJobRepository()
+        }
+
+        single<AiJobFailureRepository> {
+            DbAiJobFailureRepository()
         }
 
         single<DailyUsageRepository> {

@@ -1,5 +1,6 @@
 package com.qlink.ai.worker.service
 
+import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.repository.AiJobRepository
@@ -95,6 +96,8 @@ class RecoverAiSummaryJobsServiceTest :
                         .count() shouldBe 2.0
                     jobs.map { aiJobRepository.findById(it.id!!)!!.status } shouldBe
                         listOf(AiJobStatus.F, AiJobStatus.P, AiJobStatus.P, AiJobStatus.F)
+                    jobs.map { aiJobRepository.findById(it.id!!)!!.reasonDetail } shouldBe
+                        listOf(AiFailureDetail.JOB_EXPIRED, null, null, AiFailureDetail.JOB_EXPIRED)
                     linkRepository.findById(expired.linkId)!!.status shouldBe LinkStatus.F
                     linkRepository.findById(expiredStarted.linkId)!!.status shouldBe LinkStatus.F
                     aiJobRepository.findById(inProgress.id!!)!!.startedAt shouldBe inProgress.startedAt
