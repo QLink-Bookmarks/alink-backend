@@ -102,7 +102,7 @@ class CompleteAiSummaryService(
                             sourceType = link.sourceType,
                             previewPublicBaseUrl = urlResolver.publicBaseUrl,
                             previewEnvironment = urlResolver.environment,
-                        ).copyAiStatus(status = LinkStatus.A, workModelId = completion.responseModelId)
+                        ).copyAiStatus(status = LinkStatus.A, lastAiJobId = snapshot.jobId)
                 linkRepository.updateAiResult(
                     linkId = link.id!!,
                     folderId = summarizedLink.folderId,
@@ -110,7 +110,7 @@ class CompleteAiSummaryService(
                     summary = summarizedLink.summary,
                     tags = summarizedLink.tags,
                     status = summarizedLink.status,
-                    workModelId = summarizedLink.workModelId,
+                    lastAiJobId = summarizedLink.lastAiJobId,
                     clearPublication = link.hasFolderChangedSince(folderId) && (link.folderId == null || candidate?.isPublished != true),
                 )
                 val todos =

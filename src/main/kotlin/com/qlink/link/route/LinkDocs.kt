@@ -156,6 +156,9 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
             "로그인은 선택이에요. 소유자와 멤버의 응답은 access가 MEMBER예요. " +
             "본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
             "로그인한 사용자가 링크를 소유하면 isOwner가 true예요. " +
+            "소유자와 멤버에게는 status가 F일 때 aiFailure가 실패 대분류(reason)와 제공자 ID(providerId)를 제공해요. " +
+            "사유가 기록되지 않았으면 reason은 LEGACY이고, 작업이 없으면 providerId는 null이에요. " +
+            "다른 상태에서는 aiFailure가 null이에요. " +
             "외부 열람 응답은 access가 PUBLIC이고 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공해요. " +
             "todos는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
@@ -263,7 +266,8 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
             "query가 있으면 본문까지 찾아요. 저장일·제목·유사도 정렬에서는 메타데이터가 일치한 링크를 먼저 둬요. " +
             "%·_·역슬래시는 글자 그대로 찾고, 1자 검색어는 본문을 찾지 않아요. " +
             "폴더 범위에서는 현재 폴더 소유자와 멤버만 기존 목록 응답을 받아요. " +
-            "공개 폴더 열람에는 로그인이 선택이에요. 외부 열람은 folderId와 created_at·title 정렬(asc / desc)을 지원해요. " +
+            "공개 폴더 열람에는 로그인이 선택이에요. 외부 열람은 folderId와 created_at·title 정렬(asc / desc), " +
+            "isPublic·status·isOwner 필터를 지원해요. " +
             "전체 개인 목록은 인증이 필요해요. 개인·멤버 목록은 요청한 사용자의 최근 14일 열람 수(recentViewCount, 없으면 0)와 " +
             "마지막 열람 시각(lastViewedAt, 없으면 null)을 제공해요. " +
             "외부 열람 목록 항목은 id, title, url, thumbnailUrl, faviconUrl, isVideo, contentExcerpt를 제공해요. " +
@@ -279,6 +283,17 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                     "true는 개인 목록과 공유 폴더 멤버 목록에서 조회 시각 기준 96시간 전 이후에 저장한 링크만 반환해요. " +
                     "false 또는 미지정이면 저장일 필터를 적용하지 않아요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
+            }
+            queryParameter<String?>("status") {
+                description =
+                    "링크 상태 필터. G·A·C·F 중 하나를 대소문자 구분 없이 한 번만 보내요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER를 반환해요."
+            }
+            queryParameter<Boolean?>("isOwner") {
+                description =
+                    "소유자 필터. 소문자 true면 내 링크만, false면 읽을 수 있는 다른 사용자의 링크만 조회해요. " +
+                    "로그인하지 않은 외부 열람에서는 true면 빈 목록을, false면 읽을 수 있는 공개 링크를 반환해요. " +
+                    "한 번만 보낼 수 있으며 잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER를 반환해요."
             }
             queryParameter<Boolean?>("isFrequent") {
                 description = "최근 14일 동안 3번 이상 연 링크를 골라요. false면 그 밖의 링크를 조회해요. " +
@@ -304,6 +319,13 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                 description =
                     "공개 필터. 소문자 true 또는 false를 한 번만 보내요. " +
                     "공개 폴더의 외부 열람자가 false를 지정하면 빈 목록을 반환해요. " +
+                    "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
+            }
+            queryParameter<Boolean?>("includeTodos") {
+                description =
+                    "액션 집계 포함 여부. 소문자 true 또는 false를 한 번만 보내요. 기본값은 true예요. " +
+                    "false면 개인·멤버 목록의 todoCounts에 있는 모든 개수가 0이에요. " +
+                    "공개 폴더 외부 열람 응답에는 액션 집계가 없어요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
             }
             queryParameter<String?>("cursor") {

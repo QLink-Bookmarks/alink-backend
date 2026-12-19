@@ -3,13 +3,14 @@ package com.qlink.ai.worker.service
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
-import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.domain.UserProvider
+import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
@@ -41,7 +42,6 @@ import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import io.ktor.serialization.JsonConvertException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -51,7 +51,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import org.slf4j.LoggerFactory
-import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -168,7 +167,7 @@ class AiSummaryWorkerRegressionTest :
                     if (it.type != TestType.Test) return@beforeTest
                     enqueue()
                     availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.failuresByModel = mapOf(model.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED))
+                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                 }
 
                 val action = suspend { worker.proceed(jobId) }
@@ -205,16 +204,17 @@ class AiSummaryWorkerRegressionTest :
             }
 
             listOf(
-                AiFailureDetail.PROVIDER_CONNECTION_FAILED to { detail: String -> IOException(detail) },
-                AiFailureDetail.RESPONSE_MALFORMED to { detail: String -> JsonConvertException(detail) },
-            ).forEach { (error, failure) ->
+                AiSummaryClientFailureKind.PROVIDER_CONNECTION_FAILED,
+                AiSummaryClientFailureKind.RESPONSE_MALFORMED,
+            ).forEach { failure ->
+                val error = failure.reasonDetail
                 When("레거시 공급자가 ${error.name}에 해당하는 전송 또는 응답 오류를 반환하면") {
                     beforeTest {
                         if (it.type != TestType.Test) {
                             return@beforeTest
                         }
                         enqueue()
-                        fakeAiClient.failuresByModel = mapOf(model.model to failure(RandomFixture.randomSentenceWithMax(100)))
+                        fakeAiClient.failureKindsByModel = mapOf(model.model to failure)
                     }
 
                     val action = suspend { worker.proceed(jobId) }
@@ -241,9 +241,9 @@ class AiSummaryWorkerRegressionTest :
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
                         availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.beforeSummary = {
-                        parseSummaryResponse(
-                            rawResponse = """{"title":"$rawMarker","summary":}""",
+                    fakeAiClient.answerSummary = {
+                        AiClientReply.Success(
+                            text = """{"title":"$rawMarker","summary":}""",
                             usedTokens = RandomFixture.randomInt(1, 100),
                         )
                     }
@@ -281,7 +281,7 @@ class AiSummaryWorkerRegressionTest :
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
                         availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.failuresByModel = mapOf(model.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED))
+                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                 }
 
                 val action = suspend { worker.proceed(jobId) }
@@ -330,10 +330,10 @@ class AiSummaryWorkerRegressionTest :
                     enqueue(Role.SUPER_ADMIN)
                     fallback =
                         availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
-                    fakeAiClient.failuresByModel =
+                    fakeAiClient.failureKindsByModel =
                         mapOf(
-                            model.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED),
-                            fallback.model to BusinessException(ErrorCode.AI_SUMMARY_REFUSED),
+                            model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED,
+                            fallback.model to AiSummaryClientFailureKind.REFUSED,
                         )
                 }
 
@@ -356,7 +356,7 @@ class AiSummaryWorkerRegressionTest :
                     enqueue(Role.SUPER_ADMIN)
                     availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = key.providerId, priority = 2))
                     val provider = aiProviderRepository.findById(key.providerId)!!
-                    fakeAiClient.failuresByModel = mapOf(model.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED))
+                    fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                     fakeAiClient.beforeSummary = {
                         aiProviderRepository.update(provider.copyForTestActive(isActive = false))
                     }
@@ -523,7 +523,7 @@ class AiSummaryWorkerRegressionTest :
                         if (it.type != TestType.Test) return@beforeTest
                         enqueue(Role.SUPER_ADMIN)
                         firstCallStarted = false
-                        fakeAiClient.failuresByModel = mapOf(model.model to BusinessException(ErrorCode.AI_VENDOR_RATE_LIMITED))
+                        fakeAiClient.failureKindsByModel = mapOf(model.model to AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED)
                         fakeAiClient.beforeSummary = { firstCallStarted = true }
                     }
 

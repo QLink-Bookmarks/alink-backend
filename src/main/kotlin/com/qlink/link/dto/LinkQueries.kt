@@ -2,6 +2,7 @@
 
 package com.qlink.link.dto
 
+import com.qlink.ai.domain.AiFailureReason
 import com.qlink.common.search.SortCursor
 import com.qlink.link.domain.LinkOrderKey
 import com.qlink.link.domain.LinkStatus
@@ -28,6 +29,7 @@ data class ReadableLinkCountsQuery(
     val recentLinkCount: Int,
     val frequentLinkCount: Int,
     val forgottenLinkCount: Int,
+    val failedLinkCount: Int,
 )
 
 fun ResultRow.toReadableLinkCountsQuery(
@@ -36,6 +38,7 @@ fun ResultRow.toReadableLinkCountsQuery(
     recentLinkCount: Expression<Long>,
     frequentLinkCount: Expression<Long>,
     forgottenLinkCount: Expression<Long>,
+    failedLinkCount: Expression<Long>,
 ): ReadableLinkCountsQuery =
     ReadableLinkCountsQuery(
         linkCount = this[linkCount].toInt(),
@@ -43,6 +46,7 @@ fun ResultRow.toReadableLinkCountsQuery(
         recentLinkCount = this[recentLinkCount].toInt(),
         frequentLinkCount = this[frequentLinkCount].toInt(),
         forgottenLinkCount = this[forgottenLinkCount].toInt(),
+        failedLinkCount = this[failedLinkCount].toInt(),
     )
 
 fun ResultRow.toLinkChangeAggregateQuery(
@@ -85,6 +89,11 @@ data class PublicLinkQuery(
 data class LinkViewFiltersQuery(
     val isFrequent: Boolean?,
     val isForgotten: Boolean?,
+)
+
+data class LinkListFiltersQuery(
+    val status: LinkStatus? = null,
+    val isOwner: Boolean? = null,
 )
 
 fun ResultRow.toPublicLinkQuery(): PublicLinkQuery =
@@ -159,8 +168,9 @@ data class LinkDetailQuery(
     val tags: List<String>,
     val sourceType: SourceType,
     val status: LinkStatus,
-    val workModelId: Long?,
     val workModel: String?,
+    val aiFailureReason: AiFailureReason?,
+    val aiFailureProviderId: Long?,
     val createdAt: Instant,
     val favoriteAt: Instant?,
     val hasContent: Boolean,

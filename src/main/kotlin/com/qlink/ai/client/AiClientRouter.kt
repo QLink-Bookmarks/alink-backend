@@ -1,13 +1,17 @@
 package com.qlink.ai.client
 
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiApiKeyClientFailureKind
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
 import com.qlink.ai.dto.AiSummaryClientResponse
-import com.qlink.common.coroutines.catchingFailure
-import com.qlink.common.error.BusinessException
-import com.qlink.common.error.ErrorCode
+import com.qlink.ai.dto.AiSummaryResult
+import com.qlink.ai.dto.AiSummarySourceAccess
+import com.qlink.ai.dto.AiSummaryTodo
+import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 class AiClientRouter(
     clients: List<AiClient>,
@@ -16,85 +20,95 @@ class AiClientRouter(
 
     fun isExecutable(providerType: AiProviderType): Boolean = providerType in clientsByProvider
 
-    suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse.Success {
-        val client = clientsByProvider[request.providerType] ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_SUPPORTED)
+    suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+        val client = clientsByProvider[request.providerType]
+        if (client == null || request.prompt.isBlank()) {
+            return AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
+        }
 
-        return client.summarize(request)
+        val summary =
+            when (val reply = client.send(request)) {
+                is AiClientReply.Failure -> return AiSummaryClientResponse.Failure(reply.kind)
+                is AiClientReply.Success -> parseSummaryResponse(rawResponse = reply.text, usedTokens = reply.usedTokens)
+            }
+        if (request.providerType == AiProviderType.CLAUDE &&
+            summary is AiSummaryClientResponse.Success &&
+            summary.linkId == null
+        ) {
+            return AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_LINK_MISMATCH)
+        }
+        return summary
     }
 
-    internal suspend fun summarizeJob(request: AiSummaryClientRequest): AiSummaryClientResponse =
-        try {
-            captureSummaryTransport { summarize(request) }
-        } catch (exception: BusinessException) {
-            val kind = legacySummaryFailure(exception.errorCode) ?: throw exception
-            AiSummaryClientResponse.Failure(kind)
-        }
-
-    fun requireSupported(providerType: AiProviderType): AiClient =
-        clientsByProvider[providerType] ?: throw BusinessException(ErrorCode.AI_PROVIDER_NOT_SUPPORTED)
-
-    suspend fun validateApiKey(
-        providerType: AiProviderType,
-        baseUrl: String,
-        apiKey: String,
-    ) {
-        catchingFailure {
-            requireSupported(providerType).validateApiKey(
-                AiApiKeyValidationRequest(baseUrl = baseUrl, apiKey = apiKey),
-            )
-        }.onFailure {
-            throw when (it) {
-                is BusinessException -> it
-                is AiApiKeyValidationException -> BusinessException(aiVendorErrorCode(it.statusCode))
-                else -> BusinessException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR)
-            }
-        }
+    suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
+        val client =
+            clientsByProvider[request.providerType]
+                ?: return AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.PROVIDER_NOT_SUPPORTED)
+        return client.checkApiKey(request)
     }
 }
 
-private fun legacySummaryFailure(error: ErrorCode): AiSummaryClientFailureKind? =
-    when (error) {
-        ErrorCode.AI_SUMMARY_SOURCE_URL_INVALID -> AiSummaryClientFailureKind.SOURCE_URL_INVALID
+private val summaryJson = Json { ignoreUnknownKeys = true }
 
-        ErrorCode.AI_SUMMARY_FETCH_FAILED, ErrorCode.AI_SUMMARY_FETCH_URL_MISMATCH -> AiSummaryClientFailureKind.SOURCE_FETCH_FAILED
+internal fun parseSummaryResponse(
+    rawResponse: String,
+    usedTokens: Int,
+): AiSummaryClientResponse =
+    try {
+        val normalizedResponse = rawResponse.extractJsonObject()
+        val result = summaryJson.decodeFromString<AiSummaryResult>(normalizedResponse)
 
-        ErrorCode.AI_SUMMARY_INPUT_LIMIT_REACHED -> AiSummaryClientFailureKind.SOURCE_TOO_LARGE
-
-        ErrorCode.AI_SUMMARY_PROMPT_BLOCKED -> AiSummaryClientFailureKind.PROMPT_BLOCKED
-
-        ErrorCode.AI_SUMMARY_OUTPUT_BLOCKED -> AiSummaryClientFailureKind.OUTPUT_BLOCKED
-
-        ErrorCode.AI_SUMMARY_REFUSED -> AiSummaryClientFailureKind.REFUSED
-
-        ErrorCode.AI_API_KEY_INVALID -> AiSummaryClientFailureKind.PROVIDER_AUTH_FAILED
-
-        ErrorCode.AI_VENDOR_PERMISSION_DENIED -> AiSummaryClientFailureKind.PROVIDER_PERMISSION_DENIED
-
-        ErrorCode.AI_VENDOR_QUOTA_EXHAUSTED -> AiSummaryClientFailureKind.PROVIDER_QUOTA_EXHAUSTED
-
-        ErrorCode.AI_VENDOR_RATE_LIMITED -> AiSummaryClientFailureKind.PROVIDER_RATE_LIMITED
-
-        ErrorCode.AI_VENDOR_REQUEST_REJECTED -> AiSummaryClientFailureKind.PROVIDER_REQUEST_REJECTED
-
-        ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE -> AiSummaryClientFailureKind.PROVIDER_SERVER_ERROR
-
-        ErrorCode.AI_SUMMARY_INCOMPLETE -> AiSummaryClientFailureKind.RESPONSE_INCOMPLETE
-
-        ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_REACHED -> AiSummaryClientFailureKind.RESPONSE_OUTPUT_LIMIT
-
-        ErrorCode.AI_EMPTY_RESPONSE -> AiSummaryClientFailureKind.RESPONSE_EMPTY
-
-        ErrorCode.AI_SUMMARY_RESPONSE_INVALID -> AiSummaryClientFailureKind.RESPONSE_MALFORMED
-
-        ErrorCode.AI_SUMMARY_USAGE_INVALID -> AiSummaryClientFailureKind.RESPONSE_USAGE_INVALID
-
-        ErrorCode.AI_SUMMARY_LINK_MISMATCH -> AiSummaryClientFailureKind.RESPONSE_LINK_MISMATCH
-
-        ErrorCode.AI_PROVIDER_NOT_SUPPORTED,
-        ErrorCode.AI_SUMMARY_OUTPUT_LIMIT_UNAVAILABLE,
-        ErrorCode.AI_PROVIDER_BASE_URL_INVALID,
-        ErrorCode.AI_SUMMARY_INPUT_EMPTY,
-        -> AiSummaryClientFailureKind.APP_CONFIG_MISSING
-
-        else -> null
+        val todos =
+            result.todos.map {
+                AiSummaryTodo(
+                    title = it.title,
+                    reminderAt = it.reminderAt?.let(Instant::parse),
+                )
+            }
+        val failure = result.sourceAccess?.summaryFailure()
+        if (failure == null) {
+            AiSummaryClientResponse.Success(
+                linkId = result.linkId ?: result.id,
+                folderId = result.folderId,
+                rawResponse = normalizedResponse,
+                title = result.title,
+                summary = result.summary,
+                tags = result.tags,
+                todos = todos,
+                usedTokens = usedTokens,
+            )
+        } else {
+            AiSummaryClientResponse.Failure(failure)
+        }
+    } catch (_: IllegalArgumentException) {
+        AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_MALFORMED)
     }
+
+private fun AiSummarySourceAccess.summaryFailure(): AiSummaryClientFailureKind? =
+    when (this) {
+        AiSummarySourceAccess.OK -> null
+        AiSummarySourceAccess.LOGIN_REQUIRED -> AiSummaryClientFailureKind.SOURCE_LOGIN_REQUIRED
+        AiSummarySourceAccess.BOT_BLOCKED -> AiSummaryClientFailureKind.SOURCE_BOT_BLOCKED
+        AiSummarySourceAccess.PAYWALL -> AiSummaryClientFailureKind.SOURCE_PAYWALL
+        AiSummarySourceAccess.UNAVAILABLE -> AiSummaryClientFailureKind.SOURCE_FETCH_FAILED
+        AiSummarySourceAccess.NOT_FOUND -> AiSummaryClientFailureKind.SOURCE_NOT_FOUND
+        AiSummarySourceAccess.UNSUPPORTED_CONTENT -> AiSummaryClientFailureKind.SOURCE_UNSUPPORTED_TYPE
+    }
+
+private fun String.extractJsonObject(): String {
+    val text = trim().removeMarkdownJsonFence().trim()
+    val start = text.indexOf('{')
+    val end = text.lastIndexOf('}')
+
+    return if (start in 0..end) {
+        text.substring(start, end + 1)
+    } else {
+        text
+    }
+}
+
+private fun String.removeMarkdownJsonFence(): String =
+    removePrefix("```json")
+        .removePrefix("```JSON")
+        .removePrefix("```")
+        .removeSuffix("```")

@@ -70,7 +70,6 @@ class FailAiSummaryServiceTest :
                             ownerId = user.id!!,
                             folderId = folder.id,
                             status = LinkStatus.G,
-                            workModelId = model.id,
                         ),
                     )
                 job =
@@ -101,7 +100,7 @@ class FailAiSummaryServiceTest :
                     actual.folderId shouldBe link.folderId
                     actual.memo shouldBe link.memo
                     actual.tags shouldBe link.tags
-                    actual.workModelId shouldBe link.workModelId
+                    actual.lastAiJobId shouldBe job.id
                     searchTextOf(link.id!!) shouldBe
                         listOf(
                             actual.title,
@@ -176,8 +175,8 @@ class FailAiSummaryServiceTest :
                         LinkFixture.createRandomLinkOf(
                             ownerId = user.id!!,
                             memo = RandomFixture.randomSentenceWithMax(1000),
+                            summary = null,
                             status = LinkStatus.G,
-                            workModelId = model.id,
                         ),
                     )
                 todo =
@@ -212,6 +211,7 @@ class FailAiSummaryServiceTest :
 
                     actual.status shouldBe LinkStatus.F
                     actual.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
+                    actual.summary shouldBe null
                     actual.memo shouldBe link.memo
                     actualTodo.id shouldBe todo.id
                     actualTodo.title shouldBe todo.title

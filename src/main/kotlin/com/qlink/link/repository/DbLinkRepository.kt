@@ -1,6 +1,9 @@
 package com.qlink.link.repository
 
+import com.qlink.ai.domain.AiFailureReason
+import com.qlink.ai.repository.table.AiJobs
 import com.qlink.ai.repository.table.AvailableModels
+import com.qlink.ai.repository.table.UserProviders
 import com.qlink.common.database.SortCollated
 import com.qlink.common.database.arrayToString
 import com.qlink.common.database.bigmSimilarity
@@ -31,6 +34,7 @@ import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
 import com.qlink.link.dto.LinkChangeAggregateQuery
 import com.qlink.link.dto.LinkDetailQuery
+import com.qlink.link.dto.LinkListFiltersQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
 import com.qlink.link.dto.LinkSnippetQuery
@@ -65,6 +69,7 @@ import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LessOp
 import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.Op
+import org.jetbrains.exposed.v1.core.QueryAlias
 import org.jetbrains.exposed.v1.core.QueryParameter
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -222,6 +227,8 @@ class DbLinkRepository : LinkRepository {
         sort: LinkSort,
         cursor: LinkSearchCursor?,
         limit: Int,
+        viewerId: Long?,
+        listFilters: LinkListFiltersQuery,
     ): List<PublicLinkQuery> {
         val sortKeys = sortKeys(sort = sort, columns = SearchColumns.withoutKeyword(), hasKeyword = false)
         return Links
@@ -240,6 +247,8 @@ class DbLinkRepository : LinkRepository {
                 (Folders.id eq folderId) and
                     Folders.turnsPublicAt.isNotNull() and
                     Links.turnsPublicAt.isNotNull() and
+                    (listFilters.status?.let { Links.status eq it } ?: Op.TRUE) and
+                    (listFilters.isOwner?.let { ownerMatches(viewerId = viewerId, isOwner = it) } ?: Op.TRUE) and
                     (cursor?.value?.let { keysetAfter(sortKeys, it) } ?: Op.TRUE)
             }.orderBy(*sortKeys.map { it.expression to it.sortOrder }.toTypedArray())
             .limit(limit)
@@ -360,6 +369,7 @@ class DbLinkRepository : LinkRepository {
         linkId: Long,
         loginId: Long,
     ): LinkDetailQuery? {
+        val lastAiJobs = lastAiJobs()
         val joined =
             Links
                 .join(
@@ -374,9 +384,13 @@ class DbLinkRepository : LinkRepository {
                             (FolderMembers.userId eq loginId)
                     },
                 ).join(
-                    otherTable = AvailableModels,
+                    otherTable = lastAiJobs,
                     joinType = JoinType.LEFT,
-                    additionalConstraint = { Links.workModelId eq AvailableModels.id },
+                    additionalConstraint = { Links.lastAiJobId eq lastAiJobs[AiJobs.id] },
+                ).join(
+                    otherTable = UserProviders,
+                    joinType = JoinType.LEFT,
+                    additionalConstraint = { lastAiJobs[AiJobs.userProviderId] eq UserProviders.id },
                 ).join(
                     otherTable = LinkContents,
                     joinType = JoinType.LEFT,
@@ -384,7 +398,8 @@ class DbLinkRepository : LinkRepository {
                 )
         val folderName = Folders.name.alias("folder_name")
         val folderEmoji = Folders.emoji.alias("folder_emoji")
-        val workModel = AvailableModels.model.alias("work_model")
+        val workModel = lastAiJobs[AvailableModels.model].alias("work_model")
+        val failureReason = lastAiJobs[AiJobs.reason]
         val hasContent = boolOf(LinkContents.id.isNotNull()).alias("has_content")
         val contentExcerpt =
             Case()
@@ -412,8 +427,9 @@ class DbLinkRepository : LinkRepository {
                 Links.tags,
                 Links.sourceType,
                 Links.status,
-                Links.workModelId,
                 workModel,
+                failureReason,
+                UserProviders.providerId,
                 Links.createdAt,
                 Links.favoriteAt,
                 hasContent,
@@ -426,6 +442,7 @@ class DbLinkRepository : LinkRepository {
                     folderName = folderName,
                     folderEmoji = folderEmoji,
                     workModel = workModel,
+                    failureReason = failureReason,
                     hasContent = hasContent,
                     contentExcerpt = contentExcerpt,
                     isContentPending = isContentPending,
@@ -473,9 +490,16 @@ class DbLinkRepository : LinkRepository {
                     .where { isForgotten },
             ).castTo(LongColumnType())
                 .alias("forgotten_link_count")
+        val failedLinkCount =
+            wrapAsExpression<Long>(
+                Links
+                    .select(countAll())
+                    .where { (Links.ownerId eq userId) and (Links.status eq LinkStatus.F) },
+            ).castTo(LongColumnType())
+                .alias("failed_link_count")
 
         return accessibleLinks(userId)
-            .select(linkCount, favoriteCount, recentLinkCount, frequentLinkCount, forgottenLinkCount)
+            .select(linkCount, favoriteCount, recentLinkCount, frequentLinkCount, forgottenLinkCount, failedLinkCount)
             .where { readableBy(userId) }
             .single()
             .toReadableLinkCountsQuery(
@@ -484,6 +508,7 @@ class DbLinkRepository : LinkRepository {
                 recentLinkCount = recentLinkCount,
                 frequentLinkCount = frequentLinkCount,
                 forgottenLinkCount = forgottenLinkCount,
+                failedLinkCount = failedLinkCount,
             )
     }
 
@@ -503,6 +528,7 @@ class DbLinkRepository : LinkRepository {
         viewFilters: LinkViewFiltersQuery,
         isPublic: Boolean?,
         linkId: Long?,
+        listFilters: LinkListFiltersQuery,
     ): List<SearchLinksQuery> {
         val viewColumns = viewColumns(userId = ownerId, frequentViewSince = frequentViewSince)
         val accessible =
@@ -518,6 +544,7 @@ class DbLinkRepository : LinkRepository {
                 forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
                 forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
                 viewFilters = viewFilters,
+                listFilters = listFilters,
             )
         if (keyword == null) {
             return searchAll(
@@ -610,7 +637,7 @@ class DbLinkRepository : LinkRepository {
         summary: String?,
         tags: List<String>,
         status: LinkStatus,
-        workModelId: Long?,
+        lastAiJobId: Long?,
         clearPublication: Boolean,
     ) {
         Links.update(where = { Links.id eq linkId }) {
@@ -620,7 +647,7 @@ class DbLinkRepository : LinkRepository {
             it[Links.summary] = summary
             it[Links.tags] = tags
             it[Links.status] = status
-            it[Links.workModelId] = workModelId
+            it[Links.lastAiJobId] = lastAiJobId
             it[Links.searchText] =
                 searchTextExpression(
                     title = textLiteral(title),
@@ -633,14 +660,28 @@ class DbLinkRepository : LinkRepository {
         }
     }
 
+    override suspend fun updateAiStatus(
+        linkId: Long,
+        status: LinkStatus,
+        lastAiJobId: Long,
+    ) {
+        Links.update(where = { Links.id eq linkId }) {
+            it[Links.status] = status
+            it[Links.lastAiJobId] = lastAiJobId
+            it.refreshUpdatedAt()
+        }
+    }
+
     override suspend fun updateAiFailure(
         linkId: Long,
         title: String,
         status: LinkStatus,
+        lastAiJobId: Long,
     ) {
         Links.update(where = { Links.id eq linkId }) {
             it[Links.title] = title
             it[Links.status] = status
+            it[Links.lastAiJobId] = lastAiJobId
             it[Links.searchText] =
                 searchTextExpression(
                     title = textLiteral(title),
@@ -699,16 +740,18 @@ class DbLinkRepository : LinkRepository {
         size: Int,
     ): List<SearchLinksQuery> {
         val columns = SearchColumns.withoutKeyword()
+        val lastAiJobs = lastAiJobs()
         val joined =
             accessibleLinks(ownerId)
                 .join(
-                    otherTable = AvailableModels,
+                    otherTable = lastAiJobs,
                     joinType = JoinType.LEFT,
-                    additionalConstraint = { Links.workModelId eq AvailableModels.id },
+                    additionalConstraint = { Links.lastAiJobId eq lastAiJobs[AiJobs.id] },
                 ).joinCollectedContent()
 
         return selectPage(
             joined = joined,
+            workModel = lastAiJobs[AvailableModels.model].alias("work_model"),
             columns = columns,
             viewColumns = viewColumns,
             condition = accessible,
@@ -759,6 +802,7 @@ class DbLinkRepository : LinkRepository {
                 .select(hitLinkId, hitIsMetadataMatched, hitContentMatched)
                 .groupBy(candidates[candidateLinkId])
                 .alias("hits")
+        val lastAiJobs = lastAiJobs()
         val joined =
             hits
                 .join(
@@ -771,9 +815,9 @@ class DbLinkRepository : LinkRepository {
                     joinType = JoinType.LEFT,
                     additionalConstraint = { Links.folderId eq Folders.id },
                 ).join(
-                    otherTable = AvailableModels,
+                    otherTable = lastAiJobs,
                     joinType = JoinType.LEFT,
-                    additionalConstraint = { Links.workModelId eq AvailableModels.id },
+                    additionalConstraint = { Links.lastAiJobId eq lastAiJobs[AiJobs.id] },
                 ).joinCollectedContent()
         val contentMatched = hits[hitContentMatched]
         val columns =
@@ -794,6 +838,7 @@ class DbLinkRepository : LinkRepository {
 
         return selectPage(
             joined = joined,
+            workModel = lastAiJobs[AvailableModels.model].alias("work_model"),
             columns = columns,
             viewColumns = viewColumns,
             condition = Op.TRUE,
@@ -841,8 +886,20 @@ class DbLinkRepository : LinkRepository {
                     (lowerText(LinkContents.contentText) like pattern)
             }
 
+    private fun lastAiJobs(): QueryAlias =
+        AiJobs
+            .join(
+                otherTable = AvailableModels,
+                joinType = JoinType.INNER,
+                additionalConstraint = {
+                    AvailableModels.id eq Coalesce(AiJobs.responseModelId, AiJobs.requestModelId)
+                },
+            ).select(AiJobs.id, AiJobs.userProviderId, AiJobs.reason, AvailableModels.model)
+            .alias("last_ai_jobs")
+
     private fun selectPage(
         joined: ColumnSet,
+        workModel: Expression<String>,
         columns: SearchColumns,
         viewColumns: ViewColumns,
         condition: Op<Boolean>,
@@ -852,7 +909,6 @@ class DbLinkRepository : LinkRepository {
     ): List<SearchLinksQuery> {
         val folderName = Folders.name.alias("folder_name")
         val folderEmoji = Folders.emoji.alias("folder_emoji")
-        val workModel = AvailableModels.model.alias("work_model")
 
         return joined
             .select(
@@ -957,6 +1013,7 @@ class DbLinkRepository : LinkRepository {
         forgottenSavedAtOrBefore: Instant,
         forgottenViewedAtOrBefore: Instant,
         viewFilters: LinkViewFiltersQuery,
+        listFilters: LinkListFiltersQuery,
     ): Op<Boolean> =
         listOfNotNull(
             readableBy(ownerId),
@@ -968,6 +1025,8 @@ class DbLinkRepository : LinkRepository {
             },
             linkId?.let { Links.id eq it },
             recentSince?.let { createdAtSince(it) },
+            listFilters.status?.let { Links.status eq it },
+            listFilters.isOwner?.let { ownerMatches(viewerId = ownerId, isOwner = it) },
             viewFilters.isFrequent?.let { matches ->
                 val frequent =
                     frequentLinks(
@@ -1000,6 +1059,14 @@ class DbLinkRepository : LinkRepository {
                 }
             },
         ).reduce { left, right -> left and right }
+
+    private fun ownerMatches(
+        viewerId: Long?,
+        isOwner: Boolean,
+    ): Op<Boolean> {
+        val ownedByViewer = viewerId?.let { Links.ownerId eq it } ?: Op.FALSE
+        return if (isOwner) ownedByViewer else not(ownedByViewer)
+    }
 
     private fun createdAtSince(since: Instant): Op<Boolean> = Links.createdAt greaterEq since.toJavaInstant()
 
@@ -1316,6 +1383,7 @@ class DbLinkRepository : LinkRepository {
         folderName: Expression<String>,
         folderEmoji: Expression<String?>,
         workModel: Expression<String>,
+        failureReason: Expression<AiFailureReason?>,
         hasContent: Expression<Boolean>,
         contentExcerpt: Expression<String?>,
         isContentPending: Expression<Boolean>,
@@ -1336,8 +1404,9 @@ class DbLinkRepository : LinkRepository {
             tags = this[Links.tags],
             sourceType = this[Links.sourceType],
             status = this[Links.status],
-            workModelId = this[Links.workModelId],
             workModel = this[workModel],
+            aiFailureReason = this[failureReason],
+            aiFailureProviderId = this.getOrNull(UserProviders.providerId),
             createdAt = this[Links.createdAt].toKotlinInstant(),
             favoriteAt = this[Links.favoriteAt]?.toKotlinInstant(),
             hasContent = this[hasContent],
