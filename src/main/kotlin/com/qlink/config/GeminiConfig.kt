@@ -78,7 +78,13 @@ internal class GeminiConfig(
     private fun rejectedResponse(response: Response): Response =
         response.use {
             if (it.code in 400..499) {
-                errorBodyListener.get()?.invoke(it.peekBody(MAX_ERROR_BODY_BYTES).string())
+                errorBodyListener
+                    .get()
+                    ?.invoke(
+                        it
+                            .peekBody(MAX_ERROR_BODY_BYTES)
+                            .string(),
+                    )
             }
             it.newBuilder().body("".toResponseBody()).build()
         }

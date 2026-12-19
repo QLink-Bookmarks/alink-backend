@@ -50,7 +50,12 @@ internal class GeminiSdkClient(
                 }
             } catch (failure: ApiException) {
                 currentCoroutineContext().ensureActive()
-                return Failure(geminiSummaryHttpFailure(status = failure.code(), body = errorBody))
+                return Failure(
+                    geminiSummaryHttpFailure(
+                        status = failure.code(),
+                        body = errorBody,
+                    ),
+                )
             } catch (failure: GenAiIOException) {
                 currentCoroutineContext().ensureActive()
                 return Failure(summaryTransportFailure(failure))
@@ -59,12 +64,20 @@ internal class GeminiSdkClient(
                 return Failure(summaryTransportFailure(failure))
             }
 
-        val body = response.sdkHttpResponse().flatMap { it.body() }.orElse("")
+        val body =
+            response
+                .sdkHttpResponse()
+                .flatMap { it.body() }
+                .orElse("")
         return geminiSummaryReply(body = body, requestedUrl = request.requestedUrl)
     }
 
     override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
-        val options = ListModelsConfig.builder().httpOptions(keyOptions(request.apiKey)).build()
+        val options =
+            ListModelsConfig
+                .builder()
+                .httpOptions(keyOptions(request.apiKey))
+                .build()
         var errorBody = ""
         return try {
             transport.execute {
@@ -75,7 +88,12 @@ internal class GeminiSdkClient(
             AiApiKeyClientResponse.Success
         } catch (failure: ApiException) {
             currentCoroutineContext().ensureActive()
-            AiApiKeyClientResponse.Failure(geminiApiKeyFailure(status = failure.code(), body = errorBody))
+            AiApiKeyClientResponse.Failure(
+                geminiApiKeyFailure(
+                    status = failure.code(),
+                    body = errorBody,
+                ),
+            )
         } catch (_: GenAiIOException) {
             currentCoroutineContext().ensureActive()
             AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.TEMPORARY_UNAVAILABLE)

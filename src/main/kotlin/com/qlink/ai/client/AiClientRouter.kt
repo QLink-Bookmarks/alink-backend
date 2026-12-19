@@ -31,7 +31,10 @@ class AiClientRouter(
                 is AiClientReply.Failure -> return AiSummaryClientResponse.Failure(reply.kind)
                 is AiClientReply.Success -> parseSummaryResponse(rawResponse = reply.text, usedTokens = reply.usedTokens)
             }
-        if (request.providerType == AiProviderType.CLAUDE && summary is AiSummaryClientResponse.Success && summary.linkId == null) {
+        if (request.providerType == AiProviderType.CLAUDE &&
+            summary is AiSummaryClientResponse.Success &&
+            summary.linkId == null
+        ) {
             return AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_LINK_MISMATCH)
         }
         return summary
