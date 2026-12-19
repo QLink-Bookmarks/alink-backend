@@ -95,6 +95,35 @@ fun Route.linkRoutes() {
                     name = "isRecent",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
+            val isFrequent =
+                call.validateBooleanQueryParameter(
+                    value = resource.isFrequent,
+                    name = "isFrequent",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val isForgotten =
+                call.validateBooleanQueryParameter(
+                    value = resource.isForgotten,
+                    name = "isForgotten",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val isOwner =
+                call.validateBooleanQueryParameter(
+                    value = resource.isOwner,
+                    name = "isOwner",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                )
+            val includeTodos =
+                call.validateBooleanQueryParameter(
+                    value = resource.includeTodos,
+                    name = "includeTodos",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                ) ?: true
+            val status = resource.status
+            val statusValues = call.request.queryParameters.getAll("status")
+            if (status != null && statusValues?.size != 1) {
+                throw BusinessException(ErrorCode.COMMON_INVALID_FILTER)
+            }
             val scrollRequest = ScrollRequest(cursor = resource.cursor, size = resource.size)
             val member =
                 viewerId?.let {
@@ -105,9 +134,14 @@ fun Route.linkRoutes() {
                         isFavorite = resource.isFavorite,
                         isPublic = isPublic,
                         isRecent = isRecent,
+                        isFrequent = isFrequent,
+                        isForgotten = isForgotten,
+                        status = status,
+                        isOwner = isOwner,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,
+                        includeTodos = includeTodos,
                     )
                 }
             if (member != null) {
@@ -117,10 +151,15 @@ fun Route.linkRoutes() {
                 val public =
                     getLinksService.getPublicLinks(
                         folderId = folderId,
+                        viewerId = viewerId,
                         query = resource.query,
                         isFavorite = resource.isFavorite,
                         isPublic = isPublic,
                         isRecent = isRecent,
+                        isFrequent = isFrequent,
+                        isForgotten = isForgotten,
+                        status = status,
+                        isOwner = isOwner,
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,

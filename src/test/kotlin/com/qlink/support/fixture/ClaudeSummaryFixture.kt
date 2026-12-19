@@ -25,12 +25,14 @@ class ClaudeSummaryFixture(
     fun summaryJson(
         linkId: Long?,
         folderId: Long?,
+        sourceAccess: String? = null,
     ): String =
         buildJsonObject {
             linkId?.let { put("id", it) }
             put("folderId", folderId)
             put("title", title)
             put("summary", summary)
+            sourceAccess?.let { put("sourceAccess", it) }
             putJsonArray("tags") { add(tag) }
             putJsonArray("todos") {
                 addJsonObject {

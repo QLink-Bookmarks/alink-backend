@@ -1,9 +1,12 @@
 package com.qlink.link.service
 
+import com.qlink.ai.domain.AiFailureReason
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.link.domain.LinkAccess
+import com.qlink.link.domain.LinkStatus
+import com.qlink.link.dto.AiFailureResponse
 import com.qlink.link.dto.GetLinkDetailResponse
 import com.qlink.link.dto.LinkContentResponse
 import com.qlink.link.dto.LinkDetailQuery
@@ -70,6 +73,15 @@ class GetLinkDetailService(
             folderEmoji = folderEmoji,
             todos = todos,
             workModel = workModel,
+            aiFailure =
+                if (status == LinkStatus.F) {
+                    AiFailureResponse(
+                        reason = aiFailureReason ?: AiFailureReason.LEGACY,
+                        providerId = aiFailureProviderId,
+                    )
+                } else {
+                    null
+                },
             isFavorite = favoriteAt != null,
             isPublic = turnsPublicAt != null,
             isOwner = isOwner,

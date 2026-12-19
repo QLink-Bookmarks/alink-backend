@@ -13,6 +13,11 @@ class LinkResources(
     val size: Int = 15,
     val isPublic: Boolean? = null,
     val isRecent: Boolean? = null,
+    val isFrequent: Boolean? = null,
+    val isForgotten: Boolean? = null,
+    val status: String? = null,
+    val isOwner: Boolean? = null,
+    val includeTodos: Boolean? = null,
 ) {
     @Resource("ai")
     class Ai(

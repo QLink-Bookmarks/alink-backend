@@ -1,5 +1,7 @@
 package com.qlink.ai.service
 
+import com.qlink.ai.domain.AiFailureDetail
+import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
@@ -31,6 +33,7 @@ import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.CreateLinkTodoRequest
 import com.qlink.link.repository.LinkRepository
 import com.qlink.link.service.CreateLinkService
+import com.qlink.link.service.GetLinkDetailService
 import com.qlink.link.worker.LinkPreviewFillSignal
 import com.qlink.linkcontent.domain.ContentPriority
 import com.qlink.linkcontent.domain.ContentStatus
@@ -52,6 +55,7 @@ import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
 import com.qlink.support.fixture.withPublication
+import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.insertAiContext
 import com.qlink.support.koinGet
 import com.qlink.support.truncatedToSecond
@@ -470,6 +474,46 @@ class UpdateLinkAiSummaryServiceTest :
             }
         }
 
+        Given("사유가 저장된 작업을 가리키는 실패 링크") {
+            lateinit var link: Link
+            lateinit var failedJob: AiJob
+            lateinit var request: AiSummaryRequest
+            lateinit var nextModel: AvailableModel
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val (firstKey, firstModel) = insertAiContext(userId = ownerId)
+                val (nextKey, model) = insertAiContext(userId = ownerId, type = AiProviderType.CLAUDE)
+                nextModel = model
+                link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, status = LinkStatus.F))
+                failedJob =
+                    aiJobRepository.insert(
+                        AiFixture
+                            .createPendingAiJobOf(link = link, userProviderId = firstKey.id!!, modelId = firstModel.id!!)
+                            .fail(completedAt = Clock.System.now(), reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED),
+                    )
+                linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = failedJob.id!!)
+                request = AiSummaryRequest(id = link.id, userProviderId = nextKey.id!!, modelId = model.id!!, url = link.url)
+            }
+
+            When("다른 제공자의 모델로 다시 요청하면") {
+                Then("새 작업이 링크에 반영되고 상세에 요청 모델이 보인다") {
+                    service.updateLinkAiSummary(loginId = link.ownerId, request = request)
+                    val jobId = withTimeout(1_000) { commandChannel.receive() }
+                    val stored = linkRepository.findById(link.id!!)!!
+                    val detail = koinGet<GetLinkDetailService>().getMemberLinkDetail(link.ownerId, link.id!!)
+
+                    stored.status shouldBe LinkStatus.G
+                    stored.lastAiJobId shouldBe jobId
+                    aiJobRepository.findById(jobId)!!.reason shouldBe null
+                    aiJobRepository.findById(failedJob.id!!)!!.reasonDetail shouldBe failedJob.reasonDetail
+                    detail.workModel shouldBe nextModel.model
+                    detail.aiFailure shouldBe null
+                }
+            }
+        }
+
         Given("링크 AI 요약 요청 서비스 테스트") {
             lateinit var user: User
             lateinit var link: Link
@@ -507,7 +551,7 @@ class UpdateLinkAiSummaryServiceTest :
                     actualLink.thumbnailUrl shouldBe request.thumbnailUrl
                     actualLink.faviconUrl shouldBe request.faviconUrl
                     actualLink.isVideo shouldBe request.isVideo
-                    actualLink.workModelId shouldBe model.id
+                    actualLink.lastAiJobId shouldBe actualJob.id
                     actualJob.linkId shouldBe link.id!!
                     actualJob.userProviderId shouldBe userProvider.id
                     actualJob.requestModelId shouldBe model.id
@@ -576,6 +620,7 @@ class UpdateLinkAiSummaryServiceTest :
                     actualLink.title.startsWith("AI 생성 대기 중 -") shouldBe true
                     actualLink.folderId shouldBe folder.id
                     actualJobs shouldHaveSize 1
+                    actualLink.lastAiJobId shouldBe actualJobs.single().id
                     actualJobs.single().fixedFolderId shouldBe folder.id
                     actualLink.memo shouldBe null
                     todoRepository.findAllByLinkId(response.id).shouldBeEmpty()

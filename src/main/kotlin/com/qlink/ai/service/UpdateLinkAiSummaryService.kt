@@ -129,7 +129,7 @@ class UpdateLinkAiSummaryService(
                                             previewPublicBaseUrl = urlResolver.publicBaseUrl,
                                             previewEnvironment = urlResolver.environment,
                                             turnsPublicAt = it.publishedAtIn(fixedFolder?.isPublished != false),
-                                        ).copyAiStatus(status = LinkStatus.G, workModelId = requestModel.id),
+                                        ),
                                 ).also { resetContentForUrlChange(savedLink = it, now = now) }
                         } ?: createAiPendingLink(loginId = loginId, request = request, folder = fixedFolder, now = now)
                         .also { createContent(link = it, now = now) }
@@ -169,6 +169,8 @@ class UpdateLinkAiSummaryService(
                             outputSchema = provider.renderOutputSchema(outputFields),
                         ),
                     )
+
+                linkRepository.updateAiStatus(linkId = link.id, status = LinkStatus.G, lastAiJobId = createdJob.id!!)
 
                 UpdateLinkAiSummaryResult(
                     job = createdJob,

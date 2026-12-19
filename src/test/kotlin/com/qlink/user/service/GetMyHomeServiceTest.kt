@@ -5,12 +5,15 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.folder.repository.FolderRepository
 import com.qlink.foldermember.repository.FolderMemberRepository
 import com.qlink.link.domain.Link
+import com.qlink.link.domain.LinkStatus
 import com.qlink.link.dto.ReadableLinkCountsQuery
 import com.qlink.link.repository.LinkRepository
+import com.qlink.link.repository.LinkViewRepository
 import com.qlink.support.BaseServiceTest
 import com.qlink.support.fixture.FolderFixture
 import com.qlink.support.fixture.FolderMemberFixture
 import com.qlink.support.fixture.LinkFixture
+import com.qlink.support.fixture.LinkViewFixture
 import com.qlink.support.fixture.RandomFixture
 import com.qlink.support.fixture.TodoFixture
 import com.qlink.support.fixture.UserFixture
@@ -24,6 +27,7 @@ import io.kotest.matchers.shouldBe
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -31,16 +35,19 @@ class GetMyHomeServiceTest :
     BaseServiceTest({
         val userRepository = koinGet<UserRepository>()
         val linkRepository = koinGet<LinkRepository>()
+        val linkViewRepository = koinGet<LinkViewRepository>()
         val todoRepository = koinGet<TodoRepository>()
         val folderRepository = koinGet<FolderRepository>()
         val folderMemberRepository = koinGet<FolderMemberRepository>()
         val service = koinGet<GetMyHomeService>()
+        val now = Clock.System.now().truncatedToSecond()!!
 
         suspend fun insertLink(
             ownerId: Long,
             createdAt: Instant,
             folderId: Long? = null,
             favoriteAt: Instant? = null,
+            status: LinkStatus = LinkStatus.C,
         ): Link =
             linkRepository.insert(
                 LinkFixture.createRandomLinkOf(
@@ -48,6 +55,7 @@ class GetMyHomeServiceTest :
                     folderId = folderId,
                     createdAt = createdAt,
                     favoriteAt = favoriteAt,
+                    status = status,
                 ),
             )
 
@@ -75,7 +83,19 @@ class GetMyHomeServiceTest :
                     override suspend fun countReadable(
                         userId: Long,
                         recentSince: Instant,
-                    ): ReadableLinkCountsQuery = linkRepository.countReadable(userId = userId, recentSince = fixedNow - 96.hours)
+                        frequentViewSince: Instant,
+                        minFrequentViewCount: Long,
+                        forgottenSavedAtOrBefore: Instant,
+                        forgottenViewedAtOrBefore: Instant,
+                    ): ReadableLinkCountsQuery =
+                        linkRepository.countReadable(
+                            userId = userId,
+                            recentSince = fixedNow - 96.hours,
+                            frequentViewSince = frequentViewSince,
+                            minFrequentViewCount = minFrequentViewCount,
+                            forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
+                            forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
+                        )
                 }
             val fixedTimeTodoRepository =
                 object : TodoRepository by todoRepository {
@@ -221,7 +241,15 @@ class GetMyHomeServiceTest :
 
                 Then("읽기 범위 밖의 링크와 다른 사용자의 액션을 제외한다") {
                     service.getMyHome(userId) shouldBe
-                        GetMyHomeResponse(linkCount = 3, favoriteCount = 2, recentLinkCount = 2, dueTodoCount = 2)
+                        GetMyHomeResponse(
+                            linkCount = 3,
+                            favoriteCount = 2,
+                            recentLinkCount = 2,
+                            dueTodoCount = 2,
+                            frequentLinkCount = 0,
+                            forgottenLinkCount = 0,
+                            failedLinkCount = 0,
+                        )
                 }
             }
         }
@@ -234,7 +262,132 @@ class GetMyHomeServiceTest :
             When("홈 요약을 조회하면") {
                 Then("모든 개수가 0이다") {
                     service.getMyHome(userId) shouldBe
-                        GetMyHomeResponse(linkCount = 0, favoriteCount = 0, recentLinkCount = 0, dueTodoCount = 0)
+                        GetMyHomeResponse(
+                            linkCount = 0,
+                            favoriteCount = 0,
+                            recentLinkCount = 0,
+                            dueTodoCount = 0,
+                            frequentLinkCount = 0,
+                            forgottenLinkCount = 0,
+                            failedLinkCount = 0,
+                        )
+                }
+            }
+        }
+
+        Given("자주 찾는 내 링크 두 개와 공유 링크 한 개, 잊고 있던 내 링크 세 개") {
+            var userId = 0L
+            lateinit var forgotten: Link
+
+            suspend fun recordViews(
+                link: Link,
+                count: Int,
+                viewedAt: Instant = now,
+            ) {
+                repeat(count) {
+                    linkViewRepository.insert(LinkViewFixture.createViewOf(linkId = link.id!!, userId = userId, viewedAt = viewedAt))
+                }
+            }
+
+            beforeTest {
+                userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val other = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val shared = folderRepository.insert(FolderFixture.createSharedFolderOf(other))
+                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = shared.id!!, userId = userId))
+                recordViews(insertLink(ownerId = userId, createdAt = now - 30.days), count = 4)
+                recordViews(insertLink(ownerId = userId, createdAt = now - 30.days), count = 3)
+                recordViews(insertLink(ownerId = other, createdAt = now - 30.days, folderId = shared.id), count = 3)
+                recordViews(insertLink(ownerId = userId, createdAt = now - 30.days), count = 2)
+                recordViews(insertLink(ownerId = userId, createdAt = now - 30.days), count = 3, viewedAt = now - 15.days)
+                forgotten = insertLink(ownerId = userId, createdAt = now - 100.days)
+                insertLink(ownerId = userId, createdAt = now - 120.days)
+                recordViews(insertLink(ownerId = userId, createdAt = now - 400.days), count = 1, viewedAt = now - 150.days)
+                recordViews(insertLink(ownerId = userId, createdAt = now - 120.days), count = 1, viewedAt = now - 59.days)
+                insertLink(ownerId = userId, createdAt = now - 89.days)
+                val excluded = insertLink(ownerId = userId, createdAt = now - 120.days)
+                linkRepository.updateForgottenExclusion(linkId = excluded.id!!, forgottenExcludedAt = now)
+                insertLink(ownerId = other, createdAt = now - 120.days, folderId = shared.id)
+            }
+
+            When("홈 요약을 조회하면") {
+                Then("자주 찾는 링크와 잊고 있던 링크 개수가 각각 3이다") {
+                    val home = service.getMyHome(userId)
+                    home.frequentLinkCount shouldBe 3
+                    home.forgottenLinkCount shouldBe 3
+                }
+            }
+
+            When("잊고 있던 링크 하나를 제외한 뒤 조회하면") {
+                beforeTest { linkRepository.updateForgottenExclusion(linkId = forgotten.id!!, forgottenExcludedAt = now) }
+
+                Then("잊고 있던 링크만 하나 줄어든다") {
+                    val home = service.getMyHome(userId)
+                    home.frequentLinkCount shouldBe 3
+                    home.forgottenLinkCount shouldBe 2
+                }
+            }
+
+            When("잊고 있던 링크 하나를 연 뒤 조회하면") {
+                beforeTest { recordViews(forgotten, count = 1) }
+
+                Then("잊고 있던 링크 개수가 2다") {
+                    service.getMyHome(userId).forgottenLinkCount shouldBe 2
+                }
+            }
+        }
+
+        Given("상태가 다양한 자기 링크와 다른 사용자의 실패 링크가 있는 사용자") {
+            var userId = 0L
+            lateinit var failedLink: Link
+
+            beforeTest {
+                userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val shared = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId)).id!!
+                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = shared, userId = userId))
+                failedLink = insertLink(ownerId = userId, createdAt = now, status = LinkStatus.F)
+                insertLink(ownerId = userId, createdAt = now, folderId = shared, status = LinkStatus.F)
+                for (status in listOf(LinkStatus.A, LinkStatus.G, LinkStatus.C)) {
+                    insertLink(ownerId = userId, createdAt = now, status = status)
+                }
+                insertLink(ownerId = otherId, createdAt = now, folderId = shared, status = LinkStatus.F)
+                insertLink(ownerId = otherId, createdAt = now, status = LinkStatus.F)
+            }
+
+            When("홈 요약을 조회하면") {
+                Then("자기 실패 링크 두 개를 센다") {
+                    service.getMyHome(userId).failedLinkCount shouldBe 2
+                }
+            }
+
+            When("자기 실패 링크 하나가 다시 정리 중인 상태로 바뀌면") {
+                beforeTest { linkRepository.update(failedLink.copyAiStatus(status = LinkStatus.G, lastAiJobId = null)) }
+
+                Then("홈 요약에서 실패 링크가 하나 줄어든다") {
+                    service.getMyHome(userId).failedLinkCount shouldBe 1
+                }
+            }
+        }
+
+        Given("최근에 저장한 링크만 있고 열람 기록이 없는 사용자") {
+            var userId = 0L
+
+            beforeTest {
+                userId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                insertLink(ownerId = userId, createdAt = now - 1.days)
+            }
+
+            When("홈 요약을 조회하면") {
+                Then("열람 기준 개수가 모두 0이다") {
+                    val home = service.getMyHome(userId)
+                    home.frequentLinkCount shouldBe 0
+                    home.forgottenLinkCount shouldBe 0
+                }
+            }
+
+            When("실패한 링크가 없이 홈 요약을 조회하면") {
+                Then("실패 링크 개수가 0이다") {
+                    service.getMyHome(userId).failedLinkCount shouldBe 0
                 }
             }
         }

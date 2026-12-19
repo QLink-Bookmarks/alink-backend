@@ -12,6 +12,43 @@ import io.kotest.matchers.shouldBe
 
 class LinkSortTest :
     BehaviorSpec({
+        Given("열람 기준 링크 정렬 요청") {
+            When("최근 열람 수만 기준으로 지정하면") {
+                val sort = LinkSort.of(orderKey = "recent_view_count", order = null)
+
+                Then("최근 열람 수 내림차순이다") {
+                    sort.orderKey shouldBe LinkOrderKey.RECENT_VIEW_COUNT
+                    sort.direction shouldBe SortDirection.DESC
+                }
+            }
+
+            When("최근 열람 수 오름차순을 지정하면") {
+                val sort = { LinkSort.of(orderKey = "recent_view_count", order = "asc") }
+
+                Then("잘못된 정렬 오류를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_SORT_ORDER.message) { sort() }
+                }
+            }
+
+            When("마지막 열람 시각만 기준으로 지정하면") {
+                val sort = LinkSort.of(orderKey = "last_viewed_at", order = null)
+
+                Then("마지막 열람 시각 오름차순이다") {
+                    sort.orderKey shouldBe LinkOrderKey.LAST_VIEWED_AT
+                    sort.direction shouldBe SortDirection.ASC
+                }
+            }
+
+            When("마지막 열람 시각 내림차순을 지정하면") {
+                val sort = LinkSort.of(orderKey = "last_viewed_at", order = "desc")
+
+                Then("마지막 열람 시각 내림차순이다") {
+                    sort.orderKey shouldBe LinkOrderKey.LAST_VIEWED_AT
+                    sort.direction shouldBe SortDirection.DESC
+                }
+            }
+        }
+
         Given("링크 정렬 요청을 정할 때") {
             When("기준과 방향이 모두 없으면") {
                 val actual = LinkSort.of(orderKey = null, order = null)

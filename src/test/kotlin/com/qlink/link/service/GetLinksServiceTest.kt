@@ -3,8 +3,10 @@ package com.qlink.link.service
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
+import com.qlink.ai.repository.AiJobRepository
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
+import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.common.error.BusinessException
 import com.qlink.common.error.ErrorCode
 import com.qlink.common.scroll.Base64CursorCodec
@@ -23,9 +25,12 @@ import com.qlink.link.domain.MatchedField
 import com.qlink.link.domain.SearchKeyword
 import com.qlink.link.domain.Snippet
 import com.qlink.link.domain.SourceType
+import com.qlink.link.dto.LinkListFiltersQuery
 import com.qlink.link.dto.LinkSearchCursor
 import com.qlink.link.dto.LinkSearchCursorValue
+import com.qlink.link.dto.LinkViewFiltersQuery
 import com.qlink.link.dto.SearchLinksQuery
+import com.qlink.link.dto.TodoCountsResponse
 import com.qlink.link.repository.LinkRepository
 import com.qlink.linkcontent.repository.LinkContentRepository
 import com.qlink.support.BaseServiceTest
@@ -42,6 +47,7 @@ import com.qlink.support.getMemberLinkDetail
 import com.qlink.support.getMemberLinks
 import com.qlink.support.koinGet
 import com.qlink.support.truncatedToSecond
+import com.qlink.todo.domain.Todo
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.domain.User
 import com.qlink.user.repository.UserRepository
@@ -100,6 +106,76 @@ class GetLinksServiceTest :
 
                 Then("잘못된 필터 오류를 반환한다") {
                     shouldThrowWithMessage<BusinessException>(ErrorCode.COMMON_INVALID_FILTER.message) { get() }
+                }
+            }
+        }
+
+        Given("액션이 저장된 링크가 있는 사용자") {
+            lateinit var link: Link
+            val requestedLinkIds = mutableListOf<List<Long>>()
+            val recordingTodoRepository =
+                object : TodoRepository by todoRepository {
+                    override suspend fun findAllByLinkIds(linkIds: List<Long>): List<Todo> {
+                        requestedLinkIds.add(linkIds)
+                        return todoRepository.findAllByLinkIds(linkIds)
+                    }
+                }
+            val application =
+                koinApplication {
+                    modules(
+                        module {
+                            single {
+                                GetLinksService(
+                                    tx = koinGet(),
+                                    linkRepository = linkRepository,
+                                    todoRepository = recordingTodoRepository,
+                                    userRepository = userRepository,
+                                    folderAccessValidator = koinGet<FolderAccessValidator>(),
+                                )
+                            }
+                        },
+                    )
+                }
+            val service = koinGet<GetLinksService>(application.koin)
+            afterSpec { application.close() }
+
+            beforeTest {
+                requestedLinkIds.clear()
+                val owner = userRepository.insert(UserFixture.createRandomValidUser())
+                link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
+                todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = link.ownerId, reminderAt = null))
+            }
+
+            suspend fun getLinks(includeTodos: Boolean) =
+                service
+                    .getMemberLinksOrNull(
+                        viewerId = link.ownerId,
+                        query = null,
+                        folderId = null,
+                        isFavorite = null,
+                        orderKey = null,
+                        order = null,
+                        scrollRequest = ScrollRequest(),
+                        includeTodos = includeTodos,
+                    )!!
+                    .contents
+                    .single()
+
+            When("includeTodos가 true면") {
+                Then("액션 저장소를 호출하고 저장된 액션 개수를 반환한다") {
+                    val content = getLinks(includeTodos = true)
+                    val linkIds = listOf(link.id!!)
+                    requestedLinkIds shouldBe listOf(linkIds)
+                    content.todoCounts.open shouldBe todoRepository.findAllByLinkIds(linkIds).size
+                }
+            }
+
+            When("includeTodos가 false면") {
+                Then("액션 저장소 호출 없이 모든 액션 개수를 0으로 반환한다") {
+                    val content = getLinks(includeTodos = false)
+                    requestedLinkIds.shouldBeEmpty()
+                    content.id shouldBe link.id
+                    content.todoCounts shouldBe TodoCountsResponse(open = 0, dueSoon = 0, overdue = 0, completed = 0)
                 }
             }
         }
@@ -210,8 +286,14 @@ class GetLinksServiceTest :
                                 cursor: LinkSearchCursor?,
                                 size: Int,
                                 recentSince: Instant?,
+                                frequentViewSince: Instant,
+                                minFrequentViewCount: Long,
+                                forgottenSavedAtOrBefore: Instant,
+                                forgottenViewedAtOrBefore: Instant,
+                                viewFilters: LinkViewFiltersQuery,
                                 isPublic: Boolean?,
                                 linkId: Long?,
+                                listFilters: LinkListFiltersQuery,
                             ): List<SearchLinksQuery> =
                                 linkRepository.search(
                                     ownerId = ownerId,
@@ -222,8 +304,14 @@ class GetLinksServiceTest :
                                     cursor = cursor,
                                     size = size,
                                     recentSince = cutoff.takeIf { recentSince != null },
+                                    frequentViewSince = frequentViewSince,
+                                    minFrequentViewCount = minFrequentViewCount,
+                                    forgottenSavedAtOrBefore = forgottenSavedAtOrBefore,
+                                    forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
+                                    viewFilters = viewFilters,
                                     isPublic = isPublic,
                                     linkId = linkId,
+                                    listFilters = listFilters,
                                 )
                         }
                     val fixedTimeApplication =
@@ -272,6 +360,148 @@ class GetLinksServiceTest :
 
                 Then("읽기 범위의 최근 링크만 반환한다") {
                     getLinks().contents.map { it.id } shouldBe listOf(latest.id, favorite.id)
+                }
+            }
+        }
+
+        Given("상태가 다양한 자기 링크와 다른 사용자의 실패 링크가 있는 사용자") {
+            var viewerId = 0L
+            lateinit var newerFailed: Link
+            lateinit var olderFailed: Link
+            lateinit var sharedFailed: Link
+            lateinit var ownByStatus: Map<LinkStatus, Link>
+
+            beforeTest {
+                viewerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val otherId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val shared = folderRepository.insert(FolderFixture.createSharedFolderOf(otherId)).id!!
+                folderMemberRepository.insertIfAbsent(FolderMemberFixture.createMember(folderId = shared, userId = viewerId))
+                val savedAt = RandomFixture.randomPastInstant()
+                newerFailed =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = viewerId, folderId = shared, status = LinkStatus.F, createdAt = savedAt),
+                    )
+                olderFailed =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = viewerId, status = LinkStatus.F, createdAt = savedAt - 1.hours),
+                    )
+                sharedFailed =
+                    linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = otherId, folderId = shared, status = LinkStatus.F))
+                linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = otherId, status = LinkStatus.F))
+                ownByStatus =
+                    listOf(LinkStatus.G, LinkStatus.A, LinkStatus.C).associateWith { status ->
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = viewerId, status = status))
+                    }
+            }
+
+            suspend fun getLinks(
+                status: LinkStatus? = null,
+                isOwner: Boolean? = null,
+                scrollRequest: ScrollRequest = ScrollRequest(),
+            ) = getLinksService.getMemberLinksOrNull(
+                viewerId = viewerId,
+                query = null,
+                folderId = null,
+                isFavorite = null,
+                orderKey = null,
+                order = null,
+                scrollRequest = scrollRequest,
+                status = status?.name,
+                isOwner = isOwner,
+            )!!
+
+            When("실패 상태로 조회하면") {
+                Then("자기 링크와 읽을 수 있는 공유 폴더의 실패 링크를 반환한다") {
+                    getLinks(status = LinkStatus.F).contents.map { it.id }.toSet() shouldBe
+                        setOf(newerFailed.id, olderFailed.id, sharedFailed.id)
+                }
+            }
+
+            When("자기 실패 링크를 조회하면") {
+                Then("자기 실패 링크 두 개를 저장일 최신순으로 반환한다") {
+                    getLinks(status = LinkStatus.F, isOwner = true).contents.map { it.id } shouldBe listOf(newerFailed.id, olderFailed.id)
+                }
+            }
+
+            When("정리 중, AI 정리됨, 직접 생성 상태를 각각 조회하면") {
+                Then("지정한 상태의 링크만 반환한다") {
+                    for ((status, link) in ownByStatus) {
+                        getLinks(status = status).contents.map { it.id } shouldBe listOf(link.id)
+                    }
+                }
+            }
+
+            When("자기 링크로 조회하면") {
+                Then("상태와 상관없이 자기 링크만 반환한다") {
+                    val ownIds = ownByStatus.values.map { it.id }.toSet() + setOf(newerFailed.id, olderFailed.id)
+                    getLinks(isOwner = true).contents.map { it.id }.toSet() shouldBe ownIds
+                }
+            }
+
+            When("다른 사용자의 링크로 조회하면") {
+                Then("읽을 수 있는 공유 폴더의 다른 사용자 링크만 반환한다") {
+                    getLinks(isOwner = false).contents.map { it.id } shouldBe listOf(sharedFailed.id)
+                }
+            }
+
+            When("자기 실패 링크를 한 개씩 조회하면") {
+                Then("두 페이지에 실패 링크를 최신순으로 한 개씩 반환한다") {
+                    val first = getLinks(status = LinkStatus.F, isOwner = true, scrollRequest = ScrollRequest(size = 1))
+                    val cursor = first.nextCursor.shouldNotBeNull()
+                    first.hasNext shouldBe true
+                    first.contents.map { it.id } shouldBe listOf(newerFailed.id)
+
+                    val second = getLinks(status = LinkStatus.F, isOwner = true, scrollRequest = ScrollRequest(cursor = cursor, size = 1))
+                    second.contents.map { it.id } shouldBe listOf(olderFailed.id)
+                    second.hasNext shouldBe false
+                    second.nextCursor shouldBe null
+                }
+            }
+        }
+
+        Given("공개와 비공개 실패 링크가 있는 공개 폴더의 외부 열람자") {
+            var viewerId = 0L
+            var folderId = 0L
+            lateinit var publicFailed: Link
+
+            beforeTest {
+                viewerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                val ownerId = userRepository.insert(UserFixture.createRandomValidUser()).id!!
+                folderId = folderRepository.insert(FolderFixture.createSharedFolderOf(ownerId).withPublication()).id!!
+                publicFailed =
+                    linkRepository.insert(
+                        LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId, status = LinkStatus.F, isPublic = true),
+                    )
+                linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId, status = LinkStatus.F))
+                linkRepository.insert(
+                    LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folderId, status = LinkStatus.C, isPublic = true),
+                )
+            }
+
+            suspend fun getPublicLinks(
+                isOwner: Boolean,
+                status: LinkStatus? = null,
+            ) = getLinksService.getPublicLinks(
+                folderId = folderId,
+                query = null,
+                isFavorite = null,
+                orderKey = null,
+                order = null,
+                scrollRequest = ScrollRequest(),
+                status = status?.name,
+                isOwner = isOwner,
+                viewerId = viewerId,
+            )
+
+            When("자기 링크로 조회하면") {
+                Then("빈 목록을 반환한다") {
+                    getPublicLinks(isOwner = true).contents.shouldBeEmpty()
+                }
+            }
+
+            When("다른 사용자의 실패 링크로 조회하면") {
+                Then("공개 실패 링크만 반환한다") {
+                    getPublicLinks(isOwner = false, status = LinkStatus.F).contents.map { it.id } shouldBe listOf(publicFailed.id)
                 }
             }
         }
@@ -402,10 +632,18 @@ class GetLinksServiceTest :
                                 title = "검색 대상 첫 링크",
                                 url = "https://example.com/first",
                                 tags = listOf("검색", "첫번째"),
-                                workModelId = model.id,
                                 status = LinkStatus.A,
                             ),
                         )
+                    val key =
+                        koinGet<UserProviderRepository>().insert(
+                            AiFixture.createUserProviderOf(userId = user.id!!, providerId = model.providerId),
+                        )
+                    val job =
+                        koinGet<AiJobRepository>().insert(
+                            AiFixture.createPendingAiJobOf(link = firstLink, userProviderId = key.id!!, modelId = model.id!!),
+                        )
+                    linkRepository.updateAiStatus(linkId = firstLink.id!!, status = LinkStatus.A, lastAiJobId = job.id!!)
                     val secondLink =
                         linkRepository.insert(
                             LinkFixture.createRandomLinkOf(

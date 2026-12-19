@@ -806,7 +806,7 @@ class PatchLinkServiceTest :
                                             summary = aiSummary,
                                             tags = aiTags,
                                             status = LinkStatus.A,
-                                            workModelId = null,
+                                            lastAiJobId = null,
                                         )
                                     },
                                     action = { patchLinkService.patchLink(link.ownerId, linkId, request) },
@@ -849,7 +849,7 @@ class PatchLinkServiceTest :
                                                 summary = link.summary,
                                                 tags = aiTags,
                                                 status = LinkStatus.A,
-                                                workModelId = null,
+                                                lastAiJobId = null,
                                             )
                                         },
                                         action = {
@@ -903,7 +903,7 @@ class PatchLinkServiceTest :
                                                 summary = link.summary,
                                                 tags = aiTags,
                                                 status = LinkStatus.A,
-                                                workModelId = null,
+                                                lastAiJobId = null,
                                             )
                                         },
                                         action = {

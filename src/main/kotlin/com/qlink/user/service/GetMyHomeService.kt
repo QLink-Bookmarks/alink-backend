@@ -4,6 +4,7 @@ import com.qlink.common.error.ErrorCode
 import com.qlink.common.error.requireFalse
 import com.qlink.common.transaction.TransactionRunner
 import com.qlink.link.domain.LinkTimeWindowPolicy
+import com.qlink.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.qlink.link.repository.LinkRepository
 import com.qlink.todo.repository.TodoRepository
 import com.qlink.user.dto.GetMyHomeResponse
@@ -30,13 +31,24 @@ class GetMyHomeService(
                     .truncatedTo(ChronoUnit.MICROS)
                     .toKotlinInstant()
             val policy = LinkTimeWindowPolicy(now)
-            val links = linkRepository.countReadable(userId = loginId, recentSince = policy.recentSince())
+            val links =
+                linkRepository.countReadable(
+                    userId = loginId,
+                    recentSince = policy.recentSince(),
+                    frequentViewSince = policy.frequentViewSince(),
+                    minFrequentViewCount = MIN_FREQUENT_VIEW_COUNT,
+                    forgottenSavedAtOrBefore = policy.forgottenSavedAtOrBefore(),
+                    forgottenViewedAtOrBefore = policy.forgottenViewedAtOrBefore(),
+                )
 
             GetMyHomeResponse(
                 linkCount = links.linkCount,
                 favoriteCount = links.favoriteCount,
                 recentLinkCount = links.recentLinkCount,
                 dueTodoCount = todoRepository.countDue(ownerId = loginId, now = now),
+                frequentLinkCount = links.frequentLinkCount,
+                forgottenLinkCount = links.forgottenLinkCount,
+                failedLinkCount = links.failedLinkCount,
             )
         }
 }
