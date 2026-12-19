@@ -6,7 +6,8 @@ import com.qlink.ai.client.AiClient
 import com.qlink.ai.client.AiClientRouter
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.UserProviderRepository
 import com.qlink.ai.repository.table.AiProviders
@@ -182,13 +183,14 @@ class AiAdminHttpContractTest :
                     val secondValidating = CompletableDeferred<Unit>()
                     val vendor =
                         object : AiClient by FakeAiClient() {
-                            override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
+                            override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
                                 if (validatingRequests.incrementAndGet() == 1) {
                                     firstValidating.complete(Unit)
                                     withTimeout(10_000) { finishFirstValidation.await() }
                                 } else {
                                     secondValidating.complete(Unit)
                                 }
+                                return AiApiKeyClientResponse.Success
                             }
                         }
 

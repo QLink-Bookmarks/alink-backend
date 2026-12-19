@@ -1,17 +1,17 @@
 package com.qlink.support
 
-import com.qlink.ai.client.AiApiKeyValidationException
 import com.qlink.ai.client.AiClient
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.client.AiClientRouter
+import com.qlink.ai.client.apiKeyHttpFailure
 import com.qlink.ai.domain.AiProvider
 import com.qlink.ai.domain.AiProviderType
 import com.qlink.ai.domain.AvailableModel
 import com.qlink.ai.domain.UserProvider
-import com.qlink.ai.dto.AiApiKeyValidationRequest
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
-import com.qlink.ai.dto.AiSummaryClientResponse
-import com.qlink.ai.dto.AiSummaryTodo
 import com.qlink.ai.repository.AiProviderRepository
 import com.qlink.ai.repository.AvailableModelRepository
 import com.qlink.ai.repository.UserProviderRepository
@@ -20,6 +20,13 @@ import com.qlink.common.crypto.ApiKeyCipher
 import com.qlink.common.error.ErrorCode
 import com.qlink.support.fixture.PromptFixture
 import com.qlink.support.fixture.RandomFixture
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import org.koin.dsl.module
 
 fun aiTestModule() =
@@ -49,37 +56,41 @@ class FakeAiClient : AiClient {
     var title: String = "AI 제목"
     var tags: List<String> = listOf("AI 태그")
     var usedTokens: Int = 11
-    var failuresByModel: Map<String, Throwable> = emptyMap()
     var failureKindsByModel: Map<String, AiSummaryClientFailureKind> = emptyMap()
-    var answerSummary: ((AiSummaryClientRequest) -> AiSummaryClientResponse?)? = null
+    var answerSummary: ((AiSummaryClientRequest) -> AiClientReply?)? = null
     val requestedModels: MutableList<String> = mutableListOf()
     val requestedApiKeys: MutableList<String> = mutableListOf()
     var validationStatusCode: Int? = null
     var beforeSummary: (suspend (AiSummaryClientRequest) -> Unit)? = null
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
+    override suspend fun send(request: AiSummaryClientRequest): AiClientReply {
         requestedModels.add(request.model)
         requestedApiKeys.add(request.apiKey)
         beforeSummary?.invoke(request)
-        failuresByModel[request.model]?.let { throw it }
         answerSummary?.invoke(request)?.let { return it }
-        failureKindsByModel[request.model]?.let { return AiSummaryClientResponse.Failure(it) }
+        failureKindsByModel[request.model]?.let { return AiClientReply.Failure(it) }
 
-        return AiSummaryClientResponse.Success(
-            linkId = linkId,
-            folderId = folderId,
-            rawResponse = """{"id":1,"title":"AI 제목","summary":"AI 요약","todos":[{"title":"AI 할 일","reminderAt":null}]}""",
-            title = title,
-            summary = "AI 요약",
-            tags = tags,
-            todos = listOf(AiSummaryTodo(title = "AI 할 일", reminderAt = null)),
-            usedTokens = usedTokens,
-        )
+        val text =
+            buildJsonObject {
+                put("linkId", linkId?.let(::JsonPrimitive) ?: JsonNull)
+                put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)
+                put("title", title)
+                put("summary", "AI 요약")
+                putJsonArray("tags") { tags.forEach { add(it) } }
+                putJsonArray("todos") {
+                    addJsonObject {
+                        put("title", "AI 할 일")
+                        put("reminderAt", JsonNull)
+                    }
+                }
+            }.toString()
+        return AiClientReply.Success(text = text, usedTokens = usedTokens)
     }
 
-    override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
+    override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
         requestedApiKeys.add(request.apiKey)
-        validationStatusCode?.let { throw AiApiKeyValidationException(it) }
+        val status = validationStatusCode ?: return AiApiKeyClientResponse.Success
+        return AiApiKeyClientResponse.Failure(apiKeyHttpFailure(status))
     }
 
     fun reset() {
@@ -88,7 +99,6 @@ class FakeAiClient : AiClient {
         title = "AI 제목"
         tags = listOf("AI 태그")
         usedTokens = 11
-        failuresByModel = emptyMap()
         failureKindsByModel = emptyMap()
         answerSummary = null
         requestedModels.clear()

@@ -1,6 +1,7 @@
 package com.qlink.ai.domain
 
-import com.qlink.ai.client.parseGeminiSummary
+import com.qlink.ai.client.AiClientReply
+import com.qlink.ai.client.geminiSummaryReply
 import com.qlink.ai.client.parseSummaryResponse
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientResponse
@@ -204,9 +205,9 @@ class AiSummarySpecTest :
             ).forEach { (status, expected) ->
                 When("모델이 OK를 반환해도 요청한 URL의 가져오기 상태가 $status 이면") {
                     val body = fixture.envelope(status)
-                    val parse = { parseGeminiSummary(body = body, requestedUrl = fixture.sourceUrl) }
+                    val parse = { geminiSummaryReply(body = body, requestedUrl = fixture.sourceUrl) }
                     Then("URL 가져오기 오류를 반환한다") {
-                        parse() shouldBe AiSummaryClientResponse.Failure(expected)
+                        parse() shouldBe AiClientReply.Failure(expected)
                     }
                 }
             }
@@ -215,8 +216,11 @@ class AiSummarySpecTest :
                 When("요청한 URL의 가져오기 상태가 ${status ?: "없음"}이면") {
                     val body = fixture.envelope(status)
                     Then("요약을 반환한다") {
-                        val result = parseGeminiSummary(body = body, requestedUrl = fixture.sourceUrl)
-                        result.shouldBeInstanceOf<AiSummaryClientResponse.Success>().summary shouldBe fixture.summary
+                        val result = geminiSummaryReply(body = body, requestedUrl = fixture.sourceUrl)
+                        val reply = result.shouldBeInstanceOf<AiClientReply.Success>()
+                        parseSummaryResponse(rawResponse = reply.text, usedTokens = reply.usedTokens)
+                            .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                            .summary shouldBe fixture.summary
                     }
                 }
             }
@@ -224,8 +228,11 @@ class AiSummarySpecTest :
             When("다른 URL을 가져오는 데 실패하면") {
                 val body = fixture.envelope(status = "URL_RETRIEVAL_STATUS_ERROR")
                 Then("요청한 URL의 요약을 반환한다") {
-                    val result = parseGeminiSummary(body = body, requestedUrl = RandomFixture.randomUrl())
-                    result.shouldBeInstanceOf<AiSummaryClientResponse.Success>().summary shouldBe fixture.summary
+                    val result = geminiSummaryReply(body = body, requestedUrl = RandomFixture.randomUrl())
+                    val reply = result.shouldBeInstanceOf<AiClientReply.Success>()
+                    parseSummaryResponse(rawResponse = reply.text, usedTokens = reply.usedTokens)
+                        .shouldBeInstanceOf<AiSummaryClientResponse.Success>()
+                        .summary shouldBe fixture.summary
                 }
             }
 
@@ -233,16 +240,16 @@ class AiSummarySpecTest :
                 val paywalled = GeminiSummaryFixture(sourceAccess = "PAYWALL")
                 val body = paywalled.envelope(status = "URL_RETRIEVAL_STATUS_ERROR")
                 Then("도구가 반환한 가져오기 실패를 우선한다") {
-                    parseGeminiSummary(body = body, requestedUrl = paywalled.sourceUrl) shouldBe
-                        AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.SOURCE_FETCH_FAILED)
+                    geminiSummaryReply(body = body, requestedUrl = paywalled.sourceUrl) shouldBe
+                        AiClientReply.Failure(AiSummaryClientFailureKind.SOURCE_FETCH_FAILED)
                 }
             }
 
             When("출력이 잘렸고 URL 가져오기에도 실패하면") {
                 val body = fixture.envelope(status = "URL_RETRIEVAL_STATUS_ERROR", finishReason = "MAX_TOKENS")
-                val parse = { parseGeminiSummary(body = body, requestedUrl = fixture.sourceUrl) }
+                val parse = { geminiSummaryReply(body = body, requestedUrl = fixture.sourceUrl) }
                 Then("출력 한도 오류를 우선한다") {
-                    parse() shouldBe AiSummaryClientResponse.Failure(AiSummaryClientFailureKind.RESPONSE_OUTPUT_LIMIT)
+                    parse() shouldBe AiClientReply.Failure(AiSummaryClientFailureKind.RESPONSE_OUTPUT_LIMIT)
                 }
             }
         }

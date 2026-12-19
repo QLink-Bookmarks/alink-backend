@@ -11,9 +11,6 @@ import com.anthropic.core.http.QueryParams
 import com.anthropic.models.messages.CitationsConfigParam
 import com.anthropic.models.messages.WebFetchTool20260318
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.dto.ClaudeMessagesRequest
-import io.ktor.client.HttpClientConfig
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.server.config.ApplicationConfig
 import java.net.URI
 import java.net.URISyntaxException
@@ -34,16 +31,6 @@ class ClaudeConfig(
             config.optionalString("ai.claude.maxOutputTokens") ?: System.getenv("AI_CLAUDE_MAX_OUTPUT_TOKENS")
         }.getOrNull()?.toLongOrNull()?.takeIf { it > 0 }
     }
-
-    internal fun curlWebFetch(sourceHost: String): ClaudeMessagesRequest.WebFetch =
-        ClaudeMessagesRequest.WebFetch(
-            type = "web_fetch_20260318",
-            name = "web_fetch",
-            maxUses = WEB_FETCH_MAX_USES,
-            allowedCallers = listOf("direct"),
-            allowedDomains = listOf(sourceHost),
-            citations = ClaudeMessagesRequest.Citations(enabled = WEB_FETCH_CITATIONS),
-        )
 
     fun webFetch(sourceHost: String): WebFetchTool20260318 =
         WebFetchTool20260318
@@ -107,12 +94,6 @@ internal const val CLAUDE_API_KEY_HEADER = "x-api-key"
 internal const val CLAUDE_VERSION_HEADER = "anthropic-version"
 internal const val CLAUDE_API_VERSION = "2023-06-01"
 private const val CLAUDE_TIMEOUT_MILLIS = 15_000L
-
-internal fun HttpClientConfig<*>.configureClaudeCurl() {
-    followRedirects = false
-    expectSuccess = false
-    install(HttpTimeout) { requestTimeoutMillis = CLAUDE_TIMEOUT_MILLIS }
-}
 
 internal fun claudeRedirectTarget(
     origin: URI,

@@ -16,14 +16,12 @@ import com.openai.models.responses.ResponseInputItem
 import com.openai.models.responses.ResponseInputText
 import com.openai.models.responses.ResponseTextConfig
 import com.openai.models.responses.WebSearchTool
+import com.qlink.ai.client.AiClientReply.Failure
 import com.qlink.ai.domain.AiProviderType
-import com.qlink.ai.dto.AiApiKeyValidationRequest
-import com.qlink.ai.dto.AiSummaryClientFailureKind
+import com.qlink.ai.dto.AiApiKeyClientFailureKind
+import com.qlink.ai.dto.AiApiKeyClientRequest
+import com.qlink.ai.dto.AiApiKeyClientResponse
 import com.qlink.ai.dto.AiSummaryClientRequest
-import com.qlink.ai.dto.AiSummaryClientResponse
-import com.qlink.ai.dto.AiSummaryClientResponse.Failure
-import com.qlink.common.error.BusinessException
-import com.qlink.common.error.ErrorCode
 import com.qlink.config.AiSdkHttpTransport
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -42,8 +40,7 @@ internal class OpenAiSdkClient(
     override val providerType: AiProviderType = AiProviderType.OPENAI
     private val mapper = ObjectMapper()
 
-    override suspend fun summarize(request: AiSummaryClientRequest): AiSummaryClientResponse {
-        if (request.prompt.isBlank()) return Failure(AiSummaryClientFailureKind.APP_CONFIG_MISSING)
+    override suspend fun send(request: AiSummaryClientRequest): AiClientReply {
         val input =
             EasyInputMessage
                 .builder()
@@ -86,42 +83,41 @@ internal class OpenAiSdkClient(
                 currentCoroutineContext().ensureActive()
                 return Failure(summaryTransportFailure(failure))
             }
-        return parseOpenAiSummary(body)
+        return openAiSummaryReply(body)
     }
 
-    override suspend fun validateApiKey(request: AiApiKeyValidationRequest) {
+    override suspend fun checkApiKey(request: AiApiKeyClientRequest): AiApiKeyClientResponse {
         val params = ModelListParams.builder().putAdditionalHeader("Authorization", "Bearer ${request.apiKey}").build()
-        execute {
-            client
-                .models()
-                .withRawResponse()
-                .list(params)
-                .use {
-                    it
-                        .body()
-                        .source()
-                        .buffer()
-                        .readAll(blackholeSink())
-                }
+        return try {
+            transport.execute {
+                client
+                    .models()
+                    .withRawResponse()
+                    .list(params)
+                    .use {
+                        it
+                            .body()
+                            .source()
+                            .buffer()
+                            .readAll(blackholeSink())
+                    }
+            }
+            AiApiKeyClientResponse.Success
+        } catch (failure: OpenAIServiceException) {
+            AiApiKeyClientResponse.Failure(
+                openAiApiKeyFailure(
+                    status = failure.statusCode(),
+                    diagnostics = diagnostics(failure),
+                ),
+            )
+        } catch (_: OpenAIIoException) {
+            currentCoroutineContext().ensureActive()
+            AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.TEMPORARY_UNAVAILABLE)
+        } catch (_: IOException) {
+            currentCoroutineContext().ensureActive()
+            AiApiKeyClientResponse.Failure(AiApiKeyClientFailureKind.TEMPORARY_UNAVAILABLE)
         }
     }
-
-    private suspend fun <T> execute(block: () -> T): T =
-        executeApiKeyValidation {
-            try {
-                transport.execute(block)
-            } catch (failure: OpenAIServiceException) {
-                throw BusinessException(
-                    openAiApiKeyError(
-                        status = failure.statusCode(),
-                        diagnostics = diagnostics(failure),
-                    ),
-                )
-            } catch (_: OpenAIIoException) {
-                currentCoroutineContext().ensureActive()
-                throw BusinessException(ErrorCode.AI_VENDOR_TEMPORARY_UNAVAILABLE)
-            }
-        }
 
     private fun textConfig(outputSchema: String): ResponseTextConfig {
         val schema = ResponseFormatTextJsonSchemaConfig.Schema.builder()

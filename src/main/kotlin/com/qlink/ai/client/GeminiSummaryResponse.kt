@@ -3,11 +3,10 @@ package com.qlink.ai.client
 import com.google.genai.types.BlockedReason
 import com.google.genai.types.FinishReason
 import com.google.genai.types.UrlRetrievalStatus
+import com.qlink.ai.client.AiClientReply.Failure
+import com.qlink.ai.dto.AiApiKeyClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientFailureKind
-import com.qlink.ai.dto.AiSummaryClientResponse
-import com.qlink.ai.dto.AiSummaryClientResponse.Failure
 import com.qlink.ai.dto.GeminiSummaryResponse
-import com.qlink.common.error.ErrorCode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -17,10 +16,10 @@ import kotlinx.serialization.json.longOrNull
 
 private val geminiResponseJson = Json { ignoreUnknownKeys = true }
 
-internal fun parseGeminiSummary(
+internal fun geminiSummaryReply(
     body: String,
     requestedUrl: String?,
-): AiSummaryClientResponse {
+): AiClientReply {
     if (body.isBlank()) return Failure(AiSummaryClientFailureKind.RESPONSE_EMPTY)
     val response =
         try {
@@ -49,7 +48,7 @@ internal fun parseGeminiSummary(
                 ?: return Failure(AiSummaryClientFailureKind.RESPONSE_USAGE_INVALID)
         }
     candidate.urlContextMetadata?.retrievalFailure(requestedUrl)?.let { return Failure(it) }
-    return parseVendorSummary(rawResponse = text, totalTokens = totalTokens)
+    return summaryReply(text = text, totalTokens = totalTokens)
 }
 
 private fun GeminiSummaryResponse.UrlContextMetadata.retrievalFailure(requestedUrl: String?): AiSummaryClientFailureKind? {
@@ -123,13 +122,13 @@ internal fun geminiSummaryHttpFailure(
     return AiVendorHttpFailure.from(status = status, quotaExhausted = reasons.any { it.isQuota }).kind
 }
 
-internal fun geminiApiKeyError(
+internal fun geminiApiKeyFailure(
     status: Int,
     body: String,
-): ErrorCode {
+): AiApiKeyClientFailureKind {
     val reasons = geminiErrorReasons(body)
-    if (status in 400..499 && GeminiErrorReason.API_KEY_INVALID in reasons) return ErrorCode.AI_API_KEY_INVALID
-    return apiKeyHttpError(status = status, quotaExhausted = reasons.any { it.isQuota })
+    if (status in 400..499 && GeminiErrorReason.API_KEY_INVALID in reasons) return AiApiKeyClientFailureKind.API_KEY_INVALID
+    return apiKeyHttpFailure(status = status, quotaExhausted = reasons.any { it.isQuota })
 }
 
 private fun geminiErrorReasons(body: String): List<GeminiErrorReason> =

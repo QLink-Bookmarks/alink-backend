@@ -4,20 +4,20 @@ import com.google.genai.Client
 import com.google.genai.types.ClientOptions
 import com.google.genai.types.HttpOptions
 import com.google.genai.types.HttpRetryOptions
-import com.qlink.ai.client.GeminiSummaryHttpException
-import com.qlink.ai.client.geminiApiKeyError
-import com.qlink.ai.client.geminiSummaryHttpFailure
-import com.qlink.ai.dto.AiSummaryClientFailureKind
-import com.qlink.common.error.BusinessException
-import com.qlink.common.error.ErrorCode
 import io.ktor.server.config.ApplicationConfig
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.blackholeSink
 
 internal class GeminiConfig(
     config: ApplicationConfig,
 ) {
+    private val errorBodyListener = ThreadLocal<(String) -> Unit>()
+
     val sdkEndpoint by lazy {
         (config.optionalString("ai.gemini.sdkEndpoint") ?: System.getenv("AI_GEMINI_SDK_ENDPOINT"))
             ?.takeIf(String::isNotBlank) ?: "https://generativelanguage.googleapis.com/v1beta"
@@ -38,51 +38,60 @@ internal class GeminiConfig(
                     .build(),
             ).build()
 
+    fun <T> withHttpErrorBody(
+        onFailure: (String) -> Unit,
+        request: () -> T,
+    ): T {
+        errorBodyListener.set(onFailure)
+        try {
+            return request()
+        } finally {
+            errorBodyListener.remove()
+        }
+    }
+
     private fun authenticatedTransport(transport: AiSdkHttpTransport) =
         transport.client
             .newBuilder()
-            .addInterceptor { chain ->
-                val request = chain.request()
-                val apiKey =
-                    request
-                        .tag(HttpOptions::class.java)
-                        ?.headers()
-                        ?.orElse(emptyMap())
-                        ?.get(GEMINI_API_KEY_HEADER)
-                        ?: if (request.method == "POST") {
-                            throw GeminiSummaryHttpException(AiSummaryClientFailureKind.PROVIDER_AUTH_FAILED)
-                        } else {
-                            throw BusinessException(ErrorCode.AI_API_KEY_INVALID)
-                        }
-                val response = chain.proceed(request.newBuilder().header(GEMINI_API_KEY_HEADER, apiKey).build())
-                when {
-                    !response.isSuccessful -> {
-                        response.use {
-                            val body =
-                                if (it.code in 400..499) {
-                                    it.peekBody(MAX_ERROR_BODY_BYTES).string()
-                                } else {
-                                    ""
-                                }
-                            if (request.method ==
-                                "POST"
-                            ) {
-                                throw GeminiSummaryHttpException(geminiSummaryHttpFailure(status = it.code, body = body))
-                            }
-                            throw BusinessException(geminiApiKeyError(status = it.code, body = body))
-                        }
-                    }
+            .addInterceptor(::authenticate)
+            .build()
 
-                    request.method == "GET" -> {
-                        response.use { it.body?.source()?.readAll(blackholeSink()) }
-                        response.newBuilder().body("""{"models":[]}""".toResponseBody("application/json".toMediaType())).build()
-                    }
+    private fun authenticate(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val apiKey =
+            request
+                .tag(HttpOptions::class.java)
+                ?.headers()
+                ?.orElse(emptyMap())
+                ?.get(GEMINI_API_KEY_HEADER)
+                ?: return missingKeyResponse(request)
 
-                    else -> {
-                        response
-                    }
-                }
-            }.build()
+        val response = chain.proceed(request.newBuilder().header(GEMINI_API_KEY_HEADER, apiKey).build())
+        if (!response.isSuccessful) return rejectedResponse(response)
+        if (request.method == "GET") {
+            response.use { it.body?.source()?.readAll(blackholeSink()) }
+            return response.newBuilder().body("""{"models":[]}""".toResponseBody("application/json".toMediaType())).build()
+        }
+        return response
+    }
+
+    private fun rejectedResponse(response: Response): Response =
+        response.use {
+            if (it.code in 400..499) {
+                errorBodyListener.get()?.invoke(it.peekBody(MAX_ERROR_BODY_BYTES).string())
+            }
+            it.newBuilder().body("".toResponseBody()).build()
+        }
+
+    private fun missingKeyResponse(request: Request): Response =
+        Response
+            .Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(401)
+            .message("Unauthorized")
+            .body("".toResponseBody())
+            .build()
 
     companion object {
         const val GEMINI_API_KEY_HEADER = "x-goog-api-key"

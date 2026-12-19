@@ -1,6 +1,6 @@
 package com.qlink.ai.worker.service
 
-import com.qlink.ai.client.parseSummaryResponse
+import com.qlink.ai.client.AiClientReply
 import com.qlink.ai.domain.AiFailureDetail
 import com.qlink.ai.domain.AiJob
 import com.qlink.ai.domain.AiJobStatus
@@ -10,7 +10,6 @@ import com.qlink.ai.domain.DailyUsage
 import com.qlink.ai.domain.PromptSpecType
 import com.qlink.ai.dto.AiSummaryClientFailureKind
 import com.qlink.ai.dto.AiSummaryClientRequest
-import com.qlink.ai.dto.AiSummaryClientResponse
 import com.qlink.ai.dto.AiSummaryExecutionResult
 import com.qlink.ai.dto.AiSummaryRequest
 import com.qlink.ai.dto.UpdateCommonPromptVariablesRequest
@@ -50,7 +49,6 @@ import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.ktor.serialization.JsonConvertException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.exposed.v1.core.eq
@@ -165,7 +163,7 @@ class ProcessAiSummaryServiceTest :
                             } else {
                                 AiSummaryClientFailureKind.PROVIDER_SERVER_ERROR
                             }
-                        AiSummaryClientResponse.Failure(kind)
+                        AiClientReply.Failure(kind)
                     }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.PROVIDER_SERVER_ERROR)
@@ -199,7 +197,9 @@ class ProcessAiSummaryServiceTest :
 
             When("두 모델의 요약 응답 모두 JSON 해석에 실패하면") {
                 Then("응답 형식 오류로 분류해 기록하고 재시도한다") {
-                    aiClient.beforeSummary = { throw JsonConvertException(RandomFixture.randomSentenceWithMax(100)) }
+                    aiClient.answerSummary = {
+                        AiClientReply.Success(text = "{${RandomFixture.randomId()}", usedTokens = RandomFixture.randomInt(1, 100))
+                    }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.RESPONSE_MALFORMED)
 
@@ -219,7 +219,7 @@ class ProcessAiSummaryServiceTest :
                     Then("접근 실패를 기록하고 다음 모델을 호출하지 않는다") {
                         val fixture = GeminiSummaryFixture(sourceAccess)
                         aiClient.answerSummary =
-                            { parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens) }
+                            { AiClientReply.Success(text = fixture.summaryJson, usedTokens = fixture.usedTokens) }
 
                         assertFailure(service.proceed(job.id!!), detail)
 
@@ -237,7 +237,7 @@ class ProcessAiSummaryServiceTest :
                     Then("요약을 반환하고 실패를 기록하지 않는다") {
                         val fixture = GeminiSummaryFixture(sourceAccess)
                         aiClient.answerSummary =
-                            { parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens) }
+                            { AiClientReply.Success(text = fixture.summaryJson, usedTokens = fixture.usedTokens) }
 
                         service.proceed(job.id!!).shouldBeInstanceOf<AiSummaryExecutionResult.Summarized>()
 
@@ -252,7 +252,7 @@ class ProcessAiSummaryServiceTest :
                     val fixture = GeminiSummaryFixture(RandomFixture.randomId().toString())
                     aiClient.answerSummary = { request ->
                         if (request.model == firstModel.model) {
-                            parseSummaryResponse(rawResponse = fixture.summaryJson, usedTokens = fixture.usedTokens)
+                            AiClientReply.Success(text = fixture.summaryJson, usedTokens = fixture.usedTokens)
                         } else {
                             null
                         }
@@ -276,7 +276,7 @@ class ProcessAiSummaryServiceTest :
                             } else {
                                 AiSummaryClientFailureKind.PROVIDER_TIMEOUT
                             }
-                        AiSummaryClientResponse.Failure(kind)
+                        AiClientReply.Failure(kind)
                     }
 
                     assertFailure(service.proceed(job.id!!), AiFailureDetail.PROVIDER_TIMEOUT)
