@@ -1,0 +1,136 @@
+package com.akalinki.config
+
+import com.anthropic.client.AnthropicClient
+import com.anthropic.client.AnthropicClientImpl
+import com.anthropic.core.ClientOptions
+import com.anthropic.core.LogLevel
+import com.anthropic.core.http.HttpClient
+import com.anthropic.core.http.HttpMethod
+import com.anthropic.core.http.Interceptor
+import com.anthropic.core.http.QueryParams
+import com.anthropic.models.messages.CitationsConfigParam
+import com.anthropic.models.messages.WebFetchTool20260318
+import com.akalinki.ai.domain.AiProviderType
+import io.ktor.server.config.ApplicationConfig
+import java.net.URI
+import java.net.URISyntaxException
+import java.time.Duration
+import kotlin.jvm.optionals.getOrNull
+
+class ClaudeConfig(
+    config: ApplicationConfig,
+) {
+    val sdkEndpoint: String? by lazy {
+        runCatching {
+            config.optionalString("ai.claude.sdkEndpoint") ?: System.getenv("AI_CLAUDE_SDK_ENDPOINT")
+                ?: DEFAULT_BASE_URL
+        }.getOrNull()?.takeIf(AiProviderType.CLAUDE::isAllowedBaseUrl)
+    }
+
+    val maxOutputTokens: Long? by lazy {
+        runCatching {
+            config.optionalString("ai.claude.maxOutputTokens") ?: System.getenv("AI_CLAUDE_MAX_OUTPUT_TOKENS")
+        }.getOrNull()?.toLongOrNull()?.takeIf { it > 0 }
+    }
+
+    fun webFetch(sourceHost: String): WebFetchTool20260318 =
+        WebFetchTool20260318
+            .builder()
+            .maxUses(WEB_FETCH_MAX_USES)
+            .addAllowedCaller(WebFetchTool20260318.AllowedCaller.DIRECT)
+            .addAllowedDomain(sourceHost)
+            .citations(
+                CitationsConfigParam
+                    .builder()
+                    .enabled(WEB_FETCH_CITATIONS)
+                    .build(),
+            ).build()
+
+    fun client(transport: HttpClient): AnthropicClient =
+        AnthropicClientImpl(
+            ClientOptions
+                .builder()
+                .httpClient(transport)
+                .baseUrl(sdkEndpoint ?: DEFAULT_BASE_URL)
+                .putHeader(CLAUDE_VERSION_HEADER, CLAUDE_API_VERSION)
+                .maxRetries(0)
+                .timeout(Duration.ofMillis(CLAUDE_TIMEOUT_MILLIS))
+                .logLevel(LogLevel.OFF)
+                .addInterceptor(sameOriginRedirect)
+                .build(),
+        )
+
+    private val sameOriginRedirect =
+        Interceptor.syncOnly { client, request, options ->
+            val safeOptions =
+                options
+                    .toBuilder()
+                    .followRedirects(false)
+                    .build()
+            val response = client.execute(request, safeOptions)
+            val statuses =
+                if (request.method == HttpMethod.GET) {
+                    setOf(301, 302, 303, 307, 308)
+                } else {
+                    setOf(307, 308)
+                }
+            if (response.statusCode() !in statuses || request
+                    .body()
+                    .getOrNull()
+                    ?.repeatable() == false
+            ) {
+                return@syncOnly response
+            }
+
+            val location =
+                response
+                    .headers()
+                    .values("Location")
+                    .singleOrNull() ?: return@syncOnly response
+            val target = claudeRedirectTarget(URI(request.url()), location) ?: return@syncOnly response
+            response.close()
+            client.execute(
+                request
+                    .toBuilder()
+                    .baseUrl(target.toASCIIString())
+                    .replaceAllPathSegments()
+                    .queryParams(
+                        QueryParams
+                            .builder()
+                            .build(),
+                    ).build(),
+                safeOptions,
+            )
+        }
+
+    private companion object {
+        const val DEFAULT_BASE_URL = "https://api.anthropic.com"
+        const val WEB_FETCH_MAX_USES = 1L
+        const val WEB_FETCH_CITATIONS = false
+    }
+}
+
+internal const val CLAUDE_API_KEY_HEADER = "x-api-key"
+internal const val CLAUDE_VERSION_HEADER = "anthropic-version"
+internal const val CLAUDE_API_VERSION = "2023-06-01"
+private const val CLAUDE_TIMEOUT_MILLIS = 15_000L
+
+internal fun claudeRedirectTarget(
+    origin: URI,
+    location: String,
+): URI? {
+    val target =
+        try {
+            origin.resolve(URI(location))
+        } catch (_: URISyntaxException) {
+            return null
+        }
+    return target.takeIf {
+        it.scheme == "https" &&
+            it.host
+                .equals(origin.host, ignoreCase = true) &&
+            it.port in listOf(-1, 443) &&
+            it.rawUserInfo == null &&
+            it.rawFragment == null
+    }
+}

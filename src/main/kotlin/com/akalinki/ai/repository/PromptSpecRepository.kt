@@ -1,0 +1,28 @@
+package com.akalinki.ai.repository
+
+import com.akalinki.ai.domain.PromptSpec
+import com.akalinki.ai.domain.PromptSpecType
+import com.akalinki.ai.dto.PromptSpecQuery
+
+interface PromptSpecRepository {
+    suspend fun findRegisteredQueries(): List<PromptSpecQuery>
+
+    suspend fun findRegisteredQueryByProviderId(providerId: Long): PromptSpecQuery?
+
+    suspend fun findByProviderIdAndType(
+        providerId: Long,
+        type: PromptSpecType,
+    ): PromptSpec?
+
+    suspend fun findCurrent(): List<PromptSpec>
+
+    suspend fun insert(
+        spec: PromptSpec,
+        adminId: Long,
+    ): PromptSpec
+
+    suspend fun update(
+        spec: PromptSpec,
+        adminId: Long,
+    ): PromptSpec
+}

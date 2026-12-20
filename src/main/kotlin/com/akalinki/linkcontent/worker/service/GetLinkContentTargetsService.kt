@@ -1,0 +1,29 @@
+package com.akalinki.linkcontent.worker.service
+
+import com.akalinki.common.transaction.TransactionRunner
+import com.akalinki.linkcontent.domain.LinkContent
+import com.akalinki.linkcontent.dto.DueKeyset
+import com.akalinki.linkcontent.dto.LinkContentTargetQuery
+import com.akalinki.linkcontent.repository.LinkContentRepository
+import kotlin.time.Instant
+
+class GetLinkContentTargetsService(
+    private val tx: TransactionRunner,
+    private val linkContentRepository: LinkContentRepository,
+) {
+    suspend fun getTargets(
+        size: Int,
+        dueBefore: Instant,
+        after: DueKeyset?,
+        now: Instant,
+    ): List<LinkContentTargetQuery> =
+        tx.readOnly {
+            linkContentRepository.findDue(
+                staleAfter = LinkContent.STALE_AFTER,
+                size = size,
+                now = now,
+                dueBefore = dueBefore,
+                after = after,
+            )
+        }
+}

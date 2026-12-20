@@ -10,7 +10,7 @@ plugins {
     jacoco
 }
 
-group = "com.qlink"
+group = "com.akalinki"
 version = "1.0.0-SNAPSHOT"
 
 application {
