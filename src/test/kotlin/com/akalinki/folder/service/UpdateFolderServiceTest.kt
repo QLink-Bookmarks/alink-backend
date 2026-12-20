@@ -1,5 +1,6 @@
 package com.akalinki.folder.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.scroll.ScrollRequest
@@ -12,7 +13,7 @@ import com.akalinki.foldermember.domain.MemberRole
 import com.akalinki.foldermember.repository.FolderMemberRepository
 import com.akalinki.link.domain.Link
 import com.akalinki.link.dto.CopyLinkRequest
-import com.akalinki.link.dto.CreateLinkTodoRequest
+import com.akalinki.link.dto.CreateLinkActionRequest
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.link.service.CopyLinkService
 import com.akalinki.link.service.CreateLinkService
@@ -20,18 +21,17 @@ import com.akalinki.link.service.GetLinksService
 import com.akalinki.link.service.PatchLinkService
 import com.akalinki.link.service.SetLinkPrivacyService
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getPublicLinks
 import com.akalinki.support.koinGet
 import com.akalinki.support.runWhileFolderLocked
 import com.akalinki.support.runWhileLinkLocked
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -58,7 +58,7 @@ class UpdateFolderServiceTest :
         val copyLinkService = koinGet<CopyLinkService>()
         val foldersService = koinGet<GetFolderService>()
         val publicLinks = koinGet<GetLinksService>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val tx = koinGet<TransactionRunner>()
 
         suspend fun setPublic(
@@ -453,9 +453,9 @@ class UpdateFolderServiceTest :
                             val request =
                                 LinkFixture.createValidLinkRequest(
                                     folderId = folderId,
-                                    todos =
+                                    actions =
                                         listOf(
-                                            CreateLinkTodoRequest(title = RandomFixture.randomSentenceWithMax(50)),
+                                            CreateLinkActionRequest(title = RandomFixture.randomSentenceWithMax(50)),
                                         ),
                                 )
                             var createdId: Long? = null
@@ -477,7 +477,7 @@ class UpdateFolderServiceTest :
                                 linkRepository
                                     .findById(linkId)!!
                                     .turnsPublicAt shouldBe null
-                                todoRepository
+                                actionRepository
                                     .findAllByLinkId(linkId)
                                     .size shouldBe 1
                             }
@@ -512,9 +512,9 @@ class UpdateFolderServiceTest :
                                             LinkFixture.createValidLinkRequest(
                                                 folderId = folderId,
                                                 isPublic = false,
-                                                todos =
+                                                actions =
                                                     listOf(
-                                                        CreateLinkTodoRequest(
+                                                        CreateLinkActionRequest(
                                                             title = RandomFixture.randomSentenceWithMax(50),
                                                         ),
                                                     ),
@@ -596,8 +596,8 @@ class UpdateFolderServiceTest :
                                                 turnsPublicAt = source.turnsPublicAt,
                                             ),
                                         )
-                                    todoRepository.insert(
-                                        TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId),
+                                    actionRepository.insert(
+                                        ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = ownerId),
                                     )
                                     source to link
                                 }

@@ -1,5 +1,8 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.domain.RepeatDay
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.scroll.ScrollRequest
@@ -12,12 +15,12 @@ import com.akalinki.link.repository.LinkRepository
 import com.akalinki.link.service.GetLinksService
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
-import com.akalinki.notification.service.ScheduleTodoNotificationService
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getPublicLinks
@@ -26,9 +29,6 @@ import com.akalinki.support.runWhileFolderLocked
 import com.akalinki.support.runWhileLinkLocked
 import com.akalinki.support.searchTextOf
 import com.akalinki.support.truncatedToSecond
-import com.akalinki.todo.domain.RepeatDay
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -53,9 +53,9 @@ class PatchLinkServiceTest :
         val userRepository = koinGet<UserRepository>()
         val linkRepository = koinGet<LinkRepository>()
         val folderRepository = koinGet<FolderRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
-        val scheduleTodoNotificationService = koinGet<ScheduleTodoNotificationService>()
+        val scheduleActionNotificationService = koinGet<ScheduleActionNotificationService>()
         val publicLinks = koinGet<GetLinksService>()
 
         Given("공개 폴더 두 개와 개인 비공개 폴더") {
@@ -94,7 +94,7 @@ class PatchLinkServiceTest :
                 privateLink =
                     linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = source.id))
                 for (link in listOf(publicLink, privateLink)) {
-                    todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
+                    actionRepository.insert(ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = ownerId))
                 }
             }
 
@@ -225,10 +225,10 @@ class PatchLinkServiceTest :
             lateinit var otherFolder: Folder
             lateinit var link: Link
             lateinit var otherLink: Link
-            lateinit var firstTodo: Todo
-            lateinit var secondTodo: Todo
-            lateinit var otherUserTodo: Todo
-            lateinit var otherLinkTodo: Todo
+            lateinit var firstAction: Action
+            lateinit var secondAction: Action
+            lateinit var otherUserAction: Action
+            lateinit var otherLinkAction: Action
 
             beforeTest {
                 tx.required {
@@ -249,12 +249,12 @@ class PatchLinkServiceTest :
                             ),
                         )
                     otherLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = otherUser.id!!))
-                    firstTodo =
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                    firstAction =
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
-                                title = "first-todo",
+                                title = "first-action",
                                 reminderAt =
                                     RandomFixture
                                         .randomDateTime()
@@ -262,13 +262,13 @@ class PatchLinkServiceTest :
                                         .toKotlinInstant(),
                             ),
                         )
-                    secondTodo =
-                        todoRepository.insert(
-                            TodoFixture
-                                .createRandomTodoOf(
+                    secondAction =
+                        actionRepository.insert(
+                            ActionFixture
+                                .createRandomActionOf(
                                     linkId = link.id!!,
                                     ownerId = user.id!!,
-                                    title = "second-todo",
+                                    title = "second-action",
                                 ).complete(
                                     RandomFixture
                                         .randomDateTime()
@@ -276,17 +276,17 @@ class PatchLinkServiceTest :
                                         .toKotlinInstant(),
                                 ),
                         )
-                    otherUserTodo =
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                    otherUserAction =
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = otherLink.id!!,
                                 ownerId = otherUser.id!!,
                             ),
                         )
                     val anotherOwnLink = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                    otherLinkTodo =
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                    otherLinkAction =
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = anotherOwnLink.id!!,
                                 ownerId = user.id!!,
                             ),
@@ -308,7 +308,7 @@ class PatchLinkServiceTest :
                     response.memo shouldBe newMemo
                     response.folderId shouldBe link.folderId
                     response.tags shouldBe link.tags
-                    response.todos
+                    response.actions
                         .shouldHaveSize(2)
 
                     actual shouldNotBe null
@@ -360,13 +360,13 @@ class PatchLinkServiceTest :
                 Then("아무 필드도 변경하지 않는다") {
                     val response = patchLinkService.patchLink(user.id!!, link.id!!, request)
                     val actual = linkRepository.findById(link.id!!)
-                    val actualTodos = todoRepository.findAllByLinkId(link.id!!)
+                    val actualActions = actionRepository.findAllByLinkId(link.id!!)
 
                     response.folderId shouldBe link.folderId
                     response.memo shouldBe link.memo
                     response.tags shouldBe link.tags
-                    response.todos
-                        .map { it.id } shouldContainExactly actualTodos.map { it.id!! }
+                    response.actions
+                        .map { it.id } shouldContainExactly actualActions.map { it.id!! }
 
                     actual shouldNotBe null
                     actual!!.folderId shouldBe link.folderId
@@ -411,25 +411,25 @@ class PatchLinkServiceTest :
                 }
             }
 
-            When("todos를 보내지 않으면") {
+            When("actions를 보내지 않으면") {
                 val request =
                     LinkFixture.createPatchLinkRequest(
                         tags = listOf("patched"),
                     )
 
-                Then("기존 todos를 유지한다") {
+                Then("기존 actions를 유지한다") {
                     val response = patchLinkService.patchLink(user.id!!, link.id!!, request)
-                    val actualTodos = todoRepository.findAllByLinkId(link.id!!)
+                    val actualActions = actionRepository.findAllByLinkId(link.id!!)
 
-                    response.todos
-                        .map { it.id } shouldContainExactly actualTodos.map { it.id!! }
-                    actualTodos.map { it.title } shouldContainExactly listOf(firstTodo.title, secondTodo.title)
+                    response.actions
+                        .map { it.id } shouldContainExactly actualActions.map { it.id!! }
+                    actualActions.map { it.title } shouldContainExactly listOf(firstAction.title, secondAction.title)
                 }
             }
 
-            When("기존 todo 수정과 신규 todo 생성을 함께 하면") {
-                Then("요청에 없는 기존 todo는 삭제하고 완료 상태는 유지한다") {
-                    scheduleTodoNotificationService.createForTodo(firstTodo)
+            When("기존 action 수정과 신규 action 생성을 함께 하면") {
+                Then("요청에 없는 기존 action는 삭제하고 완료 상태는 유지한다") {
+                    scheduleActionNotificationService.createForAction(firstAction)
                     val updatedReminderAt =
                         RandomFixture
                             .pastDateTime(3, TimeUnit.DAYS)
@@ -446,10 +446,10 @@ class PatchLinkServiceTest :
                             .plus(30.days)
                     val request =
                         LinkFixture.createPatchLinkRequest(
-                            todos =
+                            actions =
                                 listOf(
-                                    LinkFixture.createPatchLinkTodoRequest(
-                                        id = secondTodo.id,
+                                    LinkFixture.createPatchLinkActionRequest(
+                                        id = secondAction.id,
                                         title = "patched-second",
                                         reminderAt = updatedReminderAt,
                                         repeatUntil = repeatUntil,
@@ -457,111 +457,111 @@ class PatchLinkServiceTest :
                                         repeatTime = "18:20",
                                         repeatTimezone = "Asia/Seoul",
                                     ),
-                                    LinkFixture.createPatchLinkTodoRequest(
-                                        title = "new-todo",
+                                    LinkFixture.createPatchLinkActionRequest(
+                                        title = "new-action",
                                         reminderAt = newReminderAt,
                                     ),
                                 ),
                         )
                     val response = patchLinkService.patchLink(user.id!!, link.id!!, request)
-                    val actualTodos = todoRepository.findAllByLinkId(link.id!!)
+                    val actualActions = actionRepository.findAllByLinkId(link.id!!)
 
-                    actualTodos.shouldHaveSize(2)
-                    actualTodos.map { it.title } shouldContainExactly listOf("patched-second", "new-todo")
-                    actualTodos
-                        .first { it.id == secondTodo.id!! }
-                        .completedAt shouldBe secondTodo.completedAt
-                    actualTodos
-                        .first { it.id == secondTodo.id!! }
+                    actualActions.shouldHaveSize(2)
+                    actualActions.map { it.title } shouldContainExactly listOf("patched-second", "new-action")
+                    actualActions
+                        .first { it.id == secondAction.id!! }
+                        .completedAt shouldBe secondAction.completedAt
+                    actualActions
+                        .first { it.id == secondAction.id!! }
                         .reminderAt shouldNotBe updatedReminderAt
-                    actualTodos
-                        .first { it.id == secondTodo.id!! }
+                    actualActions
+                        .first { it.id == secondAction.id!! }
                         .repeatUntil
                         .truncatedToSecond() shouldBe
                         repeatUntil.truncatedToSecond()
-                    actualTodos
-                        .first { it.id == secondTodo.id!! }
+                    actualActions
+                        .first { it.id == secondAction.id!! }
                         .repeatDays shouldBe listOf(RepeatDay.TUE)
-                    actualTodos
-                        .first { it.id == secondTodo.id!! }
+                    actualActions
+                        .first { it.id == secondAction.id!! }
                         .repeatTime
                         .toString() shouldBe "18:20"
-                    actualTodos
-                        .first { it.id == secondTodo.id!! }
+                    actualActions
+                        .first { it.id == secondAction.id!! }
                         .repeatTimezone
                         ?.id shouldBe "Asia/Seoul"
-                    todoRepository.findById(firstTodo.id!!) shouldBe null
+                    actionRepository.findById(firstAction.id!!) shouldBe null
                     notificationRepository
                         .findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = firstTodo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = firstAction.id!!,
                         ).size shouldBe 0
 
-                    val newTodo = actualTodos.first { it.title == "new-todo" }
+                    val newAction = actualActions.first { it.title == "new-action" }
                     notificationRepository
                         .findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = newTodo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = newAction.id!!,
                         ).single()
                         .willFireAt shouldBe newReminderAt
 
-                    response.todos
-                        .map { it.title } shouldContainExactly listOf("patched-second", "new-todo")
-                    response.todos
-                        .first { it.id == secondTodo.id!! }
+                    response.actions
+                        .map { it.title } shouldContainExactly listOf("patched-second", "new-action")
+                    response.actions
+                        .first { it.id == secondAction.id!! }
                         .repeatUntil
                         .truncatedToSecond() shouldBe
                         repeatUntil.truncatedToSecond()
-                    response.todos
-                        .first { it.id == secondTodo.id!! }
+                    response.actions
+                        .first { it.id == secondAction.id!! }
                         .repeatDays shouldBe listOf(RepeatDay.TUE)
-                    response.todos
-                        .first { it.id == secondTodo.id!! }
+                    response.actions
+                        .first { it.id == secondAction.id!! }
                         .repeatTime shouldBe "18:20"
                 }
             }
 
-            When("todos를 빈 리스트로 보내면") {
+            When("actions를 빈 리스트로 보내면") {
                 val request =
                     LinkFixture.createPatchLinkRequest(
-                        todos = emptyList(),
+                        actions = emptyList(),
                     )
 
-                Then("기존 todos를 모두 삭제한다") {
+                Then("기존 actions를 모두 삭제한다") {
                     val response = patchLinkService.patchLink(user.id!!, link.id!!, request)
 
-                    response.todos shouldBe emptyList()
-                    todoRepository.findAllByLinkId(link.id!!) shouldBe emptyList()
+                    response.actions shouldBe emptyList()
+                    actionRepository.findAllByLinkId(link.id!!) shouldBe emptyList()
                 }
             }
 
-            When("todo id가 중복되면") {
+            When("action id가 중복되면") {
                 val patch =
                     suspend {
                         val request =
                             LinkFixture.createPatchLinkRequest(
-                                todos =
+                                actions =
                                     listOf(
-                                        LinkFixture.createPatchLinkTodoRequest(id = firstTodo.id, title = "first"),
-                                        LinkFixture.createPatchLinkTodoRequest(id = firstTodo.id, title = "second"),
+                                        LinkFixture.createPatchLinkActionRequest(id = firstAction.id, title = "first"),
+                                        LinkFixture.createPatchLinkActionRequest(id = firstAction.id, title = "second"),
                                     ),
                             )
                         patchLinkService.patchLink(user.id!!, link.id!!, request)
                     }
 
                 Then("예외를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DUPLICATE_ID.message) {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.ACTION_DUPLICATE_ID.message) {
                         patch()
                     }
                 }
             }
 
-            When("없는 todo id를 보내면") {
+            When("없는 action id를 보내면") {
                 val request =
                     LinkFixture.createPatchLinkRequest(
-                        todos =
+                        actions =
                             listOf(
-                                LinkFixture.createPatchLinkTodoRequest(
+                                LinkFixture.createPatchLinkActionRequest(
                                     id = RandomFixture.randomId(),
                                     title = "missing",
                                 ),
@@ -573,21 +573,21 @@ class PatchLinkServiceTest :
                     }
 
                 Then("예외를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_NOT_FOUND.message) {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.ACTION_NOT_FOUND.message) {
                         patch()
                     }
                 }
             }
 
-            When("다른 사용자 todo id를 보내면") {
+            When("다른 사용자 action id를 보내면") {
                 val patch =
                     suspend {
                         val request =
                             LinkFixture.createPatchLinkRequest(
-                                todos =
+                                actions =
                                     listOf(
-                                        LinkFixture.createPatchLinkTodoRequest(
-                                            id = otherUserTodo.id,
+                                        LinkFixture.createPatchLinkActionRequest(
+                                            id = otherUserAction.id,
                                             title = "invalid",
                                         ),
                                     ),
@@ -596,21 +596,21 @@ class PatchLinkServiceTest :
                     }
 
                 Then("예외를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DIFFERENT_OWNER.message) {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.ACTION_DIFFERENT_OWNER.message) {
                         patch()
                     }
                 }
             }
 
-            When("다른 링크의 본인 todo id를 보내면") {
+            When("다른 링크의 본인 action id를 보내면") {
                 val patch =
                     suspend {
                         val request =
                             LinkFixture.createPatchLinkRequest(
-                                todos =
+                                actions =
                                     listOf(
-                                        LinkFixture.createPatchLinkTodoRequest(
-                                            id = otherLinkTodo.id,
+                                        LinkFixture.createPatchLinkActionRequest(
+                                            id = otherLinkAction.id,
                                             title = "invalid",
                                         ),
                                     ),
@@ -619,22 +619,22 @@ class PatchLinkServiceTest :
                     }
 
                 Then("예외를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_DIFFERENT_LINK.message) {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.ACTION_DIFFERENT_LINK.message) {
                         patch()
                     }
                 }
             }
 
-            When("todo가 유효하지 않으면") {
+            When("action가 유효하지 않으면") {
                 val patch =
                     suspend {
                         val request =
                             LinkFixture.createPatchLinkRequest(
                                 memo = "patched-memo",
-                                todos =
+                                actions =
                                     listOf(
-                                        LinkFixture.createPatchLinkTodoRequest(
-                                            id = secondTodo.id,
+                                        LinkFixture.createPatchLinkActionRequest(
+                                            id = secondAction.id,
                                             title = " ",
                                         ),
                                     ),
@@ -642,17 +642,17 @@ class PatchLinkServiceTest :
                         patchLinkService.patchLink(user.id!!, link.id!!, request)
                     }
 
-                Then("링크와 todos 모두 수정되지 않는다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) {
+                Then("링크와 actions 모두 수정되지 않는다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.ACTION_TITLE_BLANK.message) {
                         patch()
                     }
 
                     val actualLink = linkRepository.findById(link.id!!)
-                    val actualTodos = todoRepository.findAllByLinkId(link.id!!)
+                    val actualActions = actionRepository.findAllByLinkId(link.id!!)
 
                     actualLink shouldNotBe null
                     actualLink!!.memo shouldBe link.memo
-                    actualTodos.map { it.title } shouldContainExactly listOf(firstTodo.title, secondTodo.title)
+                    actualActions.map { it.title } shouldContainExactly listOf(firstAction.title, secondAction.title)
                 }
             }
 
@@ -711,7 +711,7 @@ class PatchLinkServiceTest :
                             createdAt = RandomFixture.randomPastInstant(),
                         ),
                     )
-                todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
+                actionRepository.insert(ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = ownerId))
             }
 
             When("제목만 보내면") {
@@ -723,7 +723,7 @@ class PatchLinkServiceTest :
 
                 Then("제목을 그대로 저장해 응답에 싣고 다른 필드를 유지한다") {
                     val linkId = link.id!!
-                    val todos = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+                    val actions = actionRepository.findAllByLinkIdForLinkDetail(linkId)
                     val response = patchLinkService.patchLink(link.ownerId, linkId, request)
                     val stored = linkRepository.findById(linkId)!!
 
@@ -736,7 +736,7 @@ class PatchLinkServiceTest :
                     stored.summary shouldBe link.summary
                     stored.thumbnailUrl shouldBe link.thumbnailUrl
                     stored.faviconUrl shouldBe link.faviconUrl
-                    todoRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe todos
+                    actionRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe actions
                 }
             }
 
@@ -860,20 +860,20 @@ class PatchLinkServiceTest :
                     LinkFixture
                         .createPatchLinkRequest(
                             memo = RandomFixture.randomUuid(),
-                            todos = listOf(LinkFixture.createPatchLinkTodoRequest()),
+                            actions = listOf(LinkFixture.createPatchLinkActionRequest()),
                         ).copy(title = " \t")
                 val patch = suspend { patchLinkService.patchLink(link.ownerId, link.id!!, request) }
 
                 Then("요청이 거절되고 제목·메모·액션을 유지한다") {
                     val linkId = link.id!!
-                    val todos = todoRepository.findAllByLinkIdForLinkDetail(linkId)
+                    val actions = actionRepository.findAllByLinkIdForLinkDetail(linkId)
 
                     shouldThrowWithMessage<BusinessException>(ErrorCode.LINK_TITLE_BLANK.message) { patch() }
 
                     val stored = linkRepository.findById(linkId)!!
                     stored.title shouldBe link.title
                     stored.memo shouldBe link.memo
-                    todoRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe todos
+                    actionRepository.findAllByLinkIdForLinkDetail(linkId) shouldBe actions
                 }
             }
         }

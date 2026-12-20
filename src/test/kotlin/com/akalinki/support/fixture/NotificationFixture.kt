@@ -1,8 +1,8 @@
 package com.akalinki.support.fixture
 
+import com.akalinki.action.domain.Action
 import com.akalinki.notification.domain.Notification
 import com.akalinki.notification.domain.NotificationContext
-import com.akalinki.todo.domain.Todo
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -12,7 +12,7 @@ object NotificationFixture {
         userId: Long,
         title: String = RandomFixture.randomSentenceWithMax(50),
         message: String = RandomFixture.randomSentenceWithMax(200),
-        context: NotificationContext = NotificationContext.TODO,
+        context: NotificationContext = NotificationContext.ACTION,
         contextId: Long = RandomFixture.randomId(),
         willFireAt: Instant =
             Clock.System
@@ -48,16 +48,16 @@ object NotificationFixture {
             failedAt = failedAt,
         )
 
-    fun createTodoNotificationOf(
-        todo: Todo,
-        willFireAt: Instant = todo.reminderAt!!,
+    fun createActionNotificationOf(
+        action: Action,
+        willFireAt: Instant = action.reminderAt!!,
         firedAt: Instant? = null,
         failedAt: Instant? = null,
     ): Notification =
         createRandomNotificationOf(
-            userId = todo.ownerId,
-            context = NotificationContext.TODO,
-            contextId = todo.id!!,
+            userId = action.ownerId,
+            context = NotificationContext.ACTION,
+            contextId = action.id!!,
             willFireAt = willFireAt,
             firedAt = firedAt,
             failedAt = failedAt,

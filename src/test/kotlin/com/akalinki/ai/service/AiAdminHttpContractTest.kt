@@ -1,7 +1,5 @@
 package com.akalinki.ai.service
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.akalinki.ai.client.AiClient
 import com.akalinki.ai.client.AiClientRouter
 import com.akalinki.ai.domain.AiProvider
@@ -34,6 +32,8 @@ import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.bearerAuth

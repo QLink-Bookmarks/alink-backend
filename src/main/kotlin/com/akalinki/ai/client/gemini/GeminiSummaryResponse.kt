@@ -1,8 +1,5 @@
 package com.akalinki.ai.client.gemini
 
-import com.google.genai.types.BlockedReason
-import com.google.genai.types.FinishReason
-import com.google.genai.types.UrlRetrievalStatus
 import com.akalinki.ai.client.AiClientReply
 import com.akalinki.ai.client.AiClientReply.Failure
 import com.akalinki.ai.client.AiVendorHttpFailure
@@ -13,6 +10,9 @@ import com.akalinki.ai.client.vendorErrorObject
 import com.akalinki.ai.dto.AiApiKeyClientFailureKind
 import com.akalinki.ai.dto.AiSummaryClientFailureKind
 import com.akalinki.ai.dto.GeminiSummaryResponse
+import com.google.genai.types.BlockedReason
+import com.google.genai.types.FinishReason
+import com.google.genai.types.UrlRetrievalStatus
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

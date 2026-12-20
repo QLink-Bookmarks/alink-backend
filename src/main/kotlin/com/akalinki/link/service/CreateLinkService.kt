@@ -1,5 +1,7 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.error.requireFalse
 import com.akalinki.common.transaction.TransactionRunner
@@ -8,29 +10,27 @@ import com.akalinki.folder.service.FolderAccessValidator
 import com.akalinki.image.service.PreviewImageUrlResolver
 import com.akalinki.link.domain.Link
 import com.akalinki.link.domain.LinkStatus
+import com.akalinki.link.dto.CreateLinkActionRequest
 import com.akalinki.link.dto.CreateLinkRequest
 import com.akalinki.link.dto.CreateLinkResponse
-import com.akalinki.link.dto.CreateLinkTodoRequest
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.link.worker.LinkPreviewFillSignal
 import com.akalinki.linkcontent.domain.ContentPriority
 import com.akalinki.linkcontent.domain.LinkContent
 import com.akalinki.linkcontent.repository.LinkContentRepository
 import com.akalinki.linkcontent.worker.LinkContentSignal
-import com.akalinki.notification.service.ScheduleTodoNotificationService
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.user.repository.UserRepository
 import kotlin.time.Clock
 
 class CreateLinkService(
     private val tx: TransactionRunner,
     private val linkRepository: LinkRepository,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
     private val folderAccessValidator: FolderAccessValidator,
-    private val scheduleTodoNotificationService: ScheduleTodoNotificationService,
+    private val scheduleActionNotificationService: ScheduleActionNotificationService,
     private val urlResolver: PreviewImageUrlResolver,
     private val linkContentRepository: LinkContentRepository,
     private val linkContentSignal: LinkContentSignal,
@@ -95,10 +95,10 @@ class CreateLinkService(
                     ),
                 )
 
-                val createdTodos =
-                    request.todos.map { todoRequest ->
-                        todoRepository.insert(
-                            todoRequest.toTodo(
+                val createdActions =
+                    request.actions.map { actionRequest ->
+                        actionRepository.insert(
+                            actionRequest.toAction(
                                 linkId = createdLink.id!!,
                                 ownerId = loginId,
                             ),
@@ -107,7 +107,7 @@ class CreateLinkService(
 
                 CreateLinkResult(
                     response = CreateLinkResponse(createdLink.id!!),
-                    createdTodos = createdTodos,
+                    createdActions = createdActions,
                     previewFillLinkId =
                         createdLink.id
                             .takeUnless { createdLink.hasPreview },
@@ -117,23 +117,23 @@ class CreateLinkService(
         linkContentSignal.wake()
         result.previewFillLinkId
             ?.let(linkPreviewFillSignal::wake)
-        result.createdTodos
-            .forEach { scheduleTodoNotificationService.createForTodo(it) }
+        result.createdActions
+            .forEach { scheduleActionNotificationService.createForAction(it) }
 
         return result.response
     }
 
     private data class CreateLinkResult(
         val response: CreateLinkResponse,
-        val createdTodos: List<Todo>,
+        val createdActions: List<Action>,
         val previewFillLinkId: Long?,
     )
 
-    private fun CreateLinkTodoRequest.toTodo(
+    private fun CreateLinkActionRequest.toAction(
         linkId: Long,
         ownerId: Long,
-    ): Todo =
-        Todo.create(
+    ): Action =
+        Action.create(
             linkId = linkId,
             ownerId = ownerId,
             title = title,

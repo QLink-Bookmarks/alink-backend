@@ -2,12 +2,13 @@
 
 package com.akalinki.link.dto
 
-import com.akalinki.todo.domain.RepeatDay
+import com.akalinki.action.domain.RepeatDay
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 @Serializable
-data class PatchLinkTodoRequest(
+data class PatchLinkActionRequest(
     val id: Long? = null,
     val title: String,
     val reminderAt: Instant? = null,
@@ -23,5 +24,6 @@ data class PatchLinkRequest(
     val title: String? = null,
     val memo: String? = null,
     val tags: List<String>? = null,
-    val todos: List<PatchLinkTodoRequest>? = null,
+    @SerialName("todos")
+    val actions: List<PatchLinkActionRequest>? = null,
 )

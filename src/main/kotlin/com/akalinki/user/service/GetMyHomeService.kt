@@ -1,12 +1,12 @@
 package com.akalinki.user.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.error.requireFalse
 import com.akalinki.common.transaction.TransactionRunner
 import com.akalinki.link.domain.LinkTimeWindowPolicy
 import com.akalinki.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.akalinki.link.repository.LinkRepository
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.dto.GetMyHomeResponse
 import com.akalinki.user.repository.UserRepository
 import java.time.temporal.ChronoUnit
@@ -18,7 +18,7 @@ class GetMyHomeService(
     private val tx: TransactionRunner,
     private val userRepository: UserRepository,
     private val linkRepository: LinkRepository,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
 ) {
     suspend fun getMyHome(loginId: Long): GetMyHomeResponse =
         tx.readOnly {
@@ -47,7 +47,7 @@ class GetMyHomeService(
                 linkCount = links.linkCount,
                 favoriteCount = links.favoriteCount,
                 recentLinkCount = links.recentLinkCount,
-                dueTodoCount = todoRepository.countDue(ownerId = loginId, now = now),
+                dueActionCount = actionRepository.countDue(ownerId = loginId, now = now),
                 frequentLinkCount = links.frequentLinkCount,
                 forgottenLinkCount = links.forgottenLinkCount,
                 failedLinkCount = links.failedLinkCount,

@@ -2,8 +2,9 @@
 
 package com.akalinki.link.dto
 
+import com.akalinki.action.domain.RepeatDay
 import com.akalinki.link.domain.SourceType
-import com.akalinki.todo.domain.RepeatDay
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -15,7 +16,8 @@ data class CreateLinkRequest(
     val summary: String? = null,
     val memo: String? = null,
     val tags: List<String>,
-    val todos: List<CreateLinkTodoRequest> = emptyList(),
+    @SerialName("todos")
+    val actions: List<CreateLinkActionRequest> = emptyList(),
     val thumbnailUrl: String? = null,
     val faviconUrl: String? = null,
     val isVideo: Boolean = false,
@@ -24,7 +26,7 @@ data class CreateLinkRequest(
 )
 
 @Serializable
-data class CreateLinkTodoRequest(
+data class CreateLinkActionRequest(
     val title: String,
     val reminderAt: Instant? = null,
     val repeatUntil: Instant? = null,

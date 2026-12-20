@@ -1,5 +1,7 @@
 package com.akalinki.ai.worker.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiFailureDetail
 import com.akalinki.ai.domain.AiFailureReason
 import com.akalinki.ai.domain.AiJob
@@ -18,18 +20,16 @@ import com.akalinki.notification.domain.Notification
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.insertAiContext
 import com.akalinki.support.koinGet
 import com.akalinki.support.searchTextOf
 import com.akalinki.support.truncatedToSecond
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.core.test.TestType
@@ -46,7 +46,7 @@ class FailAiSummaryServiceTest :
         val folderRepository = koinGet<FolderRepository>()
         val linkRepository = koinGet<LinkRepository>()
         val jobRepository = koinGet<AiJobRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
 
         Given("진행 중인 요약 작업과 링크") {
@@ -178,7 +178,7 @@ class FailAiSummaryServiceTest :
         Given("메모와 입력한 액션이 있는 생성 중 링크와 진행 중인 요약 작업") {
             lateinit var link: Link
             lateinit var job: AiJob
-            lateinit var todo: Todo
+            lateinit var action: Action
             lateinit var notification: Notification
 
             beforeTest {
@@ -200,9 +200,9 @@ class FailAiSummaryServiceTest :
                             status = LinkStatus.G,
                         ),
                     )
-                todo =
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(
+                action =
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
                             linkId = link.id!!,
                             ownerId = user.id!!,
                             reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
@@ -210,7 +210,7 @@ class FailAiSummaryServiceTest :
                     )
                 notification =
                     notificationRepository.insert(
-                        Notification.todo(todo = todo, linkTitle = link.title, linkUrl = link.url)!!,
+                        Notification.action(action = action, linkTitle = link.title, linkUrl = link.url)!!,
                     )
                 job =
                     jobRepository.insert(
@@ -237,23 +237,23 @@ class FailAiSummaryServiceTest :
                 Then("링크는 실패 상태가 되고 메모와 입력한 액션, 대기 알림 문구·시각이 그대로다") {
                     fail()
                     val actual = linkRepository.findById(link.id!!)!!
-                    val actualTodo =
-                        todoRepository
+                    val actualAction =
+                        actionRepository
                             .findAllByLinkId(link.id!!)
                             .single()
                     val pending =
                         notificationRepository.findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = todo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = action.id!!,
                         )
 
                     actual.status shouldBe LinkStatus.F
                     actual.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
                     actual.summary shouldBe null
                     actual.memo shouldBe link.memo
-                    actualTodo.id shouldBe todo.id
-                    actualTodo.title shouldBe todo.title
-                    actualTodo.reminderAt shouldBe todo.reminderAt
+                    actualAction.id shouldBe action.id
+                    actualAction.title shouldBe action.title
+                    actualAction.reminderAt shouldBe action.reminderAt
                     pending.map { it.id } shouldBe listOf(notification.id)
                     pending
                         .single()

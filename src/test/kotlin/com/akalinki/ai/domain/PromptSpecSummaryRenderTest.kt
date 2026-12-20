@@ -22,9 +22,9 @@ class PromptSpecSummaryRenderTest :
 
             listOf(null, title).forEach { fixedTitle ->
                 listOf(null, folderId).forEach { fixedFolderId ->
-                    listOf(false, true).forEach { generateTodo ->
+                    listOf(false, true).forEach { generateAction ->
                         When(
-                            "고정 제목 여부 ${fixedTitle != null}, 고정 폴더 여부 ${fixedFolderId != null}, 액션 생성 여부 $generateTodo",
+                            "고정 제목 여부 ${fixedTitle != null}, 고정 폴더 여부 ${fixedFolderId != null}, 액션 생성 여부 $generateAction",
                         ) {
                             Then("일곱 서버 변수를 채운 결과가 기존 프롬프트와 줄바꿈까지 같다") {
                                 val rendered =
@@ -36,7 +36,7 @@ class PromptSpecSummaryRenderTest :
                                         fixedTitle = fixedTitle,
                                         fixedFolderId = fixedFolderId,
                                         foldersJson = foldersJson,
-                                        generateTodo = generateTodo,
+                                        generateAction = generateAction,
                                     )
                                 rendered shouldBe
                                     LegacyAiSummarySpec.userPrompt(
@@ -45,7 +45,7 @@ class PromptSpecSummaryRenderTest :
                                         title = fixedTitle,
                                         folderId = fixedFolderId,
                                         foldersJson = foldersJson,
-                                        generateTodo = generateTodo,
+                                        generateAction = generateAction,
                                     )
                             }
                         }

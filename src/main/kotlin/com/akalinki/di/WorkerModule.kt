@@ -53,8 +53,8 @@ fun workerModule(config: ApplicationConfig) =
                 folderRepository = get(),
                 folderMemberRepository = get(),
                 linkRepository = get(),
-                todoRepository = get(),
-                scheduleTodoNotificationService = get(),
+                actionRepository = get(),
+                scheduleActionNotificationService = get(),
                 urlResolver = get(),
                 log = LoggerFactory.getLogger(CompleteAiSummaryService::class.java),
             )
@@ -234,7 +234,7 @@ fun workerModule(config: ApplicationConfig) =
             PrepareScheduledNotificationsService(
                 tx = get(),
                 notificationRepository = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 linkRepository = get(),
             )
         }
@@ -260,7 +260,7 @@ fun workerModule(config: ApplicationConfig) =
                 userRepository = get(),
                 deviceTokenRepository = get(),
                 senderRouter = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 linkRepository = get(),
                 log = LoggerFactory.getLogger(SendNotificationService::class.java),
             )

@@ -1,9 +1,9 @@
 package com.akalinki.support.fixture
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.akalinki.auth.domain.RefreshToken
 import com.akalinki.config.SecurityConfig
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import java.util.Base64
 import java.util.Date
 import kotlin.time.Clock

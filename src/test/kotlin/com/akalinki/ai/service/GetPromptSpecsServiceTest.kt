@@ -154,7 +154,7 @@ class GetPromptSpecsServiceTest :
                         response.outputFields
                             .filter { it.isNullable }
                             .map { it.field } shouldBe
-                            listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
+                            listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.ACTION_REMINDER_AT)
                         val provider = providers.findById(response.providerId)!!
                         val fields = outputFields.findByProviderId(response.providerId)
                         val sourceAccess = fields.single { it.field == SummaryOutputField.SOURCE_ACCESS }
@@ -223,7 +223,7 @@ class GetPromptSpecsServiceTest :
                     unconfigured.outputFields
                         .filter { it.isNullable }
                         .map { it.field } shouldBe
-                        listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.TODO_REMINDER_AT)
+                        listOf(SummaryOutputField.FOLDER_ID, SummaryOutputField.ACTION_REMINDER_AT)
                     PromptSpecType.entries.forEach {
                         specs.findByProviderIdAndType(providerId = unconfigured.providerId, type = it) shouldBe null
                     }

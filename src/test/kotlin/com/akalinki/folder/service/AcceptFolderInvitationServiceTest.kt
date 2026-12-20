@@ -1,7 +1,5 @@
 package com.akalinki.folder.service
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.config.SecurityConfig
@@ -17,6 +15,8 @@ import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe

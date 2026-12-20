@@ -1,5 +1,6 @@
 package com.akalinki.ai.worker.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiJobStatus
 import com.akalinki.ai.dto.AiSummaryCompletion
 import com.akalinki.ai.repository.AiJobRepository
@@ -16,18 +17,17 @@ import com.akalinki.link.repository.LinkRepository
 import com.akalinki.notification.domain.Notification
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
-import com.akalinki.notification.service.ScheduleTodoNotificationService
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.notification.worker.TaskScheduler
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.insertAiContext
 import com.akalinki.support.koinGet
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
@@ -41,7 +41,7 @@ class CompleteAiSummaryServiceRegressionTest :
         val memberRepository = koinGet<FolderMemberRepository>()
         val jobRepository = koinGet<AiJobRepository>()
         val usageRepository = koinGet<DailyUsageRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
         val resolver = koinGet<PreviewImageUrlResolver>()
 
@@ -71,16 +71,16 @@ class CompleteAiSummaryServiceRegressionTest :
                             thumbnailUrl = LinkFixture.validPreviewUrlOf(resolver),
                         ),
                     )
-                val reminderTodo =
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(
+                val reminderAction =
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
                             linkId = link.id!!,
                             ownerId = userId,
                             reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
                         ),
                     )
                 notificationRepository.insert(
-                    Notification.todo(todo = reminderTodo, linkTitle = link.title, linkUrl = link.url)!!,
+                    Notification.action(action = reminderAction, linkTitle = link.title, linkUrl = link.url)!!,
                 )
                 val job =
                     jobRepository.insert(
@@ -103,9 +103,9 @@ class CompleteAiSummaryServiceRegressionTest :
                     folderRepository = folderRepository,
                     folderMemberRepository = memberRepository,
                     linkRepository = linkRepository,
-                    todoRepository = todoRepository,
-                    scheduleTodoNotificationService =
-                        ScheduleTodoNotificationService(
+                    actionRepository = actionRepository,
+                    scheduleActionNotificationService =
+                        ScheduleActionNotificationService(
                             tx = koinGet(),
                             notificationRepository = notificationRepository,
                             linkRepository = linkRepository,

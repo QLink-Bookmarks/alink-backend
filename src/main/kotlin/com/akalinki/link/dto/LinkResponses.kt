@@ -2,12 +2,13 @@
 
 package com.akalinki.link.dto
 
+import com.akalinki.action.dto.LinkDetailActionQuery
 import com.akalinki.ai.domain.AiFailureReason
 import com.akalinki.link.domain.LinkAccess
 import com.akalinki.link.domain.LinkStatus
 import com.akalinki.link.domain.MatchedField
 import com.akalinki.link.domain.SourceType
-import com.akalinki.todo.dto.LinkDetailTodoQuery
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -38,7 +39,8 @@ data class GetLinkDetailResponse(
     val folderId: Long?,
     val folderName: String?,
     val folderEmoji: String?,
-    val todos: List<LinkDetailTodoQuery>,
+    @SerialName("todos")
+    val actions: List<LinkDetailActionQuery>,
     val workModel: String?,
     val aiFailure: AiFailureResponse?,
     val isFavorite: Boolean,
@@ -82,7 +84,8 @@ data class GetLinksContentResponse(
     val recentViewCount: Int,
     val lastViewedAt: Instant?,
     val workModel: String?,
-    val todoCounts: TodoCountsResponse,
+    @SerialName("todoCounts")
+    val actionCounts: ActionCountsResponse,
     val isFavorite: Boolean,
     val contentExcerpt: String?,
     val matchedFields: List<MatchedField>,
@@ -103,7 +106,7 @@ data class HighlightRange(
 )
 
 @Serializable
-data class TodoCountsResponse(
+data class ActionCountsResponse(
     val open: Int,
     val dueSoon: Int,
     val overdue: Int,
@@ -151,7 +154,8 @@ data class PublicLinkDetailResponse(
     val faviconUrl: String?,
     val isVideo: Boolean,
     val content: PublicLinkContentResponse,
-    val todos: List<LinkDetailTodoQuery>?,
+    @SerialName("todos")
+    val actions: List<LinkDetailActionQuery>?,
     val access: LinkAccess,
 )
 

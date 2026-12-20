@@ -1,5 +1,6 @@
 package com.akalinki.ai.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.client.AiClientRouter
 import com.akalinki.ai.client.claude.ClaudeSdkClient
 import com.akalinki.ai.client.gemini.GeminiSdkClient
@@ -50,7 +51,6 @@ import com.akalinki.support.fixture.PromptFixture
 import com.akalinki.support.fixture.RandomFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
@@ -101,7 +101,7 @@ class AiSdkServiceTest :
         val linkRepository = koinGet<LinkRepository>()
         val jobRepository = koinGet<AiJobRepository>()
         val usageRepository = koinGet<DailyUsageRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
 
         fun providerApplication(overrides: MapApplicationConfig): KoinApplication {
@@ -526,7 +526,7 @@ class AiSdkServiceTest :
                         val title = RandomFixture.randomSentenceWithMax(30)
                         val summary = RandomFixture.randomSentenceWithMax(100)
                         val tag = RandomFixture.randomSentenceWithMax(8)
-                        val todoTitle = RandomFixture.randomSentenceWithMax(30)
+                        val actionTitle = RandomFixture.randomSentenceWithMax(30)
                         val tokens = RandomFixture.randomInt(1, 50)
                         val output =
                             buildJsonObject {
@@ -541,7 +541,7 @@ class AiSdkServiceTest :
                                     buildJsonArray {
                                         add(
                                             buildJsonObject {
-                                                put("title", todoTitle)
+                                                put("title", actionTitle)
                                                 put("reminderAt", JsonNull)
                                             },
                                         )
@@ -586,15 +586,15 @@ class AiSdkServiceTest :
                         savedLink.summary shouldBe summary
                         savedLink.tags shouldBe listOf(tag)
                         savedLink.folderId shouldBe null
-                        val savedTodo =
-                            todoRepository
+                        val savedAction =
+                            actionRepository
                                 .findAllByLinkId(link.id!!)
                                 .single()
-                        savedTodo.title shouldBe todoTitle
-                        savedTodo.reminderAt shouldBe null
+                        savedAction.title shouldBe actionTitle
+                        savedAction.reminderAt shouldBe null
                         notificationRepository.findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = savedTodo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = savedAction.id!!,
                         ) shouldBe
                             emptyList()
                         val usage =
@@ -611,7 +611,7 @@ class AiSdkServiceTest :
                 if (providerType == AiProviderType.GEMINI && basePath == "/v1beta") {
                     When("Gemini 응답에 액션 알림 시각이 있으면") {
                         lateinit var request: AiSummaryRequest
-                        val todoTitle = RandomFixture.randomSentenceWithMax(30)
+                        val actionTitle = RandomFixture.randomSentenceWithMax(30)
                         val reminderAt =
                             Instant.fromEpochSeconds(
                                 RandomFixture
@@ -633,7 +633,7 @@ class AiSdkServiceTest :
                                     userProviderId = key.id,
                                     modelId = model.id!!,
                                     url = link.url,
-                                    generateTodo = true,
+                                    generateAction = true,
                                 )
 
                             val output =
@@ -651,7 +651,7 @@ class AiSdkServiceTest :
                                         buildJsonArray {
                                             add(
                                                 buildJsonObject {
-                                                    put("title", todoTitle)
+                                                    put("title", actionTitle)
                                                     put("reminderAt", reminderAt.toString())
                                                 },
                                             )
@@ -678,16 +678,16 @@ class AiSdkServiceTest :
                         Then("응답에 담긴 시각에 액션 알림을 저장한다") {
                             shouldNotThrow<BusinessException> { proceed() }
 
-                            val savedTodo =
-                                todoRepository
+                            val savedAction =
+                                actionRepository
                                     .findAllByLinkId(request.id!!)
                                     .single()
-                            savedTodo.title shouldBe todoTitle
-                            savedTodo.reminderAt shouldBe reminderAt
+                            savedAction.title shouldBe actionTitle
+                            savedAction.reminderAt shouldBe reminderAt
                             val pending =
                                 notificationRepository.findPendingByContext(
-                                    context = NotificationContext.TODO,
-                                    contextId = savedTodo.id!!,
+                                    context = NotificationContext.ACTION,
+                                    contextId = savedAction.id!!,
                                 )
                             pending
                                 .single()
@@ -1157,7 +1157,7 @@ class AiSdkServiceTest :
                                     savedLink.status shouldBe LinkStatus.F
                                     job.reasonDetail shouldBe expected
                                     savedLink.summary shouldBe link.summary
-                                    todoRepository.findAllByLinkId(linkId) shouldBe emptyList()
+                                    actionRepository.findAllByLinkId(linkId) shouldBe emptyList()
                                 }
                                 usageRepository.findByUserIdAndProviderIdAndUsageDate(
                                     userProviderId = registered.id,
@@ -1423,7 +1423,7 @@ class AiSdkServiceTest :
                             val savedLink = linkRepository.findById(link.id!!)!!
                             savedLink.status shouldBe LinkStatus.G
                             savedLink.summary shouldBe link.summary
-                            todoRepository.findAllByLinkId(link.id!!) shouldBe emptyList()
+                            actionRepository.findAllByLinkId(link.id!!) shouldBe emptyList()
                             usageRepository.findByUserIdAndProviderIdAndUsageDate(
                                 userProviderId = key.id!!,
                                 modelId = model.id!!,

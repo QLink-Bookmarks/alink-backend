@@ -1,7 +1,5 @@
 package com.akalinki.auth.service
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.akalinki.auth.domain.AuthSessionScope
 import com.akalinki.auth.domain.Role
 import com.akalinki.auth.dto.RefreshTokenClaims
@@ -9,6 +7,8 @@ import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.config.SecurityConfig
 import com.akalinki.support.fixture.RandomFixture
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe

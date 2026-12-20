@@ -1,5 +1,6 @@
 package com.akalinki.plugin
 
+import com.akalinki.action.route.actionRoutes
 import com.akalinki.ai.route.aiRoutes
 import com.akalinki.auth.domain.JwtPrincipal
 import com.akalinki.auth.domain.Role
@@ -12,7 +13,6 @@ import com.akalinki.link.route.linkPreviewRoutes
 import com.akalinki.link.route.linkRoutes
 import com.akalinki.notification.route.notificationRoutes
 import com.akalinki.post.route.postRoutes
-import com.akalinki.todo.route.todoRoutes
 import com.akalinki.user.route.userRoutes
 import io.github.smiley4.ktoropenapi.route
 import io.ktor.http.HttpHeaders
@@ -80,7 +80,7 @@ fun Application.configureRouting() {
             linkPreviewRoutes()
             notificationRoutes()
             postRoutes()
-            todoRoutes()
+            actionRoutes()
             userRoutes()
         }
     }

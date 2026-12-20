@@ -1,10 +1,12 @@
 package com.akalinki.ai.worker.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiFailureDetail
 import com.akalinki.ai.domain.AiJobStatus
 import com.akalinki.ai.domain.DailyUsage
+import com.akalinki.ai.dto.AiSummaryAction
 import com.akalinki.ai.dto.AiSummaryCompletion
-import com.akalinki.ai.dto.AiSummaryTodo
 import com.akalinki.ai.repository.AiJobRepository
 import com.akalinki.ai.repository.AiProviderRepository
 import com.akalinki.ai.repository.AvailableModelRepository
@@ -29,16 +31,16 @@ import com.akalinki.link.service.SetLinkPrivacyService
 import com.akalinki.notification.domain.Notification
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
-import com.akalinki.notification.service.ScheduleTodoNotificationService
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.notification.worker.TaskScheduler
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.NotificationFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getMemberLinkDetail
@@ -47,8 +49,6 @@ import com.akalinki.support.insertAiContext
 import com.akalinki.support.koinGet
 import com.akalinki.support.runWhileLinkLocked
 import com.akalinki.support.searchTextOf
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -76,7 +76,7 @@ class CompleteAiSummaryServiceTest :
         val memberRepository = koinGet<FolderMemberRepository>()
         val jobRepository = koinGet<AiJobRepository>()
         val usageRepository = koinGet<DailyUsageRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
         val resolver = koinGet<PreviewImageUrlResolver>()
         val publicLinks = koinGet<GetLinksService>()
@@ -338,9 +338,9 @@ class CompleteAiSummaryServiceTest :
 
                     stored.folderId shouldBe candidate.id
                     stored.isPublishedIn(targetIsPublic) shouldBe false
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(link.id!!)
-                        .size shouldBe completion.response.todos.size
+                        .size shouldBe completion.response.actions.size
                     publicLinks
                         .getPublicLinks(candidate.id!!, null, null, ScrollRequest())
                         .contents shouldBe
@@ -405,15 +405,15 @@ class CompleteAiSummaryServiceTest :
                 val job = jobRepository.findById(completion.snapshot.jobId)!!
                 job.status shouldBe AiJobStatus.C
                 job.response shouldBe completion.response.rawResponse
-                val todos = todoRepository.findAllByLinkId(link.id!!)
-                todos.map { it.title } shouldBe
-                    completion.response.todos
+                val actions = actionRepository.findAllByLinkId(link.id!!)
+                actions.map { it.title } shouldBe
+                    completion.response.actions
                         .map { it.title }
-                val todo = todos.single()
+                val action = actions.single()
                 val pending =
                     notificationRepository.findPendingByContext(
-                        context = NotificationContext.TODO,
-                        contextId = todo.id!!,
+                        context = NotificationContext.ACTION,
+                        contextId = action.id!!,
                     )
                 pending.shouldHaveSize(1)
                 pending
@@ -421,7 +421,7 @@ class CompleteAiSummaryServiceTest :
                     .userId shouldBe link.ownerId
                 pending
                     .single()
-                    .willFireAt shouldBe todo.reminderAt
+                    .willFireAt shouldBe action.reminderAt
                 val usage = currentUsage()
                 usage.requests shouldBe initialUsage.requests + 1
                 usage.tokens shouldBe initialUsage.tokens + completion.response.usedTokens
@@ -453,7 +453,7 @@ class CompleteAiSummaryServiceTest :
                     shouldNotThrow<BusinessException> { complete() }
                     linkRepository.findById(link.id!!) shouldBe null
                     jobRepository.findById(completion.snapshot.jobId) shouldBe null
-                    todoRepository.findAllByLinkId(link.id!!) shouldHaveSize 0
+                    actionRepository.findAllByLinkId(link.id!!) shouldHaveSize 0
                     currentUsage().requests shouldBe initialUsage.requests
                     currentUsage().tokens shouldBe initialUsage.tokens
                     linkRepository
@@ -477,7 +477,7 @@ class CompleteAiSummaryServiceTest :
                     actual.title shouldBe link.title
                     actual.summary shouldBe link.summary
                     actual.status shouldBe link.status
-                    todoRepository.findAllByLinkId(link.id!!) shouldHaveSize 0
+                    actionRepository.findAllByLinkId(link.id!!) shouldHaveSize 0
                     currentUsage().requests shouldBe initialUsage.requests
                     currentUsage().tokens shouldBe initialUsage.tokens
                 }
@@ -665,8 +665,8 @@ class CompleteAiSummaryServiceTest :
 
         Given("메모와 입력한 액션이 있는 생성 중 링크와 진행 중인 AI 작업") {
             lateinit var link: Link
-            lateinit var reminderTodo: Todo
-            lateinit var plainTodo: Todo
+            lateinit var reminderAction: Action
+            lateinit var plainAction: Action
             lateinit var candidate: Folder
             lateinit var completion: AiSummaryCompletion
 
@@ -689,20 +689,20 @@ class CompleteAiSummaryServiceTest :
                             thumbnailUrl = LinkFixture.validPreviewUrlOf(resolver),
                         ),
                     )
-                reminderTodo =
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(
+                reminderAction =
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
                             linkId = link.id!!,
                             ownerId = user.id!!,
                             reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
                         ),
                     )
-                plainTodo =
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = null),
+                plainAction =
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = null),
                     )
                 notificationRepository.insert(
-                    Notification.todo(todo = reminderTodo, linkTitle = link.title, linkUrl = link.url)!!,
+                    Notification.action(action = reminderAction, linkTitle = link.title, linkUrl = link.url)!!,
                 )
                 val job =
                     jobRepository.insert(
@@ -725,9 +725,9 @@ class CompleteAiSummaryServiceTest :
                     folderRepository = folderRepository,
                     folderMemberRepository = memberRepository,
                     linkRepository = linkRepository,
-                    todoRepository = todoRepository,
-                    scheduleTodoNotificationService =
-                        ScheduleTodoNotificationService(
+                    actionRepository = actionRepository,
+                    scheduleActionNotificationService =
+                        ScheduleActionNotificationService(
                             tx = koinGet(),
                             notificationRepository = notificationRepository,
                             linkRepository = linkRepository,
@@ -737,26 +737,29 @@ class CompleteAiSummaryServiceTest :
                     log = LoggerFactory.getLogger(CompleteAiSummaryService::class.java),
                 )
 
-            fun completionWithTodos(todos: List<AiSummaryTodo>): AiSummaryCompletion =
+            fun completionWithActions(actions: List<AiSummaryAction>): AiSummaryCompletion =
                 completion.copy(
                     response =
                         completion.response
-                            .copy(todos = todos),
+                            .copy(actions = actions),
                 )
 
-            suspend fun inputTodos(): List<Todo> =
-                todoRepository
+            suspend fun inputActions(): List<Action> =
+                actionRepository
                     .findAllByLinkId(link.id!!)
-                    .filter { it.id == reminderTodo.id || it.id == plainTodo.id }
+                    .filter { it.id == reminderAction.id || it.id == plainAction.id }
 
-            suspend fun aiTodos(): List<Todo> =
-                todoRepository
+            suspend fun aiActions(): List<Action> =
+                actionRepository
                     .findAllByLinkId(
                         link.id!!,
-                    ).filterNot { it.id == reminderTodo.id || it.id == plainTodo.id }
+                    ).filterNot { it.id == reminderAction.id || it.id == plainAction.id }
 
-            suspend fun pendingOf(todo: Todo): List<Notification> =
-                notificationRepository.findPendingByContext(context = NotificationContext.TODO, contextId = todo.id!!)
+            suspend fun pendingOf(action: Action): List<Notification> =
+                notificationRepository.findPendingByContext(
+                    context = NotificationContext.ACTION,
+                    contextId = action.id!!,
+                )
 
             When("AI 결과가 액션을 만들면") {
                 val complete = suspend { service.complete(completion) }
@@ -771,7 +774,7 @@ class CompleteAiSummaryServiceTest :
                     actual.folderId shouldBe candidate.id
                     actual.status shouldBe LinkStatus.A
                     actual.memo shouldBe link.memo
-                    inputTodos().map {
+                    inputActions().map {
                         listOf(
                             it.id,
                             it.title,
@@ -782,11 +785,11 @@ class CompleteAiSummaryServiceTest :
                         )
                     } shouldContainExactlyInAnyOrder
                         listOf(
-                            reminderTodo,
-                            plainTodo,
+                            reminderAction,
+                            plainAction,
                         ).map { listOf(it.id, it.title, it.reminderAt, it.repeatUntil, it.repeatDays, it.repeatTime) }
-                    aiTodos().map { it.title } shouldBe
-                        completion.response.todos
+                    aiActions().map { it.title } shouldBe
+                        completion.response.actions
                             .map { it.title }
                 }
             }
@@ -794,13 +797,13 @@ class CompleteAiSummaryServiceTest :
             When("AI 액션 제목이 입력한 액션과 같으면") {
                 val sameTitleCompletion =
                     suspend {
-                        completionWithTodos(listOf(AiSummaryTodo(title = reminderTodo.title, reminderAt = null)))
+                        completionWithActions(listOf(AiSummaryAction(title = reminderAction.title, reminderAt = null)))
                     }
                 Then("두 액션이 모두 남는다") {
                     service.complete(sameTitleCompletion())
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(link.id!!)
-                        .count { it.title == reminderTodo.title } shouldBe 2
+                        .count { it.title == reminderAction.title } shouldBe 2
                 }
             }
 
@@ -808,28 +811,28 @@ class CompleteAiSummaryServiceTest :
                 val complete = suspend { service.complete(completion) }
                 Then("알림 시각이 있는 입력 액션의 대기 알림이 AI 결과 제목으로 하나 있고 알림 시각 없는 액션엔 알림이 없다") {
                     val result = complete()
-                    val pending = pendingOf(reminderTodo)
+                    val pending = pendingOf(reminderAction)
                     pending shouldHaveSize 1
                     pending
                         .single()
-                        .willFireAt shouldBe reminderTodo.reminderAt
+                        .willFireAt shouldBe reminderAction.reminderAt
                     pending
                         .single()
                         .message shouldBe
                         Notification
-                            .todo(
-                                todo = reminderTodo,
+                            .action(
+                                action = reminderAction,
                                 linkTitle = completion.response.title,
                                 linkUrl = link.url,
                             )!!
                             .message
-                    pendingOf(plainTodo) shouldHaveSize 0
+                    pendingOf(plainAction) shouldHaveSize 0
                     result.schedulingFailed shouldBe false
                 }
             }
 
             When("완료 뒤 알림을 다시 만들면") {
-                val replacedTodoIds = mutableListOf<Long>()
+                val replacedActionIds = mutableListOf<Long>()
                 val spyService =
                     serviceWith(
                         object : NotificationRepository by notificationRepository {
@@ -837,7 +840,7 @@ class CompleteAiSummaryServiceTest :
                                 context: NotificationContext,
                                 contextId: Long,
                             ): List<Long> {
-                                replacedTodoIds.add(contextId)
+                                replacedActionIds.add(contextId)
                                 return notificationRepository.deletePendingByContext(
                                     context = context,
                                     contextId = contextId,
@@ -847,25 +850,25 @@ class CompleteAiSummaryServiceTest :
                     )
                 val complete = suspend { spyService.complete(completion) }
                 Then("이번 AI 액션의 대기 알림은 하나뿐이고 다시 만드는 대상에서 빠진다") {
-                    replacedTodoIds.clear()
+                    replacedActionIds.clear()
                     complete()
-                    val aiTodo = aiTodos().single()
-                    pendingOf(aiTodo) shouldHaveSize 1
-                    replacedTodoIds shouldContainExactlyInAnyOrder listOf(reminderTodo.id!!, plainTodo.id!!)
+                    val aiAction = aiActions().single()
+                    pendingOf(aiAction) shouldHaveSize 1
+                    replacedActionIds shouldContainExactlyInAnyOrder listOf(reminderAction.id!!, plainAction.id!!)
                 }
             }
 
             When("AI 결과에 액션이 없으면") {
-                val complete = suspend { service.complete(completionWithTodos(emptyList())) }
+                val complete = suspend { service.complete(completionWithActions(emptyList())) }
                 Then("입력한 액션의 대기 알림이 AI 결과 제목으로 다시 만들어진다") {
                     complete()
-                    aiTodos() shouldHaveSize 0
-                    pendingOf(reminderTodo)
+                    aiActions() shouldHaveSize 0
+                    pendingOf(reminderAction)
                         .single()
                         .message shouldBe
                         Notification
-                            .todo(
-                                todo = reminderTodo,
+                            .action(
+                                action = reminderAction,
                                 linkTitle = completion.response.title,
                                 linkUrl = link.url,
                             )!!
@@ -890,10 +893,10 @@ class CompleteAiSummaryServiceTest :
                     linkRepository
                         .findById(link.id!!)!!
                         .status shouldBe LinkStatus.A
-                    aiTodos().map { it.title } shouldBe
-                        completion.response.todos
+                    aiActions().map { it.title } shouldBe
+                        completion.response.actions
                             .map { it.title }
-                    pendingOf(aiTodos().single()) shouldHaveSize 1
+                    pendingOf(aiActions().single()) shouldHaveSize 1
                 }
             }
 
@@ -908,12 +911,12 @@ class CompleteAiSummaryServiceTest :
                     linkRepository
                         .findById(link.id!!)!!
                         .memo shouldBe link.memo
-                    inputTodos() shouldHaveSize 2
-                    pendingOf(reminderTodo)
+                    inputActions() shouldHaveSize 2
+                    pendingOf(reminderAction)
                         .single()
                         .message shouldBe
                         Notification
-                            .todo(todo = reminderTodo, linkTitle = link.title, linkUrl = link.url)!!
+                            .action(action = reminderAction, linkTitle = link.title, linkUrl = link.url)!!
                             .message
                 }
             }

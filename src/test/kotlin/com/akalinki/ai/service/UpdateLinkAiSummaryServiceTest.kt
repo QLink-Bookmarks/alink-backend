@@ -1,5 +1,8 @@
 package com.akalinki.ai.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.domain.RepeatDay
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiFailureDetail
 import com.akalinki.ai.domain.AiJob
 import com.akalinki.ai.domain.AiJobStatus
@@ -8,8 +11,8 @@ import com.akalinki.ai.domain.AvailableModel
 import com.akalinki.ai.domain.PromptSpecType
 import com.akalinki.ai.domain.SummaryOutputField
 import com.akalinki.ai.domain.UserProvider
+import com.akalinki.ai.dto.AiSummaryActionRequest
 import com.akalinki.ai.dto.AiSummaryRequest
-import com.akalinki.ai.dto.AiSummaryTodoRequest
 import com.akalinki.ai.dto.UpdateCommonPromptVariablesRequest
 import com.akalinki.ai.repository.AiJobRepository
 import com.akalinki.ai.repository.AiProviderRepository
@@ -30,7 +33,7 @@ import com.akalinki.foldermember.repository.FolderMemberRepository
 import com.akalinki.image.service.PreviewImageUrlResolver
 import com.akalinki.link.domain.Link
 import com.akalinki.link.domain.LinkStatus
-import com.akalinki.link.dto.CreateLinkTodoRequest
+import com.akalinki.link.dto.CreateLinkActionRequest
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.link.service.CreateLinkService
 import com.akalinki.link.service.GetLinkDetailService
@@ -44,6 +47,7 @@ import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.support.BaseServiceTest
 import com.akalinki.support.drainLinkIds
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
@@ -52,16 +56,12 @@ import com.akalinki.support.fixture.LinkContentFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.PromptFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getMemberLinkDetail
 import com.akalinki.support.insertAiContext
 import com.akalinki.support.koinGet
 import com.akalinki.support.truncatedToSecond
-import com.akalinki.todo.domain.RepeatDay
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -106,7 +106,7 @@ class UpdateLinkAiSummaryServiceTest :
         val commandChannel = koinGet<Channel<Long>>()
         val previewFillSignal = koinGet<LinkPreviewFillSignal>()
         val linkContentRepository = koinGet<LinkContentRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
         val folderMemberRepository = koinGet<FolderMemberRepository>()
         val tx = koinGet<TransactionRunner>()
@@ -190,7 +190,7 @@ class UpdateLinkAiSummaryServiceTest :
                             }.toString()
                         val title = RandomFixture.randomSentenceWithMax(40)
                         for (fixedTitle in listOf(null, title)) {
-                            for (generateTodo in listOf(false, true)) {
+                            for (generateAction in listOf(false, true)) {
                                 for (folderId in listOf(null, folder.id!!)) {
                                     val request =
                                         AiSummaryRequest(
@@ -198,7 +198,7 @@ class UpdateLinkAiSummaryServiceTest :
                                             modelId = model.id!!,
                                             url = RandomFixture.randomUrl(),
                                             title = fixedTitle,
-                                            generateTodo = generateTodo,
+                                            generateAction = generateAction,
                                             folderId = folderId,
                                         )
                                     val response = service.updateLinkAiSummary(loginId = user.id!!, request = request)
@@ -211,7 +211,7 @@ class UpdateLinkAiSummaryServiceTest :
                                             linkId = response.id,
                                             url = request.url,
                                             fixedTitle = fixedTitle,
-                                            generateTodo = generateTodo,
+                                            generateAction = generateAction,
                                             fixedFolderId = folderId,
                                             foldersJson = foldersJson,
                                         )
@@ -254,7 +254,7 @@ class UpdateLinkAiSummaryServiceTest :
                     suspend {
                         service.updateLinkAiSummary(
                             loginId = owner.id!!,
-                            request = request.copy(todos = listOf(AiFixture.createAiSummaryTodoRequest())),
+                            request = request.copy(actions = listOf(AiFixture.createAiSummaryActionRequest())),
                         )
                     }
 
@@ -270,7 +270,7 @@ class UpdateLinkAiSummaryServiceTest :
                     ) { update() }
 
                     linkRepository.findAllUrlsByOwnerId(owner.id!!) shouldBe urls
-                    todoRepository
+                    actionRepository
                         .findAllByOwnerId(owner.id!!)
                         .shouldBeEmpty()
                     aiJobRepository
@@ -404,7 +404,7 @@ class UpdateLinkAiSummaryServiceTest :
                         modelId = model.id!!,
                         url = link.url,
                         title = RandomFixture.randomSentenceWithMax(40),
-                        generateTodo = true,
+                        generateAction = true,
                     )
                 updateCommonVariables.updateCommonPromptVariables(
                     loginId = admin.id!!,
@@ -721,7 +721,7 @@ class UpdateLinkAiSummaryServiceTest :
                         .single()
                         .fixedFolderId shouldBe folder.id
                     actualLink.memo shouldBe null
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(response.id)
                         .shouldBeEmpty()
                 }
@@ -986,7 +986,7 @@ class UpdateLinkAiSummaryServiceTest :
 
             fun newLinkRequest(
                 memo: String? = null,
-                todos: List<AiSummaryTodoRequest>? = null,
+                actions: List<AiSummaryActionRequest>? = null,
                 url: String = RandomFixture.randomUrl(),
                 folderId: Long? = null,
                 userProviderId: Long = userProvider.id!!,
@@ -998,7 +998,7 @@ class UpdateLinkAiSummaryServiceTest :
                     modelId = modelId,
                     url = url,
                     memo = memo,
-                    todos = todos,
+                    actions = actions,
                 )
 
             suspend fun requestAndDrain(request: AiSummaryRequest): Long {
@@ -1007,29 +1007,29 @@ class UpdateLinkAiSummaryServiceTest :
                 return response.id
             }
 
-            When("todos를 null로 보내면") {
+            When("actions를 null로 보내면") {
                 Then("액션 없이 링크와 AI 작업이 저장된다") {
-                    val linkId = requestAndDrain(newLinkRequest(todos = null))
+                    val linkId = requestAndDrain(newLinkRequest(actions = null))
 
                     linkRepository
                         .findById(linkId)!!
                         .status shouldBe LinkStatus.G
                     aiJobRepository.findAllByLinkId(linkId) shouldHaveSize 1
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(linkId)
                         .shouldBeEmpty()
                 }
             }
 
-            When("todos를 빈 배열로 보내면") {
+            When("actions를 빈 배열로 보내면") {
                 Then("액션 없이 링크와 AI 작업이 저장된다") {
-                    val linkId = requestAndDrain(newLinkRequest(todos = emptyList()))
+                    val linkId = requestAndDrain(newLinkRequest(actions = emptyList()))
 
                     linkRepository
                         .findById(linkId)!!
                         .status shouldBe LinkStatus.G
                     aiJobRepository.findAllByLinkId(linkId) shouldHaveSize 1
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(linkId)
                         .shouldBeEmpty()
                 }
@@ -1038,23 +1038,23 @@ class UpdateLinkAiSummaryServiceTest :
             When("메모와 액션 여러 개를 함께 보내면") {
                 Then("링크에 메모가 저장되고 입력한 액션이 모두 그 링크·호출자 소유로 저장되며 본문 행과 AI 작업이 저장된다") {
                     val memo = RandomFixture.randomSentenceWithMax(1000)
-                    val todos = List(RandomFixture.randomInt(2, 5)) { AiFixture.createAiSummaryTodoRequest() }
-                    val linkId = requestAndDrain(newLinkRequest(memo = memo, todos = todos))
-                    val actualTodos = todoRepository.findAllByLinkId(linkId)
+                    val actions = List(RandomFixture.randomInt(2, 5)) { AiFixture.createAiSummaryActionRequest() }
+                    val linkId = requestAndDrain(newLinkRequest(memo = memo, actions = actions))
+                    val actualActions = actionRepository.findAllByLinkId(linkId)
 
                     linkRepository
                         .findById(linkId)!!
                         .memo shouldBe memo
-                    actualTodos.map { it.title } shouldContainExactlyInAnyOrder todos.map { it.title }
-                    actualTodos.map {
+                    actualActions.map { it.title } shouldContainExactlyInAnyOrder actions.map { it.title }
+                    actualActions.map {
                         it.reminderAt
                             .truncatedToSecond()
                     } shouldContainExactlyInAnyOrder
-                        todos.map {
+                        actions.map {
                             it.reminderAt
                                 .truncatedToSecond()
                         }
-                    actualTodos.all { it.ownerId == user.id && it.linkId == linkId } shouldBe true
+                    actualActions.all { it.ownerId == user.id && it.linkId == linkId } shouldBe true
                     linkContentRepository.findByLinkId(linkId) shouldNotBe null
                     aiJobRepository.findAllByLinkId(linkId) shouldHaveSize 1
                 }
@@ -1062,17 +1062,17 @@ class UpdateLinkAiSummaryServiceTest :
 
             When("반복 설정이 있는 액션을 보내면") {
                 Then("다음 알림 시각이 계산된 액션이 저장된다") {
-                    val todo =
-                        AiFixture.createAiSummaryTodoRequest(
+                    val action =
+                        AiFixture.createAiSummaryActionRequest(
                             reminderAt = null,
                             repeatUntil = RandomFixture.randomFutureInstantAfterTomorrow(),
                             repeatDays = RepeatDay.entries,
                             repeatTime = "10:30",
                             repeatTimezone = "Asia/Seoul",
                         )
-                    val linkId = requestAndDrain(newLinkRequest(todos = listOf(todo)))
+                    val linkId = requestAndDrain(newLinkRequest(actions = listOf(action)))
                     val actual =
-                        todoRepository
+                        actionRepository
                             .findAllByLinkId(linkId)
                             .single()
 
@@ -1094,7 +1094,7 @@ class UpdateLinkAiSummaryServiceTest :
                             user.id!!,
                             newLinkRequest(
                                 url = "ftp://${RandomFixture.randomId()}.example.com",
-                                todos = listOf(AiFixture.createAiSummaryTodoRequest(title = " ")),
+                                actions = listOf(AiFixture.createAiSummaryActionRequest(title = " ")),
                             ),
                         )
                     }
@@ -1109,24 +1109,24 @@ class UpdateLinkAiSummaryServiceTest :
 
             When("알림 시각이 있는 액션과 없는 액션을 함께 보내면") {
                 Then("커밋 뒤 알림 시각이 있는 액션에만 대기 알림이 하나 저장되고 그 문구에 대기 제목이 담긴다") {
-                    val withReminder = AiFixture.createAiSummaryTodoRequest()
-                    val withoutReminder = AiFixture.createAiSummaryTodoRequest(reminderAt = null)
-                    val linkId = requestAndDrain(newLinkRequest(todos = listOf(withReminder, withoutReminder)))
+                    val withReminder = AiFixture.createAiSummaryActionRequest()
+                    val withoutReminder = AiFixture.createAiSummaryActionRequest(reminderAt = null)
+                    val linkId = requestAndDrain(newLinkRequest(actions = listOf(withReminder, withoutReminder)))
                     val actualLink = linkRepository.findById(linkId)!!
-                    val todos = todoRepository.findAllByLinkId(linkId)
-                    val reminderTodo = todos.single { it.reminderAt != null }
-                    val plainTodo = todos.single { it.reminderAt == null }
+                    val actions = actionRepository.findAllByLinkId(linkId)
+                    val reminderAction = actions.single { it.reminderAt != null }
+                    val plainAction = actions.single { it.reminderAt == null }
                     val pending =
                         notificationRepository.findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = reminderTodo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = reminderAction.id!!,
                         )
 
                     pending shouldHaveSize 1
                     pending
                         .single()
-                        .willFireAt shouldBe reminderTodo.reminderAt
-                    reminderTodo.reminderAt
+                        .willFireAt shouldBe reminderAction.reminderAt
+                    reminderAction.reminderAt
                         .truncatedToSecond() shouldBe
                         withReminder.reminderAt
                             .truncatedToSecond()
@@ -1134,8 +1134,8 @@ class UpdateLinkAiSummaryServiceTest :
                         .single()
                         .message shouldBe
                         Notification
-                            .todo(
-                                todo = reminderTodo,
+                            .action(
+                                action = reminderAction,
                                 linkTitle = actualLink.title,
                                 linkUrl = actualLink.url,
                             )!!
@@ -1144,8 +1144,8 @@ class UpdateLinkAiSummaryServiceTest :
                         .startsWith("AI 생성 대기 중 -") shouldBe true
                     notificationRepository
                         .findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = plainTodo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = plainAction.id!!,
                         ).shouldBeEmpty()
                 }
             }
@@ -1153,8 +1153,8 @@ class UpdateLinkAiSummaryServiceTest :
             When("메모와 액션을 함께 보내면") {
                 Then("AI 작업 프롬프트에 메모와 액션 제목이 들어가지 않는다") {
                     val memo = RandomFixture.randomSentenceWithMax(1000)
-                    val todo = AiFixture.createAiSummaryTodoRequest()
-                    val linkId = requestAndDrain(newLinkRequest(memo = memo, todos = listOf(todo)))
+                    val action = AiFixture.createAiSummaryActionRequest()
+                    val linkId = requestAndDrain(newLinkRequest(memo = memo, actions = listOf(action)))
                     val prompt =
                         aiJobRepository
                             .findAllByLinkId(linkId)
@@ -1162,7 +1162,7 @@ class UpdateLinkAiSummaryServiceTest :
                             .prompt
 
                     prompt.contains(memo) shouldBe false
-                    prompt.contains(todo.title) shouldBe false
+                    prompt.contains(action.title) shouldBe false
                 }
             }
 
@@ -1171,7 +1171,7 @@ class UpdateLinkAiSummaryServiceTest :
                     val request =
                         newLinkRequest(
                             memo = RandomFixture.randomSentenceWithMax(1000),
-                            todos = listOf(AiFixture.createAiSummaryTodoRequest()),
+                            actions = listOf(AiFixture.createAiSummaryActionRequest()),
                         )
                     val firstId = requestAndDrain(request)
                     val secondId = requestAndDrain(request)
@@ -1179,7 +1179,7 @@ class UpdateLinkAiSummaryServiceTest :
                     firstId shouldNotBe secondId
                     linkRepository.findAllUrlsByOwnerId(user.id!!) shouldHaveSize 2
                     listOf(firstId, secondId).forEach { linkId ->
-                        todoRepository.findAllByLinkId(linkId) shouldHaveSize 1
+                        actionRepository.findAllByLinkId(linkId) shouldHaveSize 1
                         aiJobRepository.findAllByLinkId(linkId) shouldHaveSize 1
                     }
                 }
@@ -1205,14 +1205,14 @@ class UpdateLinkAiSummaryServiceTest :
                             newLinkRequest(
                                 folderId = sharedFolder.id,
                                 memo = RandomFixture.randomSentenceWithMax(1000),
-                                todos = listOf(AiFixture.createAiSummaryTodoRequest()),
+                                actions = listOf(AiFixture.createAiSummaryActionRequest()),
                             ),
                         )
 
                     linkRepository
                         .findById(linkId)!!
                         .folderId shouldBe sharedFolder.id
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(linkId)
                         .single()
                         .ownerId shouldBe user.id
@@ -1232,7 +1232,7 @@ class UpdateLinkAiSummaryServiceTest :
                             user.id!!,
                             newLinkRequest(
                                 memo = RandomFixture.randomSentenceWithMax(1000),
-                                todos = listOf(AiFixture.createAiSummaryTodoRequest()),
+                                actions = listOf(AiFixture.createAiSummaryActionRequest()),
                                 userProviderId = otherProvider.id!!,
                                 modelId = otherModel.id!!,
                             ),
@@ -1261,7 +1261,7 @@ class UpdateLinkAiSummaryServiceTest :
                             user.id!!,
                             newLinkRequest(
                                 folderId = otherFolder.id,
-                                todos = listOf(AiFixture.createAiSummaryTodoRequest(title = " ")),
+                                actions = listOf(AiFixture.createAiSummaryActionRequest(title = " ")),
                             ),
                         )
                     }
@@ -1279,7 +1279,7 @@ class UpdateLinkAiSummaryServiceTest :
                         service.updateLinkAiSummary(
                             user.id!!,
                             newLinkRequest(
-                                todos = listOf(AiFixture.createAiSummaryTodoRequest()),
+                                actions = listOf(AiFixture.createAiSummaryActionRequest()),
                                 modelId = otherModel.id!!,
                             ),
                         )
@@ -1321,9 +1321,9 @@ class UpdateLinkAiSummaryServiceTest :
                                     modelId = committedModel.id!!,
                                     url = RandomFixture.randomUrl(),
                                     memo = RandomFixture.randomSentenceWithMax(1000),
-                                    todos =
+                                    actions =
                                         listOf(
-                                            AiFixture.createAiSummaryTodoRequest(
+                                            AiFixture.createAiSummaryActionRequest(
                                                 reminderAt = RandomFixture.randomPastInstant(),
                                             ),
                                         ),
@@ -1337,7 +1337,7 @@ class UpdateLinkAiSummaryServiceTest :
                     val (result, committedUrls) = update()
 
                     shouldThrowWithMessage<BusinessException>(
-                        ErrorCode.TODO_REMINDER_AT_INVALID.message,
+                        ErrorCode.ACTION_REMINDER_AT_INVALID.message,
                     ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
                 }
@@ -1352,10 +1352,10 @@ class UpdateLinkAiSummaryServiceTest :
                                     userProviderId = committedProvider.id!!,
                                     modelId = committedModel.id!!,
                                     url = RandomFixture.randomUrl(),
-                                    todos =
+                                    actions =
                                         listOf(
-                                            AiFixture.createAiSummaryTodoRequest(title = " "),
-                                            AiFixture.createAiSummaryTodoRequest(
+                                            AiFixture.createAiSummaryActionRequest(title = " "),
+                                            AiFixture.createAiSummaryActionRequest(
                                                 reminderAt = null,
                                                 repeatUntil = RandomFixture.randomFutureInstantAfterTomorrow(),
                                                 repeatDays = listOf(RepeatDay.MON),
@@ -1372,7 +1372,7 @@ class UpdateLinkAiSummaryServiceTest :
                     val (result, committedUrls) = update()
 
                     shouldThrowWithMessage<BusinessException>(
-                        ErrorCode.TODO_TITLE_BLANK.message,
+                        ErrorCode.ACTION_TITLE_BLANK.message,
                     ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
                 }
@@ -1424,7 +1424,7 @@ class UpdateLinkAiSummaryServiceTest :
                                 modelId = model.id!!,
                                 url = RandomFixture.randomUrl(),
                                 memo = RandomFixture.randomSentenceWithMax(1000),
-                                todos = listOf(AiFixture.createAiSummaryTodoRequest()),
+                                actions = listOf(AiFixture.createAiSummaryActionRequest()),
                             ),
                         )
                     }
@@ -1441,7 +1441,7 @@ class UpdateLinkAiSummaryServiceTest :
         Given("메모와 알림 시각이 있는 액션, 그 대기 알림이 있는 사용자의 기존 링크") {
             lateinit var user: User
             lateinit var link: Link
-            lateinit var todo: Todo
+            lateinit var action: Action
             lateinit var notification: Notification
             lateinit var userProvider: UserProvider
             lateinit var model: AvailableModel
@@ -1456,9 +1456,9 @@ class UpdateLinkAiSummaryServiceTest :
                             memo = RandomFixture.randomSentenceWithMax(1000),
                         ),
                     )
-                todo =
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(
+                action =
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
                             linkId = link.id!!,
                             ownerId = user.id!!,
                             reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
@@ -1466,7 +1466,7 @@ class UpdateLinkAiSummaryServiceTest :
                     )
                 notification =
                     notificationRepository.insert(
-                        Notification.todo(todo = todo, linkTitle = link.title, linkUrl = link.url)!!,
+                        Notification.action(action = action, linkTitle = link.title, linkUrl = link.url)!!,
                     )
                 val context = insertAiContext(userId = user.id!!)
                 userProvider = context.first
@@ -1475,7 +1475,7 @@ class UpdateLinkAiSummaryServiceTest :
 
             fun existingLinkRequest(
                 memo: String? = null,
-                todos: List<AiSummaryTodoRequest>? = null,
+                actions: List<AiSummaryActionRequest>? = null,
                 modelId: Long = model.id!!,
             ): AiSummaryRequest =
                 AiSummaryRequest(
@@ -1484,25 +1484,25 @@ class UpdateLinkAiSummaryServiceTest :
                     modelId = modelId,
                     url = link.url,
                     memo = memo,
-                    todos = todos,
+                    actions = actions,
                 )
 
             suspend fun assertLinkContentUnchanged() {
                 val actual = linkRepository.findById(link.id!!)!!
-                val actualTodo =
-                    todoRepository
+                val actualAction =
+                    actionRepository
                         .findAllByLinkId(link.id!!)
                         .single()
                 val pending =
                     notificationRepository.findPendingByContext(
-                        context = NotificationContext.TODO,
-                        contextId = todo.id!!,
+                        context = NotificationContext.ACTION,
+                        contextId = action.id!!,
                     )
 
                 actual.memo shouldBe link.memo
-                actualTodo.id shouldBe todo.id
-                actualTodo.title shouldBe todo.title
-                actualTodo.reminderAt shouldBe todo.reminderAt
+                actualAction.id shouldBe action.id
+                actualAction.title shouldBe action.title
+                actualAction.reminderAt shouldBe action.reminderAt
                 pending.map { it.id } shouldBe listOf(notification.id)
                 pending
                     .single()
@@ -1537,7 +1537,7 @@ class UpdateLinkAiSummaryServiceTest :
                     suspend {
                         service.updateLinkAiSummary(
                             user.id!!,
-                            existingLinkRequest(todos = listOf(AiFixture.createAiSummaryTodoRequest())),
+                            existingLinkRequest(actions = listOf(AiFixture.createAiSummaryActionRequest())),
                         )
                     }
 
@@ -1565,9 +1565,9 @@ class UpdateLinkAiSummaryServiceTest :
                 }
             }
 
-            When("id와 빈 배열 todos를 보내면") {
+            When("id와 빈 배열 actions를 보내면") {
                 Then("링크가 생성 중이 되고 AI 작업이 만들어지며 기존 메모·액션이 그대로다") {
-                    service.updateLinkAiSummary(user.id!!, existingLinkRequest(todos = emptyList()))
+                    service.updateLinkAiSummary(user.id!!, existingLinkRequest(actions = emptyList()))
                     withTimeout(1_000) { commandChannel.receive() }
 
                     linkRepository
@@ -1678,7 +1678,7 @@ class UpdateLinkAiSummaryServiceTest :
                                 userProviderId = userProvider.id!!,
                                 modelId = model.id!!,
                                 url = RandomFixture.randomUrl(),
-                                todos = listOf(AiFixture.createAiSummaryTodoRequest()),
+                                actions = listOf(AiFixture.createAiSummaryActionRequest()),
                             ),
                         )
                     }
@@ -1734,13 +1734,13 @@ class UpdateLinkAiSummaryServiceTest :
                     val created = service.updateLinkAiSummary(user.id!!, request)
                     val publicJobId = withTimeout(1_000) { commandChannel.receive() }
                     val memo = RandomFixture.randomSentenceWithMax(50)
-                    val todoTitle = RandomFixture.randomSentenceWithMax(50)
+                    val actionTitle = RandomFixture.randomSentenceWithMax(50)
                     val privateRequest =
                         LinkFixture
                             .createValidLinkRequest(
                                 folderId = publicFolder.id,
                                 isPublic = false,
-                                todos = listOf(CreateLinkTodoRequest(title = todoTitle)),
+                                actions = listOf(CreateLinkActionRequest(title = actionTitle)),
                             ).copy(memo = memo)
                     val createdPrivate = createLinkService.createLink(user.id!!, privateRequest)
                     linkRepository
@@ -1787,9 +1787,9 @@ class UpdateLinkAiSummaryServiceTest :
                     linkRepository
                         .findById(createdPrivate.id)!!
                         .memo shouldBe memo
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(createdPrivate.id)
-                        .map { it.title } shouldBe listOf(todoTitle)
+                        .map { it.title } shouldBe listOf(actionTitle)
                     linkRepository
                         .findById(retried.id)!!
                         .turnsPublicAt shouldBe null
@@ -1867,7 +1867,7 @@ class UpdateLinkAiSummaryServiceTest :
                                     userProviderId = committedProvider.id!!,
                                     modelId = committedModel.id!!,
                                     url = RandomFixture.randomUrl(),
-                                    todos = listOf(AiFixture.createAiSummaryTodoRequest(title = " ")),
+                                    actions = listOf(AiFixture.createAiSummaryActionRequest(title = " ")),
                                 )
                             val result = runCatching { service.updateLinkAiSummary(owner.id!!, request) }
                             result to committedLinkUrlsOf(owner.id!!)
@@ -1878,7 +1878,7 @@ class UpdateLinkAiSummaryServiceTest :
                     val (result, committedUrls) = update()
 
                     shouldThrowWithMessage<BusinessException>(
-                        ErrorCode.TODO_TITLE_BLANK.message,
+                        ErrorCode.ACTION_TITLE_BLANK.message,
                     ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
                     previewFillSignal

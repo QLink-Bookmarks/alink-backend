@@ -1,5 +1,8 @@
 package com.akalinki.notification.worker.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.domain.RepeatDay
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.device.domain.DevicePlatform
@@ -13,15 +16,12 @@ import com.akalinki.push.client.PushNotificationSendResult
 import com.akalinki.push.client.PushNotificationSender
 import com.akalinki.push.client.PushNotificationSenderRouter
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.DeviceTokenFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.NotificationFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
-import com.akalinki.todo.domain.RepeatDay
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -44,7 +44,7 @@ class SendNotificationServiceRegressionTest :
         val userRepository = koinGet<UserRepository>()
         val deviceTokenRepository = koinGet<DeviceTokenRepository>()
         val linkRepository = koinGet<LinkRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val fcmSender = FakePushNotificationSender(DevicePlatform.WEB)
         val expoSender = FakePushNotificationSender(DevicePlatform.NATIVE)
         val originalService = koinGet<SendNotificationService>()
@@ -62,7 +62,7 @@ class SendNotificationServiceRegressionTest :
                             },
                         deviceTokenRepository = get(),
                         senderRouter = PushNotificationSenderRouter(listOf(fcmSender, expoSender)),
-                        todoRepository = get(),
+                        actionRepository = get(),
                         linkRepository = get(),
                         log = LoggerFactory.getLogger(SendNotificationService::class.java),
                     )
@@ -123,7 +123,7 @@ class SendNotificationServiceRegressionTest :
             }
 
             When("다음 반복 시각에 대기 알림이 이미 있으면") {
-                lateinit var todo: Todo
+                lateinit var action: Action
                 lateinit var next: Notification
                 var notificationId = 0L
 
@@ -141,9 +141,9 @@ class SendNotificationServiceRegressionTest :
                             .minusMinutes(1)
                             .withSecond(0)
                             .withNano(0)
-                    todo =
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                    action =
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = link.id!!,
                                 ownerId = userId,
                                 reminderAt = now - 1.seconds,
@@ -159,14 +159,14 @@ class SendNotificationServiceRegressionTest :
                     )
                     notificationId =
                         notificationRepository
-                            .insert(NotificationFixture.createTodoNotificationOf(todo))
+                            .insert(NotificationFixture.createActionNotificationOf(action))
                             .id!!
                     next =
                         notificationRepository.insert(
-                            NotificationFixture.createTodoNotificationOf(
-                                todo = todo,
+                            NotificationFixture.createActionNotificationOf(
+                                action = action,
                                 willFireAt =
-                                    todo
+                                    action
                                         .setNextReminder(now)
                                         .reminderAt!!,
                             ),
@@ -178,12 +178,12 @@ class SendNotificationServiceRegressionTest :
 
                     val pending =
                         notificationRepository.findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = todo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = action.id!!,
                         )
                     pending.map { it.id } shouldBe listOf(next.id)
-                    todoRepository
-                        .findById(todo.id!!)!!
+                    actionRepository
+                        .findById(action.id!!)!!
                         .reminderAt shouldBe next.willFireAt
                     val sent = notificationRepository.findById(notificationId)!!
                     sent.successCount shouldBe 1

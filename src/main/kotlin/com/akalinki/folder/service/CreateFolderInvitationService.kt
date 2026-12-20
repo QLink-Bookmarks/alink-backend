@@ -1,7 +1,5 @@
 package com.akalinki.folder.service
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.transaction.TransactionRunner
@@ -10,6 +8,8 @@ import com.akalinki.folder.dto.CreateFolderInvitationRequest
 import com.akalinki.folder.dto.CreateFolderInvitationResponse
 import com.akalinki.folder.repository.FolderRepository
 import com.akalinki.user.repository.UserRepository
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import java.util.Date
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days

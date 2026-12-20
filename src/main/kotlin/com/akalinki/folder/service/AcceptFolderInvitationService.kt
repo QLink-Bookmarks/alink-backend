@@ -1,9 +1,5 @@
 package com.akalinki.folder.service
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
-import com.auth0.jwt.exceptions.JWTVerificationException
-import com.auth0.jwt.exceptions.TokenExpiredException
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.transaction.TransactionRunner
@@ -14,6 +10,10 @@ import com.akalinki.folder.repository.FolderRepository
 import com.akalinki.foldermember.domain.FolderMember
 import com.akalinki.foldermember.repository.FolderMemberRepository
 import com.akalinki.user.repository.UserRepository
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
+import com.auth0.jwt.exceptions.JWTVerificationException
+import com.auth0.jwt.exceptions.TokenExpiredException
 import kotlin.time.Clock
 
 class AcceptFolderInvitationService(

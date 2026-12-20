@@ -32,10 +32,10 @@ class AiSummarySpecTest :
         Given("AI 요약 공통 스펙") {
             When("OpenAI용 JSON schema를 생성하면") {
                 val schema = LegacyAiSummarySpec.openAiJsonSchema
-                val todoItem = schema.todoItemSchema()
+                val actionItem = schema.actionItemSchema()
                 val properties = schema.properties()
                 val reminderAt =
-                    todoItem
+                    actionItem
                         .properties()
                         .getValue("reminderAt")
                         .jsonObject
@@ -44,7 +44,7 @@ class AiSummarySpecTest :
                     schema
                         .getValue("additionalProperties")
                         .jsonPrimitive.boolean shouldBe false
-                    todoItem
+                    actionItem
                         .getValue("additionalProperties")
                         .jsonPrimitive.boolean shouldBe false
                     properties
@@ -66,7 +66,7 @@ class AiSummarySpecTest :
                         .jsonArray shouldBe
                         JsonArray(listOf(JsonPrimitive("string"), JsonPrimitive("null")))
                     schema.required() shouldContainAll listOf("id", "title", "summary", "folderId", "tags", "todos")
-                    todoItem.required() shouldContainAll listOf("title", "reminderAt")
+                    actionItem.required() shouldContainAll listOf("title", "reminderAt")
                 }
             }
 
@@ -79,16 +79,16 @@ class AiSummarySpecTest :
                         Json
                             .parseToJsonElement(provider.renderOutputSchema(fields))
                             .jsonObject
-                    val todoItem = schema.todoItemSchema()
+                    val actionItem = schema.actionItemSchema()
                     val properties = schema.properties()
                     val reminderAt =
-                        todoItem
+                        actionItem
                             .properties()
                             .getValue("reminderAt")
                             .jsonObject
 
                     schema.containsKey("additionalProperties") shouldBe false
-                    todoItem.containsKey("additionalProperties") shouldBe false
+                    actionItem.containsKey("additionalProperties") shouldBe false
                     properties
                         .getValue("tags")
                         .jsonObject
@@ -111,7 +111,7 @@ class AiSummarySpecTest :
                         .getValue("format")
                         .jsonPrimitive.content shouldBe "date-time"
                     schema.required() shouldContainAll listOf("id", "title", "summary", "folderId", "tags", "todos")
-                    todoItem.required() shouldContainAll listOf("title", "reminderAt")
+                    actionItem.required() shouldContainAll listOf("title", "reminderAt")
                 }
             }
 
@@ -126,7 +126,7 @@ class AiSummarySpecTest :
             When("OpenAI용 액션 제목 스키마를 만들면") {
                 val title =
                     LegacyAiSummarySpec.openAiJsonSchema
-                        .todoItemSchema()
+                        .actionItemSchema()
                         .properties()
                         .getValue("title")
                         .jsonObject
@@ -142,7 +142,7 @@ class AiSummarySpecTest :
             When("Gemini용 액션 제목 스키마를 만들면") {
                 val title =
                     LegacyAiSummarySpec.geminiResponseSchema
-                        .todoItemSchema()
+                        .actionItemSchema()
                         .properties()
                         .getValue("title")
                         .jsonObject
@@ -173,7 +173,7 @@ class AiSummarySpecTest :
                     response.summary shouldBe "요약"
                     response.tags shouldBe listOf("포털")
                     response.usedTokens shouldBe 831
-                    response.todos shouldBe emptyList()
+                    response.actions shouldBe emptyList()
                 }
             }
 
@@ -304,7 +304,7 @@ private fun JsonObject.required(): List<String> =
         .jsonArray
         .map { it.jsonPrimitive.content }
 
-private fun JsonObject.todoItemSchema(): JsonObject =
+private fun JsonObject.actionItemSchema(): JsonObject =
     properties()
         .getValue("todos")
         .jsonObject

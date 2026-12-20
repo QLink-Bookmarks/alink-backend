@@ -1,5 +1,7 @@
 package com.akalinki.di
 
+import com.akalinki.action.repository.ActionRepository
+import com.akalinki.action.repository.DbActionRepository
 import com.akalinki.ai.repository.AiJobFailureRepository
 import com.akalinki.ai.repository.AiJobRepository
 import com.akalinki.ai.repository.AiProviderRepository
@@ -40,8 +42,6 @@ import com.akalinki.notification.repository.DbNotificationRepository
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.post.repository.DbPostRepository
 import com.akalinki.post.repository.PostRepository
-import com.akalinki.todo.repository.DbTodoRepository
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.DbUserRepository
 import com.akalinki.user.repository.UserRepository
 import org.koin.dsl.module
@@ -68,8 +68,8 @@ fun repositoryModule() =
             DbUserRepository()
         }
 
-        single<TodoRepository> {
-            DbTodoRepository()
+        single<ActionRepository> {
+            DbActionRepository()
         }
 
         single<NotificationRepository> {

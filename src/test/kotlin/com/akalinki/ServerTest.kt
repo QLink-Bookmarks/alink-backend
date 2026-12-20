@@ -1,7 +1,6 @@
 package com.akalinki
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.auth.domain.Role
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.transaction.TransactionRunner
@@ -11,16 +10,17 @@ import com.akalinki.foldermember.repository.FolderMemberRepository
 import com.akalinki.link.domain.LinkStatus
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.support.ServiceTestEnvironment
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.koinGet
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -45,6 +45,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -174,7 +175,7 @@ class ServerTest :
             val folders = koinGet<FolderRepository>()
             val members = koinGet<FolderMemberRepository>()
             val links = koinGet<LinkRepository>()
-            val todos = koinGet<TodoRepository>()
+            val actions = koinGet<ActionRepository>()
             val tx = koinGet<TransactionRunner>()
             val identities =
                 tx.required {
@@ -213,11 +214,14 @@ class ServerTest :
                             .id!!
                     visible to hidden
                 }
-            val publicTodo =
+            val publicAction =
                 tx.required {
-                    todos.insert(TodoFixture.createOverdueCompletedTodoOf(linkId = publicLink, ownerId = owner)).also {
-                        todos.insert(TodoFixture.createRandomTodoOf(linkId = privateLink, ownerId = member))
-                    }
+                    actions
+                        .insert(
+                            ActionFixture.createOverdueCompletedActionOf(linkId = publicLink, ownerId = owner),
+                        ).also {
+                            actions.insert(ActionFixture.createRandomActionOf(linkId = privateLink, ownerId = member))
+                        }
                 }
             val jwtSecret =
                 SecurityConfig
@@ -234,7 +238,7 @@ class ServerTest :
             val folderPath = "/api/folders/$folder"
             val detailPath = "/api/links/$publicLink"
             val linksPath = "/api/links?folderId=$folder&size=1"
-            val todosPath = "/api/todos?size=1"
+            val actionsPath = "/api/todos?size=1"
             try {
                 testApplication {
                     environment { this.config = config }
@@ -359,18 +363,18 @@ class ServerTest :
                         client
                             .get(publishedMemberLinksPath) { bearerAuth(token(member)) }
                             .readData()
-                    for (includeTodos in listOf(true, false)) {
+                    for (includeActions in listOf(true, false)) {
                         client
-                            .get("$linksPath&includeTodos=$includeTodos")
+                            .get("$linksPath&includeTodos=$includeActions")
                             .readData() shouldBe guestLinks
                     }
-                    val withTodos =
+                    val withActions =
                         client
                             .get(
                                 "$publishedMemberLinksPath&includeTodos=true",
                             ) { bearerAuth(token(member)) }
                             .readData()
-                    withTodos shouldBe publishedMemberLinks
+                    withActions shouldBe publishedMemberLinks
                     val publishedMemberLink =
                         publishedMemberLinks
                             .getValue("contents")
@@ -382,16 +386,16 @@ class ServerTest :
                         .jsonObject
                         .getValue("completed") shouldBe
                         JsonPrimitive(1)
-                    val linkWithoutTodos =
+                    val linkWithoutActions =
                         client
                             .get("$publishedMemberLinksPath&includeTodos=false") { bearerAuth(token(member)) }
                             .readContents()
                             .single()
-                    linkWithoutTodos
+                    linkWithoutActions
                         .getValue("todoCounts")
                         .jsonObject shouldBe
                         JsonObject(listOf("open", "dueSoon", "overdue", "completed").associateWith { JsonPrimitive(0) })
-                    linkWithoutTodos - "todoCounts" shouldBe publishedMemberLink - "todoCounts"
+                    linkWithoutActions - "todoCounts" shouldBe publishedMemberLink - "todoCounts"
                     for ((filter, id) in listOf(true to publicLink, false to privateLink)) {
                         val filtered = client.get("$linksPath&isPublic=$filter") { bearerAuth(token(member)) }
                         filtered.headers
@@ -505,16 +509,16 @@ class ServerTest :
                     } shouldBe
                         true
 
-                    val anonymousTodos = client.get(todosPath)
-                    anonymousTodos.status shouldBe HttpStatusCode.Unauthorized
-                    anonymousTodos.headers
+                    val anonymousActions = client.get(actionsPath)
+                    anonymousActions.status shouldBe HttpStatusCode.Unauthorized
+                    anonymousActions.headers
                         .getAll(HttpHeaders.CacheControl) shouldBe listOf("private, no-cache")
                     client
-                        .get(todosPath) { bearerAuth(token(outsider)) }
+                        .get(actionsPath) { bearerAuth(token(outsider)) }
                         .readContents()
                         .isEmpty() shouldBe true
                     client
-                        .get(todosPath) { bearerAuth(token(member)) }
+                        .get(actionsPath) { bearerAuth(token(member)) }
                         .readData()
                         .getValue("contents")
                         .jsonArray
@@ -535,7 +539,7 @@ class ServerTest :
                     hiddenFolder.status shouldBe HttpStatusCode.NotFound
                     hiddenFolder.bodyAsText() shouldBe missingFolder.bodyAsText()
 
-                    for (path in listOf(folderPath, detailPath, linksPath, todosPath)) {
+                    for (path in listOf(folderPath, detailPath, linksPath, actionsPath)) {
                         val malformed = client.get(path) { bearerAuth("invalid") }
                         malformed.status shouldBe HttpStatusCode.Unauthorized
                         malformed.headers
@@ -612,30 +616,44 @@ class ServerTest :
                             .toString()
                             .contains("anyOf") shouldBe false
                     }
-                    val todosOperation =
+                    val actionsOperation =
                         apiPaths
                             .getValue("/api/todos")
                             .jsonObject
                             .getValue("get")
                             .jsonObject
-                    todosOperation
+                    actionsOperation.getValue("deprecated") shouldBe JsonPrimitive(true)
+                    apiPaths
+                        .getValue("/api/actions")
+                        .jsonObject
+                        .getValue("get")
+                        .jsonObject
+                        .get("deprecated")
+                        ?.jsonPrimitive
+                        ?.boolean
+                        .let { it ?: false } shouldBe false
+                    actionsOperation
                         .getValue("security")
                         .toString()
                         .contains("bearerAuth") shouldBe true
-                    todosOperation
+                    actionsOperation
                         .getValue("parameters")
                         .toString()
                         .contains("folderId") shouldBe false
 
                     val oldRoute = client.get("/api/public-folders/$folder")
                     oldRoute.status shouldBe HttpStatusCode.NotFound
-                    val actionPath = "/api/todos/${publicTodo.id}"
+                    val actionPath = "/api/todos/${publicAction.id}"
                     for ((method, path) in listOf(
                         HttpMethod.Get to "/api/folders",
                         HttpMethod.Get to "/api/links",
                         HttpMethod.Get to "/api/links?folderId=0",
                         HttpMethod.Get to "/api/todos",
                         HttpMethod.Get to "/api/todos/counts",
+                        HttpMethod.Get to "/api/actions",
+                        HttpMethod.Get to "/api/actions/counts",
+                        HttpMethod.Post to "/api/actions",
+                        HttpMethod.Put to "/api/actions/${publicAction.id}",
                         HttpMethod.Get to "$folderPath/members",
                         HttpMethod.Post to "/api/folders",
                         HttpMethod.Put to folderPath,
@@ -818,7 +836,7 @@ class ServerTest :
                         .getValue("contents")
                         .jsonArray.size shouldBe 0
                     client
-                        .get(todosPath)
+                        .get(actionsPath)
                         .status shouldBe HttpStatusCode.Unauthorized
 
                     val failedLinkId =
@@ -867,7 +885,7 @@ class ServerTest :
             val folders = koinGet<FolderRepository>()
             val members = koinGet<FolderMemberRepository>()
             val links = koinGet<LinkRepository>()
-            val todos = koinGet<TodoRepository>()
+            val actions = koinGet<ActionRepository>()
             val tx = koinGet<TransactionRunner>()
             val identities =
                 tx.required {
@@ -920,7 +938,9 @@ class ServerTest :
                                         isPublic = linkVisibility,
                                     ),
                                 )
-                            todos.insert(TodoFixture.createOverdueCompletedTodoOf(linkId = link.id!!, ownerId = writer))
+                            actions.insert(
+                                ActionFixture.createOverdueCompletedActionOf(linkId = link.id!!, ownerId = writer),
+                            )
                         }
                         folder
                     }
@@ -933,14 +953,14 @@ class ServerTest :
                         val folderId = folder.id!!
                         val folderPath = "/api/folders/$folderId"
                         val linksPath = "/api/links?folderId=$folderId"
-                        val todosPath = "/api/todos"
+                        val actionsPath = "/api/todos"
                         val memberLinks =
                             client
                                 .get(linksPath) { bearerAuth(memberToken) }
                                 .readContents()
                         val memberActions =
                             client
-                                .get(todosPath) { bearerAuth(memberToken) }
+                                .get(actionsPath) { bearerAuth(memberToken) }
                                 .readContents()
                         memberLinks.size shouldBe 2
                         memberLinks.all { "todoCounts" in it } shouldBe true
@@ -973,7 +993,7 @@ class ServerTest :
                                 .readContents()
                         val ownerActions =
                             client
-                                .get(todosPath) { bearerAuth(ownerToken) }
+                                .get(actionsPath) { bearerAuth(ownerToken) }
                                 .readContents()
                         ownerLinks.size shouldBe 2
                         val ownerAction =
@@ -1049,13 +1069,13 @@ class ServerTest :
                             .get(linksPath) { bearerAuth(ownerToken) }
                             .readContents() shouldBe ownerLinks
                         client
-                            .get(todosPath) { bearerAuth(ownerToken) }
+                            .get(actionsPath) { bearerAuth(ownerToken) }
                             .readContents() shouldBe ownerActions
                         client
-                            .get(todosPath) { bearerAuth(memberToken) }
+                            .get(actionsPath) { bearerAuth(memberToken) }
                             .readContents() shouldBe memberActions
                         client
-                            .get(todosPath)
+                            .get(actionsPath)
                             .status shouldBe HttpStatusCode.Unauthorized
                         val ownedDetail =
                             client
@@ -1082,6 +1102,9 @@ class ServerTest :
                             client
                                 .get("/api/todos") { bearerAuth(memberToken) }
                                 .readContents()
+                        client
+                            .get("/api/actions") { bearerAuth(memberToken) }
+                            .readContents() shouldBe personalActions
                         personalLinks.any {
                             it
                                 .getValue("id")

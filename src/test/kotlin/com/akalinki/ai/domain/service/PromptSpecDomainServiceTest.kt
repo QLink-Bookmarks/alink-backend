@@ -198,7 +198,7 @@ class PromptSpecDomainServiceTest :
 
         Given("제공자의 출력 필드 목록") {
             val fields = PromptFixture.outputFields()
-            val missingField = fields.filterNot { it.field == SummaryOutputField.TODO_REMINDER_AT }
+            val missingField = fields.filterNot { it.field == SummaryOutputField.ACTION_REMINDER_AT }
 
             When("출력 필드가 고정 순서와 다르지만 모두 한 번씩 있으면") {
                 val validate = { PromptSpecDomainService.validateOutputFields(fields.reversed()) }
@@ -208,7 +208,7 @@ class PromptSpecDomainServiceTest :
             }
 
             listOf(
-                "출력 필드에서 TODO_REMINDER_AT이 빠졌으면" to missingField,
+                "출력 필드에서 ACTION_REMINDER_AT이 빠졌으면" to missingField,
                 "출력 필드 하나가 두 번 나오면" to fields + fields.first(),
                 "출력 필드가 8개지만 하나가 두 번 나오면" to missingField + missingField.first(),
             ).forEach { (scenario, invalid) ->

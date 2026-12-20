@@ -1,11 +1,13 @@
 package com.akalinki.ai.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiJob
 import com.akalinki.ai.domain.PromptSpecType
 import com.akalinki.ai.domain.service.AiModelAvailabilityDomainService
+import com.akalinki.ai.dto.AiSummaryActionRequest
 import com.akalinki.ai.dto.AiSummaryRequest
 import com.akalinki.ai.dto.AiSummaryResponse
-import com.akalinki.ai.dto.AiSummaryTodoRequest
 import com.akalinki.ai.repository.AiJobRepository
 import com.akalinki.ai.repository.AiProviderRepository
 import com.akalinki.ai.repository.AvailableModelRepository
@@ -32,9 +34,7 @@ import com.akalinki.linkcontent.domain.LinkContent
 import com.akalinki.linkcontent.domain.service.LinkContentPlanDomainService
 import com.akalinki.linkcontent.repository.LinkContentRepository
 import com.akalinki.linkcontent.worker.LinkContentSignal
-import com.akalinki.notification.service.ScheduleTodoNotificationService
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.user.repository.UserRepository
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonArray
@@ -62,8 +62,8 @@ class UpdateLinkAiSummaryService(
     private val linkContentRepository: LinkContentRepository,
     private val linkContentSignal: LinkContentSignal,
     private val linkPreviewFillSignal: LinkPreviewFillSignal,
-    private val todoRepository: TodoRepository,
-    private val scheduleTodoNotificationService: ScheduleTodoNotificationService,
+    private val actionRepository: ActionRepository,
+    private val scheduleActionNotificationService: ScheduleActionNotificationService,
 ) {
     suspend fun updateLinkAiSummary(
         loginId: Long,
@@ -74,7 +74,7 @@ class UpdateLinkAiSummaryService(
                 (
                     request.id != null && (
                         request.memo != null ||
-                            !request.todos
+                            !request.actions
                                 .isNullOrEmpty()
                     )
                 ).requireFalse(ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED)
@@ -146,10 +146,10 @@ class UpdateLinkAiSummaryService(
                                 ).also { resetContentForUrlChange(savedLink = it, now = now) }
                         } ?: createAiPendingLink(loginId = loginId, request = request, folder = fixedFolder, now = now)
                         .also { createContent(link = it, now = now) }
-                val createdTodos =
-                    request.todos.orEmpty().map { todoRequest ->
-                        todoRepository.insert(
-                            todoRequest.toTodo(
+                val createdActions =
+                    request.actions.orEmpty().map { actionRequest ->
+                        actionRepository.insert(
+                            actionRequest.toAction(
                                 linkId = link.id!!,
                                 ownerId = loginId,
                                 now = now,
@@ -175,7 +175,7 @@ class UpdateLinkAiSummaryService(
                                     fixedTitle = request.title,
                                     fixedFolderId = fixedFolderId,
                                     foldersJson = foldersJson,
-                                    generateTodo = request.generateTodo,
+                                    generateAction = request.generateAction,
                                 ),
                             fixedFolderId = fixedFolderId,
                             systemPrompt =
@@ -191,7 +191,7 @@ class UpdateLinkAiSummaryService(
 
                 UpdateLinkAiSummaryResult(
                     job = createdJob,
-                    createdTodos = createdTodos,
+                    createdActions = createdActions,
                     previewFillLinkId =
                         link.id
                             .takeUnless { request.id != null || link.hasPreview },
@@ -202,24 +202,24 @@ class UpdateLinkAiSummaryService(
         result.previewFillLinkId
             ?.let(linkPreviewFillSignal::wake)
         dispatcher.dispatch(result.job.id!!)
-        result.createdTodos
-            .forEach { scheduleTodoNotificationService.createForTodo(it) }
+        result.createdActions
+            .forEach { scheduleActionNotificationService.createForAction(it) }
 
         return AiSummaryResponse(id = result.job.linkId)
     }
 
     private data class UpdateLinkAiSummaryResult(
         val job: AiJob,
-        val createdTodos: List<Todo>,
+        val createdActions: List<Action>,
         val previewFillLinkId: Long?,
     )
 
-    private fun AiSummaryTodoRequest.toTodo(
+    private fun AiSummaryActionRequest.toAction(
         linkId: Long,
         ownerId: Long,
         now: Instant,
-    ): Todo =
-        Todo.create(
+    ): Action =
+        Action.create(
             linkId = linkId,
             ownerId = ownerId,
             title = title,

@@ -1,11 +1,11 @@
 package com.akalinki.di
 
+import com.akalinki.ai.client.claude.ClaudeSdkClient
+import com.akalinki.config.ClaudeConfig
 import com.anthropic.backends.AnthropicBackend
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.OkHttpClient
 import com.anthropic.core.http.HttpClient
-import com.akalinki.ai.client.claude.ClaudeSdkClient
-import com.akalinki.config.ClaudeConfig
 import io.ktor.server.config.ApplicationConfig
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher

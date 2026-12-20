@@ -1,5 +1,9 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.domain.RepeatDay
+import com.akalinki.action.dto.LinkDetailActionQuery
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiFailureDetail
 import com.akalinki.ai.domain.AiFailureReason
 import com.akalinki.ai.domain.AiJob
@@ -27,23 +31,19 @@ import com.akalinki.linkcontent.domain.ContentFailureCode
 import com.akalinki.linkcontent.domain.ContentStatus
 import com.akalinki.linkcontent.repository.LinkContentRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkContentFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getMemberLinkDetail
 import com.akalinki.support.getMemberLinks
 import com.akalinki.support.getPublicLinks
 import com.akalinki.support.koinGet
-import com.akalinki.todo.domain.RepeatDay
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.dto.LinkDetailTodoQuery
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -69,7 +69,7 @@ class GetLinkDetailServiceTest :
         val linkRepository = koinGet<LinkRepository>()
         val folderRepository = koinGet<FolderRepository>()
         val folderMemberRepository = koinGet<FolderMemberRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val aiJobRepository = koinGet<AiJobRepository>()
@@ -351,10 +351,10 @@ class GetLinkDetailServiceTest :
                 linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.A, lastAiJobId = job.id!!)
                 val otherLink =
                     linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                val todos =
+                val actions =
                     listOf(
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
                                 repeatUntil =
@@ -369,8 +369,8 @@ class GetLinkDetailServiceTest :
                                         .of("Asia/Seoul"),
                             ),
                         ),
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = link.id,
                                 ownerId = user.id!!,
                                 completedAt =
@@ -381,8 +381,8 @@ class GetLinkDetailServiceTest :
                             ),
                         ),
                     )
-                todoRepository.insert(
-                    TodoFixture.createRandomTodoOf(
+                actionRepository.insert(
+                    ActionFixture.createRandomActionOf(
                         linkId = otherLink.id!!,
                         ownerId = user.id!!,
                     ),
@@ -409,7 +409,7 @@ class GetLinkDetailServiceTest :
                     actual.folderName shouldBe expectedFolderName
                     actual.folderEmoji shouldBe expectedFolderEmoji
                     actual.workModel shouldBe model.model
-                    actual.todos shouldContainExactly todos.map { it.toExpectedTodo() }
+                    actual.actions shouldContainExactly actions.map { it.toExpectedAction() }
                     actual.isFavorite shouldBe false
                     Json
                         .encodeToJsonElement(actual)
@@ -448,7 +448,7 @@ class GetLinkDetailServiceTest :
                     actual.folderName shouldBe null
                     actual.folderEmoji shouldBe null
                     actual.workModel shouldBe null
-                    actual.todos shouldBe emptyList()
+                    actual.actions shouldBe emptyList()
                 }
             }
 
@@ -838,8 +838,8 @@ class GetLinkDetailServiceTest :
         }
     })
 
-private fun Todo.toExpectedTodo() =
-    LinkDetailTodoQuery(
+private fun Action.toExpectedAction() =
+    LinkDetailActionQuery(
         id = id!!,
         title = title,
         completedAt = completedAt,

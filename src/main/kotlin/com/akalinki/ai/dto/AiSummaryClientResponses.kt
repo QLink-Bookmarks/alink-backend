@@ -12,7 +12,7 @@ sealed interface AiSummaryClientResponse {
         val title: String,
         val summary: String,
         val tags: List<String>,
-        val todos: List<AiSummaryTodo>,
+        val actions: List<AiSummaryAction>,
         val usedTokens: Int,
     ) : AiSummaryClientResponse
 
@@ -65,7 +65,7 @@ enum class AiSummarySourceAccess {
     UNSUPPORTED_CONTENT,
 }
 
-data class AiSummaryTodo(
+data class AiSummaryAction(
     val title: String,
     val reminderAt: Instant?,
 )

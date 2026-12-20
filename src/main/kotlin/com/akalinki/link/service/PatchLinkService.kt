@@ -1,5 +1,7 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.error.requireFalse
@@ -7,24 +9,22 @@ import com.akalinki.common.transaction.TransactionRunner
 import com.akalinki.folder.repository.FolderRepository
 import com.akalinki.folder.service.FolderAccessValidator
 import com.akalinki.image.service.PreviewImageUrlResolver
+import com.akalinki.link.dto.PatchLinkActionRequest
 import com.akalinki.link.dto.PatchLinkRequest
 import com.akalinki.link.dto.PatchLinkResponse
-import com.akalinki.link.dto.PatchLinkTodoRequest
 import com.akalinki.link.repository.LinkRepository
-import com.akalinki.notification.service.ScheduleTodoNotificationService
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.user.repository.UserRepository
 import kotlin.time.Clock
 
 class PatchLinkService(
     private val tx: TransactionRunner,
     private val linkRepository: LinkRepository,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
     private val userRepository: UserRepository,
     private val folderRepository: FolderRepository,
     private val folderAccessValidator: FolderAccessValidator,
-    private val scheduleTodoNotificationService: ScheduleTodoNotificationService,
+    private val scheduleActionNotificationService: ScheduleActionNotificationService,
     private val urlResolver: PreviewImageUrlResolver,
 ) {
     suspend fun patchLink(
@@ -70,7 +70,7 @@ class PatchLinkService(
                         }
                     }
                 val targetIsPublic = target?.isPublished == true
-                val todoChangeSet = request.resolveTodoChangeSet(linkId, loginId)
+                val actionChangeSet = request.resolveActionChangeSet(linkId, loginId)
 
                 val updatedLink =
                     link.patch(
@@ -97,20 +97,20 @@ class PatchLinkService(
                         )
                     }
 
-                val deletedTodoIds =
-                    todoChangeSet
-                        ?.todoIdsToDelete
-                        ?.onEach { todoRepository.deleteById(it) }
+                val deletedActionIds =
+                    actionChangeSet
+                        ?.actionIdsToDelete
+                        ?.onEach { actionRepository.deleteById(it) }
                         .orEmpty()
-                val updatedTodos =
-                    todoChangeSet
-                        ?.todosToUpdate
-                        ?.map { todoRepository.update(it) }
+                val updatedActions =
+                    actionChangeSet
+                        ?.actionsToUpdate
+                        ?.map { actionRepository.update(it) }
                         .orEmpty()
-                val createdTodos =
-                    todoChangeSet
-                        ?.todosToCreate
-                        ?.map { todoRepository.insert(it) }
+                val createdActions =
+                    actionChangeSet
+                        ?.actionsToCreate
+                        ?.map { actionRepository.insert(it) }
                         .orEmpty()
 
                 PatchLinkResult(
@@ -120,77 +120,77 @@ class PatchLinkService(
                             title = savedLink.title,
                             memo = savedLink.memo,
                             tags = savedLink.tags,
-                            todos = todoRepository.findAllByLinkIdForLinkDetail(linkId),
+                            actions = actionRepository.findAllByLinkIdForLinkDetail(linkId),
                             isPublic = savedLink.isPublishedIn(targetIsPublic),
                         ),
-                    deletedTodoIds = deletedTodoIds,
-                    updatedTodos = updatedTodos,
-                    createdTodos = createdTodos,
+                    deletedActionIds = deletedActionIds,
+                    updatedActions = updatedActions,
+                    createdActions = createdActions,
                 )
             }
 
-        result.deletedTodoIds
-            .forEach { scheduleTodoNotificationService.cancelForTodo(it) }
-        result.updatedTodos
-            .forEach { scheduleTodoNotificationService.replaceForTodo(it) }
-        result.createdTodos
-            .forEach { scheduleTodoNotificationService.createForTodo(it) }
+        result.deletedActionIds
+            .forEach { scheduleActionNotificationService.cancelForAction(it) }
+        result.updatedActions
+            .forEach { scheduleActionNotificationService.replaceForAction(it) }
+        result.createdActions
+            .forEach { scheduleActionNotificationService.createForAction(it) }
 
         return result.response
     }
 
-    private suspend fun PatchLinkRequest.resolveTodoChangeSet(
+    private suspend fun PatchLinkRequest.resolveActionChangeSet(
         linkId: Long,
         loginId: Long,
-    ): TodoChangeSet? = todos?.let { buildTodoChangeSet(linkId, loginId, it) }
+    ): ActionChangeSet? = actions?.let { buildActionChangeSet(linkId, loginId, it) }
 
-    private suspend fun buildTodoChangeSet(
+    private suspend fun buildActionChangeSet(
         linkId: Long,
         loginId: Long,
-        todos: List<PatchLinkTodoRequest>,
-    ): TodoChangeSet {
-        val existingTodos = todoRepository.findAllByLinkId(linkId)
-        val existingTodosById = existingTodos.associateBy { it.id!! }
-        val requestedIds = todos.mapNotNull { it.id }
+        actions: List<PatchLinkActionRequest>,
+    ): ActionChangeSet {
+        val existingActions = actionRepository.findAllByLinkId(linkId)
+        val existingActionsById = existingActions.associateBy { it.id!! }
+        val requestedIds = actions.mapNotNull { it.id }
 
         if (requestedIds.size !=
             requestedIds
                 .distinct()
                 .size
         ) {
-            throw BusinessException(ErrorCode.TODO_DUPLICATE_ID)
+            throw BusinessException(ErrorCode.ACTION_DUPLICATE_ID)
         }
 
-        val requestedTodos = todoRepository.findAllByIds(requestedIds)
-        val requestedTodosById = requestedTodos.associateBy { it.id!! }
-        val missingTodoIds = requestedIds - requestedTodosById.keys
+        val requestedActions = actionRepository.findAllByIds(requestedIds)
+        val requestedActionsById = requestedActions.associateBy { it.id!! }
+        val missingActionIds = requestedIds - requestedActionsById.keys
 
-        if (missingTodoIds.isNotEmpty()) {
-            throw BusinessException(ErrorCode.TODO_NOT_FOUND)
+        if (missingActionIds.isNotEmpty()) {
+            throw BusinessException(ErrorCode.ACTION_NOT_FOUND)
         }
 
-        requestedTodos.forEach { todo ->
-            todo.validateOwner(loginId)
-            if (todo.isDifferentLink(linkId)) {
-                throw BusinessException(ErrorCode.TODO_DIFFERENT_LINK)
+        requestedActions.forEach { action ->
+            action.validateOwner(loginId)
+            if (action.isDifferentLink(linkId)) {
+                throw BusinessException(ErrorCode.ACTION_DIFFERENT_LINK)
             }
         }
 
-        val validatedTodosById =
-            requestedIds.associateWith { todoId -> requestedTodosById.getValue(todoId) }
+        val validatedActionsById =
+            requestedIds.associateWith { actionId -> requestedActionsById.getValue(actionId) }
 
-        val todosToUpdate =
-            todos
-                .mapNotNull { todoRequest ->
-                    todoRequest.id?.let { todoId ->
-                        validatedTodosById.getValue(todoId).update(
+        val actionsToUpdate =
+            actions
+                .mapNotNull { actionRequest ->
+                    actionRequest.id?.let { actionId ->
+                        validatedActionsById.getValue(actionId).update(
                             linkId = linkId,
-                            title = todoRequest.title,
-                            reminderAt = todoRequest.reminderAt,
-                            repeatUntil = todoRequest.repeatUntil,
-                            repeatDays = todoRequest.repeatDays,
-                            repeatTime = todoRequest.repeatTime,
-                            repeatTimezone = todoRequest.repeatTimezone,
+                            title = actionRequest.title,
+                            reminderAt = actionRequest.reminderAt,
+                            repeatUntil = actionRequest.repeatUntil,
+                            repeatDays = actionRequest.repeatDays,
+                            repeatTime = actionRequest.repeatTime,
+                            repeatTimezone = actionRequest.repeatTimezone,
                             now =
                                 Clock.System
                                     .now(),
@@ -198,46 +198,46 @@ class PatchLinkService(
                     }
                 }
 
-        val todosToCreate =
-            todos
+        val actionsToCreate =
+            actions
                 .filter { it.id == null }
-                .map { todoRequest ->
-                    todoRequest.toTodo(
+                .map { actionRequest ->
+                    actionRequest.toAction(
                         linkId = linkId,
                         ownerId = loginId,
                     )
                 }
 
-        val todoIdsToDelete =
-            existingTodos
+        val actionIdsToDelete =
+            existingActions
                 .mapNotNull { it.id }
                 .filter { it !in requestedIds.toSet() }
 
-        return TodoChangeSet(
-            todosToUpdate = todosToUpdate,
-            todosToCreate = todosToCreate,
-            todoIdsToDelete = todoIdsToDelete,
+        return ActionChangeSet(
+            actionsToUpdate = actionsToUpdate,
+            actionsToCreate = actionsToCreate,
+            actionIdsToDelete = actionIdsToDelete,
         )
     }
 
-    private data class TodoChangeSet(
-        val todosToUpdate: List<Todo>,
-        val todosToCreate: List<Todo>,
-        val todoIdsToDelete: List<Long>,
+    private data class ActionChangeSet(
+        val actionsToUpdate: List<Action>,
+        val actionsToCreate: List<Action>,
+        val actionIdsToDelete: List<Long>,
     )
 
     private data class PatchLinkResult(
         val response: PatchLinkResponse,
-        val deletedTodoIds: List<Long>,
-        val updatedTodos: List<Todo>,
-        val createdTodos: List<Todo>,
+        val deletedActionIds: List<Long>,
+        val updatedActions: List<Action>,
+        val createdActions: List<Action>,
     )
 
-    private fun PatchLinkTodoRequest.toTodo(
+    private fun PatchLinkActionRequest.toAction(
         linkId: Long,
         ownerId: Long,
-    ): Todo =
-        Todo.create(
+    ): Action =
+        Action.create(
             linkId = linkId,
             ownerId = ownerId,
             title = title,

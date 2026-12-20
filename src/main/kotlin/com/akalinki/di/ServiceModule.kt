@@ -1,5 +1,14 @@
 package com.akalinki.di
 
+import com.akalinki.action.service.CompleteActionService
+import com.akalinki.action.service.CreateActionService
+import com.akalinki.action.service.DeleteActionService
+import com.akalinki.action.service.GetActionCountsService
+import com.akalinki.action.service.GetActionsService
+import com.akalinki.action.service.GetLinkActionsService
+import com.akalinki.action.service.PatchActionService
+import com.akalinki.action.service.PatchLinkActionsService
+import com.akalinki.action.service.UpdateActionService
 import com.akalinki.ai.service.AiAdminValidator
 import com.akalinki.ai.service.CreateAiProviderService
 import com.akalinki.ai.service.CreateAvailableModelService
@@ -65,22 +74,13 @@ import com.akalinki.link.service.UpdateLinkService
 import com.akalinki.notification.service.GetNotificationsService
 import com.akalinki.notification.service.GetUnreadNotificationCountService
 import com.akalinki.notification.service.ReadNotificationService
-import com.akalinki.notification.service.ScheduleTodoNotificationService
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.notification.service.SendAnnouncementService
 import com.akalinki.post.service.CreatePostService
 import com.akalinki.post.service.DeletePostService
 import com.akalinki.post.service.GetPostService
 import com.akalinki.post.service.GetPostsService
 import com.akalinki.post.service.UpdatePostService
-import com.akalinki.todo.service.CompleteTodoService
-import com.akalinki.todo.service.CreateTodoService
-import com.akalinki.todo.service.DeleteTodoService
-import com.akalinki.todo.service.GetLinkTodosService
-import com.akalinki.todo.service.GetTodoCountsService
-import com.akalinki.todo.service.GetTodosService
-import com.akalinki.todo.service.PatchLinkTodosService
-import com.akalinki.todo.service.PatchTodoService
-import com.akalinki.todo.service.UpdateTodoService
 import com.akalinki.user.service.DeleteAccountService
 import com.akalinki.user.service.GetMyHomeService
 import com.akalinki.user.service.GetMyProfileService
@@ -258,7 +258,7 @@ fun serviceModule() =
                 tx = get(),
                 userRepository = get(),
                 linkRepository = get(),
-                todoRepository = get(),
+                actionRepository = get(),
             )
         }
 
@@ -411,7 +411,7 @@ fun serviceModule() =
                 linkRepository = get(),
                 userRepository = get(),
                 folderMemberRepository = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 notificationRepository = get(),
                 taskScheduler = get(),
             )
@@ -467,11 +467,11 @@ fun serviceModule() =
             CreateLinkService(
                 tx = get(),
                 linkRepository = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
                 folderAccessValidator = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
                 urlResolver = get(),
                 linkContentRepository = get(),
                 linkContentSignal = get(),
@@ -483,7 +483,7 @@ fun serviceModule() =
             GetLinkDetailService(
                 tx = get(),
                 linkRepository = get(),
-                todoRepository = get(),
+                actionRepository = get(),
             )
         }
 
@@ -499,7 +499,7 @@ fun serviceModule() =
             GetLinksService(
                 tx = get(),
                 linkRepository = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
                 folderAccessValidator = get(),
             )
@@ -531,11 +531,11 @@ fun serviceModule() =
             PatchLinkService(
                 tx = get(),
                 linkRepository = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
                 folderRepository = get(),
                 folderAccessValidator = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
                 urlResolver = get(),
             )
         }
@@ -682,60 +682,60 @@ fun serviceModule() =
                 linkContentRepository = get(),
                 linkContentSignal = get(),
                 linkPreviewFillSignal = get(),
-                todoRepository = get(),
-                scheduleTodoNotificationService = get(),
+                actionRepository = get(),
+                scheduleActionNotificationService = get(),
             )
         }
 
         single {
-            GetTodosService(
+            GetActionsService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
             )
         }
 
         single {
-            GetTodoCountsService(
+            GetActionCountsService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
             )
         }
 
         single {
-            CreateTodoService(
+            CreateActionService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
             )
         }
 
         single {
-            UpdateTodoService(
+            UpdateActionService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
             )
         }
 
         single {
-            PatchTodoService(
+            PatchActionService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
             )
         }
 
         single {
-            GetLinkTodosService(
+            GetLinkActionsService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 linkRepository = get(),
                 folderRepository = get(),
                 folderMemberRepository = get(),
@@ -744,35 +744,35 @@ fun serviceModule() =
         }
 
         single {
-            PatchLinkTodosService(
+            PatchLinkActionsService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 linkRepository = get(),
                 userRepository = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
             )
         }
 
         single {
-            CompleteTodoService(
+            CompleteActionService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
             )
         }
 
         single {
-            DeleteTodoService(
+            DeleteActionService(
                 tx = get(),
-                todoRepository = get(),
+                actionRepository = get(),
                 userRepository = get(),
-                scheduleTodoNotificationService = get(),
+                scheduleActionNotificationService = get(),
             )
         }
 
         single {
-            ScheduleTodoNotificationService(
+            ScheduleActionNotificationService(
                 tx = get(),
                 notificationRepository = get(),
                 linkRepository = get(),

@@ -104,7 +104,7 @@ class GetLinksServiceViewHistoryTest :
                             GetLinksService(
                                 tx = koinGet(),
                                 linkRepository = fixedTimeRepository,
-                                todoRepository = koinGet(),
+                                actionRepository = koinGet(),
                                 userRepository = users,
                                 folderAccessValidator = koinGet(),
                             )

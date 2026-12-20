@@ -1,17 +1,17 @@
 package com.akalinki.notification.worker.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.transaction.TransactionRunner
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.notification.domain.Notification
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
-import com.akalinki.todo.repository.TodoRepository
 import kotlin.time.Instant
 
 class PrepareScheduledNotificationsService(
     private val tx: TransactionRunner,
     private val notificationRepository: NotificationRepository,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
     private val linkRepository: LinkRepository,
 ) {
     suspend fun prepare(
@@ -19,7 +19,7 @@ class PrepareScheduledNotificationsService(
         endExclusive: Instant,
     ): List<Notification> =
         tx.required {
-            createMissingTodoNotifications(
+            createMissingActionNotifications(
                 startInclusive = startInclusive,
                 endExclusive = endExclusive,
             )
@@ -29,28 +29,28 @@ class PrepareScheduledNotificationsService(
             )
         }
 
-    private suspend fun createMissingTodoNotifications(
+    private suspend fun createMissingActionNotifications(
         startInclusive: Instant,
         endExclusive: Instant,
     ) {
-        todoRepository
+        actionRepository
             .findAllWithReminderBetween(
                 startInclusive = startInclusive,
                 endExclusive = endExclusive,
             ).sortedBy { it.linkId }
-            .forEach { todo ->
-                val todoId = todo.id ?: return@forEach
+            .forEach { action ->
+                val actionId = action.id ?: return@forEach
                 val alreadyExists =
                     notificationRepository
                         .findByContext(
-                            context = NotificationContext.TODO,
-                            contextId = todoId,
-                        ).any { it.isFrom(todo) }
+                            context = NotificationContext.ACTION,
+                            contextId = actionId,
+                        ).any { it.isFrom(action) }
                 if (alreadyExists) return@forEach
 
-                val link = linkRepository.findByIdForShare(todo.linkId) ?: return@forEach
+                val link = linkRepository.findByIdForShare(action.linkId) ?: return@forEach
                 Notification
-                    .todo(todo = todo, linkTitle = link.title, linkUrl = link.url)
+                    .action(action = action, linkTitle = link.title, linkUrl = link.url)
                     ?.let { notificationRepository.insert(it) }
             }
     }

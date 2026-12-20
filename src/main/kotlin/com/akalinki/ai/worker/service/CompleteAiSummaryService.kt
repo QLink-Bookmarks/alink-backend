@@ -1,5 +1,7 @@
 package com.akalinki.ai.worker.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.DailyUsage
 import com.akalinki.ai.dto.AiSummaryCompletion
 import com.akalinki.ai.dto.AiSummaryCompletionResult
@@ -12,9 +14,7 @@ import com.akalinki.image.service.PreviewImageUrlResolver
 import com.akalinki.link.domain.LinkStatus
 import com.akalinki.link.domain.service.LinkAiFolderDomainService
 import com.akalinki.link.repository.LinkRepository
-import com.akalinki.notification.service.ScheduleTodoNotificationService
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import kotlinx.coroutines.CancellationException
 import org.slf4j.Logger
 import java.time.LocalDate
@@ -28,8 +28,8 @@ class CompleteAiSummaryService(
     private val folderRepository: FolderRepository,
     private val folderMemberRepository: FolderMemberRepository,
     private val linkRepository: LinkRepository,
-    private val todoRepository: TodoRepository,
-    private val scheduleTodoNotificationService: ScheduleTodoNotificationService,
+    private val actionRepository: ActionRepository,
+    private val scheduleActionNotificationService: ScheduleActionNotificationService,
     private val urlResolver: PreviewImageUrlResolver,
     private val log: Logger,
 ) {
@@ -117,10 +117,10 @@ class CompleteAiSummaryService(
                         link.hasFolderChangedSince(folderId) &&
                             (link.folderId == null || candidate?.isPublished != true),
                 )
-                val todos =
-                    response.todos.map {
-                        todoRepository.insert(
-                            Todo(
+                val actions =
+                    response.actions.map {
+                        actionRepository.insert(
+                            Action(
                                 linkId = link.id!!,
                                 ownerId = link.ownerId,
                                 title = it.title,
@@ -129,41 +129,41 @@ class CompleteAiSummaryService(
                         )
                     }
                 AppliedAiSummary(
-                    createdTodos = todos,
+                    createdActions = actions,
                     folderKeptAfterMove = link.hasFolderChangedSince(snapshot.folderId),
                 )
             } ?: return AiSummaryCompletionResult()
 
         return try {
-            applied.createdTodos
-                .forEach { scheduleTodoNotificationService.createForTodo(it) }
-            rescheduleOtherTodos(linkId = completion.snapshot.linkId, createdTodos = applied.createdTodos)
+            applied.createdActions
+                .forEach { scheduleActionNotificationService.createForAction(it) }
+            rescheduleOtherActions(linkId = completion.snapshot.linkId, createdActions = applied.createdActions)
             AiSummaryCompletionResult(folderKeptAfterMove = applied.folderKeptAfterMove)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             log.warn(
-                "[AI_SUMMARY] Todo notification scheduling failed after completion. jobId=${completion.snapshot.jobId}",
+                "[AI_SUMMARY] Action notification scheduling failed after completion. jobId=${completion.snapshot.jobId}",
                 error,
             )
             AiSummaryCompletionResult(schedulingFailed = true, folderKeptAfterMove = applied.folderKeptAfterMove)
         }
     }
 
-    private suspend fun rescheduleOtherTodos(
+    private suspend fun rescheduleOtherActions(
         linkId: Long,
-        createdTodos: List<Todo>,
+        createdActions: List<Action>,
     ) {
-        val createdTodoIds = createdTodos.map { it.id }
+        val createdActionIds = createdActions.map { it.id }
 
         tx
-            .readOnly { todoRepository.findAllByLinkId(linkId) }
-            .filterNot { it.id in createdTodoIds }
-            .forEach { scheduleTodoNotificationService.replaceForTodo(it) }
+            .readOnly { actionRepository.findAllByLinkId(linkId) }
+            .filterNot { it.id in createdActionIds }
+            .forEach { scheduleActionNotificationService.replaceForAction(it) }
     }
 
     private data class AppliedAiSummary(
-        val createdTodos: List<Todo>,
+        val createdActions: List<Action>,
         val folderKeptAfterMove: Boolean,
     )
 }

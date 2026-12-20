@@ -12,7 +12,11 @@ object PromptSpecOutputFieldsHistory : Table("prompt_spec_output_fields_history"
     val adminId = long("admin_id").nullable()
     val id = long("id")
     val providerId = long("provider_id")
-    val field = enumerationByName<SummaryOutputField>("field", 20)
+    val field =
+        varchar(
+            "field",
+            20,
+        ).transform(wrap = SummaryOutputField::fromStored, unwrap = SummaryOutputField::value)
     val description = text("description")
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)

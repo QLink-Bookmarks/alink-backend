@@ -769,7 +769,7 @@ class ProcessAiSummaryServiceTest :
                                     linkId = link.id,
                                     url = link.url,
                                     title = RandomFixture.randomSentenceWithMax(40),
-                                    generateTodo = false,
+                                    generateAction = false,
                                     folderId = folderId,
                                     foldersJson = "[]",
                                 ),

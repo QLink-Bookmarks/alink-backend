@@ -1,5 +1,6 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiFailureDetail
 import com.akalinki.ai.repository.AiJobRepository
 import com.akalinki.common.error.BusinessException
@@ -20,12 +21,12 @@ import com.akalinki.linkcontent.domain.ContentStatus
 import com.akalinki.linkcontent.domain.LinkContent
 import com.akalinki.linkcontent.repository.LinkContentRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.LinkContentFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getMemberLinkDetail
@@ -34,7 +35,6 @@ import com.akalinki.support.insertAiContext
 import com.akalinki.support.koinGet
 import com.akalinki.support.runWhileFolderLocked
 import com.akalinki.support.runWhileLinkLocked
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -57,7 +57,7 @@ class UpdateLinkServiceTest :
         val linkContentRepository = koinGet<LinkContentRepository>()
         val tx = koinGet<TransactionRunner>()
         val folderRepository = koinGet<FolderRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val publicLinks = koinGet<GetLinksService>()
         val linkDetail = koinGet<GetLinkDetailService>()
 
@@ -176,7 +176,7 @@ class UpdateLinkServiceTest :
                             .withPublication(),
                     )
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, folderId = folder.id))
-                todoRepository.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = ownerId))
+                actionRepository.insert(ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = ownerId))
             }
 
             When("링크 소유자가 공개하고 공개값을 생략해 제목을 저장한 뒤 철회하면") {
@@ -205,8 +205,8 @@ class UpdateLinkServiceTest :
                         .single()
                         .title shouldBe title
                     val guestDetail = linkDetail.getPublicLinkDetail(linkId)
-                    guestDetail.todos shouldBe null
-                    todoRepository
+                    guestDetail.actions shouldBe null
+                    actionRepository
                         .findAllByLinkId(linkId)
                         .single()
                         .ownerId shouldBe link.ownerId

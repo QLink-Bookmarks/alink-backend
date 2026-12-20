@@ -1,5 +1,6 @@
 package com.akalinki.config
 
+import com.akalinki.ai.domain.AiProviderType
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.AnthropicClientImpl
 import com.anthropic.core.ClientOptions
@@ -10,7 +11,6 @@ import com.anthropic.core.http.Interceptor
 import com.anthropic.core.http.QueryParams
 import com.anthropic.models.messages.CitationsConfigParam
 import com.anthropic.models.messages.WebFetchTool20260318
-import com.akalinki.ai.domain.AiProviderType
 import io.ktor.server.config.ApplicationConfig
 import java.net.URI
 import java.net.URISyntaxException

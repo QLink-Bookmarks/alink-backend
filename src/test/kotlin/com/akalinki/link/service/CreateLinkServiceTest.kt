@@ -1,5 +1,7 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.domain.RepeatDay
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.scroll.ScrollRequest
@@ -8,8 +10,8 @@ import com.akalinki.folder.domain.Folder
 import com.akalinki.folder.repository.FolderRepository
 import com.akalinki.foldermember.repository.FolderMemberRepository
 import com.akalinki.image.service.PreviewImageUrlResolver
+import com.akalinki.link.dto.CreateLinkActionRequest
 import com.akalinki.link.dto.CreateLinkRequest
-import com.akalinki.link.dto.CreateLinkTodoRequest
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.link.service.CreateLinkService
 import com.akalinki.link.service.GetLinksService
@@ -30,8 +32,6 @@ import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getPublicLinks
 import com.akalinki.support.koinGet
 import com.akalinki.support.truncatedToSecond
-import com.akalinki.todo.domain.RepeatDay
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -56,7 +56,7 @@ class CreateLinkServiceTest :
         val linkRepository = koinGet<LinkRepository>()
         val folderRepository = koinGet<FolderRepository>()
         val folderMemberRepository = koinGet<FolderMemberRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
         val linkContentRepository = koinGet<LinkContentRepository>()
         val previewFillSignal = koinGet<LinkPreviewFillSignal>()
@@ -136,7 +136,10 @@ class CreateLinkServiceTest :
                             LinkFixture.createValidLinkRequest(
                                 folderId = publicFolder.id,
                                 isPublic = false,
-                                todos = listOf(CreateLinkTodoRequest(title = RandomFixture.randomSentenceWithMax(50))),
+                                actions =
+                                    listOf(
+                                        CreateLinkActionRequest(title = RandomFixture.randomSentenceWithMax(50)),
+                                    ),
                             ),
                         )
                     }
@@ -146,7 +149,7 @@ class CreateLinkServiceTest :
                     linkRepository
                         .findById(result.id)!!
                         .turnsPublicAt shouldBe null
-                    todoRepository
+                    actionRepository
                         .findAllByLinkId(result.id)
                         .size shouldBe 1
                     publicLinks
@@ -238,7 +241,7 @@ class CreateLinkServiceTest :
                 }
             }
 
-            When("todos를 포함한 링크 생성을") {
+            When("actions를 포함한 링크 생성을") {
                 val ignoredReminderAt =
                     RandomFixture
                         .pastDateTime(3, TimeUnit.DAYS)
@@ -248,9 +251,9 @@ class CreateLinkServiceTest :
                     Clock.System
                         .now()
                         .plus(30.days)
-                val todos =
+                val actions =
                     listOf(
-                        CreateLinkTodoRequest(
+                        CreateLinkActionRequest(
                             title = RandomFixture.randomSentenceWithMax(50),
                             reminderAt = ignoredReminderAt,
                             repeatUntil = repeatUntil,
@@ -258,7 +261,7 @@ class CreateLinkServiceTest :
                             repeatTime = "20:10",
                             repeatTimezone = "Asia/Seoul",
                         ),
-                        CreateLinkTodoRequest(
+                        CreateLinkActionRequest(
                             title = RandomFixture.randomSentenceWithMax(50),
                             reminderAt = null,
                         ),
@@ -272,52 +275,52 @@ class CreateLinkServiceTest :
                         sourceType = LinkFixture.randomRequestSourceType(),
                         thumbnailUrl = LinkFixture.validPreviewUrlOf(urlResolver),
                         tags = RandomFixture.randomSentenceList(),
-                        todos = todos,
+                        actions = actions,
                     )
                 val expected = createLinkService.createLink(user.id!!, request)
 
-                Then("링크와 todos를 함께 저장한다") {
+                Then("링크와 actions를 함께 저장한다") {
                     val actualLink = linkRepository.findById(expected.id)
-                    val actualTodos = todoRepository.findAllByLinkIdForLinkDetail(expected.id)
+                    val actualActions = actionRepository.findAllByLinkIdForLinkDetail(expected.id)
 
                     actualLink shouldNotBe null
-                    actualTodos.map { it.title } shouldContainExactly todos.map { it.title }
-                    actualTodos
+                    actualActions.map { it.title } shouldContainExactly actions.map { it.title }
+                    actualActions
                         .first()
                         .reminderAt shouldNotBe ignoredReminderAt
-                    actualTodos
+                    actualActions
                         .first()
                         .repeatUntil
                         .truncatedToSecond() shouldBe repeatUntil.truncatedToSecond()
-                    actualTodos
+                    actualActions
                         .first()
                         .repeatDays shouldBe listOf(RepeatDay.MON, RepeatDay.FRI)
-                    actualTodos
+                    actualActions
                         .first()
                         .repeatTime shouldBe "20:10"
-                    actualTodos
+                    actualActions
                         .last()
                         .reminderAt shouldBe null
 
                     val notification =
                         notificationRepository
                             .findPendingByContext(
-                                context = NotificationContext.TODO,
+                                context = NotificationContext.ACTION,
                                 contextId =
-                                    actualTodos
+                                    actualActions
                                         .first()
                                         .id,
                             ).single()
                     notification.willFireAt shouldBe
-                        actualTodos
+                        actualActions
                             .first()
                             .reminderAt
                     notification.willFireAt shouldNotBe ignoredReminderAt
                     notificationRepository
                         .findPendingByContext(
-                            context = NotificationContext.TODO,
+                            context = NotificationContext.ACTION,
                             contextId =
-                                actualTodos
+                                actualActions
                                     .last()
                                     .id,
                         ).size shouldBe 0
@@ -433,7 +436,7 @@ class CreateLinkServiceTest :
                 }
             }
 
-            When("todo가 유효하지 않으면") {
+            When("action가 유효하지 않으면") {
                 val request =
                     CreateLinkRequest(
                         url = RandomFixture.randomUrl(),
@@ -443,9 +446,9 @@ class CreateLinkServiceTest :
                         sourceType = LinkFixture.randomRequestSourceType(),
                         thumbnailUrl = LinkFixture.validPreviewUrlOf(urlResolver),
                         tags = RandomFixture.randomSentenceList(),
-                        todos =
+                        actions =
                             listOf(
-                                CreateLinkTodoRequest(
+                                CreateLinkActionRequest(
                                     title = " ",
                                     reminderAt =
                                         RandomFixture
@@ -462,8 +465,8 @@ class CreateLinkServiceTest :
                         createLinkService.createLink(user.id!!, request)
                     }
 
-                Then("todo 생성 시 예외를 반환한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.TODO_TITLE_BLANK.message) {
+                Then("action 생성 시 예외를 반환한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.ACTION_TITLE_BLANK.message) {
                         create()
                     }
                 }
@@ -566,7 +569,7 @@ class CreateLinkServiceTest :
                                     title = RandomFixture.randomSentenceWithMax(300),
                                     sourceType = LinkFixture.randomRequestSourceType(),
                                     tags = RandomFixture.randomSentenceList(),
-                                    todos = listOf(CreateLinkTodoRequest(title = " ")),
+                                    actions = listOf(CreateLinkActionRequest(title = " ")),
                                 )
                             val result = runCatching { createLinkService.createLink(owner.id!!, request) }
                             result to committedLinkUrlsOf(owner.id!!)
@@ -577,7 +580,7 @@ class CreateLinkServiceTest :
                     val (result, committedUrls) = create()
 
                     shouldThrowWithMessage<BusinessException>(
-                        ErrorCode.TODO_TITLE_BLANK.message,
+                        ErrorCode.ACTION_TITLE_BLANK.message,
                     ) { result.getOrThrow() }
                     committedUrls.shouldBeEmpty()
                     previewFillSignal

@@ -4,12 +4,12 @@ import com.akalinki.ai.domain.AiProviderType
 import com.akalinki.ai.dto.AiApiKeyClientFailureKind
 import com.akalinki.ai.dto.AiApiKeyClientRequest
 import com.akalinki.ai.dto.AiApiKeyClientResponse
+import com.akalinki.ai.dto.AiSummaryAction
 import com.akalinki.ai.dto.AiSummaryClientFailureKind
 import com.akalinki.ai.dto.AiSummaryClientRequest
 import com.akalinki.ai.dto.AiSummaryClientResponse
 import com.akalinki.ai.dto.AiSummaryResult
 import com.akalinki.ai.dto.AiSummarySourceAccess
-import com.akalinki.ai.dto.AiSummaryTodo
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
@@ -69,9 +69,9 @@ internal fun parseSummaryResponse(
         val normalizedResponse = rawResponse.extractJsonObject()
         val result = summaryJson.decodeFromString<AiSummaryResult>(normalizedResponse)
 
-        val todos =
-            result.todos.map {
-                AiSummaryTodo(
+        val actions =
+            result.actions.map {
+                AiSummaryAction(
                     title = it.title,
                     reminderAt =
                         it.reminderAt
@@ -89,7 +89,7 @@ internal fun parseSummaryResponse(
                 title = result.title,
                 summary = result.summary,
                 tags = result.tags,
-                todos = todos,
+                actions = actions,
                 usedTokens = usedTokens,
             )
         } else {

@@ -2,7 +2,8 @@
 
 package com.akalinki.ai.dto
 
-import com.akalinki.todo.domain.RepeatDay
+import com.akalinki.action.domain.RepeatDay
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -14,16 +15,18 @@ data class AiSummaryRequest(
     val modelId: Long,
     val url: String,
     val title: String? = null,
-    val generateTodo: Boolean = false,
+    @SerialName("generateTodo")
+    val generateAction: Boolean = false,
     val thumbnailUrl: String? = null,
     val faviconUrl: String? = null,
     val isVideo: Boolean = false,
     val memo: String? = null,
-    val todos: List<AiSummaryTodoRequest>? = null,
+    @SerialName("todos")
+    val actions: List<AiSummaryActionRequest>? = null,
 )
 
 @Serializable
-data class AiSummaryTodoRequest(
+data class AiSummaryActionRequest(
     val title: String,
     val reminderAt: Instant? = null,
     val repeatUntil: Instant? = null,

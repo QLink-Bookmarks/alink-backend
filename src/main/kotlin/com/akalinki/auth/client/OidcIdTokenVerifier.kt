@@ -1,10 +1,10 @@
 package com.akalinki.auth.client
 
+import com.akalinki.common.error.BusinessException
+import com.akalinki.common.error.ErrorCode
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import com.auth0.jwt.interfaces.RSAKeyProvider
-import com.akalinki.common.error.BusinessException
-import com.akalinki.common.error.ErrorCode
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get

@@ -1,5 +1,7 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.error.requireFalse
@@ -18,6 +20,7 @@ import com.akalinki.link.domain.MIN_FREQUENT_VIEW_COUNT
 import com.akalinki.link.domain.MatchedField
 import com.akalinki.link.domain.SearchKeyword
 import com.akalinki.link.domain.Snippet
+import com.akalinki.link.dto.ActionCountsResponse
 import com.akalinki.link.dto.GetLinksContentResponse
 import com.akalinki.link.dto.HighlightRange
 import com.akalinki.link.dto.LinkListFiltersQuery
@@ -27,10 +30,7 @@ import com.akalinki.link.dto.LinkViewFiltersQuery
 import com.akalinki.link.dto.PublicFolderLinkResponse
 import com.akalinki.link.dto.SearchLinksQuery
 import com.akalinki.link.dto.SnippetResponse
-import com.akalinki.link.dto.TodoCountsResponse
 import com.akalinki.link.repository.LinkRepository
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import java.time.temporal.ChronoUnit
 import kotlin.time.Clock
@@ -41,7 +41,7 @@ import kotlin.time.toKotlinInstant
 class GetLinksService(
     private val tx: TransactionRunner,
     private val linkRepository: LinkRepository,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
     private val userRepository: UserRepository,
     private val folderAccessValidator: FolderAccessValidator,
 ) {
@@ -59,7 +59,7 @@ class GetLinksService(
         isForgotten: Boolean? = null,
         status: String? = null,
         isOwner: Boolean? = null,
-        includeTodos: Boolean = true,
+        includeActions: Boolean = true,
     ): ScrollResponse<GetLinksContentResponse>? =
         tx.required {
             val linkStatus =
@@ -86,7 +86,7 @@ class GetLinksService(
                     isFrequent = isFrequent,
                     isForgotten = isForgotten,
                     listFilters = listFilters,
-                    includeTodos = includeTodos,
+                    includeActions = includeActions,
                 )
             } else {
                 null
@@ -227,7 +227,7 @@ class GetLinksService(
         isFrequent: Boolean?,
         isForgotten: Boolean?,
         listFilters: LinkListFiltersQuery,
-        includeTodos: Boolean,
+        includeActions: Boolean,
     ): ScrollResponse<GetLinksContentResponse> {
         userRepository
             .emptyById(loginId)
@@ -303,9 +303,9 @@ class GetLinksService(
             )
         val hasNext = queries.size > size
         val contents = queries.take(size)
-        val todosByLinkId =
-            if (includeTodos) {
-                todoRepository
+        val actionsByLinkId =
+            if (includeActions) {
+                actionRepository
                     .findAllByLinkIds(contents.map { it.id })
                     .groupBy { it.linkId }
             } else {
@@ -332,8 +332,8 @@ class GetLinksService(
                         createdAt = queryRow.createdAt,
                         recentViewCount = queryRow.recentViewCount,
                         lastViewedAt = queryRow.lastViewedAt,
-                        todoCounts =
-                            todosByLinkId[queryRow.id]
+                        actionCounts =
+                            actionsByLinkId[queryRow.id]
                                 .orEmpty()
                                 .toCounts(now),
                         isFavorite = queryRow.favoriteAt != null,
@@ -492,8 +492,8 @@ class GetLinksService(
             )
         }
 
-    private fun List<Todo>.toCounts(now: Instant): TodoCountsResponse =
-        TodoCountsResponse(
+    private fun List<Action>.toCounts(now: Instant): ActionCountsResponse =
+        ActionCountsResponse(
             open = count { !it.isCompleted },
             dueSoon = count { it.isDueSoon(now) },
             overdue = count { it.isOverdue(now) },

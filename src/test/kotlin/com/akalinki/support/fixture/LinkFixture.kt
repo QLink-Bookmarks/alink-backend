@@ -1,15 +1,15 @@
 package com.akalinki.support.fixture
 
+import com.akalinki.action.domain.RepeatDay
 import com.akalinki.image.service.PreviewImageUrlResolver
 import com.akalinki.link.domain.Link
 import com.akalinki.link.domain.LinkStatus
 import com.akalinki.link.domain.SourceType
+import com.akalinki.link.dto.CreateLinkActionRequest
 import com.akalinki.link.dto.CreateLinkRequest
-import com.akalinki.link.dto.CreateLinkTodoRequest
+import com.akalinki.link.dto.PatchLinkActionRequest
 import com.akalinki.link.dto.PatchLinkRequest
-import com.akalinki.link.dto.PatchLinkTodoRequest
 import com.akalinki.link.dto.UpdateLinkRequest
-import com.akalinki.todo.domain.RepeatDay
 import kotlin.random.Random
 import kotlin.time.Instant
 
@@ -65,7 +65,7 @@ object LinkFixture {
     fun createValidLinkRequest(
         folderId: Long? = null,
         isPublic: Boolean? = null,
-        todos: List<CreateLinkTodoRequest> = emptyList(),
+        actions: List<CreateLinkActionRequest> = emptyList(),
     ): CreateLinkRequest =
         CreateLinkRequest(
             folderId = folderId,
@@ -74,7 +74,7 @@ object LinkFixture {
             title = RandomFixture.randomSentenceWithMax(300),
             sourceType = randomRequestSourceType(),
             tags = randomDistinctTags(),
-            todos = todos,
+            actions = actions,
         )
 
     fun createImportedLinkOf(
@@ -168,16 +168,16 @@ object LinkFixture {
         folderId: Long? = null,
         memo: String? = null,
         tags: List<String>? = null,
-        todos: List<PatchLinkTodoRequest>? = null,
+        actions: List<PatchLinkActionRequest>? = null,
     ): PatchLinkRequest =
         PatchLinkRequest(
             folderId = folderId,
             memo = memo,
             tags = tags,
-            todos = todos,
+            actions = actions,
         )
 
-    fun createPatchLinkTodoRequest(
+    fun createPatchLinkActionRequest(
         id: Long? = null,
         title: String = RandomFixture.randomSentenceWithMax(50),
         reminderAt: Instant? = null,
@@ -185,8 +185,8 @@ object LinkFixture {
         repeatDays: List<RepeatDay>? = null,
         repeatTime: String? = null,
         repeatTimezone: String? = null,
-    ): PatchLinkTodoRequest =
-        PatchLinkTodoRequest(
+    ): PatchLinkActionRequest =
+        PatchLinkActionRequest(
             id = id,
             title = title,
             reminderAt = reminderAt,

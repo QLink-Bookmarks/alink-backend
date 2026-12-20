@@ -1,5 +1,6 @@
 package com.akalinki.link.repository
 
+import com.akalinki.action.repository.table.Actions
 import com.akalinki.ai.domain.AiFailureReason
 import com.akalinki.ai.repository.table.AiJobs
 import com.akalinki.ai.repository.table.AvailableModels
@@ -54,7 +55,6 @@ import com.akalinki.link.repository.table.refreshUpdatedAt
 import com.akalinki.link.repository.table.searchTextExpression
 import com.akalinki.link.repository.table.toLinkDomain
 import com.akalinki.linkcontent.repository.table.LinkContents
-import com.akalinki.todo.repository.table.Todos
 import org.jetbrains.exposed.v1.core.Case
 import org.jetbrains.exposed.v1.core.Coalesce
 import org.jetbrains.exposed.v1.core.ColumnSet
@@ -132,8 +132,8 @@ class DbLinkRepository : LinkRepository {
             .unionAll(ownFoldersAggregate(userId))
             .unionAll(otherSharedFoldersAggregate(userId))
             .unionAll(ownMembershipsAggregate(userId))
-            .unionAll(ownLinkTodosAggregate(userId))
-            .unionAll(otherSharedLinkTodosAggregate(userId))
+            .unionAll(ownLinkActionsAggregate(userId))
+            .unionAll(otherSharedLinkActionsAggregate(userId))
             .map {
                 it.toLinkChangeAggregateQuery(
                     part = ownLinksPart,
@@ -216,33 +216,33 @@ class DbLinkRepository : LinkRepository {
                     .sumOrZero(),
             ).where { FolderMembers.userId eq userId }
 
-    private fun ownLinkTodosAggregate(userId: Long): Query =
+    private fun ownLinkActionsAggregate(userId: Long): Query =
         Links
-            .innerJoin(Todos)
+            .innerJoin(Actions)
             .select(
                 intLiteral(6),
                 countAll(),
-                Todos.id
+                Actions.id
                     .sumOrZero(),
-                Todos.updatedAt
+                Actions.updatedAt
                     .epochMicros()
                     .sumOrZero(),
             ).where { Links.ownerId eq userId }
 
-    private fun otherSharedLinkTodosAggregate(userId: Long): Query =
+    private fun otherSharedLinkActionsAggregate(userId: Long): Query =
         FolderMembers
             .innerJoin(Folders)
             .join(
                 otherTable = Links,
                 joinType = JoinType.INNER,
                 additionalConstraint = { Folders.id eq Links.folderId },
-            ).innerJoin(Todos)
+            ).innerJoin(Actions)
             .select(
                 intLiteral(7),
                 countAll(),
-                Todos.id
+                Actions.id
                     .sumOrZero(),
-                Todos.updatedAt
+                Actions.updatedAt
                     .epochMicros()
                     .sumOrZero(),
             ).where {

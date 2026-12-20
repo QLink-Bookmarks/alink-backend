@@ -2,6 +2,7 @@
 
 package com.akalinki.link.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.repository.AiJobRepository
 import com.akalinki.ai.repository.AiProviderRepository
 import com.akalinki.ai.repository.AvailableModelRepository
@@ -18,17 +19,16 @@ import com.akalinki.link.domain.Link
 import com.akalinki.link.domain.LinkStatus
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.ImportFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.insertAiContext
 import com.akalinki.support.koinGet
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -46,7 +46,7 @@ class GetLinkVersionServiceTest :
         val folders = koinGet<FolderRepository>()
         val members = koinGet<FolderMemberRepository>()
         val links = koinGet<LinkRepository>()
-        val todos = koinGet<TodoRepository>()
+        val actions = koinGet<ActionRepository>()
         val imports = koinGet<BookmarkImportRepository>()
         val getVersion = koinGet<GetLinkVersionService>()
         val jobs = koinGet<AiJobRepository>()
@@ -76,13 +76,13 @@ class GetLinkVersionServiceTest :
                 ),
             )
 
-        suspend fun insertTodo(
+        suspend fun insertAction(
             link: Link,
             isCompleted: Boolean = false,
         ): Long =
-            todos
+            actions
                 .insert(
-                    TodoFixture.createRandomTodoOf(
+                    ActionFixture.createRandomActionOf(
                         linkId = link.id!!,
                         ownerId = link.ownerId,
                         reminderAt = null,
@@ -127,19 +127,19 @@ class GetLinkVersionServiceTest :
             folders.update(folder.update(name = folder.name, emoji = folder.emoji, sharedAt = sharedAt))
         }
 
-        suspend fun setTodoCompleted(
-            todoId: Long,
+        suspend fun setActionCompleted(
+            actionId: Long,
             isCompleted: Boolean,
         ) {
-            val todo = todos.findById(todoId)!!
-            todos.update(
+            val action = actions.findById(actionId)!!
+            actions.update(
                 if (isCompleted) {
-                    todo.complete(
+                    action.complete(
                         Clock.System
                             .now(),
                     )
                 } else {
-                    todo.incomplete()
+                    action.incomplete()
                 },
             )
         }
@@ -431,7 +431,7 @@ class GetLinkVersionServiceTest :
             When("링크에 액션을 추가하면") {
                 val change =
                     suspend {
-                        insertTodo(link)
+                        insertAction(link)
                     }
 
                 Then("버전이 달라진다") {
@@ -442,32 +442,32 @@ class GetLinkVersionServiceTest :
             }
 
             When("액션을 완료하면") {
-                var todoId = 0L
-                beforeTest { todoId = insertTodo(link) }
+                var actionId = 0L
+                beforeTest { actionId = insertAction(link) }
 
                 Then("버전이 달라진다") {
                     val before = version(userId)
-                    setTodoCompleted(todoId = todoId, isCompleted = true)
+                    setActionCompleted(actionId = actionId, isCompleted = true)
                     version(userId) shouldNotBe before
                 }
             }
 
             When("완료한 액션을 되돌리면") {
-                var todoId = 0L
-                beforeTest { todoId = insertTodo(link, isCompleted = true) }
+                var actionId = 0L
+                beforeTest { actionId = insertAction(link, isCompleted = true) }
 
                 Then("버전이 달라진다") {
                     val before = version(userId)
-                    setTodoCompleted(todoId = todoId, isCompleted = false)
+                    setActionCompleted(actionId = actionId, isCompleted = false)
                     version(userId) shouldNotBe before
                 }
             }
 
             When("액션을 삭제하면") {
-                var todoId = 0L
-                beforeTest { todoId = insertTodo(link) }
+                var actionId = 0L
+                beforeTest { actionId = insertAction(link) }
 
-                val change = suspend { todos.deleteById(todoId) }
+                val change = suspend { actions.deleteById(actionId) }
 
                 Then("버전이 달라진다") {
                     val before = version(userId)
@@ -477,20 +477,20 @@ class GetLinkVersionServiceTest :
             }
 
             When("액션을 다른 링크로 옮기면") {
-                var todoId = 0L
+                var actionId = 0L
                 var targetId = 0L
                 beforeTest {
-                    todoId = insertTodo(link)
+                    actionId = insertAction(link)
                     targetId = insertLink(ownerId = userId).id!!
                 }
 
                 Then("버전이 달라진다") {
                     val before = version(userId)
-                    val todo = todos.findById(todoId)!!
-                    todos.update(
-                        todo.update(
+                    val action = actions.findById(actionId)!!
+                    actions.update(
+                        action.update(
                             linkId = targetId,
-                            title = todo.title,
+                            title = action.title,
                             reminderAt = null,
                             repeatUntil = null,
                             repeatDays = null,
@@ -582,7 +582,7 @@ class GetLinkVersionServiceTest :
             var otherMemberId = 0L
             lateinit var folder: Folder
             lateinit var link: Link
-            var todoId = 0L
+            var actionId = 0L
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
@@ -595,7 +595,7 @@ class GetLinkVersionServiceTest :
                 addMember(folder = folder, userId = userId)
                 addMember(folder = folder, userId = otherMemberId)
                 link = insertLink(ownerId = otherMemberId, folderId = folder.id)
-                todoId = insertTodo(link)
+                actionId = insertAction(link)
             }
 
             When("다른 멤버가 공유 폴더에 링크를 저장하면") {
@@ -660,7 +660,7 @@ class GetLinkVersionServiceTest :
             When("다른 멤버가 공유 폴더 링크에 액션을 추가하면") {
                 val change =
                     suspend {
-                        insertTodo(link)
+                        insertAction(link)
                     }
 
                 Then("버전이 달라진다") {
@@ -673,7 +673,7 @@ class GetLinkVersionServiceTest :
             When("다른 멤버가 공유 폴더 링크의 액션을 완료하면") {
                 val change =
                     suspend {
-                        setTodoCompleted(todoId = todoId, isCompleted = true)
+                        setActionCompleted(actionId = actionId, isCompleted = true)
                     }
 
                 Then("버전이 달라진다") {
@@ -686,7 +686,7 @@ class GetLinkVersionServiceTest :
             When("다른 멤버가 공유 폴더 링크의 액션을 삭제하면") {
                 val change =
                     suspend {
-                        todos.deleteById(todoId)
+                        actions.deleteById(actionId)
                     }
 
                 Then("버전이 달라진다") {
@@ -813,17 +813,17 @@ class GetLinkVersionServiceTest :
 
             When("관계없는 사용자가 자기 링크와 액션을 바꾸면") {
                 lateinit var unrelatedLink: Link
-                var unrelatedTodoId = 0L
+                var unrelatedActionId = 0L
 
                 beforeTest {
                     unrelatedLink = insertLink(ownerId = insertUser())
-                    unrelatedTodoId = insertTodo(unrelatedLink)
+                    unrelatedActionId = insertAction(unrelatedLink)
                 }
 
                 Then("버전이 그대로다") {
                     val before = version(userId)
                     links.update(linkWithUrl(unrelatedLink))
-                    setTodoCompleted(todoId = unrelatedTodoId, isCompleted = true)
+                    setActionCompleted(actionId = unrelatedActionId, isCompleted = true)
                     version(userId) shouldBe before
                 }
             }

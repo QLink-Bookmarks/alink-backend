@@ -1,5 +1,7 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.dto.LinkDetailActionQuery
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiFailureReason
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
@@ -13,13 +15,11 @@ import com.akalinki.link.dto.LinkDetailQuery
 import com.akalinki.link.dto.PublicLinkContentResponse
 import com.akalinki.link.dto.PublicLinkDetailResponse
 import com.akalinki.link.repository.LinkRepository
-import com.akalinki.todo.dto.LinkDetailTodoQuery
-import com.akalinki.todo.repository.TodoRepository
 
 class GetLinkDetailService(
     private val tx: TransactionRunner,
     private val linkRepository: LinkRepository,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
 ) {
     suspend fun getMemberLinkDetailOrNull(
         viewerId: Long,
@@ -46,16 +46,16 @@ class GetLinkDetailService(
                 faviconUrl = detail.faviconUrl,
                 isVideo = detail.isVideo,
                 content = PublicLinkContentResponse(excerpt = detail.contentExcerpt),
-                todos = null,
+                actions = null,
                 access = LinkAccess.PUBLIC,
             )
         }
 
     private suspend fun LinkDetailQuery.toMemberResponse(loginId: Long): GetLinkDetailResponse =
-        toResponse(todos = todoRepository.findAllByLinkIdForLinkDetail(id), isOwner = ownerId == loginId)
+        toResponse(actions = actionRepository.findAllByLinkIdForLinkDetail(id), isOwner = ownerId == loginId)
 
     private fun LinkDetailQuery.toResponse(
-        todos: List<LinkDetailTodoQuery>,
+        actions: List<LinkDetailActionQuery>,
         isOwner: Boolean,
     ): GetLinkDetailResponse =
         GetLinkDetailResponse(
@@ -74,7 +74,7 @@ class GetLinkDetailService(
             folderId = folderId,
             folderName = folderName,
             folderEmoji = folderEmoji,
-            todos = todos,
+            actions = actions,
             workModel = workModel,
             aiFailure =
                 if (status == LinkStatus.F) {

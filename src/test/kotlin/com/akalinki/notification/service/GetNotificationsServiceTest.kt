@@ -227,7 +227,7 @@ class GetNotificationsServiceTest :
         Given("생성 시각이 id 순서와 다르고 발송 순서도 다른 발송된 알림(같은 발송일 포함)") {
             lateinit var user: User
             lateinit var firedIds: List<Long>
-            lateinit var todoIds: List<Long>
+            lateinit var actionIds: List<Long>
             lateinit var pendingId: Number
             lateinit var otherUserId: Number
 
@@ -259,7 +259,7 @@ class GetNotificationsServiceTest :
                         userId = user.id!!,
                         createdHours = 2,
                         firedHours = 5,
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                     )
                 val createdLastFiredFirst =
                     insertNotificationAt(
@@ -273,7 +273,7 @@ class GetNotificationsServiceTest :
                         userId = user.id!!,
                         createdHours = 1,
                         firedHours = 3,
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                     )
                 val sameCreatedSameFired =
                     insertNotificationAt(
@@ -283,20 +283,20 @@ class GetNotificationsServiceTest :
                         context = NotificationContext.ANNOUNCE,
                     )
                 firedIds = listOf(firedLast, createdLastFiredFirst, firedMiddle, sameCreatedSameFired)
-                todoIds = listOf(firedLast, firedMiddle)
+                actionIds = listOf(firedLast, firedMiddle)
                 pendingId =
                     insertNotificationAt(
                         userId = user.id!!,
                         createdHours = 6,
                         firedHours = null,
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                     )
                 otherUserId =
                     insertNotificationAt(
                         userId = otherUser.id!!,
                         createdHours = 4,
                         firedHours = 4,
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                     )
             }
 
@@ -380,8 +380,8 @@ class GetNotificationsServiceTest :
                             .contents
                             .map { it.id }
 
-                    actual shouldBe todoIds.sorted()
-                    actual shouldNotBe stored(todoIds, createdAtDesc).reversed()
+                    actual shouldBe actionIds.sorted()
+                    actual shouldNotBe stored(actionIds, createdAtDesc).reversed()
                 }
             }
 
@@ -587,7 +587,7 @@ class GetNotificationsServiceTest :
                                 NotificationSearchCursor(
                                     orderKey = NotificationOrderKey.CREATED_AT,
                                     direction = SortDirection.DESC,
-                                    value = NotificationSearchCursorValue(type = NotificationContext.TODO),
+                                    value = NotificationSearchCursorValue(type = NotificationContext.ACTION),
                                 ),
                             )
                         getNotifications(cursor = cursor)

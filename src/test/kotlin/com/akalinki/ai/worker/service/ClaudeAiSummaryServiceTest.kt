@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.client.AiClient
 import com.akalinki.ai.client.AiClientRouter
 import com.akalinki.ai.client.claude.ClaudeSdkClient
@@ -54,7 +55,7 @@ import com.akalinki.folder.domain.Folder
 import com.akalinki.folder.repository.FolderRepository
 import com.akalinki.link.domain.LinkStatus
 import com.akalinki.link.repository.LinkRepository
-import com.akalinki.notification.service.ScheduleTodoNotificationService
+import com.akalinki.notification.service.ScheduleActionNotificationService
 import com.akalinki.support.BaseServiceTest
 import com.akalinki.support.ServiceTestEnvironment
 import com.akalinki.support.fixture.AiFixture
@@ -66,7 +67,6 @@ import com.akalinki.support.fixture.PromptFixture
 import com.akalinki.support.fixture.RandomFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import com.typesafe.config.ConfigFactory
@@ -128,7 +128,7 @@ class ClaudeAiSummaryServiceTest :
         val folders = koinGet<FolderRepository>()
         val jobs = koinGet<AiJobRepository>()
         val links = koinGet<LinkRepository>()
-        val todos = koinGet<TodoRepository>()
+        val actions = koinGet<ActionRepository>()
         val usage = koinGet<DailyUsageRepository>()
         val cipher = koinGet<ApiKeyCipher>()
         val maxOutputTokens = RandomFixture.randomInt(512, 2048)
@@ -196,7 +196,7 @@ class ClaudeAiSummaryServiceTest :
                             userProviderId = userProviderId,
                             modelId = modelId,
                             url = fixture.sourceUrl,
-                            generateTodo = true,
+                            generateAction = true,
                         ),
                 )
             return jobs
@@ -308,7 +308,7 @@ class ClaudeAiSummaryServiceTest :
                                 single { cipher }
                                 single { koinGet<MonitoringConfig>() }
                                 single { koinGet<PrometheusMeterRegistry>() }
-                                single { koinGet<ScheduleTodoNotificationService>() }
+                                single { koinGet<ScheduleActionNotificationService>() }
                             },
                         )
                     }
@@ -1092,17 +1092,17 @@ class ClaudeAiSummaryServiceTest :
                                     .takeIf { includeCache }
                             it.lastAiJobId shouldBe job.id
                         }
-                        val savedTodos =
-                            todos
+                        val savedActions =
+                            actions
                                 .findAllByLinkId(job.linkId)
                                 .associateBy { it.title }
-                        savedTodos.keys shouldBe setOf(fixture.scheduledAction, fixture.unscheduledAction)
-                        savedTodos
+                        savedActions.keys shouldBe setOf(fixture.scheduledAction, fixture.unscheduledAction)
+                        savedActions
                             .getValue(fixture.scheduledAction)
                             .reminderAt
                             ?.epochSeconds shouldBe
                             fixture.reminderAt.epochSeconds
-                        savedTodos
+                        savedActions
                             .getValue(fixture.unscheduledAction)
                             .reminderAt shouldBe null
                         recordedUsage(job)!!.let {
@@ -1251,7 +1251,7 @@ class ClaudeAiSummaryServiceTest :
                         .url
                         .toString() shouldBe "$baseUrl/v1/models?limit=1"
                     recordedUsage(job) shouldBe null
-                    todos.findAllByLinkId(job.linkId) shouldBe emptyList()
+                    actions.findAllByLinkId(job.linkId) shouldBe emptyList()
                 }
             }
 
@@ -1482,7 +1482,7 @@ class ClaudeAiSummaryServiceTest :
                             .findById(job.linkId)!!
                             .summary shouldBe null
                         recordedUsage(job) shouldBe null
-                        todos.findAllByLinkId(job.linkId) shouldBe emptyList()
+                        actions.findAllByLinkId(job.linkId) shouldBe emptyList()
                     }
                 }
             }
@@ -1543,7 +1543,7 @@ class ClaudeAiSummaryServiceTest :
                             .findById(job.linkId)!!
                             .status shouldBe LinkStatus.G
                         recordedUsage(job) shouldBe null
-                        todos.findAllByLinkId(job.linkId) shouldBe emptyList()
+                        actions.findAllByLinkId(job.linkId) shouldBe emptyList()
                     }
                 }
             }
@@ -1794,7 +1794,7 @@ class ClaudeAiSummaryServiceTest :
                             it.summary shouldBe fixture.summary
                             it.tags shouldBe listOf(fixture.tag)
                         }
-                        todos
+                        actions
                             .findAllByLinkId(job.linkId)
                             .map { it.title }
                             .toSet() shouldBe
@@ -2059,7 +2059,7 @@ class ClaudeAiSummaryServiceTest :
                             it.summary shouldBe null
                         }
                         recordedUsage(job) shouldBe null
-                        todos.findAllByLinkId(job.linkId) shouldBe emptyList()
+                        actions.findAllByLinkId(job.linkId) shouldBe emptyList()
                     }
                 }
             }
@@ -2225,22 +2225,22 @@ private fun verifyMessagesRequest(
         .jsonArray
         .map { it.jsonPrimitive.content } shouldBe
         listOf("integer", "null")
-    val todo =
+    val action =
         properties
             .getValue("todos")
             .jsonObject
             .getValue("items")
             .jsonObject
-    todo
+    action
         .getValue("additionalProperties")
         .jsonPrimitive.boolean shouldBe false
-    todo
+    action
         .getValue("required")
         .jsonArray
         .map { it.jsonPrimitive.content }
         .toSet() shouldBe setOf("title", "reminderAt")
     val reminder =
-        todo
+        action
             .getValue("properties")
             .jsonObject
             .getValue("reminderAt")

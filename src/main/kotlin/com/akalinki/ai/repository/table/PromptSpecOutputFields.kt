@@ -16,7 +16,11 @@ import kotlin.time.toKotlinInstant
 object PromptSpecOutputFields : Table("prompt_spec_output_fields") {
     val id = long("id").autoIncrement()
     val providerId = reference("provider_id", AiProviders.id, onDelete = ReferenceOption.CASCADE)
-    val field = enumerationByName<SummaryOutputField>("field", 20)
+    val field =
+        varchar(
+            "field",
+            20,
+        ).transform(wrap = SummaryOutputField::fromStored, unwrap = SummaryOutputField::value)
     val description = text("description")
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)

@@ -1,5 +1,7 @@
 package com.akalinki.link.route
 
+import com.akalinki.action.dto.LinkActionsResponse
+import com.akalinki.action.dto.PatchLinkActionsRequest
 import com.akalinki.ai.dto.AiSummaryRequest
 import com.akalinki.ai.dto.AiSummaryResponse
 import com.akalinki.common.docs.authErrorResponse
@@ -24,8 +26,6 @@ import com.akalinki.link.dto.SetLinkForgottenExclusionRequest
 import com.akalinki.link.dto.SetLinkPrivacyRequest
 import com.akalinki.link.dto.UpdateLinkRequest
 import com.akalinki.link.dto.UpdateLinkResponse
-import com.akalinki.todo.dto.LinkTodosResponse
-import com.akalinki.todo.dto.PatchLinkTodosRequest
 import io.github.smiley4.ktoropenapi.config.ResponsesConfig
 import io.github.smiley4.ktoropenapi.config.RouteConfig
 import io.ktor.http.HttpStatusCode
@@ -53,13 +53,13 @@ internal fun createLinkDocs(): RouteConfig.() -> Unit =
                         ErrorCode.LINK_THUMBNAIL_URL_NOT_ALLOWED,
                         ErrorCode.LINK_FAVICON_URL_NOT_ALLOWED,
                         ErrorCode.LINK_SOURCE_TYPE_NOT_ALLOWED,
-                        ErrorCode.TODO_TITLE_BLANK,
-                        ErrorCode.TODO_TITLE_OVER_MAX,
-                        ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE,
-                        ErrorCode.TODO_REPEAT_DAYS_EMPTY,
-                        ErrorCode.TODO_REPEAT_TIME_INVALID,
-                        ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
-                        ErrorCode.TODO_REMINDER_AT_INVALID,
+                        ErrorCode.ACTION_TITLE_BLANK,
+                        ErrorCode.ACTION_TITLE_OVER_MAX,
+                        ErrorCode.ACTION_REPEAT_FIELDS_INCOMPLETE,
+                        ErrorCode.ACTION_REPEAT_DAYS_EMPTY,
+                        ErrorCode.ACTION_REPEAT_TIME_INVALID,
+                        ErrorCode.ACTION_REPEAT_TIMEZONE_INVALID,
+                        ErrorCode.ACTION_REMINDER_AT_INVALID,
                     )
                 }
             }
@@ -106,13 +106,13 @@ internal fun updateLinkAiSummaryDocs(): RouteConfig.() -> Unit =
                         ErrorCode.LINK_THUMBNAIL_URL_NOT_ALLOWED,
                         ErrorCode.LINK_FAVICON_URL_NOT_ALLOWED,
                         ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED,
-                        ErrorCode.TODO_TITLE_BLANK,
-                        ErrorCode.TODO_TITLE_OVER_MAX,
-                        ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE,
-                        ErrorCode.TODO_REPEAT_DAYS_EMPTY,
-                        ErrorCode.TODO_REPEAT_TIME_INVALID,
-                        ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
-                        ErrorCode.TODO_REMINDER_AT_INVALID,
+                        ErrorCode.ACTION_TITLE_BLANK,
+                        ErrorCode.ACTION_TITLE_OVER_MAX,
+                        ErrorCode.ACTION_REPEAT_FIELDS_INCOMPLETE,
+                        ErrorCode.ACTION_REPEAT_DAYS_EMPTY,
+                        ErrorCode.ACTION_REPEAT_TIME_INVALID,
+                        ErrorCode.ACTION_REPEAT_TIMEZONE_INVALID,
+                        ErrorCode.ACTION_REMINDER_AT_INVALID,
                     )
                 }
             }
@@ -188,7 +188,7 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
         }
     }
 
-internal fun getLinkTodosDocs(): RouteConfig.() -> Unit =
+internal fun getLinkActionsDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크별 액션 조회 API"
         description = "링크 주인과 공유 폴더 멤버가 링크의 액션을 ID 오름차순으로 조회해요."
@@ -198,7 +198,7 @@ internal fun getLinkTodosDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) {
                 description = "링크별 액션 조회 성공"
-                body<ApiResponse<LinkTodosResponse>>()
+                body<ApiResponse<LinkActionsResponse>>()
             }
             code(HttpStatusCode.BadRequest) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_BAD_REQUEST) }
@@ -207,13 +207,13 @@ internal fun getLinkTodosDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.NotFound) {
                 description = "링크별 액션 조회에 필요한 리소스 조회 실패"
                 body<ApiResponse<ErrorDetail>> {
-                    examples(ErrorCode.TODO_OWNER_NOT_FOUND, ErrorCode.TODO_LINK_NOT_FOUND)
+                    examples(ErrorCode.ACTION_OWNER_NOT_FOUND, ErrorCode.ACTION_LINK_NOT_FOUND)
                 }
             }
         }
     }
 
-internal fun patchLinkTodosDocs(): RouteConfig.() -> Unit =
+internal fun patchLinkActionsDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크별 액션 일괄 저장 API"
         description =
@@ -222,27 +222,27 @@ internal fun patchLinkTodosDocs(): RouteConfig.() -> Unit =
             "삭제, 수정, 생성 순서로 각 목록의 앞부터 확인하며 처음 거절된 항목의 위치를 error.target에 표시해요."
         request {
             pathParameter<Long>("id") { description = "링크 ID" }
-            body<PatchLinkTodosRequest>()
+            body<PatchLinkActionsRequest>()
         }
         response {
             code(HttpStatusCode.OK) {
                 description = "저장된 링크의 액션 전체 목록 (ID 오름차순)"
-                body<ApiResponse<LinkTodosResponse>>()
+                body<ApiResponse<LinkActionsResponse>>()
             }
             code(HttpStatusCode.BadRequest) {
                 description = "액션 일괄 저장 요청 유효성 검증 실패"
                 body<ApiResponse<ErrorDetail>> {
-                    examples(ErrorCode.COMMON_BAD_REQUEST, ErrorCode.TODO_DUPLICATE_ID)
+                    examples(ErrorCode.COMMON_BAD_REQUEST, ErrorCode.ACTION_DUPLICATE_ID)
                     examples(
-                        ErrorCode.TODO_TITLE_BLANK,
-                        ErrorCode.TODO_TITLE_OVER_MAX,
-                        ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE,
-                        ErrorCode.TODO_REPEAT_DAYS_EMPTY,
-                        ErrorCode.TODO_REPEAT_TIME_INVALID,
-                        ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
+                        ErrorCode.ACTION_TITLE_BLANK,
+                        ErrorCode.ACTION_TITLE_OVER_MAX,
+                        ErrorCode.ACTION_REPEAT_FIELDS_INCOMPLETE,
+                        ErrorCode.ACTION_REPEAT_DAYS_EMPTY,
+                        ErrorCode.ACTION_REPEAT_TIME_INVALID,
+                        ErrorCode.ACTION_REPEAT_TIMEZONE_INVALID,
                         target = "todosToUpdate[0]",
                     )
-                    examples(ErrorCode.TODO_REMINDER_AT_INVALID, target = "todosToCreate[0]")
+                    examples(ErrorCode.ACTION_REMINDER_AT_INVALID, target = "todosToCreate[0]")
                 }
             }
             authErrorResponse()
@@ -250,14 +250,14 @@ internal fun patchLinkTodosDocs(): RouteConfig.() -> Unit =
                 description = "액션 일괄 저장 권한 검증 실패"
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.LINK_DIFFERENT_OWNER)
-                    examples(ErrorCode.TODO_DIFFERENT_OWNER, target = "todosToUpdate[0]")
+                    examples(ErrorCode.ACTION_DIFFERENT_OWNER, target = "todosToUpdate[0]")
                 }
             }
             code(HttpStatusCode.NotFound) {
                 description = "액션 일괄 저장에 필요한 리소스 조회 실패"
                 body<ApiResponse<ErrorDetail>> {
-                    examples(ErrorCode.TODO_OWNER_NOT_FOUND, ErrorCode.TODO_LINK_NOT_FOUND)
-                    examples(ErrorCode.TODO_NOT_FOUND, target = "todoIdsToDelete[0]")
+                    examples(ErrorCode.ACTION_OWNER_NOT_FOUND, ErrorCode.ACTION_LINK_NOT_FOUND)
+                    examples(ErrorCode.ACTION_NOT_FOUND, target = "todoIdsToDelete[0]")
                 }
             }
         }
@@ -455,14 +455,14 @@ internal fun patchLinkDocs(): RouteConfig.() -> Unit =
                         ErrorCode.COMMON_BAD_REQUEST,
                         ErrorCode.LINK_TITLE_BLANK,
                         ErrorCode.LINK_TITLE_OVER_MAX,
-                        ErrorCode.TODO_TITLE_BLANK,
-                        ErrorCode.TODO_TITLE_OVER_MAX,
-                        ErrorCode.TODO_DIFFERENT_LINK,
-                        ErrorCode.TODO_DUPLICATE_ID,
-                        ErrorCode.TODO_REPEAT_FIELDS_INCOMPLETE,
-                        ErrorCode.TODO_REPEAT_DAYS_EMPTY,
-                        ErrorCode.TODO_REPEAT_TIME_INVALID,
-                        ErrorCode.TODO_REPEAT_TIMEZONE_INVALID,
+                        ErrorCode.ACTION_TITLE_BLANK,
+                        ErrorCode.ACTION_TITLE_OVER_MAX,
+                        ErrorCode.ACTION_DIFFERENT_LINK,
+                        ErrorCode.ACTION_DUPLICATE_ID,
+                        ErrorCode.ACTION_REPEAT_FIELDS_INCOMPLETE,
+                        ErrorCode.ACTION_REPEAT_DAYS_EMPTY,
+                        ErrorCode.ACTION_REPEAT_TIME_INVALID,
+                        ErrorCode.ACTION_REPEAT_TIMEZONE_INVALID,
                     )
                 }
             }
@@ -473,7 +473,7 @@ internal fun patchLinkDocs(): RouteConfig.() -> Unit =
                     examples(
                         ErrorCode.LINK_DIFFERENT_OWNER,
                         ErrorCode.LINK_FOLDER_ACCESS_DENIED,
-                        ErrorCode.TODO_DIFFERENT_OWNER,
+                        ErrorCode.ACTION_DIFFERENT_OWNER,
                     )
                 }
             }
@@ -484,7 +484,7 @@ internal fun patchLinkDocs(): RouteConfig.() -> Unit =
                         ErrorCode.LINK_OWNER_NOT_FOUND,
                         ErrorCode.LINK_NOT_FOUND,
                         ErrorCode.LINK_FOLDER_NOT_FOUND,
-                        ErrorCode.TODO_NOT_FOUND,
+                        ErrorCode.ACTION_NOT_FOUND,
                     )
                 }
             }

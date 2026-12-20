@@ -1,8 +1,12 @@
 package com.akalinki.link.route
 
+import com.akalinki.action.dto.PatchLinkActionsRequest
+import com.akalinki.action.service.GetLinkActionsService
+import com.akalinki.action.service.PatchLinkActionsService
 import com.akalinki.ai.dto.AiSummaryRequest
 import com.akalinki.ai.service.UpdateLinkAiSummaryService
 import com.akalinki.auth.domain.JwtPrincipal
+import com.akalinki.common.docs.deprecated
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.http.validateBooleanQueryParameter
@@ -28,9 +32,6 @@ import com.akalinki.link.service.SetLinkForgottenExclusionService
 import com.akalinki.link.service.SetLinkPrivacyService
 import com.akalinki.link.service.UpdateLinkService
 import com.akalinki.plugin.respondMissingAccessToken
-import com.akalinki.todo.dto.PatchLinkTodosRequest
-import com.akalinki.todo.service.GetLinkTodosService
-import com.akalinki.todo.service.PatchLinkTodosService
 import io.github.smiley4.ktoropenapi.resources.delete
 import io.github.smiley4.ktoropenapi.resources.get
 import io.github.smiley4.ktoropenapi.resources.patch
@@ -42,24 +43,40 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.RoutingContext
 import org.koin.ktor.ext.inject
 
 fun Route.linkRoutes() {
     val createLinkService by inject<CreateLinkService>()
     val getLinkDetailService by inject<GetLinkDetailService>()
-    val getLinkTodosService by inject<GetLinkTodosService>()
+    val getLinkActionsService by inject<GetLinkActionsService>()
     val getLinkVersionService by inject<GetLinkVersionService>()
     val getLinksService by inject<GetLinksService>()
     val updateLinkService by inject<UpdateLinkService>()
     val setLinkPrivacyService by inject<SetLinkPrivacyService>()
     val patchLinkService by inject<PatchLinkService>()
-    val patchLinkTodosService by inject<PatchLinkTodosService>()
+    val patchLinkActionsService by inject<PatchLinkActionsService>()
     val deleteLinkService by inject<DeleteLinkService>()
     val setLinkFavoriteService by inject<SetLinkFavoriteService>()
     val recordLinkViewService by inject<RecordLinkViewService>()
     val setLinkForgottenExclusionService by inject<SetLinkForgottenExclusionService>()
     val copyLinkService by inject<CopyLinkService>()
     val updateLinkAiSummaryService by inject<UpdateLinkAiSummaryService>()
+
+    suspend fun RoutingContext.getLinkActions(id: Long) {
+        val principal = call.principal<JwtPrincipal>()!!
+        val response = getLinkActionsService.getLinkActions(principal.userId, id)
+
+        call.respondSuccess(HttpStatusCode.OK, response)
+    }
+
+    suspend fun RoutingContext.patchLinkActions(id: Long) {
+        val principal = call.principal<JwtPrincipal>()!!
+        val request = call.receive<PatchLinkActionsRequest>()
+        val response = patchLinkActionsService.patchLinkActions(principal.userId, id, request)
+
+        call.respondSuccess(HttpStatusCode.OK, response)
+    }
 
     authenticate {
         get<LinkResources.Version>(getLinkVersionDocs()) {
@@ -116,9 +133,9 @@ fun Route.linkRoutes() {
                     name = "isOwner",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 )
-            val includeTodos =
+            val includeActions =
                 call.validateBooleanQueryParameter(
-                    value = resource.includeTodos,
+                    value = resource.includeActions,
                     name = "includeTodos",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 ) ?: true
@@ -146,7 +163,7 @@ fun Route.linkRoutes() {
                         orderKey = resource.orderKey,
                         order = resource.order,
                         scrollRequest = scrollRequest,
-                        includeTodos = includeTodos,
+                        includeActions = includeActions,
                     )
                 }
             if (member != null) {
@@ -194,20 +211,15 @@ fun Route.linkRoutes() {
     }
 
     authenticate {
-        get<LinkResources.ById.Todos>(getLinkTodosDocs()) { resource ->
-            val principal = call.principal<JwtPrincipal>()!!
-            val response = getLinkTodosService.getLinkTodos(principal.userId, resource.parent.id)
-
-            call.respondSuccess(HttpStatusCode.OK, response)
+        get<LinkResources.ById.LegacyActions>(getLinkActionsDocs().deprecated()) { resource ->
+            getLinkActions(resource.parent.id)
         }
+        get<LinkResources.ById.Actions>(getLinkActionsDocs()) { resource -> getLinkActions(resource.parent.id) }
 
-        patch<LinkResources.ById.Todos>(patchLinkTodosDocs()) { resource ->
-            val principal = call.principal<JwtPrincipal>()!!
-            val request = call.receive<PatchLinkTodosRequest>()
-            val response = patchLinkTodosService.patchLinkTodos(principal.userId, resource.parent.id, request)
-
-            call.respondSuccess(HttpStatusCode.OK, response)
+        patch<LinkResources.ById.LegacyActions>(patchLinkActionsDocs().deprecated()) { resource ->
+            patchLinkActions(resource.parent.id)
         }
+        patch<LinkResources.ById.Actions>(patchLinkActionsDocs()) { resource -> patchLinkActions(resource.parent.id) }
 
         put<LinkResources.Ai>(updateLinkAiSummaryDocs()) {
             val principal = call.principal<JwtPrincipal>()!!

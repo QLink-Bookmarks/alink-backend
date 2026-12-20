@@ -1,5 +1,6 @@
 package com.akalinki.ai.worker
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiFailureDetail
 import com.akalinki.ai.domain.AiJobStatus
 import com.akalinki.ai.domain.AvailableModel
@@ -29,7 +30,6 @@ import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.copyForTestActive
 import com.akalinki.support.insertAiContext
 import com.akalinki.support.koinGet
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrowAny
@@ -47,7 +47,7 @@ class AiSummaryWorkerTest :
         val commandChannel = koinGet<Channel<Long>>()
         val userRepository = koinGet<UserRepository>()
         val linkRepository = koinGet<LinkRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val userProviderRepository = koinGet<UserProviderRepository>()
@@ -248,7 +248,7 @@ class AiSummaryWorkerTest :
                             modelId = model.id,
                             usageDate = LocalDate.now(ZoneOffset.UTC),
                         )
-                    val todos = todoRepository.findAllByLinkId(response.id)
+                    val actions = actionRepository.findAllByLinkId(response.id)
 
                     actualJob.status shouldBe AiJobStatus.C
                     actualJob.responseModelId shouldBe model.id
@@ -261,7 +261,7 @@ class AiSummaryWorkerTest :
                     fakeAiClient.requestedApiKeys shouldBe listOf("api-key")
                     usage!!.requests shouldBe 1
                     usage.tokens shouldBe 831
-                    todos.map { it.title } shouldBe listOf("AI 할 일")
+                    actions.map { it.title } shouldBe listOf("AI 할 일")
                 }
             }
 

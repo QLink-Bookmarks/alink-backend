@@ -1,5 +1,6 @@
 package com.akalinki.user.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.folder.repository.FolderRepository
@@ -10,16 +11,15 @@ import com.akalinki.link.dto.ReadableLinkCountsQuery
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.link.repository.LinkViewRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.LinkViewFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
 import com.akalinki.support.truncatedToSecond
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.dto.GetMyHomeResponse
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -36,7 +36,7 @@ class GetMyHomeServiceTest :
         val userRepository = koinGet<UserRepository>()
         val linkRepository = koinGet<LinkRepository>()
         val linkViewRepository = koinGet<LinkViewRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val folderRepository = koinGet<FolderRepository>()
         val folderMemberRepository = koinGet<FolderMemberRepository>()
         val service = koinGet<GetMyHomeService>()
@@ -62,12 +62,12 @@ class GetMyHomeServiceTest :
                 ),
             )
 
-        suspend fun insertTodo(
+        suspend fun insertAction(
             link: Link,
             reminderAt: Instant?,
             completedAt: Instant? = null,
-        ) = todoRepository.insert(
-            TodoFixture.createRandomTodoOf(
+        ) = actionRepository.insert(
+            ActionFixture.createRandomActionOf(
                 linkId = link.id!!,
                 ownerId = link.ownerId,
                 reminderAt = reminderAt,
@@ -100,12 +100,12 @@ class GetMyHomeServiceTest :
                             forgottenViewedAtOrBefore = forgottenViewedAtOrBefore,
                         )
                 }
-            val fixedTimeTodoRepository =
-                object : TodoRepository by todoRepository {
+            val fixedTimeActionRepository =
+                object : ActionRepository by actionRepository {
                     override suspend fun countDue(
                         ownerId: Long,
                         now: Instant,
-                    ): Int = todoRepository.countDue(ownerId = ownerId, now = fixedNow)
+                    ): Int = actionRepository.countDue(ownerId = ownerId, now = fixedNow)
                 }
             val fixedTimeApplication =
                 koinApplication {
@@ -116,7 +116,7 @@ class GetMyHomeServiceTest :
                                     tx = koinGet(),
                                     userRepository = userRepository,
                                     linkRepository = fixedTimeLinkRepository,
-                                    todoRepository = fixedTimeTodoRepository,
+                                    actionRepository = fixedTimeActionRepository,
                                 )
                             }
                         },
@@ -150,9 +150,9 @@ class GetMyHomeServiceTest :
                     favoriteAt = fixedNow,
                 )
                 insertLink(ownerId = userId, createdAt = fixedNow - 97.hours)
-                insertTodo(link = ownLink, reminderAt = fixedNow - 1.hours)
-                todoRepository.insert(
-                    TodoFixture.createRepeatingTodoOf(
+                insertAction(link = ownLink, reminderAt = fixedNow - 1.hours)
+                actionRepository.insert(
+                    ActionFixture.createRepeatingActionOf(
                         linkId = ownLink.id!!,
                         ownerId = userId,
                         reminderAt = fixedNow + 1.hours,
@@ -198,41 +198,41 @@ class GetMyHomeServiceTest :
                 Then("지난 액션과 다음 알림이 임박한 반복 액션을 센다") {
                     service
                         .getMyHome(userId)
-                        .dueTodoCount shouldBe 2
+                        .dueActionCount shouldBe 2
                 }
             }
 
             When("완료·알림 없음·24시간 이후인 액션이 있으면") {
                 beforeTest {
-                    insertTodo(link = ownLink, reminderAt = fixedNow - 2.hours, completedAt = fixedNow - 1.hours)
-                    insertTodo(link = ownLink, reminderAt = null)
-                    insertTodo(link = ownLink, reminderAt = fixedNow + 25.hours)
+                    insertAction(link = ownLink, reminderAt = fixedNow - 2.hours, completedAt = fixedNow - 1.hours)
+                    insertAction(link = ownLink, reminderAt = null)
+                    insertAction(link = ownLink, reminderAt = fixedNow + 25.hours)
                 }
 
                 Then("기한 조건을 만족하는 미완료 액션만 센다") {
                     service
                         .getMyHome(userId)
-                        .dueTodoCount shouldBe 2
+                        .dueActionCount shouldBe 2
                 }
             }
 
             When("알림 시각이 정확히 24시간 뒤인 미완료 액션이 있으면") {
-                beforeTest { insertTodo(link = ownLink, reminderAt = fixedNow + 24.hours) }
+                beforeTest { insertAction(link = ownLink, reminderAt = fixedNow + 24.hours) }
 
                 Then("그 액션을 개수에서 제외한다") {
                     fixedTimeService
                         .getMyHome(userId)
-                        .dueTodoCount shouldBe 2
+                        .dueActionCount shouldBe 2
                 }
             }
 
             When("알림 시각이 조회 시각과 같은 미완료 액션이 있으면") {
-                beforeTest { insertTodo(link = ownLink, reminderAt = fixedNow) }
+                beforeTest { insertAction(link = ownLink, reminderAt = fixedNow) }
 
                 Then("그 액션도 센다") {
                     fixedTimeService
                         .getMyHome(userId)
-                        .dueTodoCount shouldBe 3
+                        .dueActionCount shouldBe 3
                 }
             }
 
@@ -277,7 +277,7 @@ class GetMyHomeServiceTest :
             When("다른 사용자에게도 링크, 즐겨찾기, 액션이 있으면") {
                 beforeTest {
                     val other = insertLink(ownerId = otherId, createdAt = fixedNow, favoriteAt = fixedNow)
-                    insertTodo(link = other, reminderAt = fixedNow - 1.hours)
+                    insertAction(link = other, reminderAt = fixedNow - 1.hours)
                 }
 
                 Then("읽기 범위 밖의 링크와 다른 사용자의 액션을 제외한다") {
@@ -286,7 +286,7 @@ class GetMyHomeServiceTest :
                             linkCount = 3,
                             favoriteCount = 2,
                             recentLinkCount = 2,
-                            dueTodoCount = 2,
+                            dueActionCount = 2,
                             frequentLinkCount = 0,
                             forgottenLinkCount = 0,
                             failedLinkCount = 0,
@@ -312,7 +312,7 @@ class GetMyHomeServiceTest :
                             linkCount = 0,
                             favoriteCount = 0,
                             recentLinkCount = 0,
-                            dueTodoCount = 0,
+                            dueActionCount = 0,
                             frequentLinkCount = 0,
                             forgottenLinkCount = 0,
                             failedLinkCount = 0,

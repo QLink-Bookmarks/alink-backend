@@ -2,7 +2,8 @@
 
 package com.akalinki.link.dto
 
-import com.akalinki.todo.dto.LinkDetailTodoQuery
+import com.akalinki.action.dto.LinkDetailActionQuery
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -11,6 +12,7 @@ data class PatchLinkResponse(
     val title: String,
     val memo: String?,
     val tags: List<String>,
-    val todos: List<LinkDetailTodoQuery>,
+    @SerialName("todos")
+    val actions: List<LinkDetailActionQuery>,
     val isPublic: Boolean,
 )

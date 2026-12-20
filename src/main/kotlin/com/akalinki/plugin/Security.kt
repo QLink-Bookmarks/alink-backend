@@ -1,12 +1,12 @@
 package com.akalinki.plugin
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.akalinki.auth.domain.JwtPrincipal
 import com.akalinki.auth.domain.Role
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.response.respondError
 import com.akalinki.config.SecurityConfig
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall

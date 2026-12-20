@@ -1,5 +1,7 @@
 package com.akalinki.folder.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiJob
 import com.akalinki.ai.domain.DailyUsage
 import com.akalinki.ai.domain.UserProvider
@@ -22,20 +24,18 @@ import com.akalinki.notification.domain.Notification
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.NotificationFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getPublicLinks
 import com.akalinki.support.koinGet
 import com.akalinki.support.toPublicListItem
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
@@ -56,7 +56,7 @@ class DeleteFolderServiceTest :
         val folders = koinGet<FolderRepository>()
         val members = koinGet<FolderMemberRepository>()
         val links = koinGet<LinkRepository>()
-        val todos = koinGet<TodoRepository>()
+        val actions = koinGet<ActionRepository>()
         val notifications = koinGet<NotificationRepository>()
         val jobs = koinGet<AiJobRepository>()
         val users = koinGet<UserRepository>()
@@ -281,7 +281,7 @@ class DeleteFolderServiceTest :
                     shared = true,
                     option = "CaScAdE",
                     linksPerOwner = 3,
-                    title = "pending 이외 fired/failed TODO 이력과 무관한 링크·공지 알림이 함께 있을 때 cascade하면",
+                    title = "pending 이외 fired/failed ACTION 이력과 무관한 링크·공지 알림이 함께 있을 때 cascade하면",
                 ),
                 DeletionCase(
                     shared = false,
@@ -337,7 +337,7 @@ class DeleteFolderServiceTest :
                 lateinit var source: Folder
                 lateinit var target: Folder
                 lateinit var sourceLinks: List<Link>
-                lateinit var sourceTodos: List<Todo>
+                lateinit var sourceActions: List<Action>
                 lateinit var sourceJobs: List<AiJob>
                 lateinit var pending: List<Notification>
                 lateinit var history: List<Notification>
@@ -385,51 +385,52 @@ class DeleteFolderServiceTest :
                                 )
                             }
                         }
-                    sourceTodos =
+                    sourceActions =
                         sourceLinks.map {
-                            todos.insert(TodoFixture.createRandomTodoOf(linkId = it.id!!, ownerId = it.ownerId))
+                            actions.insert(ActionFixture.createRandomActionOf(linkId = it.id!!, ownerId = it.ownerId))
                         }
                     val aiState = insertAiJobsAndUsageFor(ownerId = owner.id!!, sourceLinks = sourceLinks)
                     sourceJobs = aiState.jobs
                     usage = aiState.usage
-                    // Every todo has recipients other than its owner too; deletion is context based.
+                    // Every action has recipients other than its owner too; deletion is context based.
                     pending =
-                        sourceTodos.flatMap { todo ->
+                        sourceActions.flatMap { action ->
                             listOf(owner, other).map { user ->
                                 notifications.insert(
                                     NotificationFixture.createRandomNotificationOf(
                                         userId = user.id!!,
-                                        contextId = todo.id!!,
+                                        contextId = action.id!!,
                                     ),
                                 )
                             }
                         }
                     history =
-                        sourceTodos.flatMap { todo ->
+                        sourceActions.flatMap { action ->
                             listOf(
-                                NotificationFixture.createTodoNotificationOf(
-                                    todo = todo,
-                                    willFireAt = todo.reminderAt!! - 1.days,
+                                NotificationFixture.createActionNotificationOf(
+                                    action = action,
+                                    willFireAt = action.reminderAt!! - 1.days,
                                     firedAt = RandomFixture.randomPastInstant(),
                                 ),
-                                NotificationFixture.createTodoNotificationOf(
-                                    todo = todo,
-                                    willFireAt = todo.reminderAt!! - 2.days,
+                                NotificationFixture.createActionNotificationOf(
+                                    action = action,
+                                    willFireAt = action.reminderAt!! - 2.days,
                                     failedAt = RandomFixture.randomPastInstant(),
                                 ),
                                 NotificationFixture.createRandomNotificationOf(
                                     userId = owner.id!!,
                                     context = NotificationContext.ANNOUNCE,
-                                    contextId = todo.id!!,
+                                    contextId = action.id!!,
                                 ),
                             ).map { notifications.insert(it) }
                         }
                     unrelated = links.insert(LinkFixture.createRandomLinkOf(ownerId = other.id!!, folderId = target.id))
-                    val unrelatedTodo =
-                        todos.insert(
-                            TodoFixture.createRandomTodoOf(linkId = unrelated.id!!, ownerId = other.id!!),
+                    val unrelatedAction =
+                        actions.insert(
+                            ActionFixture.createRandomActionOf(linkId = unrelated.id!!, ownerId = other.id!!),
                         )
-                    unrelatedPending = notifications.insert(NotificationFixture.createTodoNotificationOf(unrelatedTodo))
+                    unrelatedPending =
+                        notifications.insert(NotificationFixture.createActionNotificationOf(unrelatedAction))
                 }
 
                 When(case.title) {
@@ -457,7 +458,7 @@ class DeleteFolderServiceTest :
                                 option.equals("cascade", ignoreCase = true) && (shared || link.ownerId == owner.id)
                             if (deleted) {
                                 links.findById(link.id!!) shouldBe null
-                                todos.findById(sourceTodos[index].id!!) shouldBe null
+                                actions.findById(sourceActions[index].id!!) shouldBe null
                                 jobs.findById(sourceJobs[index].id!!) shouldBe null
                             } else {
                                 val destination =
@@ -465,14 +466,14 @@ class DeleteFolderServiceTest :
                                         option.equals("move", ignoreCase = true) && link.ownerId == owner.id
                                     }
                                 verifyLinkPreserved(original = link, folderId = destination)
-                                todos
-                                    .findById(sourceTodos[index].id!!)
-                                    ?.title shouldBe sourceTodos[index].title
+                                actions
+                                    .findById(sourceActions[index].id!!)
+                                    ?.title shouldBe sourceActions[index].title
                                 jobs
                                     .findById(sourceJobs[index].id!!)
                                     ?.prompt shouldBe sourceJobs[index].prompt
                             }
-                            pending.filter { it.contextId == sourceTodos[index].id }.forEach {
+                            pending.filter { it.contextId == sourceActions[index].id }.forEach {
                                 (notifications.findById(it.id!!) == null) shouldBe deleted
                             }
                         }
@@ -595,8 +596,11 @@ class DeleteFolderServiceTest :
                 members.insertIfAbsent(
                     FolderMemberFixture.createOwnerMember(folderId = source.id!!, userId = owner.id!!),
                 )
-                val todo = todos.insert(TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = owner.id!!))
-                pending = notifications.insert(NotificationFixture.createTodoNotificationOf(todo))
+                val action =
+                    actions.insert(
+                        ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = owner.id!!),
+                    )
+                pending = notifications.insert(NotificationFixture.createActionNotificationOf(action))
             }
             listOf(0L, RandomFixture.randomId()).forEach { targetId ->
                 When("존재하지 않는 target $targetId 로 move하면") {

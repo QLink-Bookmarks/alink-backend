@@ -18,7 +18,11 @@ object Notifications : Table("notifications") {
     val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE)
     val title = varchar("title", 50)
     val message = varchar("message", 200)
-    val context = enumerationByName<NotificationContext>("context", 20)
+    val context =
+        varchar(
+            "context",
+            20,
+        ).transform(wrap = NotificationContext::fromStored, unwrap = NotificationContext::value)
     val contextId = long("context_id")
     val willFireAt = timestamp("will_fire_at")
     val scheduledAt = timestamp("scheduled_at").nullable()

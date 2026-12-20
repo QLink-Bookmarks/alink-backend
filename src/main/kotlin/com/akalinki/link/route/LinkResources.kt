@@ -1,6 +1,7 @@
 package com.akalinki.link.route
 
 import io.ktor.resources.Resource
+import kotlinx.serialization.SerialName
 
 @Resource("/links")
 class LinkResources(
@@ -17,7 +18,8 @@ class LinkResources(
     val isForgotten: Boolean? = null,
     val status: String? = null,
     val isOwner: Boolean? = null,
-    val includeTodos: Boolean? = null,
+    @SerialName("includeTodos")
+    val includeActions: Boolean? = null,
 ) {
     @Resource("ai")
     class Ai(
@@ -60,7 +62,12 @@ class LinkResources(
         )
 
         @Resource("todos")
-        class Todos(
+        class LegacyActions(
+            val parent: ById,
+        )
+
+        @Resource("actions")
+        class Actions(
             val parent: ById,
         )
     }

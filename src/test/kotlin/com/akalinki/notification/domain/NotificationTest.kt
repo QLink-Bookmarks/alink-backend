@@ -1,10 +1,10 @@
 package com.akalinki.notification.domain
 
+import com.akalinki.action.domain.Action
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.support.fixture.NotificationFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.todo.domain.Todo
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -19,8 +19,8 @@ class NotificationTest :
                 Clock.System
                     .now()
                     .plus(1.days)
-            val todo =
-                Todo(
+            val action =
+                Action(
                     id = RandomFixture.randomId(),
                     linkId = RandomFixture.randomId(),
                     ownerId = RandomFixture.randomId(),
@@ -29,15 +29,20 @@ class NotificationTest :
                 )
 
             When("알림 있는 할 일로 notification 생성을") {
-                val actual = Notification.todo(todo = todo, linkTitle = "내 북마크", linkUrl = "https://example.com/a")
+                val actual =
+                    Notification.action(
+                        action = action,
+                        linkTitle = "내 북마크",
+                        linkUrl = "https://example.com/a",
+                    )
 
                 Then("성공한다") {
                     actual shouldNotBe null
-                    actual!!.userId shouldBe todo.ownerId
-                    actual.title shouldBe todo.title
+                    actual!!.userId shouldBe action.ownerId
+                    actual.title shouldBe action.title
                     actual.message shouldBe "북마크 링크: 내 북마크 (https://example.com/a)"
-                    actual.context shouldBe NotificationContext.TODO
-                    actual.contextId shouldBe todo.id
+                    actual.context shouldBe NotificationContext.ACTION
+                    actual.contextId shouldBe action.id
                     actual.willFireAt shouldBe reminderAt
                     actual.isPending shouldBe true
                 }
@@ -46,7 +51,7 @@ class NotificationTest :
             When("링크 제목과 url이 길면") {
                 val longTitle = "가".repeat(40)
                 val longUrl = "https://example.com/${"path/".repeat(20)}"
-                val actual = Notification.todo(todo = todo, linkTitle = longTitle, linkUrl = longUrl)
+                val actual = Notification.action(action = action, linkTitle = longTitle, linkUrl = longUrl)
 
                 Then("제목은 20자, url은 30자로 잘리고 …가 붙는다") {
                     actual shouldNotBe null
@@ -56,8 +61,8 @@ class NotificationTest :
 
             When("알림 없는 할 일로 notification 생성을") {
                 val actual =
-                    Notification.todo(
-                        todo = Todo(linkId = todo.linkId, ownerId = todo.ownerId, title = todo.title),
+                    Notification.action(
+                        action = Action(linkId = action.linkId, ownerId = action.ownerId, title = action.title),
                         linkTitle = "내 북마크",
                         linkUrl = "https://example.com/a",
                     )
@@ -69,9 +74,9 @@ class NotificationTest :
 
             When("완료된 할 일로 notification 생성을") {
                 val actual =
-                    Notification.todo(
-                        todo =
-                            todo.complete(
+                    Notification.action(
+                        action =
+                            action.complete(
                                 Clock.System
                                     .now(),
                             ),
@@ -90,19 +95,24 @@ class NotificationTest :
                 Clock.System
                     .now()
                     .plus(1.days)
-            val todo =
-                Todo(
+            val action =
+                Action(
                     id = RandomFixture.randomId(),
                     linkId = RandomFixture.randomId(),
                     ownerId = RandomFixture.randomId(),
                     title = RandomFixture.randomSentenceWithMax(50),
                     reminderAt = reminderAt,
                 )
-            val notification = Notification.todo(todo = todo, linkTitle = "내 북마크", linkUrl = "https://example.com/a")!!
+            val notification =
+                Notification.action(
+                    action = action,
+                    linkTitle = "내 북마크",
+                    linkUrl = "https://example.com/a",
+                )!!
 
             When("같은 할 일로 판별하면") {
                 Then("true 를 반환한다") {
-                    notification.isFrom(todo) shouldBe true
+                    notification.isFrom(action) shouldBe true
                 }
             }
 
@@ -115,17 +125,17 @@ class NotificationTest :
 
                 Then("상태와 무관하게 true 를 반환한다") {
                     fired.isPending shouldBe false
-                    fired.isFrom(todo) shouldBe true
+                    fired.isFrom(action) shouldBe true
                 }
             }
 
             When("리마인더 시각이 다른 할 일로 판별하면") {
                 val rescheduled =
-                    Todo(
-                        id = todo.id,
-                        linkId = todo.linkId,
-                        ownerId = todo.ownerId,
-                        title = todo.title,
+                    Action(
+                        id = action.id,
+                        linkId = action.linkId,
+                        ownerId = action.ownerId,
+                        title = action.title,
                         reminderAt = reminderAt.plus(1.days),
                     )
 
@@ -135,17 +145,17 @@ class NotificationTest :
             }
 
             When("다른 할 일(contextId)로 판별하면") {
-                val otherTodo =
-                    Todo(
-                        id = todo.id!! + 1,
-                        linkId = todo.linkId,
-                        ownerId = todo.ownerId,
-                        title = todo.title,
+                val otherAction =
+                    Action(
+                        id = action.id!! + 1,
+                        linkId = action.linkId,
+                        ownerId = action.ownerId,
+                        title = action.title,
                         reminderAt = reminderAt,
                     )
 
                 Then("false 를 반환한다") {
-                    notification.isFrom(otherTodo) shouldBe false
+                    notification.isFrom(otherAction) shouldBe false
                 }
             }
         }
@@ -241,7 +251,7 @@ class NotificationTest :
                     userId = RandomFixture.randomId(),
                     title = RandomFixture.randomSentenceWithMax(50),
                     message = RandomFixture.randomSentenceWithMax(200),
-                    context = NotificationContext.TODO,
+                    context = NotificationContext.ACTION,
                     contextId = RandomFixture.randomId(),
                     willFireAt =
                         Clock.System
@@ -337,7 +347,7 @@ class NotificationTest :
                         userId = RandomFixture.randomId(),
                         title = " ",
                         message = RandomFixture.randomSentenceWithMax(200),
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                         contextId = RandomFixture.randomId(),
                         willFireAt =
                             Clock.System
@@ -368,7 +378,7 @@ class NotificationTest :
                         userId = userId,
                         title = RandomFixture.randomSentenceWithMax(50),
                         message = RandomFixture.randomSentenceWithMax(200),
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                         contextId = RandomFixture.randomId(),
                         willFireAt =
                             Clock.System
@@ -396,7 +406,7 @@ class NotificationTest :
                         userId = userId,
                         title = RandomFixture.randomSentenceWithMax(50),
                         message = RandomFixture.randomSentenceWithMax(200),
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                         contextId = RandomFixture.randomId(),
                         willFireAt =
                             Clock.System
@@ -422,7 +432,7 @@ class NotificationTest :
                         userId = userId,
                         title = RandomFixture.randomSentenceWithMax(50),
                         message = RandomFixture.randomSentenceWithMax(200),
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                         contextId = RandomFixture.randomId(),
                         willFireAt =
                             Clock.System
@@ -449,7 +459,7 @@ class NotificationTest :
                         userId = userId,
                         title = RandomFixture.randomSentenceWithMax(50),
                         message = RandomFixture.randomSentenceWithMax(200),
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                         contextId = RandomFixture.randomId(),
                         willFireAt =
                             Clock.System

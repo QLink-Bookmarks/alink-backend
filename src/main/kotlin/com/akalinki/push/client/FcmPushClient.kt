@@ -1,10 +1,10 @@
 package com.akalinki.push.client
 
+import com.akalinki.device.domain.DevicePlatform
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.Message
 import com.google.firebase.messaging.MulticastMessage
 import com.google.firebase.messaging.Notification
-import com.akalinki.device.domain.DevicePlatform
 
 class FcmPushClient(
     private val firebaseInitializer: FirebaseInitializer,

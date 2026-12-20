@@ -1,9 +1,9 @@
 package com.akalinki.support
 
+import com.akalinki.action.service.GetActionsService
 import com.akalinki.common.scroll.ScrollRequest
 import com.akalinki.link.service.GetLinkDetailService
 import com.akalinki.link.service.GetLinksService
-import com.akalinki.todo.service.GetTodosService
 import io.kotest.matchers.nulls.shouldNotBeNull
 
 suspend fun GetLinkDetailService.getMemberLinkDetail(
@@ -29,7 +29,7 @@ suspend fun GetLinksService.getMemberLinks(
     scrollRequest = scrollRequest,
 ).shouldNotBeNull()
 
-suspend fun GetTodosService.getMemberTodos(
+suspend fun GetActionsService.getMemberActions(
     loginId: Long,
     status: String? = null,
     orderKey: String? = null,
@@ -37,7 +37,7 @@ suspend fun GetTodosService.getMemberTodos(
     scrollRequest: ScrollRequest,
     isCompleted: Boolean?,
     reminderAt: String?,
-) = getTodos(
+) = getActions(
     loginId = loginId,
     status = status,
     orderKey = orderKey,

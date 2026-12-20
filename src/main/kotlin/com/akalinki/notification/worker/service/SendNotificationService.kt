@@ -1,5 +1,6 @@
 package com.akalinki.notification.worker.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.transaction.TransactionRunner
@@ -12,7 +13,6 @@ import com.akalinki.notification.dto.SendNotificationResult
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.push.client.PushNotificationSendRequest
 import com.akalinki.push.client.PushNotificationSenderRouter
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import org.slf4j.Logger
 import kotlin.time.Clock
@@ -23,7 +23,7 @@ class SendNotificationService(
     private val userRepository: UserRepository,
     private val deviceTokenRepository: DeviceTokenRepository,
     private val senderRouter: PushNotificationSenderRouter,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
     private val linkRepository: LinkRepository,
     private val log: Logger,
 ) {
@@ -56,7 +56,7 @@ class SendNotificationService(
                     )
 
                 if (savedNotification.firedAt != null) {
-                    createNextTodoNotificationIfNeeded(savedNotification)
+                    createNextActionNotificationIfNeeded(savedNotification)
                 }
 
                 savedNotification
@@ -120,37 +120,37 @@ class SendNotificationService(
             data =
                 mapOf(
                     "notificationId" to id.toString(),
-                    "context" to context.name,
+                    "context" to context.value,
                     "contextId" to contextId.toString(),
                 ),
         )
 
-    private suspend fun createNextTodoNotificationIfNeeded(notification: Notification) {
-        if (!notification.isTodo) {
+    private suspend fun createNextActionNotificationIfNeeded(notification: Notification) {
+        if (!notification.isAction) {
             return
         }
 
-        val todo =
-            todoRepository.findByIdForShare(notification.contextId) ?: return
-        if (!todo.hasRepeat) {
+        val action =
+            actionRepository.findByIdForShare(notification.contextId) ?: return
+        if (!action.hasRepeat) {
             return
         }
 
-        val savedTodo =
-            todoRepository.update(
-                todo.setNextReminder(
+        val savedAction =
+            actionRepository.update(
+                action.setNextReminder(
                     Clock.System
                         .now(),
                 ),
             )
-        val link = linkRepository.findById(savedTodo.linkId) ?: return
+        val link = linkRepository.findById(savedAction.linkId) ?: return
         Notification
-            .todo(todo = savedTodo, linkTitle = link.title, linkUrl = link.url)
+            .action(action = savedAction, linkTitle = link.title, linkUrl = link.url)
             ?.takeUnless { nextNotification ->
                 notificationRepository
                     .findPendingByContext(
-                        context = NotificationContext.TODO,
-                        contextId = savedTodo.id!!,
+                        context = NotificationContext.ACTION,
+                        contextId = savedAction.id!!,
                     ).any { it.willFireAt == nextNotification.willFireAt }
             }?.let { notificationRepository.insert(it) }
     }

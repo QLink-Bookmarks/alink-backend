@@ -1,5 +1,6 @@
 package com.akalinki.folder.service
 
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.error.requireFalse
@@ -14,7 +15,6 @@ import com.akalinki.link.repository.LinkRepository
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.notification.worker.TaskScheduler
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import kotlin.time.Clock
 
@@ -24,7 +24,7 @@ class DeleteFolderService(
     private val linkRepository: LinkRepository,
     private val userRepository: UserRepository,
     private val folderMemberRepository: FolderMemberRepository,
-    private val todoRepository: TodoRepository,
+    private val actionRepository: ActionRepository,
     private val notificationRepository: NotificationRepository,
     private val taskScheduler: TaskScheduler,
 ) {
@@ -80,11 +80,11 @@ class DeleteFolderService(
                         callerId = loginId,
                         options = options,
                     )
-                val todos = todoRepository.findAllByLinkIdsForUpdate(plan.deleteLinkIds)
+                val actions = actionRepository.findAllByLinkIdsForUpdate(plan.deleteLinkIds)
                 val cancelNotificationIds =
                     notificationRepository.deletePendingByContextIds(
-                        context = NotificationContext.TODO,
-                        ids = todos.map { it.id!! },
+                        context = NotificationContext.ACTION,
+                        ids = actions.map { it.id!! },
                     )
                 val now =
                     Clock.System

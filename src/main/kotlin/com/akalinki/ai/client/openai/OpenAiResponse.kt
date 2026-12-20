@@ -1,5 +1,12 @@
 package com.akalinki.ai.client.openai
 
+import com.akalinki.ai.client.AiClientReply
+import com.akalinki.ai.client.AiClientReply.Failure
+import com.akalinki.ai.client.AiVendorHttpFailure
+import com.akalinki.ai.client.apiKeyHttpFailure
+import com.akalinki.ai.client.summaryReply
+import com.akalinki.ai.dto.AiApiKeyClientFailureKind
+import com.akalinki.ai.dto.AiSummaryClientFailureKind
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.openai.core.JsonValue
@@ -8,13 +15,6 @@ import com.openai.errors.OpenAIInvalidDataException
 import com.openai.models.responses.Response
 import com.openai.models.responses.ResponseOutputMessage
 import com.openai.models.responses.ResponseStatus
-import com.akalinki.ai.client.AiClientReply
-import com.akalinki.ai.client.AiClientReply.Failure
-import com.akalinki.ai.client.AiVendorHttpFailure
-import com.akalinki.ai.client.apiKeyHttpFailure
-import com.akalinki.ai.client.summaryReply
-import com.akalinki.ai.dto.AiApiKeyClientFailureKind
-import com.akalinki.ai.dto.AiSummaryClientFailureKind
 import kotlin.jvm.optionals.getOrNull
 
 private val responseReader =

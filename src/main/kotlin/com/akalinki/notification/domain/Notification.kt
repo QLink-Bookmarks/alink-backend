@@ -1,11 +1,11 @@
 package com.akalinki.notification.domain
 
+import com.akalinki.action.domain.Action
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.common.error.requireNotOver
 import com.akalinki.common.error.requireTrue
 import com.akalinki.common.text.truncate
-import com.akalinki.todo.domain.Todo
 import kotlin.time.Instant
 
 private const val MAX_TITLE_LENGTH = 50
@@ -45,10 +45,10 @@ class Notification(
     val isPending: Boolean
         get() = firedAt == null && failedAt == null
 
-    val isTodo: Boolean
-        get() = context == NotificationContext.TODO
+    val isAction: Boolean
+        get() = context == NotificationContext.ACTION
 
-    fun isFrom(todo: Todo): Boolean = isTodo && contextId == todo.id && willFireAt == todo.reminderAt
+    fun isFrom(action: Action): Boolean = isAction && contextId == action.id && willFireAt == action.reminderAt
 
     fun isSameSchedule(other: Notification): Boolean =
         userId == other.userId &&
@@ -138,26 +138,26 @@ class Notification(
         )
 
     companion object {
-        fun todo(
-            todo: Todo,
+        fun action(
+            action: Action,
             linkTitle: String,
             linkUrl: String,
         ): Notification? {
-            val todoId = todo.id ?: return null
-            val reminderAt = todo.reminderAt ?: return null
-            if (todo.isCompleted) return null
+            val actionId = action.id ?: return null
+            val reminderAt = action.reminderAt ?: return null
+            if (action.isCompleted) return null
 
             return Notification(
-                userId = todo.ownerId,
-                title = todo.title,
-                message = todoMessage(linkTitle, linkUrl),
-                context = NotificationContext.TODO,
-                contextId = todoId,
+                userId = action.ownerId,
+                title = action.title,
+                message = actionMessage(linkTitle, linkUrl),
+                context = NotificationContext.ACTION,
+                contextId = actionId,
                 willFireAt = reminderAt,
             )
         }
 
-        private fun todoMessage(
+        private fun actionMessage(
             linkTitle: String,
             linkUrl: String,
         ): String = "북마크 링크: ${linkTitle.truncate(MAX_LINK_TITLE_LENGTH)} (${linkUrl.truncate(MAX_LINK_URL_LENGTH)})"

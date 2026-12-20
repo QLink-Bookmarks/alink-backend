@@ -1,5 +1,7 @@
 package com.akalinki.folder.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiJob
 import com.akalinki.ai.domain.UserProvider
 import com.akalinki.ai.repository.AiJobRepository
@@ -18,17 +20,15 @@ import com.akalinki.link.repository.LinkRepository
 import com.akalinki.notification.domain.Notification
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.NotificationFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
@@ -51,7 +51,7 @@ class TransferFolderOwnerServiceTest :
         val folders = koinGet<FolderRepository>()
         val members = koinGet<FolderMemberRepository>()
         val links = koinGet<LinkRepository>()
-        val todos = koinGet<TodoRepository>()
+        val actions = koinGet<ActionRepository>()
         val notifications = koinGet<NotificationRepository>()
 
         suspend fun insertAiJobsFor(
@@ -88,7 +88,7 @@ class TransferFolderOwnerServiceTest :
             lateinit var other: User
             lateinit var folder: Folder
             lateinit var savedLinks: List<Link>
-            lateinit var savedTodos: List<Todo>
+            lateinit var savedActions: List<Action>
             lateinit var savedJobs: List<AiJob>
             lateinit var savedNotifications: List<Notification>
             var inviteId = 0L
@@ -108,14 +108,14 @@ class TransferFolderOwnerServiceTest :
                     listOf(owner, target, other).map {
                         links.insert(LinkFixture.createRandomLinkOf(ownerId = it.id!!, folderId = folder.id))
                     }
-                savedTodos =
+                savedActions =
                     savedLinks.map {
-                        todos.insert(
-                            TodoFixture.createRandomTodoOf(linkId = it.id!!, ownerId = it.ownerId),
+                        actions.insert(
+                            ActionFixture.createRandomActionOf(linkId = it.id!!, ownerId = it.ownerId),
                         )
                     }
                 savedNotifications =
-                    savedTodos.map { notifications.insert(NotificationFixture.createTodoNotificationOf(it)) }
+                    savedActions.map { notifications.insert(NotificationFixture.createActionNotificationOf(it)) }
                 savedJobs = insertAiJobsFor(ownerId = owner.id!!, sourceLinks = savedLinks)
                 inviteToken = "invite-${RandomFixture.randomId()}"
                 inviteId =
@@ -146,8 +146,8 @@ class TransferFolderOwnerServiceTest :
                     actual.status shouldBe original.status
                     actual.updatedAt shouldBe original.updatedAt
                 }
-                savedTodos.forEach {
-                    todos
+                savedActions.forEach {
+                    actions
                         .findById(it.id!!)
                         ?.title shouldBe it.title
                 }

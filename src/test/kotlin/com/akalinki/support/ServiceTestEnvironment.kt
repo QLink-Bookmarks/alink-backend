@@ -269,7 +269,10 @@ object ServiceTestEnvironment {
                 com.akalinki.auth.client.GoogleAuthResourceClient(
                     httpClient = get<MockAuthHttpEngine>().client,
                     googleConfig = get(),
-                    idTokenVerifierLog = LoggerFactory.getLogger(com.akalinki.auth.client.OidcIdTokenVerifier::class.java),
+                    idTokenVerifierLog =
+                        LoggerFactory.getLogger(
+                            com.akalinki.auth.client.OidcIdTokenVerifier::class.java,
+                        ),
                 )
             }
 
@@ -288,7 +291,10 @@ object ServiceTestEnvironment {
                 com.akalinki.auth.client.AppleAuthResourceClient(
                     httpClient = get<MockAuthHttpEngine>().client,
                     appleConfig = get(),
-                    idTokenVerifierLog = LoggerFactory.getLogger(com.akalinki.auth.client.OidcIdTokenVerifier::class.java),
+                    idTokenVerifierLog =
+                        LoggerFactory.getLogger(
+                            com.akalinki.auth.client.OidcIdTokenVerifier::class.java,
+                        ),
                 )
             }
 

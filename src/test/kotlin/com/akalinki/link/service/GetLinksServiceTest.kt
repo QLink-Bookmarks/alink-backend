@@ -1,5 +1,7 @@
 package com.akalinki.link.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.ai.domain.AiProvider
 import com.akalinki.ai.domain.AiProviderType
 import com.akalinki.ai.domain.AvailableModel
@@ -25,30 +27,28 @@ import com.akalinki.link.domain.MatchedField
 import com.akalinki.link.domain.SearchKeyword
 import com.akalinki.link.domain.Snippet
 import com.akalinki.link.domain.SourceType
+import com.akalinki.link.dto.ActionCountsResponse
 import com.akalinki.link.dto.LinkListFiltersQuery
 import com.akalinki.link.dto.LinkSearchCursor
 import com.akalinki.link.dto.LinkSearchCursorValue
 import com.akalinki.link.dto.LinkViewFiltersQuery
 import com.akalinki.link.dto.SearchLinksQuery
-import com.akalinki.link.dto.TodoCountsResponse
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.linkcontent.repository.LinkContentRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.AiFixture
 import com.akalinki.support.fixture.FolderFixture
 import com.akalinki.support.fixture.FolderMemberFixture
 import com.akalinki.support.fixture.LinkContentFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.fixture.withPublication
 import com.akalinki.support.getMemberLinkDetail
 import com.akalinki.support.getMemberLinks
 import com.akalinki.support.koinGet
 import com.akalinki.support.truncatedToSecond
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -76,7 +76,7 @@ class GetLinksServiceTest :
         val folderRepository = koinGet<FolderRepository>()
         val folderMemberRepository = koinGet<FolderMemberRepository>()
         val linkRepository = koinGet<LinkRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val aiProviderRepository = koinGet<AiProviderRepository>()
         val availableModelRepository = koinGet<AvailableModelRepository>()
         val linkContentRepository = koinGet<LinkContentRepository>()
@@ -119,11 +119,11 @@ class GetLinksServiceTest :
         Given("액션이 저장된 링크가 있는 사용자") {
             lateinit var link: Link
             val requestedLinkIds = mutableListOf<List<Long>>()
-            val recordingTodoRepository =
-                object : TodoRepository by todoRepository {
-                    override suspend fun findAllByLinkIds(linkIds: List<Long>): List<Todo> {
+            val recordingActionRepository =
+                object : ActionRepository by actionRepository {
+                    override suspend fun findAllByLinkIds(linkIds: List<Long>): List<Action> {
                         requestedLinkIds.add(linkIds)
-                        return todoRepository.findAllByLinkIds(linkIds)
+                        return actionRepository.findAllByLinkIds(linkIds)
                     }
                 }
             val application =
@@ -134,7 +134,7 @@ class GetLinksServiceTest :
                                 GetLinksService(
                                     tx = koinGet(),
                                     linkRepository = linkRepository,
-                                    todoRepository = recordingTodoRepository,
+                                    actionRepository = recordingActionRepository,
                                     userRepository = userRepository,
                                     folderAccessValidator = koinGet<FolderAccessValidator>(),
                                 )
@@ -149,12 +149,12 @@ class GetLinksServiceTest :
                 requestedLinkIds.clear()
                 val owner = userRepository.insert(UserFixture.createRandomValidUser())
                 link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = owner.id!!))
-                todoRepository.insert(
-                    TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = link.ownerId, reminderAt = null),
+                actionRepository.insert(
+                    ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = link.ownerId, reminderAt = null),
                 )
             }
 
-            suspend fun getLinks(includeTodos: Boolean) =
+            suspend fun getLinks(includeActions: Boolean) =
                 service
                     .getMemberLinksOrNull(
                         viewerId = link.ownerId,
@@ -164,29 +164,30 @@ class GetLinksServiceTest :
                         orderKey = null,
                         order = null,
                         scrollRequest = ScrollRequest(),
-                        includeTodos = includeTodos,
+                        includeActions = includeActions,
                     )!!
                     .contents
                     .single()
 
-            When("includeTodos가 true면") {
+            When("includeActions가 true면") {
                 Then("액션 저장소를 호출하고 저장된 액션 개수를 반환한다") {
-                    val content = getLinks(includeTodos = true)
+                    val content = getLinks(includeActions = true)
                     val linkIds = listOf(link.id!!)
                     requestedLinkIds shouldBe listOf(linkIds)
-                    content.todoCounts.open shouldBe
-                        todoRepository
+                    content.actionCounts.open shouldBe
+                        actionRepository
                             .findAllByLinkIds(linkIds)
                             .size
                 }
             }
 
-            When("includeTodos가 false면") {
+            When("includeActions가 false면") {
                 Then("액션 저장소 호출 없이 모든 액션 개수를 0으로 반환한다") {
-                    val content = getLinks(includeTodos = false)
+                    val content = getLinks(includeActions = false)
                     requestedLinkIds.shouldBeEmpty()
                     content.id shouldBe link.id
-                    content.todoCounts shouldBe TodoCountsResponse(open = 0, dueSoon = 0, overdue = 0, completed = 0)
+                    content.actionCounts shouldBe
+                        ActionCountsResponse(open = 0, dueSoon = 0, overdue = 0, completed = 0)
                 }
             }
         }
@@ -357,7 +358,7 @@ class GetLinksServiceTest :
                                         GetLinksService(
                                             tx = koinGet(),
                                             linkRepository = fixedTimeRepository,
-                                            todoRepository = todoRepository,
+                                            actionRepository = actionRepository,
                                             userRepository = userRepository,
                                             folderAccessValidator = koinGet<FolderAccessValidator>(),
                                         )
@@ -800,19 +801,27 @@ class GetLinksServiceTest :
                             .randomDateTime()
                             .toInstant()
                             .toKotlinInstant()
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
                             linkId = secondLinkId,
                             ownerId = user.id!!,
-                            title = "todo-1",
+                            title = "action-1",
                             completedAt = completedAt,
                         ),
                     )
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(linkId = secondLinkId, ownerId = user.id!!, title = "todo-2"),
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
+                            linkId = secondLinkId,
+                            ownerId = user.id!!,
+                            title = "action-2",
+                        ),
                     )
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(linkId = secondLinkId, ownerId = user.id!!, title = "todo-3"),
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
+                            linkId = secondLinkId,
+                            ownerId = user.id!!,
+                            title = "action-3",
+                        ),
                     )
                     val response =
                         getLinksService.getMemberLinks(
@@ -839,9 +848,9 @@ class GetLinksServiceTest :
                     response.contents[0]
                         .folderEmoji shouldBe null
                     response.contents[0]
-                        .todoCounts.open shouldBe 2
+                        .actionCounts.open shouldBe 2
                     response.contents[0]
-                        .todoCounts.completed shouldBe 1
+                        .actionCounts.completed shouldBe 1
                     response.contents[1]
                         .id shouldBe firstLink.id
                     response.contents[1]
@@ -855,14 +864,14 @@ class GetLinksServiceTest :
                     response.contents[1]
                         .workModel shouldBe model.model
                     response.contents[1]
-                        .todoCounts.open shouldBe 0
+                        .actionCounts.open shouldBe 0
                     response.contents[1]
-                        .todoCounts.dueSoon shouldBe 0
+                        .actionCounts.dueSoon shouldBe 0
                     response.contents[1]
-                        .todoCounts.overdue shouldBe 0
+                        .actionCounts.overdue shouldBe 0
                     response.contents[1]
-                        .todoCounts.completed shouldBe 0
-                    todoRepository.findAllByLinkIds(listOf(firstLink.id!!)) shouldBe emptyList()
+                        .actionCounts.completed shouldBe 0
+                    actionRepository.findAllByLinkIds(listOf(firstLink.id!!)) shouldBe emptyList()
                 }
             }
 
@@ -872,16 +881,26 @@ class GetLinksServiceTest :
                     Clock.System
                         .now()
                 listOf(
-                    TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = null),
-                    TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = now + 1.hours),
-                    TodoFixture.createRandomTodoOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = now - 1.hours),
-                    TodoFixture.createRandomTodoOf(
+                    ActionFixture.createRandomActionOf(linkId = link.id!!, ownerId = user.id!!, reminderAt = null),
+                    ActionFixture.createRandomActionOf(
+                        linkId = link.id!!,
+                        ownerId = user.id!!,
+                        reminderAt =
+                            now + 1.hours,
+                    ),
+                    ActionFixture.createRandomActionOf(
+                        linkId = link.id!!,
+                        ownerId = user.id!!,
+                        reminderAt =
+                            now - 1.hours,
+                    ),
+                    ActionFixture.createRandomActionOf(
                         linkId = link.id!!,
                         ownerId = user.id!!,
                         reminderAt = now - 1.hours,
                         completedAt = now,
                     ),
-                ).forEach { todoRepository.insert(it) }
+                ).forEach { actionRepository.insert(it) }
                 val response =
                     getLinksService.getMemberLinks(
                         loginId = user.id!!,
@@ -892,12 +911,12 @@ class GetLinksServiceTest :
                     )
 
                 Then("DB의 전체 할 일 분포와 집계가 일치한다") {
-                    val storedTodos = todoRepository.findAllByLinkIds(listOf(link.id!!))
-                    storedTodos.size shouldBe 4
+                    val storedActions = actionRepository.findAllByLinkIds(listOf(link.id!!))
+                    storedActions.size shouldBe 4
                     val counts =
                         response.contents
                             .single { it.id == link.id }
-                            .todoCounts
+                            .actionCounts
                     counts.open shouldBe 3
                     counts.dueSoon shouldBe 1
                     counts.overdue shouldBe 1
@@ -973,8 +992,8 @@ class GetLinksServiceTest :
                                 isVideo = true,
                             ),
                         )
-                    todoRepository.insert(
-                        TodoFixture.createRandomTodoOf(
+                    actionRepository.insert(
+                        ActionFixture.createRandomActionOf(
                             linkId = first.id!!,
                             ownerId = user.id!!,
                             completedAt =
@@ -983,8 +1002,8 @@ class GetLinksServiceTest :
                         ),
                     )
                     repeat(2) {
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = second.id!!,
                                 ownerId = user.id!!,
                                 reminderAt = null,
@@ -1017,15 +1036,15 @@ class GetLinksServiceTest :
                     val contentsById = (firstPage.contents + secondPage.contents).associateBy { it.id }
                     listOf(first, second, third).forEach { link ->
                         val storedLink = linkRepository.findById(link.id!!)!!
-                        val storedTodos = todoRepository.findAllByLinkIds(listOf(link.id!!))
+                        val storedActions = actionRepository.findAllByLinkIds(listOf(link.id!!))
                         val content = contentsById.getValue(link.id!!)
                         content.thumbnailUrl shouldBe storedLink.thumbnailUrl
                         content.faviconUrl shouldBe storedLink.faviconUrl
                         content.isVideo shouldBe storedLink.isVideo
-                        content.todoCounts.open shouldBe storedTodos.count { !it.isCompleted }
-                        content.todoCounts.dueSoon shouldBe 0
-                        content.todoCounts.overdue shouldBe 0
-                        content.todoCounts.completed shouldBe storedTodos.count { it.isCompleted }
+                        content.actionCounts.open shouldBe storedActions.count { !it.isCompleted }
+                        content.actionCounts.dueSoon shouldBe 0
+                        content.actionCounts.overdue shouldBe 0
+                        content.actionCounts.completed shouldBe storedActions.count { it.isCompleted }
                     }
                 }
             }
@@ -1420,8 +1439,12 @@ class GetLinksServiceTest :
                             isVideo = true,
                         ),
                     )
-                todoRepository.insert(
-                    TodoFixture.createRandomTodoOf(linkId = sharedLink.id!!, ownerId = owner.id!!, reminderAt = null),
+                actionRepository.insert(
+                    ActionFixture.createRandomActionOf(
+                        linkId = sharedLink.id!!,
+                        ownerId = owner.id!!,
+                        reminderAt = null,
+                    ),
                 )
             }
 
@@ -1444,7 +1467,7 @@ class GetLinksServiceTest :
                     content.thumbnailUrl shouldBe stored.thumbnailUrl
                     content.faviconUrl shouldBe stored.faviconUrl
                     content.isVideo shouldBe stored.isVideo
-                    content.todoCounts.open shouldBe 1
+                    content.actionCounts.open shouldBe 1
                 }
             }
         }

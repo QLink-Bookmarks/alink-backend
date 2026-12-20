@@ -1,5 +1,8 @@
 package com.akalinki.notification.worker.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.domain.RepeatDay
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.common.error.BusinessException
 import com.akalinki.common.error.ErrorCode
 import com.akalinki.device.domain.DevicePlatform
@@ -14,16 +17,13 @@ import com.akalinki.push.client.PushNotificationSendResult
 import com.akalinki.push.client.PushNotificationSender
 import com.akalinki.push.client.PushNotificationSenderRouter
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.DeviceTokenFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.NotificationFixture
 import com.akalinki.support.fixture.RandomFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
-import com.akalinki.todo.domain.RepeatDay
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.domain.User
 import com.akalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
@@ -47,7 +47,7 @@ class SendNotificationServiceTest :
         val userRepository = koinGet<UserRepository>()
         val deviceTokenRepository = koinGet<DeviceTokenRepository>()
         val linkRepository = koinGet<LinkRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val fcmSender = FakePushNotificationSender(DevicePlatform.WEB)
         val expoSender = FakePushNotificationSender(DevicePlatform.NATIVE)
         val originalService = koinGet<SendNotificationService>()
@@ -60,7 +60,7 @@ class SendNotificationServiceTest :
                         userRepository = get(),
                         deviceTokenRepository = get(),
                         senderRouter = PushNotificationSenderRouter(listOf(fcmSender, expoSender)),
-                        todoRepository = get(),
+                        actionRepository = get(),
                         linkRepository = get(),
                         log = LoggerFactory.getLogger(SendNotificationService::class.java),
                     )
@@ -86,11 +86,11 @@ class SendNotificationServiceTest :
                 user = userRepository.insert(UserFixture.createRandomValidUser())
             }
 
-            suspend fun insertOneTimeTodoNotification(): Number {
+            suspend fun insertOneTimeActionNotification(): Number {
                 val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                val todo =
-                    todoRepository.insert(
-                        Todo(
+                val action =
+                    actionRepository.insert(
+                        Action(
                             linkId = link.id!!,
                             ownerId = user.id!!,
                             title = RandomFixture.randomSentenceWithMax(50),
@@ -103,7 +103,7 @@ class SendNotificationServiceTest :
 
                 return notificationRepository
                     .insert(
-                        Notification.todo(todo = todo, linkTitle = link.title, linkUrl = link.url)!!,
+                        Notification.action(action = action, linkTitle = link.title, linkUrl = link.url)!!,
                     ).id!!
             }
 
@@ -125,7 +125,7 @@ class SendNotificationServiceTest :
                             token = "expo-success-token",
                         ),
                     )
-                    notificationId = insertOneTimeTodoNotification()
+                    notificationId = insertOneTimeActionNotification()
                 }
 
                 Then("플랫폼별로 발송하고 성공 건수를 기록한다") {
@@ -167,7 +167,7 @@ class SendNotificationServiceTest :
                             token = "expo-success-token",
                         ),
                     )
-                    notificationId = insertOneTimeTodoNotification()
+                    notificationId = insertOneTimeActionNotification()
                 }
 
                 Then("성공과 실패 건수와 실패 시간을 함께 기록한다") {
@@ -240,9 +240,9 @@ class SendNotificationServiceTest :
                 }
             }
 
-            When("반복 todo 알림 발송이 성공하면") {
+            When("반복 action 알림 발송이 성공하면") {
                 lateinit var notificationId: Number
-                lateinit var todo: Todo
+                lateinit var action: Action
 
                 beforeTest {
                     val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
@@ -255,9 +255,9 @@ class SendNotificationServiceTest :
                             .minusMinutes(1)
                             .withSecond(0)
                             .withNano(0)
-                    todo =
-                        todoRepository.insert(
-                            Todo(
+                    action =
+                        actionRepository.insert(
+                            Action(
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
                                 title = RandomFixture.randomSentenceWithMax(50),
@@ -283,7 +283,7 @@ class SendNotificationServiceTest :
                     )
                     notificationId =
                         notificationRepository
-                            .insert(Notification.todo(todo = todo, linkTitle = link.title, linkUrl = link.url)!!)
+                            .insert(Notification.action(action = action, linkTitle = link.title, linkUrl = link.url)!!)
                             .id!!
                 }
 
@@ -292,16 +292,16 @@ class SendNotificationServiceTest :
 
                     val notifications =
                         notificationRepository.findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = todo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = action.id!!,
                         )
 
                     notifications.shouldHaveSize(1)
                     notifications
                         .single()
-                        .willFireAt shouldNotBe todo.reminderAt
-                    val savedTodo = todoRepository.findById(todo.id!!)!!
-                    savedTodo.reminderAt shouldBe
+                        .willFireAt shouldNotBe action.reminderAt
+                    val savedAction = actionRepository.findById(action.id!!)!!
+                    savedAction.reminderAt shouldBe
                         notifications
                             .single()
                             .willFireAt
@@ -311,15 +311,15 @@ class SendNotificationServiceTest :
                 }
             }
 
-            When("1회성 todo 알림 발송이 성공하면") {
+            When("1회성 action 알림 발송이 성공하면") {
                 lateinit var notificationId: Number
-                lateinit var todo: Todo
+                lateinit var action: Action
 
                 beforeTest {
                     val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                    todo =
-                        todoRepository.insert(
-                            Todo(
+                    action =
+                        actionRepository.insert(
+                            Action(
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
                                 title = RandomFixture.randomSentenceWithMax(50),
@@ -337,7 +337,7 @@ class SendNotificationServiceTest :
                     )
                     notificationId =
                         notificationRepository
-                            .insert(Notification.todo(todo = todo, linkTitle = link.title, linkUrl = link.url)!!)
+                            .insert(Notification.action(action = action, linkTitle = link.title, linkUrl = link.url)!!)
                             .id!!
                 }
 
@@ -346,8 +346,8 @@ class SendNotificationServiceTest :
 
                     notificationRepository
                         .findPendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = todo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = action.id!!,
                         ).shouldHaveSize(0)
                 }
             }
@@ -356,10 +356,10 @@ class SendNotificationServiceTest :
                 var notificationId = 0L
                 lateinit var notification: Notification
                 beforeTest {
-                    notificationId = insertOneTimeTodoNotification().toLong()
+                    notificationId = insertOneTimeActionNotification().toLong()
                     notification = notificationRepository.findById(notificationId)!!
                     notificationRepository.deletePendingByContext(
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                         contextId = notification.contextId,
                     )
                 }
@@ -370,7 +370,7 @@ class SendNotificationServiceTest :
                     expoSender.requests shouldBe emptyList()
                     notificationRepository.findById(notificationId) shouldBe null
                     notificationRepository.findPendingByContext(
-                        context = NotificationContext.TODO,
+                        context = NotificationContext.ACTION,
                         contextId = notification.contextId,
                     ) shouldHaveSize
                         0
@@ -379,14 +379,14 @@ class SendNotificationServiceTest :
 
             When("외부 발송 중 원래 액션과 링크가 삭제되면") {
                 lateinit var link: com.akalinki.link.domain.Link
-                lateinit var todo: Todo
+                lateinit var action: Action
                 lateinit var pending: Notification
                 lateinit var unrelated: Notification
                 beforeTest {
                     link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                    todo =
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                    action =
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = link.id!!,
                                 ownerId = user.id!!,
                                 reminderAt =
@@ -409,7 +409,8 @@ class SendNotificationServiceTest :
                                         .withNano(0),
                             ),
                         )
-                    pending = notificationRepository.insert(NotificationFixture.createTodoNotificationOf(todo = todo))
+                    pending =
+                        notificationRepository.insert(NotificationFixture.createActionNotificationOf(action = action))
                     unrelated = notificationRepository.insert(NotificationFixture.createRandomNotificationOf(user.id!!))
                     deviceTokenRepository.insert(
                         DeviceTokenFixture.createRandomValidDeviceToken(
@@ -424,10 +425,10 @@ class SendNotificationServiceTest :
                 Then("완료 단계가 사라진 실체와 다음 pending을 재생성하지 않는다") {
                     koinGet<SendNotificationService>().send(pending.id!!)
                     linkRepository.findById(link.id!!) shouldBe null
-                    todoRepository.findById(todo.id!!) shouldBe null
+                    actionRepository.findById(action.id!!) shouldBe null
                     notificationRepository.findPendingByContext(
-                        context = NotificationContext.TODO,
-                        contextId = todo.id!!,
+                        context = NotificationContext.ACTION,
+                        contextId = action.id!!,
                     ) shouldHaveSize
                         0
                     notificationRepository
@@ -442,11 +443,11 @@ class SendNotificationServiceTest :
 
             When("외부 발송 중 폴더 cascade처럼 pending도 삭제되면") {
                 var notificationId = 0L
-                lateinit var todo: Todo
+                lateinit var action: Action
                 beforeTest {
-                    notificationId = insertOneTimeTodoNotification().toLong()
+                    notificationId = insertOneTimeActionNotification().toLong()
                     val notification = notificationRepository.findById(notificationId)!!
-                    todo = todoRepository.findById(notification.contextId)!!
+                    action = actionRepository.findById(notification.contextId)!!
                     deviceTokenRepository.insert(
                         DeviceTokenFixture.createRandomValidDeviceToken(
                             userId = user.id!!,
@@ -455,19 +456,19 @@ class SendNotificationServiceTest :
                     )
                     fcmSender.beforeSuccess = {
                         notificationRepository.deletePendingByContext(
-                            context = NotificationContext.TODO,
-                            contextId = todo.id!!,
+                            context = NotificationContext.ACTION,
+                            contextId = action.id!!,
                         )
-                        linkRepository.deleteById(todo.linkId)
+                        linkRepository.deleteById(action.linkId)
                     }
                 }
                 Then("삭제된 notification과 액션을 다시 저장하지 않는다") {
                     koinGet<SendNotificationService>().send(notificationId)
                     notificationRepository.findById(notificationId) shouldBe null
-                    todoRepository.findById(todo.id!!) shouldBe null
+                    actionRepository.findById(action.id!!) shouldBe null
                     notificationRepository.findPendingByContext(
-                        context = NotificationContext.TODO,
-                        contextId = todo.id!!,
+                        context = NotificationContext.ACTION,
+                        contextId = action.id!!,
                     ) shouldHaveSize
                         0
                 }

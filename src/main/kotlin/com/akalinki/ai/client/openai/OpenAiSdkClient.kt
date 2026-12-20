@@ -1,5 +1,15 @@
 package com.akalinki.ai.client.openai
 
+import com.akalinki.ai.client.AiClient
+import com.akalinki.ai.client.AiClientReply
+import com.akalinki.ai.client.AiClientReply.Failure
+import com.akalinki.ai.client.summaryTransportFailure
+import com.akalinki.ai.domain.AiProviderType
+import com.akalinki.ai.dto.AiApiKeyClientFailureKind
+import com.akalinki.ai.dto.AiApiKeyClientRequest
+import com.akalinki.ai.dto.AiApiKeyClientResponse
+import com.akalinki.ai.dto.AiSummaryClientRequest
+import com.akalinki.config.AiSdkHttpTransport
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.openai.client.OpenAIClient
 import com.openai.core.JsonMissing
@@ -16,16 +26,6 @@ import com.openai.models.responses.ResponseInputItem
 import com.openai.models.responses.ResponseInputText
 import com.openai.models.responses.ResponseTextConfig
 import com.openai.models.responses.WebSearchTool
-import com.akalinki.ai.client.AiClient
-import com.akalinki.ai.client.AiClientReply
-import com.akalinki.ai.client.AiClientReply.Failure
-import com.akalinki.ai.client.summaryTransportFailure
-import com.akalinki.ai.domain.AiProviderType
-import com.akalinki.ai.dto.AiApiKeyClientFailureKind
-import com.akalinki.ai.dto.AiApiKeyClientRequest
-import com.akalinki.ai.dto.AiApiKeyClientResponse
-import com.akalinki.ai.dto.AiSummaryClientRequest
-import com.akalinki.config.AiSdkHttpTransport
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import okio.blackholeSink

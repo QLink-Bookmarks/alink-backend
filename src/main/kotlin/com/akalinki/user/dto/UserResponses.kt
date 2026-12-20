@@ -3,6 +3,7 @@
 package com.akalinki.user.dto
 
 import com.akalinki.auth.domain.Role
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -22,7 +23,8 @@ data class GetMyHomeResponse(
     val linkCount: Int,
     val favoriteCount: Int,
     val recentLinkCount: Int,
-    val dueTodoCount: Int,
+    @SerialName("dueTodoCount")
+    val dueActionCount: Int,
     val frequentLinkCount: Int,
     val forgottenLinkCount: Int,
     val failedLinkCount: Int,

@@ -86,7 +86,7 @@ object PromptFixture {
             legacyOutputSchema(type)
                 .getValue("properties")
                 .jsonObject
-        val todos =
+        val actions =
             root
                 .getValue("todos")
                 .jsonObject
@@ -101,7 +101,7 @@ object PromptFixture {
                             "todos[].",
                         )
                     ) {
-                        todos
+                        actions
                     } else {
                         root
                     }

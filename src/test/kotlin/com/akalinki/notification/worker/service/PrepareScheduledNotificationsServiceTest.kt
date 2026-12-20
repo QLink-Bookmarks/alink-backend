@@ -1,16 +1,16 @@
 package com.akalinki.notification.worker.service
 
+import com.akalinki.action.domain.Action
+import com.akalinki.action.repository.ActionRepository
 import com.akalinki.link.repository.LinkRepository
 import com.akalinki.notification.domain.NotificationContext
 import com.akalinki.notification.repository.NotificationRepository
 import com.akalinki.support.BaseServiceTest
+import com.akalinki.support.fixture.ActionFixture
 import com.akalinki.support.fixture.LinkFixture
 import com.akalinki.support.fixture.NotificationFixture
-import com.akalinki.support.fixture.TodoFixture
 import com.akalinki.support.fixture.UserFixture
 import com.akalinki.support.koinGet
-import com.akalinki.todo.domain.Todo
-import com.akalinki.todo.repository.TodoRepository
 import com.akalinki.user.repository.UserRepository
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
@@ -24,7 +24,7 @@ class PrepareScheduledNotificationsServiceTest :
         val service = koinGet<PrepareScheduledNotificationsService>()
         val userRepository = koinGet<UserRepository>()
         val linkRepository = koinGet<LinkRepository>()
-        val todoRepository = koinGet<TodoRepository>()
+        val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
 
         Given("UTC 날짜 경계 양쪽에 예약된 액션") {
@@ -40,16 +40,16 @@ class PrepareScheduledNotificationsServiceTest :
                     .atStartOfDay(ZoneOffset.UTC)
                     .toInstant()
                     .toKotlinInstant()
-            lateinit var todos: List<Todo>
+            lateinit var actions: List<Action>
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
                 val user = userRepository.insert(UserFixture.createRandomValidUser())
                 val link = linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = user.id!!))
-                todos =
+                actions =
                     listOf(start - 1.seconds, start, end - 1.seconds, end).map { reminderAt ->
-                        todoRepository.insert(
-                            TodoFixture.createRandomTodoOf(
+                        actionRepository.insert(
+                            ActionFixture.createRandomActionOf(
                                 linkId = link.id!!,
                                 ownerId = user.id,
                                 reminderAt = reminderAt,
@@ -58,8 +58,8 @@ class PrepareScheduledNotificationsServiceTest :
                     }
             }
 
-            suspend fun notificationsOf(todo: Todo) =
-                notificationRepository.findByContext(context = NotificationContext.TODO, contextId = todo.id!!)
+            suspend fun notificationsOf(action: Action) =
+                notificationRepository.findByContext(context = NotificationContext.ACTION, contextId = action.id!!)
 
             When("하루를 준비하면") {
                 var existingId: Long? = null
@@ -68,7 +68,7 @@ class PrepareScheduledNotificationsServiceTest :
                     if (it.type != TestType.Test) return@beforeTest
                     existingId =
                         notificationRepository
-                            .insert(NotificationFixture.createTodoNotificationOf(todos[2]))
+                            .insert(NotificationFixture.createActionNotificationOf(actions[2]))
                             .id
                 }
 
@@ -76,11 +76,11 @@ class PrepareScheduledNotificationsServiceTest :
                     val prepared =
                         service.prepare(startInclusive = start, endExclusive = end).filter {
                             it.userId ==
-                                todos
+                                actions
                                     .first()
                                     .ownerId
                         }
-                    val saved = todos.map { notificationsOf(it) }
+                    val saved = actions.map { notificationsOf(it) }
 
                     saved.map { it.size } shouldBe listOf(0, 1, 1, 0)
                     saved[2]
@@ -109,11 +109,11 @@ class PrepareScheduledNotificationsServiceTest :
                     val prepared =
                         service.prepare(startInclusive = start, endExclusive = end).filter {
                             it.userId ==
-                                todos
+                                actions
                                     .first()
                                     .ownerId
                         }
-                    val inRange = todos.subList(1, 3)
+                    val inRange = actions.subList(1, 3)
                     val saved = inRange.map { notificationsOf(it).single() }
 
                     saved.map { it.willFireAt } shouldBe inRange.map { it.reminderAt }

@@ -1,5 +1,6 @@
 package com.akalinki.support.fixture
 
+import com.akalinki.action.domain.RepeatDay
 import com.akalinki.ai.domain.AiJob
 import com.akalinki.ai.domain.AiJobStatus
 import com.akalinki.ai.domain.AiProvider
@@ -7,14 +8,13 @@ import com.akalinki.ai.domain.AiProviderType
 import com.akalinki.ai.domain.AvailableModel
 import com.akalinki.ai.domain.DailyUsage
 import com.akalinki.ai.domain.UserProvider
+import com.akalinki.ai.dto.AiSummaryAction
+import com.akalinki.ai.dto.AiSummaryActionRequest
 import com.akalinki.ai.dto.AiSummaryClientResponse
 import com.akalinki.ai.dto.AiSummaryCompletion
 import com.akalinki.ai.dto.AiSummarySnapshot
-import com.akalinki.ai.dto.AiSummaryTodo
-import com.akalinki.ai.dto.AiSummaryTodoRequest
 import com.akalinki.auth.domain.Role
 import com.akalinki.link.domain.Link
-import com.akalinki.todo.domain.RepeatDay
 import java.time.LocalDate
 import kotlin.random.Random
 import kotlin.time.Instant
@@ -149,9 +149,9 @@ object AiFixture {
                     title = RandomFixture.randomSentenceWithMax(100),
                     summary = RandomFixture.randomSentenceWithMax(500),
                     tags = listOf(RandomFixture.randomSentenceWithMax(10)),
-                    todos =
+                    actions =
                         listOf(
-                            AiSummaryTodo(
+                            AiSummaryAction(
                                 title = RandomFixture.randomSentenceWithMax(50),
                                 reminderAt = RandomFixture.randomFutureInstantAfterTomorrow(),
                             ),
@@ -160,15 +160,15 @@ object AiFixture {
                 ),
         )
 
-    fun createAiSummaryTodoRequest(
+    fun createAiSummaryActionRequest(
         title: String = RandomFixture.randomSentenceWithMax(50),
         reminderAt: Instant? = RandomFixture.randomFutureInstantAfterTomorrow(),
         repeatUntil: Instant? = null,
         repeatDays: List<RepeatDay>? = null,
         repeatTime: String? = null,
         repeatTimezone: String? = null,
-    ): AiSummaryTodoRequest =
-        AiSummaryTodoRequest(
+    ): AiSummaryActionRequest =
+        AiSummaryActionRequest(
             title = title,
             reminderAt = reminderAt,
             repeatUntil = repeatUntil,

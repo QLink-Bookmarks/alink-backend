@@ -130,10 +130,10 @@ Known now:
 - `GetLinkDetailService` checks access on `LinkDetailQuery`, which carries decision-only fields (Q1, Q3).
 - `CreateFolderInvitationService` reads `folder.sharedAt` to decide whether the folder is shared (P1).
 - `Link.changeFavorite` reads the clock as a default argument (M4).
-- `Notification` imports `todo.domain.Todo`, and `User` and `UserProvider` import `auth.domain.Role` (M3).
+- `Notification` imports `action.domain.Action`, and `User` and `UserProvider` import `auth.domain.Role` (M3).
 - `ai/domain/DailyUsage.isOverLimit(model: AvailableModel)` takes another domain as an argument (M3, D6).
 - `image/domain/ImagePurpose.newObjectKey(environment, type: ImageType)` makes an enum depend on another enum (D7). `ImageType` is closer to a value type than a domain; recorded as is.
-- PR #226 explicitly defers one D2/S5 violation, `CompleteAiSummaryService` → `ScheduleTodoNotificationService`, to the independent worker entry point in [#231](https://github.com/QLink-Bookmarks/alink-backend/issues/231). Completion commits the AI result before notification scheduling, and scheduling failures are handled after that commit. Several existing application services also call the shared scheduler.
+- PR #226 explicitly defers one D2/S5 violation, `CompleteAiSummaryService` → `ScheduleActionNotificationService`, to the independent worker entry point in [#231](https://github.com/QLink-Bookmarks/alink-backend/issues/231). Completion commits the AI result before notification scheduling, and scheduling failures are handled after that commit. Several existing application services also call the shared scheduler.
 - Application services also share use cases through direct service calls (D2, S5), for example `RefreshNativeAuthTokenService` and `RefreshWebAuthTokenService` → `RefreshAuthTokenService`. Audit existing edges when their procedures change.
 - `image/service/PreviewImageUrlResolver`, a helper in the image service package, is used by other domains’ services, including AI summary completion and failure, import thumbnail fill and link preview creation. D2 and S4 limit helpers to their own service package.
 - Files with more than one top-level type (F1):

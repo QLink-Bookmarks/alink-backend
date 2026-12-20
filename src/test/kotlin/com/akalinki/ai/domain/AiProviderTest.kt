@@ -218,7 +218,7 @@ class AiProviderTest :
                 }
             }
 
-            val field = SummaryOutputField.TODO_TITLE
+            val field = SummaryOutputField.ACTION_TITLE
             val type =
                 AiProviderType.entries
                     .random()
@@ -229,7 +229,7 @@ class AiProviderTest :
                     .single { it.field == field }
                     .description
 
-            fun outputFieldsWithTodoTitle(description: String): List<PromptSpecOutputField> =
+            fun outputFieldsWithActionTitle(description: String): List<PromptSpecOutputField> =
                 defaults.map {
                     if (it.field ==
                         field
@@ -240,7 +240,7 @@ class AiProviderTest :
                     }
                 }
 
-            fun todoTitle(schema: String): JsonObject =
+            fun actionTitle(schema: String): JsonObject =
                 Json
                     .parseToJsonElement(schema)
                     .jsonObject
@@ -258,7 +258,7 @@ class AiProviderTest :
             When("액션 제목 설명 하나만 바꾸면") {
                 val description = RandomFixture.randomSentenceWithMax(100)
                 Then("해당 필드의 설명만 바뀐다") {
-                    provider.renderOutputSchema(outputFieldsWithTodoTitle(description)) shouldBe
+                    provider.renderOutputSchema(outputFieldsWithActionTitle(description)) shouldBe
                         PromptFixture
                             .legacyOutputSchema(type)
                             .toString()
@@ -271,14 +271,15 @@ class AiProviderTest :
 
             When("액션 제목 설명이 빈 글이면") {
                 Then("해당 필드의 schema에는 description이 없다") {
-                    todoTitle(provider.renderOutputSchema(outputFieldsWithTodoTitle(""))).keys shouldBe setOf("type")
+                    actionTitle(provider.renderOutputSchema(outputFieldsWithActionTitle(""))).keys shouldBe
+                        setOf("type")
                 }
             }
 
             When("설명에 자리표시, 따옴표와 줄바꿈이 들어 있으면") {
                 val description = "\"{{common.language}}\"\n${RandomFixture.randomSentenceWithMax(100)}"
                 Then("JSON description 값에 글이 그대로 담긴다") {
-                    todoTitle(provider.renderOutputSchema(outputFieldsWithTodoTitle(description)))
+                    actionTitle(provider.renderOutputSchema(outputFieldsWithActionTitle(description)))
                         .getValue("description")
                         .jsonPrimitive.content shouldBe description
                 }

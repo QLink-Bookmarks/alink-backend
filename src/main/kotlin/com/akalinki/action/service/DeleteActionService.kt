@@ -1,0 +1,42 @@
+package com.akalinki.action.service
+
+import com.akalinki.action.repository.ActionRepository
+import com.akalinki.common.error.ErrorCode
+import com.akalinki.common.error.requireFalse
+import com.akalinki.common.transaction.TransactionRunner
+import com.akalinki.notification.service.ScheduleActionNotificationService
+import com.akalinki.user.repository.UserRepository
+
+class DeleteActionService(
+    private val tx: TransactionRunner,
+    private val actionRepository: ActionRepository,
+    private val userRepository: UserRepository,
+    private val scheduleActionNotificationService: ScheduleActionNotificationService,
+) {
+    suspend fun deleteAction(
+        loginId: Long,
+        actionId: Long,
+    ) {
+        val exists =
+            tx.required {
+                userRepository
+                    .emptyById(loginId)
+                    .requireFalse(ErrorCode.ACTION_OWNER_NOT_FOUND)
+
+                val action = actionRepository.findById(actionId) ?: return@required false
+
+                action.validateOwner(loginId)
+                true
+            }
+
+        if (!exists) {
+            return
+        }
+
+        scheduleActionNotificationService.cancelForAction(actionId)
+
+        tx.required {
+            actionRepository.deleteById(actionId)
+        }
+    }
+}

@@ -10,7 +10,7 @@ import kotlinx.serialization.json.putJsonObject
 
 object LegacyAiSummarySpec {
     const val RESPONSE_SCHEMA_NAME = "akalinki_bookmark_summary_result"
-    private const val TODO_TITLE_MAX_LENGTH = 50
+    private const val ACTION_TITLE_MAX_LENGTH = 50
 
     val systemInstruction: String =
         """
@@ -20,7 +20,7 @@ object LegacyAiSummarySpec {
         - Use UTC timezone for reminderAt.
         - If there is no reasonable reminder datetime, set reminderAt to null.
         - If there is no todo, return an empty todos array.
-        - Keep each todo title within $TODO_TITLE_MAX_LENGTH characters, including spaces.
+        - Keep each todo title within $ACTION_TITLE_MAX_LENGTH characters, including spaces.
         - Choose folderId from the given folders only. Use null for 미분류.
         - Return tags as short keywords extracted from the URL contents.
         """.trimIndent()
@@ -39,7 +39,7 @@ object LegacyAiSummarySpec {
         linkId: Long,
         url: String,
         title: String?,
-        generateTodo: Boolean,
+        generateAction: Boolean,
         folderId: Long?,
         foldersJson: String,
     ): String {
@@ -49,8 +49,8 @@ object LegacyAiSummarySpec {
             } else {
                 "Return the fixed title given below as `title` unchanged."
             }
-        val todoInstruction =
-            if (generateTodo) {
+        val actionInstruction =
+            if (generateAction) {
                 "If the URL contents include any task with a deadline after today, " +
                     "add reasonable tasks which the user should do, including the final task for the deadline."
             } else {
@@ -71,7 +71,7 @@ object LegacyAiSummarySpec {
             linkId = linkId.toString(),
             url = url,
             titleInstruction = titleInstruction,
-            todoInstruction = todoInstruction,
+            actionInstruction = actionInstruction,
             folderInstruction = folderInstruction,
             titleSection = titleSection,
             folderSection = folderSection,
@@ -83,7 +83,7 @@ object LegacyAiSummarySpec {
             linkId = "{{linkId}}",
             url = "{{url}}",
             titleInstruction = "{{titleInstruction}}",
-            todoInstruction = "{{todoInstruction}}",
+            actionInstruction = "{{todoInstruction}}",
             folderInstruction = "{{folderInstruction}}",
             titleSection = "{{titleSection}}",
             folderSection = "{{folderSection}}",
@@ -93,7 +93,7 @@ object LegacyAiSummarySpec {
         linkId: String,
         url: String,
         titleInstruction: String,
-        todoInstruction: String,
+        actionInstruction: String,
         folderInstruction: String,
         titleSection: String,
         folderSection: String,
@@ -103,7 +103,7 @@ object LegacyAiSummarySpec {
             |    - Understand the contents in the URL given below by the user as a bookmark.
             |    - Paraphrase, summarize the contents in one line. Mention the deadline/state if included in the content.
             |    - $titleInstruction
-            |    - $todoInstruction
+            |    - $actionInstruction
             |    - $folderInstruction
             |
             |    ## Link ID
@@ -172,7 +172,7 @@ object LegacyAiSummarySpec {
                                 put("type", "string")
                                 put(
                                     "description",
-                                    "title of the todo within $TODO_TITLE_MAX_LENGTH characters, including spaces",
+                                    "title of the todo within $ACTION_TITLE_MAX_LENGTH characters, including spaces",
                                 )
                             }
                             putJsonObject("reminderAt") {

@@ -49,7 +49,7 @@ class PromptSpec(
         fixedTitle: String?,
         fixedFolderId: Long?,
         foldersJson: String,
-        generateTodo: Boolean,
+        generateAction: Boolean,
     ): String {
         val titleInstruction =
             if (fixedTitle == null) {
@@ -63,8 +63,8 @@ class PromptSpec(
             } else {
                 "Return the fixed folder id given below as `folderId`."
             }
-        val todoInstruction =
-            if (generateTodo) {
+        val actionInstruction =
+            if (generateAction) {
                 "If the URL contents include any task with a deadline after today, " +
                     "add reasonable tasks which the user should do, including the final task for the deadline."
             } else {
@@ -78,7 +78,7 @@ class PromptSpec(
                     ServerPromptVariable.LINK_ID to linkId.toString(),
                     ServerPromptVariable.URL to url,
                     ServerPromptVariable.TITLE_INSTRUCTION to titleInstruction,
-                    ServerPromptVariable.TODO_INSTRUCTION to todoInstruction,
+                    ServerPromptVariable.ACTION_INSTRUCTION to actionInstruction,
                     ServerPromptVariable.FOLDER_INSTRUCTION to folderInstruction,
                     ServerPromptVariable.TITLE_SECTION to
                         fixedTitle
