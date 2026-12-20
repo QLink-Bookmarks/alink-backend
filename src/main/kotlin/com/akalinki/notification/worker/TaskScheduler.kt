@@ -75,7 +75,15 @@ class TaskScheduler(
 
         notificationJobs[notificationId] =
             scope.launch(traceContext(traceIdLength)) {
-                val notification = markNotificationScheduledService.markScheduled(notificationId)
+                val notification =
+                    runCatching { markNotificationScheduledService.markScheduled(notificationId) }
+                        .onFailure { error ->
+                            if (error is CancellationException) throw error
+                            log.warn(
+                                "[TASK_SCHEDULER] Failed to mark notification scheduled. id=$notificationId",
+                                error,
+                            )
+                        }.getOrNull() ?: return@launch
 
                 delay(notification.delayFromNow())
                 fire(notification.requireId())
