@@ -513,7 +513,7 @@ test('preview requests keep their headers and result fields when the content opt
   });
   assert.equal(headers.accept, 'text/html,image/*;q=0.8,*/*;q=0.1');
   assert.equal(headers['accept-language'], undefined);
-  assert.equal(headers['user-agent'], 'AkaLinkiPreviewBot/1.0');
+  assert.equal(headers['user-agent'], 'ArcaLinkiPreviewBot/1.0');
 });
 
 test('content request headers are limited to accept and accept-language, and response headers to the allow list', async () => {
@@ -538,7 +538,7 @@ test('content request headers are limited to accept and accept-language, and res
   assert.equal(headers.accept, 'text/html');
   assert.equal(headers['accept-language'], 'ko-KR');
   assert.equal(headers.cookie, undefined);
-  assert.equal(headers['user-agent'], 'AkaLinkiPreviewBot/1.0');
+  assert.equal(headers['user-agent'], 'ArcaLinkiPreviewBot/1.0');
   assert.equal(headers['accept-encoding'], 'identity');
 });
 

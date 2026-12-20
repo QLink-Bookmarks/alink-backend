@@ -4,7 +4,7 @@ WORKDIR /app
 
 ARG APP_ENV=dev
 
-COPY build/libs/akalinki-backend-all.jar /app/akalinki-backend-all.jar
+COPY build/libs/arcalinki-backend-all.jar /app/arcalinki-backend-all.jar
 COPY src/main/resources/application.yaml /app/config/application.yaml
 COPY src/main/resources/application-dev.yaml /app/config/application-dev.yaml
 COPY src/main/resources/application-prod.yaml /app/config/application-prod.yaml
@@ -14,4 +14,4 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70"
 
 EXPOSE 8080
 
-CMD ["sh", "-c", "java -jar /app/akalinki-backend-all.jar -config=/app/config/application.yaml -config=/app/config/application-${APP_ENV}.yaml"]
+CMD ["sh", "-c", "java -jar /app/arcalinki-backend-all.jar -config=/app/config/application.yaml -config=/app/config/application-${APP_ENV}.yaml"]

@@ -10,7 +10,7 @@ plugins {
     jacoco
 }
 
-group = "com.akalinki"
+group = "com.arcalinki"
 version = "1.0.0-SNAPSHOT"
 
 application {

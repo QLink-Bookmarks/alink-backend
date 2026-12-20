@@ -174,7 +174,7 @@ export function readOnce({ url, address, family }, {
         accept: 'text/html,image/*;q=0.8,*/*;q=0.1',
         ...headers,
         'accept-encoding': 'identity',
-        'user-agent': 'AkaLinkiPreviewBot/1.0',
+        'user-agent': 'ArcaLinkiPreviewBot/1.0',
       },
     }, (response) => {
       const status = response.statusCode || 0;

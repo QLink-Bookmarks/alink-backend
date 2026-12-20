@@ -1,0 +1,14 @@
+package com.arcalinki.ai.domain
+
+enum class AiFailureReason {
+    SOURCE_UNREADABLE,
+    SOURCE_RESTRICTED,
+    CONTENT_BLOCKED,
+    APP_DAILY_LIMIT,
+    APP_MODEL_UNAVAILABLE,
+    REQUEST_REJECTED,
+    PROVIDER_UNAVAILABLE,
+    RESPONSE_INVALID,
+    UNKNOWN,
+    LEGACY,
+}

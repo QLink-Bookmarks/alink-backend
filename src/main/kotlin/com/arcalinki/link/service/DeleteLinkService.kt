@@ -1,0 +1,30 @@
+package com.arcalinki.link.service
+
+import com.arcalinki.common.error.BusinessException
+import com.arcalinki.common.error.ErrorCode
+import com.arcalinki.common.error.requireFalse
+import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.link.repository.LinkRepository
+import com.arcalinki.user.repository.UserRepository
+
+class DeleteLinkService(
+    private val tx: TransactionRunner,
+    private val linkRepository: LinkRepository,
+    private val userRepository: UserRepository,
+) {
+    suspend fun deleteLink(
+        loginId: Long,
+        linkId: Long,
+    ) {
+        tx.required {
+            userRepository
+                .emptyById(loginId)
+                .requireFalse(ErrorCode.LINK_OWNER_NOT_FOUND)
+
+            val link = linkRepository.findById(linkId) ?: return@required
+
+            link.validateOwner(loginId)
+            linkRepository.deleteById(linkId)
+        }
+    }
+}

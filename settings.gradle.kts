@@ -1,4 +1,4 @@
-rootProject.name = "akalinki-backend"
+rootProject.name = "arcalinki-backend"
 
 pluginManagement {
     repositories {

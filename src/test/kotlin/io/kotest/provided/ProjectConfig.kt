@@ -1,6 +1,6 @@
 package io.kotest.provided
 
-import com.akalinki.support.ServiceTestEnvironment
+import com.arcalinki.support.ServiceTestEnvironment
 import io.kotest.core.config.AbstractProjectConfig
 
 object ProjectConfig : AbstractProjectConfig() {
