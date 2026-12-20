@@ -149,7 +149,7 @@ class UploadImageServiceTest :
             }
 
             When("S3 저장에 실패하면") {
-                val missingBucket = "alink-missing-${RandomFixture.randomId()}"
+                val missingBucket = "akalinki-missing-${RandomFixture.randomId()}"
                 val failingConfig =
                     s3Config.copy(
                         profileBucket = missingBucket,

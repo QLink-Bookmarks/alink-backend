@@ -33,7 +33,7 @@ private val ApiRouteCall = AttributeKey<Unit>("ApiRouteCall")
 
 private val ROOT_MESSAGE =
     """
-    Hello ALink! Please find details from below.
+    Hello AkaLinki! Please find details from below.
     OpenAPI: /openapi
     Redoc: /redoc
 

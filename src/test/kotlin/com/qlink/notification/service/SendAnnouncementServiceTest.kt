@@ -76,7 +76,7 @@ class SendAnnouncementServiceTest :
                     sender.multicasts
                         .first()
                         .first()
-                        .title shouldBe "에이링크 공지사항"
+                        .title shouldBe "아카링키 공지사항"
                 }
             }
         }

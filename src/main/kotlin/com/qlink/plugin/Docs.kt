@@ -128,5 +128,5 @@ private fun requesterHeaderParameter(): Parameter =
     HeaderParameter()
         .name(REQUESTER_HEADER_NAME)
         .required(true)
-        .description("요청자 식별 헤더. ALink 클라이언트는 `$CLIENT_REQUESTER`를 보낸다.")
+        .description("요청자 식별 헤더. AkaLinki 클라이언트는 `$CLIENT_REQUESTER`를 보낸다.")
         .schema(StringSchema()._default(CLIENT_REQUESTER))

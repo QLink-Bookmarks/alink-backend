@@ -12,7 +12,7 @@ import com.qlink.user.repository.UserRepository
 import org.slf4j.Logger
 import kotlin.time.Clock
 
-private const val ANNOUNCE_TITLE = "에이링크 공지사항"
+private const val ANNOUNCE_TITLE = "아카링키 공지사항"
 private const val DEFAULT_MULTICAST_CHUNK = 100
 
 private val MULTICAST_CHUNK_SIZE =

@@ -13,7 +13,7 @@ private const val MAX_MESSAGE_LENGTH = 200
 private const val MAX_LINK_TITLE_LENGTH = 20
 private const val MAX_LINK_URL_LENGTH = 30
 private const val MAX_ANNOUNCE_TITLE_LENGTH = 100
-private const val ANNOUNCE_TITLE = "에이링크 공지사항"
+private const val ANNOUNCE_TITLE = "아카링키 공지사항"
 
 class Notification(
     val id: Long? = null,

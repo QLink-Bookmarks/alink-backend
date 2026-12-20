@@ -32,7 +32,7 @@ private const val EXPECTED_GUIDE_THUMBNAIL_URL =
 private val EXPECTED_GUIDE_TEXT =
     """
     흩어진 북마크를 편리하게, 액션으로 이어지는 저장, 편리한 검색까지.
-    북마크 아카이브 서비스 ALink의 팁 페이지입니다.
+    북마크 아카이브 서비스 AkaLinki의 팁 페이지입니다.
     문의사항 및 피드백 : 앱 내 설정 > 피드백
 
     이메일 문의 : [email protected]
@@ -105,7 +105,7 @@ class SignInGuideServiceTest :
                         folders
                             .findAllByOwnerId(provider.userId)
                             .single()
-                    folder.name shouldBe "ALink Tips"
+                    folder.name shouldBe "AkaLinki Tips"
                     folder.emoji shouldBe "💡"
                     folder.sharedAt shouldBe null
                     val link =
@@ -120,9 +120,9 @@ class SignInGuideServiceTest :
                         link.id
                             .shouldNotBeNull()
                     link.ownerId shouldBe provider.userId
-                    link.title shouldBe "ALink Tips 공개 폴더"
+                    link.title shouldBe "AkaLinki Tips 공개 폴더"
                     link.url shouldBe "https://archivelink.app/folders/64"
-                    link.tags shouldBe listOf("ALink Tips")
+                    link.tags shouldBe listOf("AkaLinki Tips")
                     link.sourceType shouldBe SourceType.INPUT
                     link.status shouldBe LinkStatus.C
                     link.thumbnailUrl shouldBe EXPECTED_GUIDE_THUMBNAIL_URL
@@ -143,7 +143,7 @@ class SignInGuideServiceTest :
                             .shouldNotBeNull()
                     savedPage.text shouldBe EXPECTED_GUIDE_TEXT
                     savedPage.title shouldBe link.title
-                    savedPage.siteName shouldBe "ALink"
+                    savedPage.siteName shouldBe "AkaLinki"
                     savedPage.author shouldBe null
                     savedPage.publishedAt shouldBe null
                     savedPage.canonicalUrl shouldBe link.url

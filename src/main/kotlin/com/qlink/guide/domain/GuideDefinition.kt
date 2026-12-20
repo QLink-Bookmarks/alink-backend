@@ -1,6 +1,6 @@
 package com.qlink.guide.domain
 
-private const val TIPS_TITLE = "ALink Tips 공개 폴더"
+private const val TIPS_TITLE = "AkaLinki Tips 공개 폴더"
 private const val TIPS_URL = "https://archivelink.app/folders/64"
 
 enum class GuideDefinition(
@@ -13,7 +13,7 @@ enum class GuideDefinition(
     TIPS(
         title = TIPS_TITLE,
         url = TIPS_URL,
-        tags = listOf("ALink Tips"),
+        tags = listOf("AkaLinki Tips"),
         preview =
             GuidePreview(
                 thumbnailUrl =
@@ -25,7 +25,7 @@ enum class GuideDefinition(
             GuidePage(
                 text = TIPS_TEXT,
                 title = TIPS_TITLE,
-                siteName = "ALink",
+                siteName = "AkaLinki",
                 author = null,
                 publishedAt = null,
                 canonicalUrl = TIPS_URL,
@@ -39,7 +39,7 @@ enum class GuideDefinition(
 private val TIPS_TEXT =
     """
     흩어진 북마크를 편리하게, 액션으로 이어지는 저장, 편리한 검색까지.
-    북마크 아카이브 서비스 ALink의 팁 페이지입니다.
+    북마크 아카이브 서비스 AkaLinki의 팁 페이지입니다.
     문의사항 및 피드백 : 앱 내 설정 > 피드백
 
     이메일 문의 : [email protected]

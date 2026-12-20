@@ -441,7 +441,7 @@ class FolderTest :
                 val folder = Folder.createGuide(ownerId)
                 Then("고정 이름과 이모지의 개인 폴더이다") {
                     folder.ownerId shouldBe ownerId
-                    folder.name shouldBe "ALink Tips"
+                    folder.name shouldBe "AkaLinki Tips"
                     folder.emoji shouldBe "💡"
                     folder.isShared shouldBe false
                 }
