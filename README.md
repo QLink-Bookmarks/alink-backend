@@ -1,4 +1,4 @@
-# ALink · 에이링크
+# ArcaLinki · 아카링키
 
 **AI가 도와주는 북마크 아카이브 서비스**
 
@@ -9,20 +9,20 @@
 
 ## 소개 영상
 
-[ALink Tips](https://warp-raft-63c.notion.site/ALink-Tips-412d602d12548000ab51c9da56783374)의 실제 사용 영상입니다. 미리보기를 클릭하면 가이드의 원본 영상으로 이동합니다.
+[ArcaLinki Tips](https://warp-raft-63c.notion.site/ALink-Tips-412d602d12548000ab51c9da56783374)의 실제 사용 영상입니다. 미리보기를 클릭하면 가이드의 원본 영상으로 이동합니다.
 
 | 빠른 아카이브 | 간편한 검색 |
 | :---: | :---: |
-| [<img src=".github/assets/readme/share-demo.gif" width="240" alt="공유 메뉴에서 링크를 ALink에 저장하는 영상">](https://warp-raft-63c.notion.site/ALink-Tips-412d602d12548000ab51c9da56783374#413d602d125480f59716e5ee5fb698be) | [<img src=".github/assets/readme/search-demo.gif" width="240" alt="키워드로 저장한 북마크를 검색하는 영상">](https://warp-raft-63c.notion.site/ALink-Tips-412d602d12548000ab51c9da56783374#413d602d125480a8a006f2853608530a) |
+| [<img src=".github/assets/readme/share-demo.gif" width="240" alt="공유 메뉴에서 링크를 ArcaLinki에 저장하는 영상">](https://warp-raft-63c.notion.site/ALink-Tips-412d602d12548000ab51c9da56783374#413d602d125480f59716e5ee5fb698be) | [<img src=".github/assets/readme/search-demo.gif" width="240" alt="키워드로 저장한 북마크를 검색하는 영상">](https://warp-raft-63c.notion.site/ALink-Tips-412d602d12548000ab51c9da56783374#413d602d125480a8a006f2853608530a) |
 | 유튜브, 인스타그램, 브라우저에서 간편하게 저장 | 제목을 몰라도 생각나는 키워드로 검색 |
 
 ## Backend
 
-ALink의 API 서버, 링크 수집 Lambda, AWS 인프라 구성을 관리하는 레포지토리입니다.
+ArcaLinki의 API 서버, 링크 수집 Lambda, AWS 인프라 구성을 관리하는 레포지토리입니다.
 
 ## 서버 아키텍처
 
-![ALink 서버 아키텍처](.github/assets/readme/server-architecture.png)
+![ArcaLinki 서버 아키텍처](.github/assets/readme/server-architecture.png)
 
 ## Tech Stack
 

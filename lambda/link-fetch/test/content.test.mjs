@@ -55,7 +55,7 @@ test('the response carries every field, with page metadata bounded and normalize
   const head = [
     '<title>문서 제목</title>',
     '<meta property="og:title" content="OG 제목">',
-    '<meta property="og:site_name" content="에이링크">',
+    '<meta property="og:site_name" content="아카링키">',
     `<meta name="author" content="${'저'.repeat(300)}">`,
     '<meta property="article:published_time" content="2026-03-01T09:00:00+09:00">',
     '<link rel="canonical" href="/canonical?x=1">',
@@ -70,7 +70,7 @@ test('the response carries every field, with page metadata bounded and normalize
   assert.equal(result.finalUrl, 'http://public.example/page');
   assert.equal(result.canonicalUrl, 'http://public.example/canonical?x=1');
   assert.equal(result.title, 'OG 제목');
-  assert.equal(result.siteName, '에이링크');
+  assert.equal(result.siteName, '아카링키');
   assert.equal(result.author.length, 200);
   assert.equal(result.publishedAt, '2026-03-01T00:00:00.000Z');
   assert.equal(result.language, 'ko');
@@ -352,7 +352,7 @@ for (const [name, body] of Object.entries(notices)) {
 }
 
 test('a short body that only repeats the title is not content', async () => {
-  const { result } = await collect(page('<main><p>에이링크 소개</p></main>', '<title>에이링크 소개</title>'));
+  const { result } = await collect(page('<main><p>아카링키 소개</p></main>', '<title>아카링키 소개</title>'));
   assert.equal(result.code, 'NOT_CONTENT');
 });
 
@@ -362,10 +362,10 @@ test('a page with no text is empty', async () => {
 });
 
 const omitted = {
-  'no <html>, <head> or <body>': [`<!doctype html><title>에이링크 소개</title><p>${prose(120)}</p>`, '에이링크 소개', null],
-  'an <html> without <head> or <body>': [`<html lang="ko"><title>에이링크 소개</title><p>${prose(120)}</p></html>`, '에이링크 소개', 'ko'],
-  'an <html> after a <meta>': [`<!doctype html><meta charset="utf-8"><html lang="ko"><head><title>에이링크 소개</title></head><body><p>${prose(120)}</p></body></html>`, '에이링크 소개', 'ko'],
-  '<head> and <body> without <html>': [`<head><title>에이링크 소개</title></head><body><p>${prose(120)}</p></body>`, '에이링크 소개', null],
+  'no <html>, <head> or <body>': [`<!doctype html><title>아카링키 소개</title><p>${prose(120)}</p>`, '아카링키 소개', null],
+  'an <html> without <head> or <body>': [`<html lang="ko"><title>아카링키 소개</title><p>${prose(120)}</p></html>`, '아카링키 소개', 'ko'],
+  'an <html> after a <meta>': [`<!doctype html><meta charset="utf-8"><html lang="ko"><head><title>아카링키 소개</title></head><body><p>${prose(120)}</p></body></html>`, '아카링키 소개', 'ko'],
+  '<head> and <body> without <html>': [`<head><title>아카링키 소개</title></head><body><p>${prose(120)}</p></body>`, '아카링키 소개', null],
   'text with no tags': [prose(120), null, null],
 };
 for (const [name, [body, title, language]] of Object.entries(omitted)) {
@@ -452,7 +452,7 @@ test('a soft 404 page served with 200 is not content', async () => {
   assert.equal(result.upstreamStatus, 200);
 });
 
-const lead = '에이링크는 저장한 링크의 본문을 모아서 나중에 다시 찾기 쉽게 해 준다.';
+const lead = '아카링키는 저장한 링크의 본문을 모아서 나중에 다시 찾기 쉽게 해 준다.';
 const next = '발췌는 이 문단에서 시작하고, 뒤에 오는 표와 목록은 본문에 그대로 남는다.';
 
 test('labels, tables and figures before the first prose paragraph are dropped, and what follows it stays', async () => {

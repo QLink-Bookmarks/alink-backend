@@ -1,4 +1,4 @@
-rootProject.name = "qlink-backend"
+rootProject.name = "arcalinki-backend"
 
 pluginManagement {
     repositories {

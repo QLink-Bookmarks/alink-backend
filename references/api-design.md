@@ -28,7 +28,7 @@ below is written in section 2 with its reason.
 - U3. The caller's own resources live under `/users/me/...`. Never take the caller's userId from
   the path, query or body.
 - U4. A state of one resource is a noun sub-resource set with PUT: `/links/{id}/favorite`,
-  `/todos/{id}/completed`, `/notifications/{id}/read`. The body is the target state, non-null.
+  `/actions/{id}/completed`, `/notifications/{id}/read`. The body is the target state, non-null.
   Never a toggle.
 - U5. An operation that is not a state change of one resource is a POST to a noun naming what it
   produces (`/folders/{id}/invitations`).
@@ -62,7 +62,7 @@ below is written in section 2 with its reason.
 
 - I1. JSON body, camelCase. Booleans start with `is`, `allows` or `has`.
 - I2. Refer to another resource by `<name>Id: Long`. Nested bodies only for children the created
-  aggregate owns (todos of a link).
+  aggregate owns (actions of a link).
 - I3. An instant is `Instant`, ISO-8601 UTC (`2026-10-28T03:00:00Z`). A wall-clock schedule is
   `HH:mm` plus a separate IANA zone (`Asia/Seoul`).
 - I4. Enums are sent by constant name. Constants are readable UPPER_SNAKE words, never single
@@ -175,11 +175,11 @@ below is written in section 2 with its reason.
 | I4 | `LinkStatus` | `G` / `A` / `C` / `F` | readable names |
 | M | `AiResources.UserProviders` PUT | upsert returns 201 | 200 |
 | U3 | `/ai/users/providers` | the caller's resource is outside `/users/me` | `/users/me/ai-providers` |
-| O3 | `UpdateLinkResponse`, `UpdateTodoResponse` | echo the request | O3 |
+| O3 | `UpdateLinkResponse`, `UpdateActionResponse` | echo the request | O3 |
 | O1 | `GET /api/ai/providers`, `GET /api/ai/providers/models` | `data` is an array | `{ providers: [] }` in a separate Refactor Issue |
 | O3 | `UpdateFolderResponse`, `AcceptFolderInvitationResponse` | echo the path id; `sharedAt` is derived but not returned | O3 |
-| O6 | `CompleteTodoResponse` | `completeAt` and `completedAt` | `completedAt` |
-| L2 | `TodoResources` | `size` defaults to 50 | 15 |
+| O6 | `CompleteActionResponse` | `completeAt` and `completedAt` | `completedAt` |
+| L2 | `ActionResources` | `size` defaults to 50 | 15 |
 | L2 | `NotificationResources` | `size` defaults to 30 | 15 |
 | F4 | `ApiExceptionHandler`, `respondError` | 5xx bodies expose `cause` / `causeMessage` | removed |
 | F | `AUTH_PROVIDER_COMMUNICATION_FAILED`, `AI_VENDOR_TEMPORARY_UNAVAILABLE` | 422 | 502 / 503 |

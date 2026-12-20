@@ -3,7 +3,7 @@ ktor:
     port: 8080
   application:
     modules:
-      - com.qlink.ApplicationKt.module
+      - com.arcalinki.ApplicationKt.module
 
 dataSource:
   jdbcUrl: jdbc:postgresql://localhost:5432/qlink?currentSchema=qlink_local
