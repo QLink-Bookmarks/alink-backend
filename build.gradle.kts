@@ -10,7 +10,7 @@ plugins {
     jacoco
 }
 
-group = "com.qlink"
+group = "com.arcalinki"
 version = "1.0.0-SNAPSHOT"
 
 application {
@@ -24,12 +24,19 @@ kotlin {
 spotless {
     lineEndings = LineEnding.UNIX
 
+    val ktlintOptions =
+        mapOf(
+            "ktlint_code_style" to "ktlint_official",
+            "ktlint_chain_method_rule_force_multiline_when_chain_operator_count_greater_or_equal_than" to "2",
+            "max_line_length" to "120",
+        )
+
     kotlin {
         target("src/**/*.kt")
         trimTrailingWhitespace()
         leadingTabsToSpaces(4)
         endWithNewline()
-        ktlint()
+        ktlint().editorConfigOverride(ktlintOptions)
     }
 
     kotlinGradle {
@@ -37,7 +44,7 @@ spotless {
         trimTrailingWhitespace()
         leadingTabsToSpaces(4)
         endWithNewline()
-        ktlint()
+        ktlint().editorConfigOverride(ktlintOptions)
     }
 
     format("misc") {
@@ -77,10 +84,20 @@ tasks.jacocoTestReport {
     classDirectories.setFrom(jacocoCoverageClassDirectories)
 
     reports {
-        html.required.set(true)
-        xml.required.set(true)
-        html.outputLocation.set(layout.buildDirectory.dir("jacocoReports/jacoco.html"))
-        xml.outputLocation.set(layout.buildDirectory.file("jacocoReports/jacoco.xml"))
+        html.required
+            .set(true)
+        xml.required
+            .set(true)
+        html.outputLocation
+            .set(
+                layout.buildDirectory
+                    .dir("jacocoReports/jacoco.html"),
+            )
+        xml.outputLocation
+            .set(
+                layout.buildDirectory
+                    .file("jacocoReports/jacoco.xml"),
+            )
     }
 }
 

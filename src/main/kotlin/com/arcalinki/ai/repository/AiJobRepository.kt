@@ -1,0 +1,27 @@
+package com.arcalinki.ai.repository
+
+import com.arcalinki.ai.domain.AiJob
+import com.arcalinki.ai.domain.AiJobStatus
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+interface AiJobRepository {
+    suspend fun insert(aiJob: AiJob): AiJob
+
+    suspend fun findById(aiJobId: Long): AiJob?
+
+    suspend fun findAllByLinkId(linkId: Long): List<AiJob>
+
+    suspend fun findAllByStatus(status: AiJobStatus): List<AiJob>
+
+    suspend fun update(aiJob: AiJob): AiJob
+
+    suspend fun markStarted(
+        aiJobId: Long,
+        staleAfter: Duration,
+    ): Boolean
+
+    suspend fun countNotStarted(): Long
+
+    suspend fun now(): Instant
+}
