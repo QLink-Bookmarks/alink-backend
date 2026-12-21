@@ -1,9 +1,13 @@
 @file:Suppress("ktlint:standard:filename")
+@file:OptIn(ExperimentalSerializationApi::class)
 
 package com.arcalinki.action.dto
 
 import com.arcalinki.action.domain.ActionStatus
 import com.arcalinki.action.domain.RepeatDay
+import io.github.smiley4.schemakenerator.core.annotations.Deprecated
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -37,9 +41,13 @@ data class PatchActionResponse(
 
 @Serializable
 data class LinkActionsResponse(
-    @SerialName("todos")
     val actions: List<LinkDetailActionQuery>,
-)
+) {
+    @Deprecated
+    @EncodeDefault
+    @SerialName("todos")
+    val legacyActions = actions
+}
 
 @Serializable
 data class CompleteActionResponse(

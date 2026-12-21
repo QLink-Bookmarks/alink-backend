@@ -136,6 +136,10 @@ fun Route.linkRoutes() {
             val includeActions =
                 call.validateBooleanQueryParameter(
                     value = resource.includeActions,
+                    name = "includeActions",
+                    errorCode = ErrorCode.COMMON_INVALID_FILTER,
+                ) ?: call.validateBooleanQueryParameter(
+                    value = resource.legacyIncludeActions,
                     name = "includeTodos",
                     errorCode = ErrorCode.COMMON_INVALID_FILTER,
                 ) ?: true

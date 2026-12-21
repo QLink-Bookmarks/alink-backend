@@ -1,8 +1,12 @@
 @file:Suppress("ktlint:standard:filename")
+@file:OptIn(ExperimentalSerializationApi::class)
 
 package com.arcalinki.user.dto
 
 import com.arcalinki.auth.domain.Role
+import io.github.smiley4.schemakenerator.core.annotations.Deprecated
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -23,12 +27,16 @@ data class GetMyHomeResponse(
     val linkCount: Int,
     val favoriteCount: Int,
     val recentLinkCount: Int,
-    @SerialName("dueTodoCount")
     val dueActionCount: Int,
     val frequentLinkCount: Int,
     val forgottenLinkCount: Int,
     val failedLinkCount: Int,
-)
+) {
+    @Deprecated
+    @EncodeDefault
+    @SerialName("dueTodoCount")
+    val legacyDueActionCount = dueActionCount
+}
 
 @Serializable
 data class GetMySettingsResponse(

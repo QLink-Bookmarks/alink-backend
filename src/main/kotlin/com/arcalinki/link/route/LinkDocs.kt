@@ -164,7 +164,7 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
             "사유가 기록되지 않았으면 reason은 LEGACY이고, 작업이 없으면 providerId는 null이에요. " +
             "다른 상태에서는 aiFailure가 null이에요. " +
             "외부 열람 응답은 access가 PUBLIC이고 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공해요. " +
-            "todos는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
+            "actions는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
         protected = false
         request {
@@ -219,7 +219,8 @@ internal fun patchLinkActionsDocs(): RouteConfig.() -> Unit =
         description =
             "링크 주인이 액션의 추가·수정·삭제를 한 번에 저장해요. 요청에 없는 액션은 유지해요. " +
             "수정 항목에서 생략한 알림·반복 필드는 지워요. 한 항목이라도 거절되면 전체 저장을 취소해요. " +
-            "삭제, 수정, 생성 순서로 각 목록의 앞부터 확인하며 처음 거절된 항목의 위치를 error.target에 표시해요."
+            "삭제, 수정, 생성 순서로 각 목록의 앞부터 확인하며 처음 거절된 항목의 위치를 error.target에 표시해요. " +
+            "error.target은 요청 이름과 관계없이 todoIdsToDelete[i], todosToUpdate[i], todosToCreate[i]로 표시해요."
         request {
             pathParameter<Long>("id") { description = "링크 ID" }
             body<PatchLinkActionsRequest>()
@@ -325,12 +326,16 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
                     "공개 폴더의 외부 열람자가 false를 지정하면 빈 목록을 반환해요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
             }
-            queryParameter<Boolean?>("includeTodos") {
+            queryParameter<Boolean?>("includeActions") {
                 description =
                     "액션 집계 포함 여부. 소문자 true 또는 false를 한 번만 보내요. 기본값은 true예요. " +
-                    "false면 개인·멤버 목록의 todoCounts에 있는 모든 개수가 0이에요. " +
+                    "false면 개인·멤버 목록의 actionCounts에 있는 모든 개수가 0이에요. " +
                     "공개 폴더 외부 열람 응답에는 액션 집계가 없어요. " +
                     "잘못된 값이나 중복 값은 400 COMMON_INVALID_FILTER (COM_400_0003)을 반환해요."
+            }
+            queryParameter<Boolean?>("includeTodos") {
+                description = "includeActions의 옛 이름이에요. includeActions와 함께 보내면 includeActions를 써요."
+                deprecated = true
             }
             queryParameter<String?>("cursor") {
                 description =

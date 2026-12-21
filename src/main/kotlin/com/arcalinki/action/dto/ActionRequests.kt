@@ -1,8 +1,13 @@
 @file:Suppress("ktlint:standard:filename")
+@file:OptIn(ExperimentalSerializationApi::class)
 
 package com.arcalinki.action.dto
 
 import com.arcalinki.action.domain.RepeatDay
+import com.arcalinki.common.serialization.LegacyJsonNamesSerializer
+import io.github.smiley4.schemakenerator.core.annotations.Deprecated
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -39,14 +44,34 @@ data class PatchActionRequest(
     val repeatTimezone: String? = null,
 )
 
-@Serializable
+@KeepGeneratedSerializer
+@Serializable(with = PatchLinkActionsRequestSerializer::class)
 data class PatchLinkActionsRequest(
-    @SerialName("todosToCreate")
     val actionsToCreate: List<LinkActionToCreateRequest>? = null,
-    @SerialName("todosToUpdate")
     val actionsToUpdate: List<LinkActionToUpdateRequest>? = null,
-    @SerialName("todoIdsToDelete")
     val actionIdsToDelete: List<Long>? = null,
+) {
+    @Deprecated
+    @SerialName("todosToCreate")
+    val legacyActionsToCreate = actionsToCreate
+
+    @Deprecated
+    @SerialName("todosToUpdate")
+    val legacyActionsToUpdate = actionsToUpdate
+
+    @Deprecated
+    @SerialName("todoIdsToDelete")
+    val legacyActionIdsToDelete = actionIdsToDelete
+}
+
+object PatchLinkActionsRequestSerializer : LegacyJsonNamesSerializer<PatchLinkActionsRequest>(
+    serializer = PatchLinkActionsRequest.generatedSerializer(),
+    legacyNames =
+        mapOf(
+            "actionsToCreate" to "todosToCreate",
+            "actionsToUpdate" to "todosToUpdate",
+            "actionIdsToDelete" to "todoIdsToDelete",
+        ),
 )
 
 @Serializable
