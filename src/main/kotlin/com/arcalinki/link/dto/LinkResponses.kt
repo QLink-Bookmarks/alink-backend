@@ -1,4 +1,5 @@
 @file:Suppress("ktlint:standard:filename")
+@file:OptIn(ExperimentalSerializationApi::class)
 
 package com.arcalinki.link.dto
 
@@ -8,6 +9,9 @@ import com.arcalinki.link.domain.LinkAccess
 import com.arcalinki.link.domain.LinkStatus
 import com.arcalinki.link.domain.MatchedField
 import com.arcalinki.link.domain.SourceType
+import io.github.smiley4.schemakenerator.core.annotations.Deprecated
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -39,7 +43,6 @@ data class GetLinkDetailResponse(
     val folderId: Long?,
     val folderName: String?,
     val folderEmoji: String?,
-    @SerialName("todos")
     val actions: List<LinkDetailActionQuery>,
     val workModel: String?,
     val aiFailure: AiFailureResponse?,
@@ -48,7 +51,12 @@ data class GetLinkDetailResponse(
     val isPublic: Boolean,
     val isOwner: Boolean,
     val access: LinkAccess,
-)
+) {
+    @Deprecated
+    @EncodeDefault
+    @SerialName("todos")
+    val legacyActions = actions
+}
 
 @Serializable
 data class AiFailureResponse(
@@ -84,14 +92,18 @@ data class GetLinksContentResponse(
     val recentViewCount: Int,
     val lastViewedAt: Instant?,
     val workModel: String?,
-    @SerialName("todoCounts")
     val actionCounts: ActionCountsResponse,
     val isFavorite: Boolean,
     val contentExcerpt: String?,
     val matchedFields: List<MatchedField>,
     val contentSnippet: SnippetResponse?,
     val isPublic: Boolean,
-)
+) {
+    @Deprecated
+    @EncodeDefault
+    @SerialName("todoCounts")
+    val legacyActionCounts = actionCounts
+}
 
 @Serializable
 data class SnippetResponse(
@@ -154,10 +166,14 @@ data class PublicLinkDetailResponse(
     val faviconUrl: String?,
     val isVideo: Boolean,
     val content: PublicLinkContentResponse,
-    @SerialName("todos")
     val actions: List<LinkDetailActionQuery>?,
     val access: LinkAccess,
-)
+) {
+    @Deprecated
+    @EncodeDefault
+    @SerialName("todos")
+    val legacyActions = actions
+}
 
 @Serializable
 data class PublicLinkContentResponse(

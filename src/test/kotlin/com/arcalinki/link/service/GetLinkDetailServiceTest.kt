@@ -632,6 +632,7 @@ class GetLinkDetailServiceTest :
                     detail.content.excerpt shouldBe null
                     detail.access shouldBe LinkAccess.PUBLIC
                     json["todos"] shouldBe JsonNull
+                    json["actions"] shouldBe JsonNull
                     json.keys shouldBe
                         setOf(
                             "id",
@@ -644,6 +645,7 @@ class GetLinkDetailServiceTest :
                             "faviconUrl",
                             "isVideo",
                             "content",
+                            "actions",
                             "todos",
                             "access",
                         )

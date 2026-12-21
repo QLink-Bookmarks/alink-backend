@@ -42,6 +42,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -321,6 +323,7 @@ class ServerTest :
                             "url",
                             "folderName",
                             "folderEmoji",
+                            "actions",
                             "todos",
                             "thumbnailUrl",
                             "faviconUrl",
@@ -329,6 +332,7 @@ class ServerTest :
                             "access",
                         )
                     guestDetail.getValue("todos") shouldBe JsonNull
+                    guestDetail.getValue("actions") shouldBe JsonNull
 
                     val guestLinks =
                         client
@@ -395,7 +399,8 @@ class ServerTest :
                         .getValue("todoCounts")
                         .jsonObject shouldBe
                         JsonObject(listOf("open", "dueSoon", "overdue", "completed").associateWith { JsonPrimitive(0) })
-                    linkWithoutActions - "todoCounts" shouldBe publishedMemberLink - "todoCounts"
+                    linkWithoutActions - setOf("todoCounts", "actionCounts") shouldBe
+                        publishedMemberLink - setOf("todoCounts", "actionCounts")
                     for ((filter, id) in listOf(true to publicLink, false to privateLink)) {
                         val filtered = client.get("$linksPath&isPublic=$filter") { bearerAuth(token(member)) }
                         filtered.headers
@@ -1123,6 +1128,353 @@ class ServerTest :
                 koinGet<TransactionRunner>().required { identities.forEach { cleanupUsers.deleteById(it) } }
             }
         }
+
+        "action field names and legacy todo field names are both accepted and both returned on both path families" {
+            val config = ServiceTestEnvironment.applicationConfig()
+            val users = koinGet<UserRepository>()
+            val tx = koinGet<TransactionRunner>()
+            val owner =
+                tx.required {
+                    users
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+                }
+            val token =
+                JWT
+                    .create()
+                    .withSubject(owner.toString())
+                    .withClaim("role", Role.NORMAL.name)
+                    .sign(
+                        Algorithm.HMAC256(
+                            SecurityConfig
+                                .from(config)
+                                .jwtSecret,
+                        ),
+                    )
+
+            fun randomActionTitle(): String = "액션 ${RandomFixture.randomId()}"
+
+            fun titlesOf(element: JsonElement): List<String>? =
+                (element as? JsonArray)?.map {
+                    it.jsonObject
+                        .getValue("title")
+                        .jsonPrimitive.content
+                }
+
+            fun JsonObject.shouldCarryBothNames(
+                name: String,
+                legacyName: String,
+            ): JsonElement {
+                getValue(legacyName) shouldBe getValue(name)
+                return getValue(name)
+            }
+
+            try {
+                testApplication {
+                    environment { this.config = config }
+
+                    suspend fun send(
+                        method: HttpMethod,
+                        path: String,
+                        body: String,
+                    ): HttpResponse =
+                        client.request(path) {
+                            this.method = method
+                            bearerAuth(token)
+                            contentType(ContentType.Application.Json)
+                            setBody(body)
+                        }
+
+                    suspend fun createLink(actionFields: String): HttpResponse =
+                        send(
+                            method = HttpMethod.Post,
+                            path = "/api/links",
+                            body =
+                                """{"url":"https://example.test/${RandomFixture.randomId()}",""" +
+                                    """"title":"링크 ${RandomFixture.randomId()}","tags":[],"sourceType":"INPUT"$actionFields}""",
+                        )
+
+                    suspend fun createdLinkPath(actionFields: String): String =
+                        createLink(actionFields).let { created ->
+                            created.status shouldBe HttpStatusCode.Created
+                            val id =
+                                Json
+                                    .parseToJsonElement(created.bodyAsText())
+                                    .jsonObject
+                                    .getValue("data")
+                                    .jsonObject
+                                    .getValue("id")
+                                    .jsonPrimitive.long
+                            "/api/links/$id"
+                        }
+
+                    suspend fun detailActionTitles(linkPath: String): List<String>? =
+                        titlesOf(
+                            client
+                                .get(linkPath) { bearerAuth(token) }
+                                .readData()
+                                .shouldCarryBothNames(name = "actions", legacyName = "todos"),
+                        )
+
+                    val legacyTitle = randomActionTitle()
+                    val newTitle = randomActionTitle()
+                    detailActionTitles(createdLinkPath(""","todos":[{"title":"$legacyTitle"}]""")) shouldBe
+                        listOf(legacyTitle)
+                    detailActionTitles(createdLinkPath(""","actions":[{"title":"$newTitle"}]""")) shouldBe
+                        listOf(newTitle)
+                    detailActionTitles(
+                        createdLinkPath(
+                            ""","todos":[{"title":"$legacyTitle"}],"actions":[{"title":"$newTitle"}]""",
+                        ),
+                    ) shouldBe listOf(newTitle)
+                    detailActionTitles(
+                        createdLinkPath(""","actions":[],"todos":[{"title":"$legacyTitle"}]"""),
+                    ) shouldBe emptyList()
+                    detailActionTitles(createdLinkPath("")) shouldBe emptyList()
+                    for (rejectedFields in listOf(""","todo":[]""", ""","action":[]""")) {
+                        val rejected = createLink(rejectedFields)
+                        rejected.status shouldBe HttpStatusCode.BadRequest
+                        apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_BAD_REQUEST.code
+                    }
+
+                    val linkPath = createdLinkPath("")
+
+                    suspend fun patchLinkActionTitles(body: String): List<String>? =
+                        titlesOf(
+                            send(method = HttpMethod.Patch, path = linkPath, body = body)
+                                .readData()
+                                .shouldCarryBothNames(name = "actions", legacyName = "todos"),
+                        )
+
+                    patchLinkActionTitles("""{"todos":[{"title":"$legacyTitle"}]}""") shouldBe listOf(legacyTitle)
+                    patchLinkActionTitles("""{"actions":[{"title":"$newTitle"}]}""") shouldBe listOf(newTitle)
+                    patchLinkActionTitles("""{"actions":null,"todos":[{"title":"$legacyTitle"}]}""") shouldBe
+                        listOf(newTitle)
+                    patchLinkActionTitles("""{"todos":[],"actions":[{"title":"$legacyTitle"}]}""") shouldBe
+                        listOf(legacyTitle)
+                    patchLinkActionTitles("""{"todos":[{"title":"$newTitle"}],"actions":[]}""") shouldBe emptyList()
+                    patchLinkActionTitles("{}") shouldBe emptyList()
+                    send(method = HttpMethod.Patch, path = linkPath, body = """{"todo":[]}""")
+                        .status shouldBe HttpStatusCode.BadRequest
+
+                    for (actionsPath in listOf("$linkPath/todos", "$linkPath/actions")) {
+                        suspend fun linkActions(): List<JsonObject> =
+                            client
+                                .get(actionsPath) { bearerAuth(token) }
+                                .readData()
+                                .shouldCarryBothNames(name = "actions", legacyName = "todos")
+                                .jsonArray
+                                .map { it.jsonObject }
+
+                        suspend fun saveLinkActions(body: String): List<String>? =
+                            titlesOf(
+                                send(method = HttpMethod.Patch, path = actionsPath, body = body)
+                                    .readData()
+                                    .shouldCarryBothNames(name = "actions", legacyName = "todos"),
+                            )
+
+                        val createdByLegacyName = randomActionTitle()
+                        val createdByNewName = randomActionTitle()
+                        val ignoredLegacyTitle = randomActionTitle()
+                        saveLinkActions("""{"todosToCreate":[{"title":"$createdByLegacyName"}]}""") shouldBe
+                            listOf(createdByLegacyName)
+                        saveLinkActions(
+                            """{"todosToCreate":[{"title":"$ignoredLegacyTitle"}],""" +
+                                """"actionsToCreate":[{"title":"$createdByNewName"}]}""",
+                        ) shouldBe listOf(createdByLegacyName, createdByNewName)
+                        val (legacyCreated, newCreated) =
+                            linkActions().map {
+                                it
+                                    .getValue("id")
+                                    .jsonPrimitive.long
+                            }
+                        val updatedByLegacyName = randomActionTitle()
+                        val updatedByNewName = randomActionTitle()
+                        saveLinkActions(
+                            """{"todosToUpdate":[{"id":$legacyCreated,"title":"$updatedByLegacyName"}]}""",
+                        ) shouldBe listOf(updatedByLegacyName, createdByNewName)
+                        saveLinkActions(
+                            """{"todosToUpdate":[{"id":$legacyCreated,"title":"$ignoredLegacyTitle"}],""" +
+                                """"actionsToUpdate":[{"id":$newCreated,"title":"$updatedByNewName"}]}""",
+                        ) shouldBe listOf(updatedByLegacyName, updatedByNewName)
+                        saveLinkActions("""{"todoIdsToDelete":[$legacyCreated],"actionIdsToDelete":[]}""") shouldBe
+                            listOf(updatedByLegacyName, updatedByNewName)
+                        saveLinkActions("""{"todoIdsToDelete":[$legacyCreated]}""") shouldBe listOf(updatedByNewName)
+                        saveLinkActions("""{"actionIdsToDelete":[$newCreated]}""") shouldBe emptyList()
+                        saveLinkActions("""{"actionIdsToDelete":null,"todoIdsToDelete":[$newCreated]}""") shouldBe
+                            emptyList()
+                        for ((body, target) in listOf(
+                            """{"todosToCreate":[{"title":" "}]}""" to "todosToCreate[0]",
+                            """{"actionsToCreate":[{"title":" "}]}""" to "todosToCreate[0]",
+                        )) {
+                            val rejected = send(method = HttpMethod.Patch, path = actionsPath, body = body)
+                            rejected.status shouldBe HttpStatusCode.BadRequest
+                            val error =
+                                Json
+                                    .parseToJsonElement(rejected.bodyAsText())
+                                    .jsonObject
+                                    .getValue("error")
+                                    .jsonObject
+                            error.getValue("code") shouldBe JsonPrimitive(ErrorCode.ACTION_TITLE_BLANK.code)
+                            error.getValue("target") shouldBe JsonPrimitive(target)
+                        }
+                        send(method = HttpMethod.Patch, path = actionsPath, body = """{"todoToCreate":[]}""")
+                            .status shouldBe HttpStatusCode.BadRequest
+                    }
+
+                    val aiLinkId = linkPath.substringAfterLast("/")
+                    for ((fields, expectedCode) in listOf(
+                        """"todos":[{"title":"$legacyTitle"}]""" to ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED,
+                        """"actions":[{"title":"$newTitle"}]""" to ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED,
+                        """"todos":[],"actions":[{"title":"$newTitle"}]""" to
+                            ErrorCode.LINK_AI_EXISTING_LINK_CONTENT_NOT_ALLOWED,
+                        """"todos":[{"title":"$legacyTitle"}],"actions":[]""" to ErrorCode.AI_USER_PROVIDER_NOT_FOUND,
+                        """"actions":null,"todos":[{"title":"$legacyTitle"}]""" to ErrorCode.AI_USER_PROVIDER_NOT_FOUND,
+                        """"generateTodo":true""" to ErrorCode.AI_USER_PROVIDER_NOT_FOUND,
+                        """"generateAction":true""" to ErrorCode.AI_USER_PROVIDER_NOT_FOUND,
+                        """"generateTodo":"${RandomFixture.randomId()}"""" to ErrorCode.COMMON_BAD_REQUEST,
+                        """"generateAction":"${RandomFixture.randomId()}"""" to ErrorCode.COMMON_BAD_REQUEST,
+                        """"generateTodo":"${RandomFixture.randomId()}","generateAction":true""" to
+                            ErrorCode.AI_USER_PROVIDER_NOT_FOUND,
+                        """"generateTodo":true,"generateAction":"${RandomFixture.randomId()}"""" to
+                            ErrorCode.COMMON_BAD_REQUEST,
+                        """"generateTodos":true""" to ErrorCode.COMMON_BAD_REQUEST,
+                    )) {
+                        val requested =
+                            send(
+                                method = HttpMethod.Put,
+                                path = "/api/links/ai",
+                                body =
+                                    """{"id":$aiLinkId,"url":"https://example.test/${RandomFixture.randomId()}",""" +
+                                        """"userProviderId":${RandomFixture.randomId()},""" +
+                                        """"modelId":${RandomFixture.randomId()},$fields}""",
+                            )
+                        apiErrorCode(requested.bodyAsText()) shouldBe expectedCode.code
+                    }
+
+                    createdLinkPath(""","actions":[{"title":"$newTitle"}]""")
+                    val openCounts = mapOf("open" to 1, "dueSoon" to 0, "overdue" to 0, "completed" to 0)
+                    val emptyCounts = openCounts.mapValues { 0 }
+                    for ((query, expectedCounts) in listOf(
+                        "" to openCounts,
+                        "includeActions=true" to openCounts,
+                        "includeTodos=true" to openCounts,
+                        "includeActions=false" to emptyCounts,
+                        "includeTodos=false" to emptyCounts,
+                        "includeActions=true&includeTodos=false" to openCounts,
+                        "includeActions=false&includeTodos=true" to emptyCounts,
+                        "includeActions=true&includeTodos=${RandomFixture.randomId()}" to openCounts,
+                    )) {
+                        client
+                            .get("/api/links?size=1&$query") { bearerAuth(token) }
+                            .readContents()
+                            .single()
+                            .shouldCarryBothNames(name = "actionCounts", legacyName = "todoCounts") shouldBe
+                            JsonObject(expectedCounts.mapValues { JsonPrimitive(it.value) })
+                    }
+                    for (filter in listOf(
+                        "includeActions=",
+                        "includeActions=True",
+                        "includeActions=${RandomFixture.randomId()}",
+                        "includeActions=true&includeActions=true",
+                        "includeActions=true&includeActions=false",
+                        "includeTodos=TRUE",
+                    )) {
+                        val rejected = client.get("/api/links?$filter") { bearerAuth(token) }
+                        rejected.status shouldBe HttpStatusCode.BadRequest
+                        apiErrorCode(rejected.bodyAsText()) shouldBe ErrorCode.COMMON_INVALID_FILTER.code
+                    }
+
+                    client
+                        .get("/api/users/me/home") { bearerAuth(token) }
+                        .readData()
+                        .shouldCarryBothNames(name = "dueActionCount", legacyName = "dueTodoCount")
+
+                    val api =
+                        Json
+                            .parseToJsonElement(
+                                client
+                                    .get("/openapi")
+                                    .bodyAsText(),
+                            ).jsonObject
+                    val listParameters =
+                        api
+                            .getValue("paths")
+                            .jsonObject
+                            .getValue("/api/links")
+                            .jsonObject
+                            .getValue("get")
+                            .jsonObject
+                            .getValue("parameters")
+                            .jsonArray
+                            .associateBy {
+                                it.jsonObject
+                                    .getValue("name")
+                                    .jsonPrimitive.content
+                            }
+                    listParameters
+                        .getValue("includeTodos")
+                        .isDeprecated() shouldBe true
+                    listParameters
+                        .getValue("includeActions")
+                        .isDeprecated() shouldBe false
+                    val schemas =
+                        api
+                            .getValue("components")
+                            .jsonObject
+                            .getValue("schemas")
+                            .jsonObject
+
+                    fun JsonElement.isDocumentedAsDeprecated(): Boolean =
+                        isDeprecated() ||
+                            jsonObject["\$ref"]
+                                ?.jsonPrimitive
+                                ?.content
+                                ?.substringAfterLast("/")
+                                ?.let {
+                                    schemas
+                                        .getValue(it)
+                                        .isDeprecated()
+                                } == true
+
+                    for ((schema, names) in listOf(
+                        "link.dto.CreateLinkRequest" to mapOf("actions" to "todos"),
+                        "link.dto.PatchLinkRequest" to mapOf("actions" to "todos"),
+                        "ai.dto.AiSummaryRequest" to mapOf("actions" to "todos", "generateAction" to "generateTodo"),
+                        "action.dto.PatchLinkActionsRequest" to
+                            mapOf(
+                                "actionsToCreate" to "todosToCreate",
+                                "actionsToUpdate" to "todosToUpdate",
+                                "actionIdsToDelete" to "todoIdsToDelete",
+                            ),
+                        "link.dto.GetLinkDetailResponse" to mapOf("actions" to "todos"),
+                        "link.dto.GetLinksContentResponse" to mapOf("actionCounts" to "todoCounts"),
+                        "link.dto.PatchLinkResponse" to mapOf("actions" to "todos"),
+                        "action.dto.LinkActionsResponse" to mapOf("actions" to "todos"),
+                        "user.dto.GetMyHomeResponse" to mapOf("dueActionCount" to "dueTodoCount"),
+                    )) {
+                        val properties =
+                            schemas
+                                .getValue("com.arcalinki.$schema")
+                                .jsonObject
+                                .getValue("properties")
+                                .jsonObject
+                        for ((name, legacyName) in names) {
+                            properties
+                                .getValue(name)
+                                .isDocumentedAsDeprecated() shouldBe false
+                            properties
+                                .getValue(legacyName)
+                                .isDocumentedAsDeprecated() shouldBe true
+                        }
+                    }
+                }
+            } finally {
+                ServiceTestEnvironment.start()
+                val cleanupUsers = koinGet<UserRepository>()
+                koinGet<TransactionRunner>().required { cleanupUsers.deleteById(owner) }
+            }
+        }
     })
 
 private fun apiErrorCode(json: String): String =
@@ -1143,6 +1495,11 @@ private suspend fun HttpResponse.readData(): JsonObject {
         .getValue("data")
         .jsonObject
 }
+
+private fun JsonElement.isDeprecated(): Boolean =
+    jsonObject["deprecated"]
+        ?.jsonPrimitive
+        ?.boolean ?: false
 
 private suspend fun HttpResponse.readContents(): List<JsonObject> =
     readData().getValue("contents").jsonArray.map {

@@ -58,6 +58,7 @@ object ServiceTestEnvironment {
         ).withDatabaseName("qlink")
             .withUsername("local")
             .withPassword("1234")
+            .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300")
 
     private val localStackContainer =
         LocalStackContainer(DockerImageName.parse("localstack/localstack:3"))
