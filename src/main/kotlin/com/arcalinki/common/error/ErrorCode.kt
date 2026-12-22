@@ -125,8 +125,6 @@ enum class ErrorCode(
     AI_MODEL_NAME_INVALID("AI_400_0007", 400, "모델 식별자에는 영문, 숫자, 점, 밑줄, 하이픈만 사용할 수 있어요"),
     AI_MODEL_PRIORITY_NOT_POSITIVE("AI_400_0008", 400, "모델 우선순위는 1 이상이어야 해요"),
     AI_MODEL_LIMIT_NOT_POSITIVE("AI_400_0009", 400, "모델 제한은 1 이상이어야 해요"),
-    AI_ADMIN_REQUIRED("AI_403_0002", 403, "AI 설정 관리 권한이 없어요"),
-    AI_ADMIN_USER_NOT_FOUND("AI_404_0004", 404, "AI 설정을 관리할 사용자를 찾을 수 없어요"),
     AI_ADMIN_PROVIDER_NOT_FOUND("AI_404_0005", 404, "관리할 AI 제공자를 찾을 수 없어요"),
     AI_ADMIN_MODEL_PROVIDER_NOT_FOUND("AI_404_0006", 404, "모델을 추가할 제공자를 찾을 수 없어요"),
     AI_ADMIN_MODEL_NOT_FOUND("AI_404_0007", 404, "관리할 AI 모델을 찾을 수 없어요"),
