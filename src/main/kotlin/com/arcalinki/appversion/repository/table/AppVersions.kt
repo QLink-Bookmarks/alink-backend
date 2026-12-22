@@ -2,6 +2,8 @@ package com.arcalinki.appversion.repository.table
 
 import com.arcalinki.appversion.domain.AppPlatform
 import com.arcalinki.appversion.domain.AppVersion
+import com.arcalinki.appversion.domain.VersionRange
+import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
@@ -20,6 +22,17 @@ object AppVersions : Table("app_versions") {
 
     override val primaryKey = PrimaryKey(id)
 }
+
+fun ResultRow.toAppVersionDomain(): AppVersion =
+    AppVersion(
+        platform = this[AppVersions.platform],
+        versions =
+            VersionRange(
+                latestVersion = this[AppVersions.latestVersion],
+                minimumVersion = this[AppVersions.minimumVersion],
+            ),
+        storeUrl = this[AppVersions.storeUrl],
+    )
 
 fun UpdateBuilder<*>.fromDomain(
     appVersion: AppVersion,

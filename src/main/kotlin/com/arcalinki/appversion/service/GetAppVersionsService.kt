@@ -1,5 +1,6 @@
 package com.arcalinki.appversion.service
 
+import com.arcalinki.appversion.dto.AppVersionResponse
 import com.arcalinki.appversion.dto.AppVersionsResponse
 import com.arcalinki.appversion.repository.AppVersionRepository
 import com.arcalinki.common.transaction.TransactionRunner
@@ -13,11 +14,11 @@ class GetAppVersionsService(
         tx.readOnly {
             adminValidator.validate(loginId)
             val appVersions =
-                appVersionRepository.findListQueries().map {
-                    AppVersionsResponse.Entry(
+                appVersionRepository.findAll().map {
+                    AppVersionResponse(
                         platform = it.platform,
-                        latestVersion = it.latestVersion,
-                        minimumVersion = it.minimumVersion,
+                        latestVersion = it.versions.latestVersion,
+                        minimumVersion = it.versions.minimumVersion,
                         storeUrl = it.storeUrl,
                     )
                 }

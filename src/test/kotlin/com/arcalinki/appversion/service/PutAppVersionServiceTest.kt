@@ -2,8 +2,7 @@ package com.arcalinki.appversion.service
 
 import com.arcalinki.appversion.domain.AppPlatform
 import com.arcalinki.appversion.domain.AppVersion
-import com.arcalinki.appversion.dto.AdminAppVersionQuery
-import com.arcalinki.appversion.dto.AppVersionQuery
+import com.arcalinki.appversion.domain.VersionRange
 import com.arcalinki.appversion.dto.PutAppVersionRequest
 import com.arcalinki.appversion.repository.AppVersionRepository
 import com.arcalinki.appversion.repository.table.AppVersions
@@ -31,21 +30,20 @@ class PutAppVersionServiceTest :
             platform: AppPlatform,
             request: PutAppVersionRequest,
         ) {
-            repository.findQuery(platform) shouldBe
-                AppVersionQuery(
-                    latestVersion = request.latestVersion,
-                    minimumVersion = request.minimumVersion,
-                    storeUrl = request.storeUrl,
-                )
-            repository
-                .findListQueries()
-                .single { it.platform == platform } shouldBe
-                AdminAppVersionQuery(
+            val expected =
+                AppVersion(
                     platform = platform,
-                    latestVersion = request.latestVersion,
-                    minimumVersion = request.minimumVersion,
+                    versions =
+                        VersionRange(
+                            latestVersion = request.latestVersion,
+                            minimumVersion = request.minimumVersion,
+                        ),
                     storeUrl = request.storeUrl,
                 )
+            repository.findByPlatform(platform) shouldBe expected
+            repository
+                .findAll()
+                .single { it.platform == platform } shouldBe expected
         }
 
         Given("관리자 권한이 있는 사용자") {
@@ -67,7 +65,7 @@ class PutAppVersionServiceTest :
                 val save = suspend { service.putAppVersion(loginId = loginId, id = "Android", request = request) }
 
                 Then("해당 플랫폼이 한 행 생기고 단건과 목록의 최소 지원 버전이 null이다") {
-                    repository.findQuery(AppPlatform.ANDROID) shouldBe null
+                    repository.findByPlatform(AppPlatform.ANDROID) shouldBe null
                     shouldNotThrowAny { save() }
                     assertRelease(platform = AppPlatform.ANDROID, request = request)
                 }
@@ -146,14 +144,14 @@ class PutAppVersionServiceTest :
                 Then("한 행만 남고 첫 저장의 값과 두 시각이 유지된다") {
                     shouldNotThrowAny { save() }
                     val firstTimes = timesFor(AppPlatform.ANDROID)
-                    val firstList = repository.findListQueries()
-                    val firstRelease = repository.findQuery(AppPlatform.ANDROID)
+                    val firstList = repository.findAll()
+                    val firstRelease = repository.findByPlatform(AppPlatform.ANDROID)
 
                     shouldNotThrowAny { save() }
 
                     assertRelease(platform = AppPlatform.ANDROID, request = request)
-                    repository.findQuery(AppPlatform.ANDROID) shouldBe firstRelease
-                    repository.findListQueries() shouldBe firstList
+                    repository.findByPlatform(AppPlatform.ANDROID) shouldBe firstRelease
+                    repository.findAll() shouldBe firstList
                     timesFor(AppPlatform.ANDROID) shouldBe firstTimes
                 }
             }

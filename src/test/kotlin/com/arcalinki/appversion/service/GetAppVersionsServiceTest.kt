@@ -2,8 +2,7 @@ package com.arcalinki.appversion.service
 
 import com.arcalinki.appversion.domain.AppPlatform
 import com.arcalinki.appversion.domain.AppVersion
-import com.arcalinki.appversion.dto.AdminAppVersionQuery
-import com.arcalinki.appversion.dto.AppVersionsResponse
+import com.arcalinki.appversion.dto.AppVersionResponse
 import com.arcalinki.appversion.repository.AppVersionRepository
 import com.arcalinki.appversion.repository.table.AppVersions
 import com.arcalinki.support.BaseServiceTest
@@ -43,7 +42,7 @@ class GetAppVersionsServiceTest :
                         .appVersions
                         .shouldBeEmpty()
                     repository
-                        .findListQueries()
+                        .findAll()
                         .shouldBeEmpty()
                 }
             }
@@ -61,10 +60,10 @@ class GetAppVersionsServiceTest :
                         service
                             .getAppVersions(loginId)
                             .appVersions
-                    val saved = repository.findListQueries()
+                    val saved = repository.findAll()
 
-                    saved shouldBe listOf(release.toAdminQuery())
-                    response.map { it.toAdminQuery() } shouldBe saved
+                    saved shouldBe listOf(release)
+                    response shouldBe saved.map { it.toExpectedResponse() }
                 }
             }
 
@@ -74,12 +73,12 @@ class GetAppVersionsServiceTest :
                     AppPlatform.entries.map {
                         AppVersionFixture.appVersion(platform = it, latestVersion = version, minimumVersion = version)
                     }
-                lateinit var saved: List<AdminAppVersionQuery>
+                lateinit var saved: List<AppVersion>
 
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
                     releases.forEach { repository.upsert(appVersion = it, now = RandomFixture.randomPastInstant()) }
-                    saved = repository.findListQueries()
+                    saved = repository.findAll()
                 }
 
                 Then("응답의 최신 버전, 최소 지원 버전과 주소가 세 행과 일치하고 조회 전후 데이터가 같다") {
@@ -87,26 +86,18 @@ class GetAppVersionsServiceTest :
                         service
                             .getAppVersions(loginId)
                             .appVersions
-                    saved shouldContainExactlyInAnyOrder releases.map { it.toAdminQuery() }
-                    response.map { it.toAdminQuery() } shouldContainExactlyInAnyOrder saved
-                    repository.findListQueries() shouldBe saved
+                    saved shouldContainExactlyInAnyOrder releases
+                    response shouldContainExactlyInAnyOrder saved.map { it.toExpectedResponse() }
+                    repository.findAll() shouldBe saved
                 }
             }
         }
     })
 
-private fun AppVersion.toAdminQuery(): AdminAppVersionQuery =
-    AdminAppVersionQuery(
+private fun AppVersion.toExpectedResponse(): AppVersionResponse =
+    AppVersionResponse(
         platform = platform,
         latestVersion = versions.latestVersion,
         minimumVersion = versions.minimumVersion,
-        storeUrl = storeUrl,
-    )
-
-private fun AppVersionsResponse.Entry.toAdminQuery(): AdminAppVersionQuery =
-    AdminAppVersionQuery(
-        platform = platform,
-        latestVersion = latestVersion,
-        minimumVersion = minimumVersion,
         storeUrl = storeUrl,
     )

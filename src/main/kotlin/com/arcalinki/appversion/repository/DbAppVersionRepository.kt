@@ -2,34 +2,31 @@ package com.arcalinki.appversion.repository
 
 import com.arcalinki.appversion.domain.AppPlatform
 import com.arcalinki.appversion.domain.AppVersion
-import com.arcalinki.appversion.dto.AdminAppVersionQuery
-import com.arcalinki.appversion.dto.AppVersionQuery
-import com.arcalinki.appversion.dto.toAdminAppVersionQuery
-import com.arcalinki.appversion.dto.toAppVersionQuery
 import com.arcalinki.appversion.repository.table.AppVersions
 import com.arcalinki.appversion.repository.table.fromDomain
+import com.arcalinki.appversion.repository.table.toAppVersionDomain
 import org.jetbrains.exposed.v1.core.QueryParameter
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isDistinctFrom
 import org.jetbrains.exposed.v1.core.or
-import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.upsert
 import kotlin.time.Instant
 
 class DbAppVersionRepository : AppVersionRepository {
-    override suspend fun findQuery(platform: AppPlatform): AppVersionQuery? =
+    override suspend fun findByPlatform(platform: AppPlatform): AppVersion? =
         AppVersions
-            .select(AppVersions.latestVersion, AppVersions.minimumVersion, AppVersions.storeUrl)
+            .selectAll()
             .where { AppVersions.platform eq platform }
             .singleOrNull()
-            ?.toAppVersionQuery()
+            ?.toAppVersionDomain()
 
-    override suspend fun findListQueries(): List<AdminAppVersionQuery> =
+    override suspend fun findAll(): List<AppVersion> =
         AppVersions
-            .select(AppVersions.platform, AppVersions.latestVersion, AppVersions.minimumVersion, AppVersions.storeUrl)
+            .selectAll()
             .orderBy(AppVersions.platform to SortOrder.ASC)
-            .map { it.toAdminAppVersionQuery() }
+            .map { it.toAppVersionDomain() }
 
     override suspend fun upsert(
         appVersion: AppVersion,

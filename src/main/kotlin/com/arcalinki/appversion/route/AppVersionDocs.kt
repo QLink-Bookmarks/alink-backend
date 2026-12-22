@@ -15,7 +15,9 @@ import io.ktor.http.HttpStatusCode
 internal fun getAppVersionDocs(): RouteConfig.() -> Unit =
     {
         summary = "플랫폼별 앱 버전 조회"
-        description = "로그인 없이 최신 버전과 스토어 주소를 조회합니다. 최소 지원 버전이 없으면 null을 반환합니다."
+        description =
+            "로그인 없이 플랫폼, 최신 버전, 최소 지원 버전, 스토어 주소를 조회합니다. " +
+            "최소 지원 버전이 없으면 null을 반환합니다."
         request {
             pathParameter<String>("id") {
                 description = "플랫폼 이름 (ios, android, extension, 대소문자 무관)"
