@@ -9,7 +9,6 @@ import com.arcalinki.action.service.GetLinkActionsService
 import com.arcalinki.action.service.PatchActionService
 import com.arcalinki.action.service.PatchLinkActionsService
 import com.arcalinki.action.service.UpdateActionService
-import com.arcalinki.ai.service.AiAdminValidator
 import com.arcalinki.ai.service.CreateAiProviderService
 import com.arcalinki.ai.service.CreateAvailableModelService
 import com.arcalinki.ai.service.GetAiDailyUsagesService
@@ -29,6 +28,8 @@ import com.arcalinki.ai.service.UpdateCommonPromptVariablesService
 import com.arcalinki.ai.service.UpdateLinkAiSummaryService
 import com.arcalinki.ai.service.UpdatePromptSpecService
 import com.arcalinki.appversion.service.GetAppVersionService
+import com.arcalinki.appversion.service.GetAppVersionsService
+import com.arcalinki.appversion.service.PutAppVersionService
 import com.arcalinki.auth.service.AuthTokenService
 import com.arcalinki.auth.service.ConnectAuthProviderService
 import com.arcalinki.auth.service.RandomUserNameGenerator
@@ -97,21 +98,21 @@ fun serviceModule() =
         single {
             CreateAvailableModelService(
                 tx = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 aiProviderRepository = get(),
                 availableModelRepository = get(),
             )
         }
         single {
-            UpdateAvailableModelService(tx = get(), adminValidator = get(), availableModelRepository = get())
+            UpdateAvailableModelService(tx = get(), userRepository = get(), availableModelRepository = get())
         }
         single {
-            UpdateAvailableModelActiveService(tx = get(), adminValidator = get(), availableModelRepository = get())
+            UpdateAvailableModelActiveService(tx = get(), userRepository = get(), availableModelRepository = get())
         }
         single {
             GetAiProviderService(
                 tx = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 aiProviderRepository = get(),
                 availableModelRepository = get(),
                 aiClientRouter = get(),
@@ -120,7 +121,7 @@ fun serviceModule() =
         single {
             GetAiSharedKeyService(
                 tx = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 aiProviderRepository = get(),
                 userProviderRepository = get(),
                 apiKeyCipher = get(),
@@ -129,7 +130,7 @@ fun serviceModule() =
         single {
             PutAiSharedKeyService(
                 tx = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 aiProviderRepository = get(),
                 userProviderRepository = get(),
                 aiClientRouter = get(),
@@ -137,21 +138,18 @@ fun serviceModule() =
             )
         }
         single {
-            GetAiDailyUsagesService(tx = get(), adminValidator = get(), dailyUsageRepository = get())
+            GetAiDailyUsagesService(tx = get(), userRepository = get(), dailyUsageRepository = get())
         }
         single {
-            AiAdminValidator(userRepository = get())
+            GetPromptSpecsService(tx = get(), userRepository = get(), promptSpecRepository = get())
         }
         single {
-            GetPromptSpecsService(tx = get(), adminValidator = get(), promptSpecRepository = get())
-        }
-        single {
-            GetCommonPromptVariablesService(tx = get(), adminValidator = get(), promptVariableRepository = get())
+            GetCommonPromptVariablesService(tx = get(), userRepository = get(), promptVariableRepository = get())
         }
         single {
             UpdatePromptSpecService(
                 tx = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 promptSpecRepository = get(),
                 promptVariableRepository = get(),
                 aiProviderRepository = get(),
@@ -161,21 +159,21 @@ fun serviceModule() =
         single {
             UpdateCommonPromptVariablesService(
                 tx = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 promptVariableRepository = get(),
                 promptSpecRepository = get(),
             )
         }
         single {
-            CreateAiProviderService(tx = get(), adminValidator = get(), aiProviderRepository = get())
+            CreateAiProviderService(tx = get(), userRepository = get(), aiProviderRepository = get())
         }
         single {
-            UpdateAiProviderService(tx = get(), adminValidator = get(), aiProviderRepository = get())
+            UpdateAiProviderService(tx = get(), userRepository = get(), aiProviderRepository = get())
         }
         single {
             UpdateAiProviderActiveService(
                 tx = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 aiProviderRepository = get(),
                 aiClientRouter = get(),
             )
@@ -183,6 +181,15 @@ fun serviceModule() =
         single {
             GetAppVersionService(tx = get(), appVersionRepository = get())
         }
+
+        single {
+            GetAppVersionsService(tx = get(), userRepository = get(), appVersionRepository = get())
+        }
+
+        single {
+            PutAppVersionService(tx = get(), userRepository = get(), appVersionRepository = get())
+        }
+
         single {
             SignInAdminService(
                 tx = get(),
@@ -319,7 +326,7 @@ fun serviceModule() =
             GetAiProvidersService(
                 tx = get(),
                 aiProviderRepository = get(),
-                adminValidator = get(),
+                userRepository = get(),
                 aiClientRouter = get(),
             )
         }

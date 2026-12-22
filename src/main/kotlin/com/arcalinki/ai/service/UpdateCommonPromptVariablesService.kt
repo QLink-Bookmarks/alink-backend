@@ -7,12 +7,15 @@ import com.arcalinki.ai.dto.UpdateCommonPromptVariablesRequest
 import com.arcalinki.ai.dto.toResponse
 import com.arcalinki.ai.repository.PromptSpecRepository
 import com.arcalinki.ai.repository.PromptVariableRepository
+import com.arcalinki.common.error.BusinessException
+import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 import kotlin.time.Clock
 
 class UpdateCommonPromptVariablesService(
     private val tx: TransactionRunner,
-    private val adminValidator: AiAdminValidator,
+    private val userRepository: UserRepository,
     private val promptSpecRepository: PromptSpecRepository,
     private val promptVariableRepository: PromptVariableRepository,
 ) {
@@ -21,7 +24,10 @@ class UpdateCommonPromptVariablesService(
         request: UpdateCommonPromptVariablesRequest,
     ): CommonPromptVariablesResponse =
         tx.required {
-            adminValidator.validate(loginId)
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             val current =
                 promptVariableRepository
                     .findCommonVariables()

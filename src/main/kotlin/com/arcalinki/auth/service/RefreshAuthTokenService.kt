@@ -38,7 +38,7 @@ class RefreshAuthTokenService(
                 val user =
                     userRepository.findById(claims.userId)
                         ?: throw BusinessException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID)
-                if (scope == AuthSessionScope.ADMIN && !user.role.isAdmin) {
+                if (scope == AuthSessionScope.ADMIN && !user.isAdmin) {
                     refreshTokenRepository.deleteByUserIdAndFamilyId(userId = claims.userId, familyId = claims.familyId)
                     return@required RefreshResult.Failure(ErrorCode.AUTH_ADMIN_REQUIRED)
                 }

@@ -21,7 +21,7 @@ class DeletePostService(
     ) = tx.required {
         val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.POST_AUTHOR_NOT_FOUND)
         PostType.ANNOUNCEMENT
-            .validateManageable(user.role.isAdmin)
+            .validateManageable(user.isAdmin)
         val post = postRepository.findById(id) ?: throw BusinessException(ErrorCode.POST_ANNOUNCEMENT_NOT_FOUND)
         post.validateEditable()
         notificationRepository.deleteByContext(context = NotificationContext.ANNOUNCE, contextId = id)

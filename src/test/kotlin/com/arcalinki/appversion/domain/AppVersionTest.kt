@@ -78,4 +78,25 @@ class AppVersionTest :
                 }
             }
         }
+
+        Given("등록된 앱 버전") {
+            val platform =
+                AppPlatform.entries
+                    .random()
+            val appVersion = AppVersionFixture.appVersion(platform = platform)
+
+            When("HTTPS가 아닌 스토어 주소로 수정하면") {
+                val url =
+                    AppVersionFixture
+                        .randomStoreUrl()
+                        .replaceFirst("https:", "http:")
+                val update = { appVersion.update(versions = appVersion.versions, storeUrl = url) }
+
+                Then("유효하지 않은 스토어 주소 예외를 던진다") {
+                    shouldThrowWithMessage<BusinessException>(
+                        ErrorCode.APP_VERSION_INVALID_STORE_URL.message,
+                    ) { update() }
+                }
+            }
+        }
     })

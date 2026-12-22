@@ -15,11 +15,12 @@ import com.arcalinki.ai.repository.PromptVariableRepository
 import com.arcalinki.common.error.BusinessException
 import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 import kotlin.time.Clock
 
 class UpdatePromptSpecService(
     private val tx: TransactionRunner,
-    private val adminValidator: AiAdminValidator,
+    private val userRepository: UserRepository,
     private val aiProviderRepository: AiProviderRepository,
     private val promptSpecRepository: PromptSpecRepository,
     private val promptVariableRepository: PromptVariableRepository,
@@ -31,7 +32,10 @@ class UpdatePromptSpecService(
         request: UpdatePromptSpecRequest,
     ): PromptSpecResponse =
         tx.required {
-            adminValidator.validate(loginId)
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             aiProviderRepository.findById(providerId)
                 ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
             val currentSystem =
@@ -66,7 +70,7 @@ class UpdatePromptSpecService(
                         content = systemContent,
                         now = now,
                     )
-            val user =
+            val userPrompt =
                 currentUser?.changeContent(content = userContent, now = now)
                     ?: PromptSpec.create(
                         providerId = providerId,
@@ -82,7 +86,7 @@ class UpdatePromptSpecService(
             PromptSpecDomainService.validateVariables(variables)
             PromptSpecDomainService.validateProviderPrompts(
                 systemPrompt = system,
-                userPrompt = user,
+                userPrompt = userPrompt,
                 variables = variables,
                 commonVariables = commonVariables,
             )
@@ -98,7 +102,7 @@ class UpdatePromptSpecService(
                 }
             PromptSpecDomainService.validateOutputFields(outputFields)
             persistPrompt(current = currentSystem, prompt = system, adminId = loginId)
-            persistPrompt(current = currentUser, prompt = user, adminId = loginId)
+            persistPrompt(current = currentUser, prompt = userPrompt, adminId = loginId)
             val removedNames =
                 currentVariables.keys -
                     variables

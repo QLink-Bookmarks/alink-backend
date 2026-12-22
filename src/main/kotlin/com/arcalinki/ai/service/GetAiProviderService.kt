@@ -8,10 +8,11 @@ import com.arcalinki.ai.repository.AvailableModelRepository
 import com.arcalinki.common.error.BusinessException
 import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 
 class GetAiProviderService(
     private val tx: TransactionRunner,
-    private val adminValidator: AiAdminValidator,
+    private val userRepository: UserRepository,
     private val aiProviderRepository: AiProviderRepository,
     private val availableModelRepository: AvailableModelRepository,
     private val aiClientRouter: AiClientRouter,
@@ -21,7 +22,10 @@ class GetAiProviderService(
         id: Long,
     ): AiProviderDetailResponse =
         tx.readOnly {
-            adminValidator.validate(loginId)
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             val row =
                 aiProviderRepository.findQuery(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
             AiProviderDetailResponse(
