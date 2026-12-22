@@ -4,7 +4,7 @@ import com.arcalinki.appversion.domain.AppPlatform
 import com.arcalinki.appversion.domain.AppVersion
 import com.arcalinki.appversion.repository.table.AppVersions
 import com.arcalinki.appversion.repository.table.fromDomain
-import com.arcalinki.appversion.repository.table.fromDomainForInsert
+import com.arcalinki.appversion.repository.table.fromNewDomain
 import com.arcalinki.appversion.repository.table.toAppVersionDomain
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
@@ -32,7 +32,7 @@ class DbAppVersionRepository : AppVersionRepository {
         now: Instant,
     ) {
         AppVersions.insert {
-            it.fromDomainForInsert(appVersion = appVersion, now = now)
+            it.fromNewDomain(appVersion = appVersion, now = now)
         }
     }
 

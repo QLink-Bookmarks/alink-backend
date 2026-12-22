@@ -27,22 +27,15 @@ class PutAppVersionService(
                     latestVersion = request.latestVersion,
                     minimumVersion = request.minimumVersion,
                 )
+            val now =
+                Clock.System
+                    .now()
             if (existing == null) {
                 val appVersion = AppVersion(platform = platform, versions = versions, storeUrl = request.storeUrl)
-                appVersionRepository.insert(
-                    appVersion = appVersion,
-                    now =
-                        Clock.System
-                            .now(),
-                )
+                appVersionRepository.insert(appVersion = appVersion, now = now)
             } else {
                 val updated = existing.update(versions = versions, storeUrl = request.storeUrl)
-                appVersionRepository.update(
-                    appVersion = updated,
-                    now =
-                        Clock.System
-                            .now(),
-                )
+                appVersionRepository.update(appVersion = updated, now = now)
             }
         }
     }

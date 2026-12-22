@@ -44,7 +44,7 @@ fun UpdateBuilder<*>.fromDomain(
     this[AppVersions.updatedAt] = now.toJavaInstant()
 }
 
-fun UpdateBuilder<*>.fromDomainForInsert(
+fun UpdateBuilder<*>.fromNewDomain(
     appVersion: AppVersion,
     now: Instant,
 ) {
