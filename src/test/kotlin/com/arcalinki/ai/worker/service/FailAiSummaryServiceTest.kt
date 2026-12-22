@@ -6,11 +6,15 @@ import com.arcalinki.ai.domain.AiFailureDetail
 import com.arcalinki.ai.domain.AiFailureReason
 import com.arcalinki.ai.domain.AiJob
 import com.arcalinki.ai.domain.AiJobStatus
+import com.arcalinki.ai.domain.AvailableModel
+import com.arcalinki.ai.domain.UserProvider
+import com.arcalinki.ai.dto.AiSummaryRequest
 import com.arcalinki.ai.repository.AiJobRepository
 import com.arcalinki.ai.repository.AiProviderRepository
 import com.arcalinki.ai.repository.AvailableModelRepository
 import com.arcalinki.ai.repository.UserProviderRepository
 import com.arcalinki.ai.repository.table.AiJobs
+import com.arcalinki.ai.service.UpdateLinkAiSummaryService
 import com.arcalinki.common.error.BusinessException
 import com.arcalinki.folder.repository.FolderRepository
 import com.arcalinki.link.domain.Link
@@ -34,6 +38,8 @@ import com.arcalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.core.test.TestType
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeout
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
 import java.net.URI
@@ -48,6 +54,99 @@ class FailAiSummaryServiceTest :
         val jobRepository = koinGet<AiJobRepository>()
         val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
+        val requestService = koinGet<UpdateLinkAiSummaryService>()
+        val completeService = koinGet<CompleteAiSummaryService>()
+        val commandChannel = koinGet<Channel<Long>>()
+
+        listOf(false, true).forEach { hasPreviousSummary ->
+            Given(if (hasPreviousSummary) "이전 정리로 제목이 생긴 링크의 재정리 요청" else "새 링크의 AI 정리 요청") {
+                lateinit var provider: UserProvider
+                lateinit var model: AvailableModel
+                var previousLink: Link? = null
+                val url = RandomFixture.randomUrl()
+                val now = RandomFixture.randomPastInstant()
+                val reason = AiFailureDetail.PROVIDER_RATE_LIMITED
+
+                suspend fun requestSummary(
+                    title: String? = null,
+                    linkId: Long? = null,
+                ): AiJob {
+                    requestService.updateLinkAiSummary(
+                        loginId = provider.userId,
+                        request =
+                            AiSummaryRequest(
+                                id = linkId,
+                                userProviderId = provider.id!!,
+                                modelId = model.id!!,
+                                url = url,
+                                title = title,
+                            ),
+                    )
+                    val jobId = withTimeout(1_000) { commandChannel.receive() }
+                    return jobRepository.findById(jobId)!!
+                }
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    val user = userRepository.insert(UserFixture.createRandomValidUser())
+                    val context =
+                        insertAiContext(
+                            userId = user.id!!,
+                            aiProviderRepository = koinGet<AiProviderRepository>(),
+                            availableModelRepository = koinGet<AvailableModelRepository>(),
+                            userProviderRepository = koinGet<UserProviderRepository>(),
+                        )
+                    provider = context.first
+                    model = context.second
+                    if (hasPreviousSummary) {
+                        val job = requestSummary()
+                        val link = linkRepository.findById(job.linkId)!!
+                        val completion =
+                            AiFixture.createAiSummaryCompletionOf(job = job, link = link, candidateFolderId = null)
+                        completeService.complete(completion)
+                        previousLink = linkRepository.findById(job.linkId)!!
+                        previousLink?.title shouldBe completion.response.title
+                        previousLink?.status shouldBe LinkStatus.A
+                    }
+                }
+
+                When("제목을 넣은 요청이 실패하면") {
+                    val title = RandomFixture.randomSentenceWithMax(100)
+                    val fail: suspend (Long) -> Unit = { jobId ->
+                        service.fail(jobId = jobId, reasonDetail = reason, now = now)
+                    }
+
+                    Then("입력한 제목을 유지하고 실패 상태와 사유, 마지막 작업을 저장한다") {
+                        val job = requestSummary(title = title, linkId = previousLink?.id)
+                        shouldNotThrow<BusinessException> { fail(job.id!!) }
+
+                        val actualLink = linkRepository.findById(job.linkId)!!
+                        val actualJob = jobRepository.findById(job.id!!)!!
+                        actualLink.title shouldBe title
+                        actualLink.status shouldBe LinkStatus.F
+                        actualLink.lastAiJobId shouldBe job.id
+                        actualJob.status shouldBe AiJobStatus.F
+                        actualJob.reasonDetail shouldBe reason
+                    }
+                }
+
+                When("제목을 넣지 않은 요청이 실패하면") {
+                    val fail: suspend (Long) -> Unit = { jobId ->
+                        service.fail(jobId = jobId, reasonDetail = reason, now = now)
+                    }
+
+                    Then("호스트를 포함한 실패 제목을 저장한다") {
+                        val job = requestSummary(linkId = previousLink?.id)
+                        shouldNotThrow<BusinessException> { fail(job.id!!) }
+
+                        val actualLink = linkRepository.findById(job.linkId)!!
+                        actualLink.title shouldBe "AI 생성 실패 - ${URI(url).host}"
+                        actualLink.status shouldBe LinkStatus.F
+                        actualLink.lastAiJobId shouldBe job.id
+                    }
+                }
+            }
+        }
 
         Given("진행 중인 요약 작업과 링크") {
             lateinit var link: Link

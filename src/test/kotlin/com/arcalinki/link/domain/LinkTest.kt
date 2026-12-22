@@ -11,10 +11,36 @@ import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import java.net.URI
 import kotlin.time.Duration.Companion.days
 
 class LinkTest :
     BehaviorSpec({
+        Given("AI 정리를 진행 중인 링크") {
+            val link = LinkFixture.createRandomLinkOf(ownerId = RandomFixture.randomId(), status = LinkStatus.G)
+            val jobId = RandomFixture.randomId()
+
+            When("이번 요청에 제목을 넣었으면") {
+                Then("실패 상태로 바꾸고 제목을 유지한다") {
+                    val failed = link.failAiSummary(jobId = jobId, hasRequestedTitle = true)
+
+                    failed.title shouldBe link.title
+                    failed.status shouldBe LinkStatus.F
+                    failed.lastAiJobId shouldBe jobId
+                }
+            }
+
+            When("이번 요청에 제목을 넣지 않았으면") {
+                Then("실패 상태로 바꾸고 호스트를 포함한 실패 제목을 적용한다") {
+                    val failed = link.failAiSummary(jobId = jobId, hasRequestedTitle = false)
+
+                    failed.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
+                    failed.status shouldBe LinkStatus.F
+                    failed.lastAiJobId shouldBe jobId
+                }
+            }
+        }
+
         Given("잊고 있던 링크에서 제외하지 않은 링크") {
             val link = LinkFixture.createRandomLinkOf(ownerId = RandomFixture.randomId())
             val now = RandomFixture.randomPastInstant()
