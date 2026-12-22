@@ -42,7 +42,9 @@ internal fun getAiProvidersDocs(): RouteConfig.() -> Unit =
                 body<ApiResponse<List<AiProviderResponse>>>()
             }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(
                 HttpStatusCode.NotFound,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) } }
@@ -56,7 +58,9 @@ internal fun getPromptSpecsDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<PromptSpecsResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(
                 HttpStatusCode.NotFound,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) } }
@@ -95,7 +99,9 @@ internal fun updatePromptSpecDocs(): RouteConfig.() -> Unit =
                 }
             }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -114,7 +120,9 @@ internal fun getCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<CommonPromptVariablesResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(
                 HttpStatusCode.NotFound,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) } }
@@ -141,7 +149,9 @@ internal fun updateCommonPromptVariablesDocs(): RouteConfig.() -> Unit =
                 }
             }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(
                 HttpStatusCode.NotFound,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) } }
@@ -238,7 +248,9 @@ internal fun getAiProviderDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<AiProviderDetailResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -257,7 +269,9 @@ internal fun getAiSharedKeyDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<AiSharedKeyResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -353,7 +367,9 @@ internal fun getAiDailyUsagesDocs(): RouteConfig.() -> Unit =
                     )
                 }
             }
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(
                 HttpStatusCode.NotFound,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) } }
@@ -370,7 +386,9 @@ internal fun createAiProviderDocs(): RouteConfig.() -> Unit =
             code(
                 HttpStatusCode.BadRequest,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_BASE_URL_INVALID) } }
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(
                 HttpStatusCode.NotFound,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) } }
@@ -390,7 +408,9 @@ internal fun updateAiProviderDocs(): RouteConfig.() -> Unit =
             code(
                 HttpStatusCode.BadRequest,
             ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AI_PROVIDER_BASE_URL_INVALID) } }
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -409,7 +429,9 @@ internal fun updateAiProviderActiveDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<UpdateAiActiveResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -442,7 +464,9 @@ internal fun createAvailableModelDocs(): RouteConfig.() -> Unit =
                     )
                 }
             }
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(ErrorCode.USER_NOT_FOUND, ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND)
@@ -464,7 +488,9 @@ internal fun updateAvailableModelDocs(): RouteConfig.() -> Unit =
                     examples(ErrorCode.AI_MODEL_PRIORITY_NOT_POSITIVE, ErrorCode.AI_MODEL_LIMIT_NOT_POSITIVE)
                 }
             }
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
@@ -483,7 +509,9 @@ internal fun updateAvailableModelActiveDocs(): RouteConfig.() -> Unit =
         response {
             code(HttpStatusCode.OK) { body<ApiResponse<UpdateAiActiveResponse>>() }
             authErrorResponse()
-            code(HttpStatusCode.Forbidden) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
+            code(
+                HttpStatusCode.Forbidden,
+            ) { body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) } }
             code(HttpStatusCode.NotFound) {
                 body<ApiResponse<ErrorDetail>> {
                     examples(
