@@ -23,8 +23,7 @@ class PutAppVersionService(
     ) {
         tx.required {
             val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-            user.role
-                .validateAdmin()
+            user.validateAdmin()
             val platform = AppPlatform.from(id)
             val existing = appVersionRepository.findByPlatform(platform)
             val versions =

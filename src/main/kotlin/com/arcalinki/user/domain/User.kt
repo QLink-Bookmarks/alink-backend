@@ -39,6 +39,11 @@ class User(
         avatarEmoji?.let(::validateAvatarEmoji)
     }
 
+    val isAdmin: Boolean
+        get() = role.isAdmin
+
+    fun validateAdmin() = role.validateAdmin()
+
     fun changeSettings(
         theme: UserTheme?,
         accent: UserAccent?,

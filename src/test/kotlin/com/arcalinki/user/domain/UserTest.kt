@@ -1,9 +1,11 @@
 package com.arcalinki.user.domain
 
+import com.arcalinki.auth.domain.Role
 import com.arcalinki.common.error.BusinessException
 import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.support.fixture.RandomFixture
 import com.arcalinki.support.fixture.UserFixture
+import com.arcalinki.support.fixture.copyForTestRole
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.spec.style.BehaviorSpec
@@ -11,6 +13,42 @@ import io.kotest.matchers.shouldBe
 
 class UserTest :
     BehaviorSpec({
+        Given("사용자 역할") {
+            When("ADMIN과 SUPER_ADMIN의 관리자 권한을 확인하면") {
+                val admins =
+                    listOf(Role.ADMIN, Role.SUPER_ADMIN).map { role ->
+                        UserFixture
+                            .createRandomValidUser()
+                            .copyForTestRole(role)
+                    }
+                val validate = { admins.forEach { it.validateAdmin() } }
+
+                Then("모두 관리자이고 검증을 통과한다") {
+                    shouldNotThrowAny { validate() }
+                    admins.forEach { it.isAdmin shouldBe true }
+                }
+            }
+
+            When("NORMAL과 GUEST의 관리자 권한을 확인하면") {
+                val users =
+                    listOf(Role.NORMAL, Role.GUEST).map { role ->
+                        UserFixture
+                            .createRandomValidUser()
+                            .copyForTestRole(role)
+                    }
+                val validate = { user: User -> user.validateAdmin() }
+
+                Then("모두 관리자 권한이 필요하다는 예외가 발생한다") {
+                    users.forEach { user ->
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_REQUIRED.message) {
+                            validate(user)
+                        }
+                        user.isAdmin shouldBe false
+                    }
+                }
+            }
+        }
+
         Given("새로 만든 사용자") {
             When("기본 진입 화면을 지정하지 않으면") {
                 Then("홈이 기본 진입 화면이다") {
