@@ -21,12 +21,12 @@ class GetAppVersionServiceTest :
         val repository = koinGet<AppVersionRepository>()
 
         Given("여러 플랫폼에 서로 다른 출시 정보가 등록된 상태") {
-            val latest = AppVersionFixture.randomVersion()
+            val suffix = AppVersionFixture.randomVersion()
             val ios =
                 AppVersionFixture.appVersion(
                     platform = AppPlatform.IOS,
-                    latestVersion = latest,
-                    minimumVersion = latest,
+                    latestVersion = "2.$suffix",
+                    minimumVersion = "1.$suffix",
                 )
             lateinit var releases: Map<AppPlatform, AppVersionQuery?>
 
@@ -45,10 +45,9 @@ class GetAppVersionServiceTest :
             When("로그인 정보 없이 등록된 플랫폼을 조회하면") {
                 Then("해당 플랫폼의 출시 정보가 저장소와 일치하고 등록된 행이 유지된다") {
                     val response = service.getAppVersion("ios")
-                    val stored = repository.findQuery(AppPlatform.IOS)!!
-                    response.latestVersion shouldBe stored.latestVersion
-                    response.minimumVersion shouldBe stored.minimumVersion
-                    response.storeUrl shouldBe stored.storeUrl
+                    response.latestVersion shouldBe ios.versions.latestVersion
+                    response.minimumVersion shouldBe ios.versions.minimumVersion
+                    response.storeUrl shouldBe ios.storeUrl
 
                     service
                         .getAppVersion("extension")

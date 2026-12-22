@@ -95,10 +95,6 @@ import org.slf4j.LoggerFactory
 fun serviceModule() =
     module {
         single {
-            GetAppVersionService(tx = get(), appVersionRepository = get())
-        }
-
-        single {
             CreateAvailableModelService(
                 tx = get(),
                 adminValidator = get(),
@@ -183,6 +179,9 @@ fun serviceModule() =
                 aiProviderRepository = get(),
                 aiClientRouter = get(),
             )
+        }
+        single {
+            GetAppVersionService(tx = get(), appVersionRepository = get())
         }
         single {
             SignInAdminService(
