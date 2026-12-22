@@ -6,13 +6,18 @@ import com.arcalinki.appversion.domain.VersionRange
 import com.arcalinki.appversion.dto.PutAppVersionRequest
 import com.arcalinki.appversion.repository.AppVersionRepository
 import com.arcalinki.appversion.repository.table.AppVersions
+import com.arcalinki.auth.domain.Role
+import com.arcalinki.common.error.BusinessException
+import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.support.BaseServiceTest
 import com.arcalinki.support.fixture.RandomFixture
 import com.arcalinki.support.fixture.UserFixture
 import com.arcalinki.support.fixture.appversion.AppVersionFixture
+import com.arcalinki.support.fixture.copyForTestRole
 import com.arcalinki.support.koinGet
 import com.arcalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
@@ -153,6 +158,55 @@ class PutAppVersionServiceTest :
                     repository.findByPlatform(AppPlatform.ANDROID) shouldBe firstRelease
                     repository.findAll() shouldBe firstList
                     timesFor(AppPlatform.ANDROID).first shouldBe firstCreatedAt
+                }
+            }
+        }
+
+        Given("관리자 권한을 확인해야 하는 요청") {
+            val platform = AppPlatform.ANDROID
+            val request =
+                AppVersionFixture
+                    .appVersion(platform = platform)
+                    .toPutRequest()
+            lateinit var regularUserIds: List<Long>
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                regularUserIds =
+                    listOf(Role.NORMAL, Role.GUEST).map { role ->
+                        users
+                            .insert(
+                                UserFixture
+                                    .createRandomValidUser()
+                                    .copyForTestRole(role),
+                            ).id!!
+                    }
+            }
+
+            When("NORMAL 또는 GUEST가 저장하면") {
+                val save: suspend (Long) -> Unit = { loginId ->
+                    service.putAppVersion(loginId = loginId, id = "android", request = request)
+                }
+
+                Then("관리자 권한이 필요하다는 예외가 발생하고 출시 정보가 저장되지 않는다") {
+                    regularUserIds.forEach { loginId ->
+                        shouldThrowWithMessage<BusinessException>(
+                            ErrorCode.AUTH_ADMIN_REQUIRED.message,
+                        ) { save(loginId) }
+                    }
+                    repository.findByPlatform(platform) shouldBe null
+                }
+            }
+
+            When("계정이 존재하지 않는 사용자가 저장하면") {
+                val save =
+                    suspend {
+                        service.putAppVersion(loginId = RandomFixture.randomId(), id = "android", request = request)
+                    }
+
+                Then("로그인 사용자를 찾을 수 없다는 예외가 발생하고 출시 정보가 저장되지 않는다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.USER_NOT_FOUND.message) { save() }
+                    repository.findByPlatform(platform) shouldBe null
                 }
             }
         }

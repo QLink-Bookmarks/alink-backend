@@ -301,7 +301,5 @@ enum class ErrorCode(
     APP_VERSION_INVALID_VERSION("APP_VERSION_400_0002", 400, "앱 버전은 숫자를 점으로 구분해 입력해 주세요"),
     APP_VERSION_MINIMUM_ABOVE_LATEST("APP_VERSION_400_0003", 400, "최소 지원 버전은 최신 버전 이하여야 해요"),
     APP_VERSION_INVALID_STORE_URL("APP_VERSION_400_0004", 400, "유효한 HTTPS 스토어 주소를 입력해 주세요"),
-    APP_VERSION_ADMIN_REQUIRED("APP_VERSION_403_0001", 403, "앱 버전을 관리하려면 관리자 권한이 필요해요"),
     APP_VERSION_NOT_FOUND("APP_VERSION_404_0001", 404, "등록된 앱 버전 정보를 찾을 수 없어요"),
-    APP_VERSION_ADMIN_USER_NOT_FOUND("APP_VERSION_404_0002", 404, "로그인 사용자를 찾을 수 없어요"),
 }

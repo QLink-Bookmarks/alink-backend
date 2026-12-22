@@ -3,16 +3,21 @@ package com.arcalinki.appversion.service
 import com.arcalinki.appversion.dto.AppVersionResponse
 import com.arcalinki.appversion.dto.AppVersionsResponse
 import com.arcalinki.appversion.repository.AppVersionRepository
+import com.arcalinki.common.error.BusinessException
+import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 
 class GetAppVersionsService(
     private val tx: TransactionRunner,
-    private val adminValidator: AppVersionAdminValidator,
+    private val userRepository: UserRepository,
     private val appVersionRepository: AppVersionRepository,
 ) {
     suspend fun getAppVersions(loginId: Long): AppVersionsResponse =
         tx.readOnly {
-            adminValidator.validate(loginId)
+            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+            user.role
+                .validateAdmin()
             val appVersions =
                 appVersionRepository.findAll().map {
                     AppVersionResponse(

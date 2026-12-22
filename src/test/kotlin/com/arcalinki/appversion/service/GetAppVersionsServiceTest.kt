@@ -3,14 +3,20 @@ package com.arcalinki.appversion.service
 import com.arcalinki.appversion.domain.AppPlatform
 import com.arcalinki.appversion.domain.AppVersion
 import com.arcalinki.appversion.dto.AppVersionResponse
+import com.arcalinki.appversion.dto.AppVersionsResponse
 import com.arcalinki.appversion.repository.AppVersionRepository
 import com.arcalinki.appversion.repository.table.AppVersions
+import com.arcalinki.auth.domain.Role
+import com.arcalinki.common.error.BusinessException
+import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.support.BaseServiceTest
 import com.arcalinki.support.fixture.RandomFixture
 import com.arcalinki.support.fixture.UserFixture
 import com.arcalinki.support.fixture.appversion.AppVersionFixture
+import com.arcalinki.support.fixture.copyForTestRole
 import com.arcalinki.support.koinGet
 import com.arcalinki.user.repository.UserRepository
+import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.core.test.TestType
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -30,8 +36,11 @@ class GetAppVersionsServiceTest :
                 if (it.type != TestType.Test) return@beforeTest
                 loginId =
                     users
-                        .insert(UserFixture.createRandomValidSuperAdmin())
-                        .id!!
+                        .insert(
+                            UserFixture
+                                .createRandomValidUser()
+                                .copyForTestRole(Role.ADMIN),
+                        ).id!!
                 AppVersions.deleteAll()
             }
 
@@ -89,6 +98,45 @@ class GetAppVersionsServiceTest :
                     saved shouldContainExactlyInAnyOrder releases
                     response shouldContainExactlyInAnyOrder saved.map { it.toExpectedResponse() }
                     repository.findAll() shouldBe saved
+                }
+            }
+        }
+
+        Given("관리자 권한을 확인해야 하는 요청") {
+            lateinit var regularUserIds: List<Long>
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                regularUserIds =
+                    listOf(Role.NORMAL, Role.GUEST).map { role ->
+                        users
+                            .insert(
+                                UserFixture
+                                    .createRandomValidUser()
+                                    .copyForTestRole(role),
+                            ).id!!
+                    }
+            }
+
+            When("NORMAL 또는 GUEST가 목록을 조회하면") {
+                val getAppVersions: suspend (
+                    Long,
+                ) -> AppVersionsResponse = { loginId -> service.getAppVersions(loginId) }
+
+                Then("관리자 권한이 필요하다는 예외가 발생한다") {
+                    regularUserIds.forEach { loginId ->
+                        shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_REQUIRED.message) {
+                            getAppVersions(loginId)
+                        }
+                    }
+                }
+            }
+
+            When("계정이 존재하지 않는 사용자가 목록을 조회하면") {
+                val getAppVersions = suspend { service.getAppVersions(RandomFixture.randomId()) }
+
+                Then("로그인 사용자를 찾을 수 없다는 예외가 발생한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.USER_NOT_FOUND.message) { getAppVersions() }
                 }
             }
         }

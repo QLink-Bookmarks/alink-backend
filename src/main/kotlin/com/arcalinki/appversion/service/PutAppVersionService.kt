@@ -5,12 +5,15 @@ import com.arcalinki.appversion.domain.AppVersion
 import com.arcalinki.appversion.domain.VersionRange
 import com.arcalinki.appversion.dto.PutAppVersionRequest
 import com.arcalinki.appversion.repository.AppVersionRepository
+import com.arcalinki.common.error.BusinessException
+import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 import kotlin.time.Clock
 
 class PutAppVersionService(
     private val tx: TransactionRunner,
-    private val adminValidator: AppVersionAdminValidator,
+    private val userRepository: UserRepository,
     private val appVersionRepository: AppVersionRepository,
 ) {
     suspend fun putAppVersion(
@@ -19,7 +22,9 @@ class PutAppVersionService(
         request: PutAppVersionRequest,
     ) {
         tx.required {
-            adminValidator.validate(loginId)
+            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+            user.role
+                .validateAdmin()
             val platform = AppPlatform.from(id)
             val existing = appVersionRepository.findByPlatform(platform)
             val versions =

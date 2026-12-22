@@ -45,10 +45,10 @@ internal fun getAppVersionsDocs(): RouteConfig.() -> Unit =
             code(HttpStatusCode.OK) { body<ApiResponse<AppVersionsResponse>>() }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.APP_VERSION_ADMIN_REQUIRED) }
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) }
             }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.APP_VERSION_ADMIN_USER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) }
             }
             code(HttpStatusCode.InternalServerError) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) }
@@ -81,10 +81,10 @@ internal fun putAppVersionDocs(): RouteConfig.() -> Unit =
             }
             authErrorResponse()
             code(HttpStatusCode.Forbidden) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.APP_VERSION_ADMIN_REQUIRED) }
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.AUTH_ADMIN_REQUIRED) }
             }
             code(HttpStatusCode.NotFound) {
-                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.APP_VERSION_ADMIN_USER_NOT_FOUND) }
+                body<ApiResponse<ErrorDetail>> { examples(ErrorCode.USER_NOT_FOUND) }
             }
             code(HttpStatusCode.InternalServerError) {
                 body<ApiResponse<ErrorDetail>> { examples(ErrorCode.COMMON_INTERNAL_SERVER_ERROR) }

@@ -28,7 +28,6 @@ import com.arcalinki.ai.service.UpdateAvailableModelService
 import com.arcalinki.ai.service.UpdateCommonPromptVariablesService
 import com.arcalinki.ai.service.UpdateLinkAiSummaryService
 import com.arcalinki.ai.service.UpdatePromptSpecService
-import com.arcalinki.appversion.service.AppVersionAdminValidator
 import com.arcalinki.appversion.service.GetAppVersionService
 import com.arcalinki.appversion.service.GetAppVersionsService
 import com.arcalinki.appversion.service.PutAppVersionService
@@ -188,15 +187,11 @@ fun serviceModule() =
         }
 
         single {
-            AppVersionAdminValidator(userRepository = get())
+            GetAppVersionsService(tx = get(), userRepository = get(), appVersionRepository = get())
         }
 
         single {
-            GetAppVersionsService(tx = get(), adminValidator = get(), appVersionRepository = get())
-        }
-
-        single {
-            PutAppVersionService(tx = get(), adminValidator = get(), appVersionRepository = get())
+            PutAppVersionService(tx = get(), userRepository = get(), appVersionRepository = get())
         }
 
         single {
