@@ -21,8 +21,10 @@ class GetAiSharedKeyService(
         providerId: Long,
     ): AiSharedKeyResponse =
         tx.readOnly {
-            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-            user.validateAdmin()
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             aiProviderRepository.findQuery(providerId) ?: throw BusinessException(ErrorCode.AI_ADMIN_PROVIDER_NOT_FOUND)
 
             val lastFour =

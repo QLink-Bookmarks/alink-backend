@@ -20,9 +20,11 @@ class GetAiProvidersService(
     ): List<AiProviderResponse> =
         tx.readOnly {
             if (includesInactive) {
-                val user =
-                    loginId?.let { userRepository.findById(it) } ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-                user.validateAdmin()
+                loginId
+                    ?.let {
+                        userRepository.findById(it)
+                    }?.validateAdmin()
+                    ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             }
             aiProviderRepository
                 .findListQueries(includesInactive)

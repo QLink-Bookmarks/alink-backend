@@ -24,8 +24,10 @@ class UpdateCommonPromptVariablesService(
         request: UpdateCommonPromptVariablesRequest,
     ): CommonPromptVariablesResponse =
         tx.required {
-            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-            user.validateAdmin()
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             val current =
                 promptVariableRepository
                     .findCommonVariables()

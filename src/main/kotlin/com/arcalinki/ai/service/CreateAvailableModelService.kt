@@ -22,8 +22,10 @@ class CreateAvailableModelService(
         request: CreateAvailableModelRequest,
     ): CreateAiResourceResponse =
         tx.required {
-            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-            user.validateAdmin()
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             aiProviderRepository.findById(request.providerId)
                 ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_PROVIDER_NOT_FOUND)
             val model =

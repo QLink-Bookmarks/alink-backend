@@ -20,8 +20,10 @@ class UpdateAvailableModelActiveService(
         request: UpdateAiActiveRequest,
     ): UpdateAiActiveResponse =
         tx.required {
-            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
-            user.validateAdmin()
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             val model =
                 availableModelRepository.findById(id) ?: throw BusinessException(ErrorCode.AI_ADMIN_MODEL_NOT_FOUND)
             val changed =
