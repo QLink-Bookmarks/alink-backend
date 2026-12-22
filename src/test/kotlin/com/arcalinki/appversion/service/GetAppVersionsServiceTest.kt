@@ -52,7 +52,7 @@ class GetAppVersionsServiceTest :
 
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    repository.upsert(appVersion = release, now = RandomFixture.randomPastInstant())
+                    repository.insert(appVersion = release, now = RandomFixture.randomPastInstant())
                 }
 
                 Then("응답과 저장소에 해당 플랫폼만 같은 값으로 보인다") {
@@ -77,7 +77,7 @@ class GetAppVersionsServiceTest :
 
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    releases.forEach { repository.upsert(appVersion = it, now = RandomFixture.randomPastInstant()) }
+                    releases.forEach { repository.insert(appVersion = it, now = RandomFixture.randomPastInstant()) }
                     saved = repository.findAll()
                 }
 

@@ -20,22 +20,30 @@ class PutAppVersionService(
     ) {
         tx.required {
             adminValidator.validate(loginId)
-            val appVersion =
-                AppVersion(
-                    platform = AppPlatform.from(id),
-                    versions =
-                        VersionRange(
-                            latestVersion = request.latestVersion,
-                            minimumVersion = request.minimumVersion,
-                        ),
-                    storeUrl = request.storeUrl,
+            val platform = AppPlatform.from(id)
+            val existing = appVersionRepository.findByPlatform(platform)
+            val versions =
+                VersionRange(
+                    latestVersion = request.latestVersion,
+                    minimumVersion = request.minimumVersion,
                 )
-            appVersionRepository.upsert(
-                appVersion = appVersion,
-                now =
-                    Clock.System
-                        .now(),
-            )
+            if (existing == null) {
+                val appVersion = AppVersion(platform = platform, versions = versions, storeUrl = request.storeUrl)
+                appVersionRepository.insert(
+                    appVersion = appVersion,
+                    now =
+                        Clock.System
+                            .now(),
+                )
+            } else {
+                val updated = existing.update(versions = versions, storeUrl = request.storeUrl)
+                appVersionRepository.update(
+                    appVersion = updated,
+                    now =
+                        Clock.System
+                            .now(),
+                )
+            }
         }
     }
 }

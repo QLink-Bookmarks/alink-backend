@@ -9,7 +9,12 @@ interface AppVersionRepository {
 
     suspend fun findAll(): List<AppVersion>
 
-    suspend fun upsert(
+    suspend fun insert(
+        appVersion: AppVersion,
+        now: Instant,
+    )
+
+    suspend fun update(
         appVersion: AppVersion,
         now: Instant,
     )

@@ -4,14 +4,13 @@ import com.arcalinki.appversion.domain.AppPlatform
 import com.arcalinki.appversion.domain.AppVersion
 import com.arcalinki.appversion.repository.table.AppVersions
 import com.arcalinki.appversion.repository.table.fromDomain
+import com.arcalinki.appversion.repository.table.fromDomainForInsert
 import com.arcalinki.appversion.repository.table.toAppVersionDomain
-import org.jetbrains.exposed.v1.core.QueryParameter
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.isDistinctFrom
-import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.upsert
+import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.time.Instant
 
 class DbAppVersionRepository : AppVersionRepository {
@@ -28,24 +27,20 @@ class DbAppVersionRepository : AppVersionRepository {
             .orderBy(AppVersions.platform to SortOrder.ASC)
             .map { it.toAppVersionDomain() }
 
-    override suspend fun upsert(
+    override suspend fun insert(
         appVersion: AppVersion,
         now: Instant,
     ) {
-        AppVersions.upsert(
-            AppVersions.platform,
-            onUpdateExclude = listOf(AppVersions.createdAt),
-            where = {
-                val minimumVersion =
-                    QueryParameter(
-                        value = appVersion.versions.minimumVersion,
-                        columnType = AppVersions.minimumVersion.columnType,
-                    )
-                (AppVersions.latestVersion isDistinctFrom appVersion.versions.latestVersion) or
-                    (AppVersions.minimumVersion isDistinctFrom minimumVersion) or
-                    (AppVersions.storeUrl isDistinctFrom appVersion.storeUrl)
-            },
-        ) {
+        AppVersions.insert {
+            it.fromDomainForInsert(appVersion = appVersion, now = now)
+        }
+    }
+
+    override suspend fun update(
+        appVersion: AppVersion,
+        now: Instant,
+    ) {
+        AppVersions.update(where = { AppVersions.platform eq appVersion.platform }) {
             it.fromDomain(appVersion = appVersion, now = now)
         }
     }

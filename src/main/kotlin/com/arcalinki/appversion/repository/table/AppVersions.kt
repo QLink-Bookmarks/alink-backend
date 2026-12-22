@@ -38,10 +38,17 @@ fun UpdateBuilder<*>.fromDomain(
     appVersion: AppVersion,
     now: Instant,
 ) {
-    this[AppVersions.platform] = appVersion.platform
     this[AppVersions.latestVersion] = appVersion.versions.latestVersion
     this[AppVersions.minimumVersion] = appVersion.versions.minimumVersion
     this[AppVersions.storeUrl] = appVersion.storeUrl
-    this[AppVersions.createdAt] = now.toJavaInstant()
     this[AppVersions.updatedAt] = now.toJavaInstant()
+}
+
+fun UpdateBuilder<*>.fromDomainForInsert(
+    appVersion: AppVersion,
+    now: Instant,
+) {
+    fromDomain(appVersion = appVersion, now = now)
+    this[AppVersions.platform] = appVersion.platform
+    this[AppVersions.createdAt] = now.toJavaInstant()
 }

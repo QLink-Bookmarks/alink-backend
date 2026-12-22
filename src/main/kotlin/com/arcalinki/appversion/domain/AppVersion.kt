@@ -18,4 +18,9 @@ data class AppVersion(
         (uri?.hasSchemeIn(STORE_URL_SCHEMES) == true && storeUrl.hostOrNull() != null)
             .requireTrue(ErrorCode.APP_VERSION_INVALID_STORE_URL)
     }
+
+    fun update(
+        versions: VersionRange,
+        storeUrl: String,
+    ): AppVersion = copy(versions = versions, storeUrl = storeUrl)
 }

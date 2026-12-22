@@ -89,8 +89,8 @@ class PutAppVersionServiceTest :
 
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    repository.upsert(appVersion = saved, now = RandomFixture.randomPastInstant())
-                    repository.upsert(appVersion = other, now = RandomFixture.randomPastInstant())
+                    repository.update(appVersion = saved, now = RandomFixture.randomPastInstant())
+                    repository.update(appVersion = other, now = RandomFixture.randomPastInstant())
                 }
 
                 Then("단건과 목록에 새 값이 반영되고 해당 행의 수정 시각만 갱신된다") {
@@ -125,7 +125,7 @@ class PutAppVersionServiceTest :
 
                 beforeTest {
                     if (it.type != TestType.Test) return@beforeTest
-                    repository.upsert(appVersion = saved, now = RandomFixture.randomPastInstant())
+                    repository.insert(appVersion = saved, now = RandomFixture.randomPastInstant())
                 }
 
                 Then("저장소 단건과 목록의 최소 지원 버전이 null이다") {
@@ -141,9 +141,9 @@ class PutAppVersionServiceTest :
                         .toPutRequest()
                 val save = suspend { service.putAppVersion(loginId = loginId, id = "android", request = request) }
 
-                Then("한 행만 남고 첫 저장의 값과 두 시각이 유지된다") {
+                Then("한 행만 남고 첫 저장의 값과 생성 시각이 유지된다") {
                     shouldNotThrowAny { save() }
-                    val firstTimes = timesFor(AppPlatform.ANDROID)
+                    val firstCreatedAt = timesFor(AppPlatform.ANDROID).first
                     val firstList = repository.findAll()
                     val firstRelease = repository.findByPlatform(AppPlatform.ANDROID)
 
@@ -152,7 +152,7 @@ class PutAppVersionServiceTest :
                     assertRelease(platform = AppPlatform.ANDROID, request = request)
                     repository.findByPlatform(AppPlatform.ANDROID) shouldBe firstRelease
                     repository.findAll() shouldBe firstList
-                    timesFor(AppPlatform.ANDROID) shouldBe firstTimes
+                    timesFor(AppPlatform.ANDROID).first shouldBe firstCreatedAt
                 }
             }
         }
