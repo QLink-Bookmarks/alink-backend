@@ -17,7 +17,8 @@ class GetAppVersionsService(
         tx.readOnly {
             userRepository
                 .findById(loginId)
-                ?.validateAdmin() ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             val appVersions =
                 appVersionRepository.findAll().map {
                     AppVersionResponse(
