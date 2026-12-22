@@ -2,6 +2,7 @@ package com.arcalinki.plugin
 
 import com.arcalinki.action.route.actionRoutes
 import com.arcalinki.ai.route.aiRoutes
+import com.arcalinki.appversion.route.appVersionRoutes
 import com.arcalinki.auth.domain.JwtPrincipal
 import com.arcalinki.auth.domain.Role
 import com.arcalinki.auth.route.authRoutes
@@ -71,6 +72,7 @@ fun Application.configureRouting() {
                 },
             )
             aiRoutes()
+            appVersionRoutes()
             authRoutes()
             deviceRoutes()
             folderRoutes()

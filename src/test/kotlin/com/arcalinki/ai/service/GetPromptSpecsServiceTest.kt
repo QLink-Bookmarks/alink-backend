@@ -467,9 +467,9 @@ class GetPromptSpecsServiceTest :
                 val get: suspend (Long) -> Unit = { id -> service.getPromptSpecs(id) }
 
                 Then("각 요청을 거절한다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_REQUIRED.message) { get(userId) }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_REQUIRED.message) { get(userId) }
                     shouldThrowWithMessage<BusinessException>(
-                        ErrorCode.AI_ADMIN_USER_NOT_FOUND.message,
+                        ErrorCode.USER_NOT_FOUND.message,
                     ) { get(RandomFixture.randomId()) }
                 }
             }

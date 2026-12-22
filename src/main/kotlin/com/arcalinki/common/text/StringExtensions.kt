@@ -36,6 +36,33 @@ fun String.toNfc(): String = Normalizer.normalize(this, Normalizer.Form.NFC)
 
 fun String.collapseWhitespace(): String = replace(WHITESPACE_RUN, " ").trim()
 
+fun String.compareAsDottedNumber(other: String): Int {
+    val segments = split('.')
+    val otherSegments = other.split('.')
+
+    for (index in 0 until maxOf(segments.size, otherSegments.size)) {
+        val segment =
+            segments
+                .getOrNull(index)
+                .orEmpty()
+                .trimStart('0')
+        val otherSegment =
+            otherSegments
+                .getOrNull(index)
+                .orEmpty()
+                .trimStart('0')
+        val lengthOrder =
+            segment.length
+                .compareTo(otherSegment.length)
+        if (lengthOrder != 0) return lengthOrder
+
+        val digitOrder = segment.compareTo(otherSegment)
+        if (digitOrder != 0) return digitOrder
+    }
+
+    return 0
+}
+
 fun String.parseUtcDayStart(): Instant {
     if (length != 10) {
         throw BusinessException(ErrorCode.COMMON_BAD_REQUEST)

@@ -346,10 +346,10 @@ class AiModelAdminServicesTest :
                     restored.updatedAt shouldBe saved.updatedAt
                 }
             }
-            listOf(ErrorCode.AI_ADMIN_REQUIRED, ErrorCode.AI_ADMIN_USER_NOT_FOUND).forEach { errorCode ->
+            listOf(ErrorCode.AUTH_ADMIN_REQUIRED, ErrorCode.USER_NOT_FOUND).forEach { errorCode ->
                 val loginId = {
                     if (errorCode ==
-                        ErrorCode.AI_ADMIN_REQUIRED
+                        ErrorCode.AUTH_ADMIN_REQUIRED
                     ) {
                         normal.id!!
                     } else {

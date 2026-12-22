@@ -7,10 +7,11 @@ import com.arcalinki.ai.repository.AiProviderRepository
 import com.arcalinki.common.error.BusinessException
 import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 
 class CreateAiProviderService(
     private val tx: TransactionRunner,
-    private val adminValidator: AiAdminValidator,
+    private val userRepository: UserRepository,
     private val aiProviderRepository: AiProviderRepository,
 ) {
     suspend fun createAiProvider(
@@ -18,7 +19,10 @@ class CreateAiProviderService(
         request: CreateAiProviderRequest,
     ): CreateAiResourceResponse =
         tx.required {
-            adminValidator.validate(loginId)
+            userRepository
+                .findById(loginId)
+                ?.validateAdmin()
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
             if (aiProviderRepository.findByType(request.type) !=
                 null
             ) {

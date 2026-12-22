@@ -20,6 +20,8 @@ import com.arcalinki.ai.repository.PromptSpecOutputFieldRepository
 import com.arcalinki.ai.repository.PromptSpecRepository
 import com.arcalinki.ai.repository.PromptVariableRepository
 import com.arcalinki.ai.repository.UserProviderRepository
+import com.arcalinki.appversion.repository.AppVersionRepository
+import com.arcalinki.appversion.repository.DbAppVersionRepository
 import com.arcalinki.auth.repository.AuthProviderRepository
 import com.arcalinki.auth.repository.DbAuthProviderRepository
 import com.arcalinki.auth.repository.DbRefreshTokenRepository
@@ -78,6 +80,10 @@ fun repositoryModule() =
 
         single<PostRepository> {
             DbPostRepository()
+        }
+
+        single<AppVersionRepository> {
+            DbAppVersionRepository()
         }
 
         single<DeviceTokenRepository> {
