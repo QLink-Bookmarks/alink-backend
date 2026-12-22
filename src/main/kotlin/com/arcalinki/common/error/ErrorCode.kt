@@ -296,4 +296,10 @@ enum class ErrorCode(
     IMPORT_PREVIEW_OWNER_NOT_FOUND("IMPORT_404_0003", 404, "로그인 사용자를 찾을 수 없어요"),
     IMPORT_REVERSAL_FOLDER_SHARED("IMPORT_422_0002", 422, "공유 중인 폴더는 되돌릴 수 없어요"),
     IMPORT_NOTHING_TO_IMPORT("IMPORT_422_0003", 422, "새로 가져올 링크가 없어요"),
+
+    APP_VERSION_INVALID_PLATFORM("APP_VERSION_400_0001", 400, "지원하지 않는 앱 플랫폼이에요"),
+    APP_VERSION_INVALID_VERSION("APP_VERSION_400_0002", 400, "앱 버전은 숫자를 점으로 구분해 입력해 주세요"),
+    APP_VERSION_MINIMUM_ABOVE_LATEST("APP_VERSION_400_0003", 400, "최소 지원 버전은 최신 버전 이하여야 해요"),
+    APP_VERSION_INVALID_STORE_URL("APP_VERSION_400_0004", 400, "유효한 HTTPS 스토어 주소를 입력해 주세요"),
+    APP_VERSION_NOT_FOUND("APP_VERSION_404_0001", 404, "등록된 앱 버전 정보를 찾을 수 없어요"),
 }
