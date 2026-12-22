@@ -14,10 +14,11 @@ import com.arcalinki.common.error.BusinessException
 import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.error.requireTrue
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 
 class PutAiSharedKeyService(
     private val tx: TransactionRunner,
-    private val adminValidator: AiAdminValidator,
+    private val userRepository: UserRepository,
     private val aiProviderRepository: AiProviderRepository,
     private val userProviderRepository: UserProviderRepository,
     private val aiClientRouter: AiClientRouter,
@@ -29,7 +30,8 @@ class PutAiSharedKeyService(
         request: PutAiSharedKeyRequest,
     ): PutAiSharedKeyResponse =
         tx.required {
-            adminValidator.validate(loginId)
+            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+            user.validateAdmin()
             (
                 request.apiKey.length > 4 &&
                     request.apiKey

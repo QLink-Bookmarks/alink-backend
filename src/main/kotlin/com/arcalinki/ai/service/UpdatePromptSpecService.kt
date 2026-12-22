@@ -15,11 +15,12 @@ import com.arcalinki.ai.repository.PromptVariableRepository
 import com.arcalinki.common.error.BusinessException
 import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
+import com.arcalinki.user.repository.UserRepository
 import kotlin.time.Clock
 
 class UpdatePromptSpecService(
     private val tx: TransactionRunner,
-    private val adminValidator: AiAdminValidator,
+    private val userRepository: UserRepository,
     private val aiProviderRepository: AiProviderRepository,
     private val promptSpecRepository: PromptSpecRepository,
     private val promptVariableRepository: PromptVariableRepository,
@@ -31,7 +32,8 @@ class UpdatePromptSpecService(
         request: UpdatePromptSpecRequest,
     ): PromptSpecResponse =
         tx.required {
-            adminValidator.validate(loginId)
+            val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+            user.validateAdmin()
             aiProviderRepository.findById(providerId)
                 ?: throw BusinessException(ErrorCode.AI_ADMIN_PROMPT_SPEC_NOT_FOUND)
             val currentSystem =

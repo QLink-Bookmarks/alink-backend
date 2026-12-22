@@ -744,9 +744,9 @@ class UpdatePromptSpecServiceTest :
                     service.updatePromptSpec(loginId = id, providerId = initial.providerId, request = request)
                 }
                 Then("요청을 거절하고 설정과 이력은 그대로다") {
-                    shouldThrowWithMessage<BusinessException>(ErrorCode.AI_ADMIN_REQUIRED.message) { action(userId) }
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.AUTH_ADMIN_REQUIRED.message) { action(userId) }
                     shouldThrowWithMessage<BusinessException>(
-                        ErrorCode.AI_ADMIN_USER_NOT_FOUND.message,
+                        ErrorCode.USER_NOT_FOUND.message,
                     ) { action(RandomFixture.randomId()) }
                     findSpecQuery(initial.providerId).shouldBeEqualUsingFields(initial)
                     promptSpecHistory(initial.providerId).size shouldBe historyBefore
