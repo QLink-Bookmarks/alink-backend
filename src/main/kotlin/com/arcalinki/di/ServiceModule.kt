@@ -186,15 +186,19 @@ fun serviceModule() =
         single {
             GetAppVersionService(tx = get(), appVersionRepository = get())
         }
+
         single {
             AppVersionAdminValidator(userRepository = get())
         }
+
         single {
             GetAppVersionsService(tx = get(), adminValidator = get(), appVersionRepository = get())
         }
+
         single {
             PutAppVersionService(tx = get(), adminValidator = get(), appVersionRepository = get())
         }
+
         single {
             SignInAdminService(
                 tx = get(),
