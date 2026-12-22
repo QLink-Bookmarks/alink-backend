@@ -307,14 +307,16 @@ class Link(
             }
         }
 
-    fun failAiSummary(
-        jobId: Long,
-        hasRequestedTitle: Boolean,
-    ): Link =
+    fun failAiSummary(jobId: Long): Link =
         copyAiStatus(
             status = LinkStatus.F,
             lastAiJobId = jobId,
-            title = if (hasRequestedTitle) title else failedAiTitle(),
+            title =
+                if (title == pendingAiTitle(url)) {
+                    aiPlaceholderTitle(url = url, statusText = "실패")
+                } else {
+                    title
+                },
         )
 
     fun copyAiStatus(
@@ -343,16 +345,6 @@ class Link(
             turnsPublicAt = turnsPublicAt,
             forgottenExcludedAt = forgottenExcludedAt,
         )
-
-    private fun failedAiTitle(): String {
-        val host =
-            runCatching { URI(url).host }
-                .getOrNull()
-                ?.takeIf { it.isNotBlank() }
-                ?: url
-
-        return "AI 생성 실패 - $host"
-    }
 
     private fun resolveFavoriteAt(
         isFavorite: Boolean,
@@ -392,6 +384,21 @@ class Link(
     }
 
     companion object {
+        fun pendingAiTitle(url: String): String = aiPlaceholderTitle(url = url, statusText = "대기 중")
+
+        private fun aiPlaceholderTitle(
+            url: String,
+            statusText: String,
+        ): String {
+            val host =
+                runCatching { URI(url).host }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: url
+
+            return "AI 생성 $statusText - $host"
+        }
+
         fun resolveNewVisibility(
             folderIsPublic: Boolean,
             isPublic: Boolean?,

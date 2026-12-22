@@ -17,12 +17,14 @@ import kotlin.time.Duration.Companion.days
 class LinkTest :
     BehaviorSpec({
         Given("AI 정리를 진행 중인 링크") {
-            val link = LinkFixture.createRandomLinkOf(ownerId = RandomFixture.randomId(), status = LinkStatus.G)
+            val ownerId = RandomFixture.randomId()
             val jobId = RandomFixture.randomId()
 
-            When("이번 요청에 제목을 넣었으면") {
+            When("현재 제목이 대기 제목과 다르면") {
+                val link = LinkFixture.createRandomLinkOf(ownerId = ownerId, status = LinkStatus.G)
+
                 Then("실패 상태로 바꾸고 제목을 유지한다") {
-                    val failed = link.failAiSummary(jobId = jobId, hasRequestedTitle = true)
+                    val failed = link.failAiSummary(jobId)
 
                     failed.title shouldBe link.title
                     failed.status shouldBe LinkStatus.F
@@ -30,9 +32,18 @@ class LinkTest :
                 }
             }
 
-            When("이번 요청에 제목을 넣지 않았으면") {
+            When("현재 제목이 대기 제목이면") {
+                val url = RandomFixture.randomUrl()
+                val link =
+                    LinkFixture.createRandomLinkOf(
+                        ownerId = ownerId,
+                        url = url,
+                        title = "AI 생성 대기 중 - ${URI(url).host}",
+                        status = LinkStatus.G,
+                    )
+
                 Then("실패 상태로 바꾸고 호스트를 포함한 실패 제목을 적용한다") {
-                    val failed = link.failAiSummary(jobId = jobId, hasRequestedTitle = false)
+                    val failed = link.failAiSummary(jobId)
 
                     failed.title shouldBe "AI 생성 실패 - ${URI(link.url).host}"
                     failed.status shouldBe LinkStatus.F

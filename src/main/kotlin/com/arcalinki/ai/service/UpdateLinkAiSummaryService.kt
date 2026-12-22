@@ -40,7 +40,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.net.URI
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -131,7 +130,9 @@ class UpdateLinkAiSummaryService(
                                         .update(
                                             folderId = fixedFolder?.id ?: it.folderId,
                                             url = request.url,
-                                            title = request.title ?: it.title,
+                                            title =
+                                                request.title
+                                                    ?: Link.pendingAiTitle(request.url),
                                             summary = it.summary,
                                             memo = it.memo,
                                             tags = it.tags,
@@ -184,7 +185,6 @@ class UpdateLinkAiSummaryService(
                                     commonVariables = commonVariables,
                                 ),
                             outputSchema = provider.renderOutputSchema(outputFields),
-                            hasRequestedTitle = request.title != null,
                         ),
                     )
 
@@ -271,7 +271,9 @@ class UpdateLinkAiSummaryService(
                 ownerId = loginId,
                 folderId = folder?.id,
                 url = request.url,
-                title = request.title ?: pendingTitle(request.url),
+                title =
+                    request.title
+                        ?: Link.pendingAiTitle(request.url),
                 tags = emptyList(),
                 summary = null,
                 memo = request.memo,
@@ -290,15 +292,6 @@ class UpdateLinkAiSummaryService(
                     ),
             ),
         )
-
-    private fun pendingTitle(url: String): String {
-        val host =
-            runCatching { URI(url).host }
-                .getOrNull()
-                ?.takeIf { it.isNotBlank() } ?: url
-
-        return "AI 생성 대기 중 - $host"
-    }
 
     private suspend fun findPromptFoldersJson(ownerId: Long): String =
         buildJsonArray {

@@ -85,6 +85,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import java.net.URI
 import kotlin.time.Clock
 
 class UpdateLinkAiSummaryServiceTest :
@@ -204,7 +205,10 @@ class UpdateLinkAiSummaryServiceTest :
                                     val response = service.updateLinkAiSummary(loginId = user.id!!, request = request)
                                     val jobId = withTimeout(1_000) { commandChannel.receive() }
                                     val job = aiJobRepository.findById(jobId)!!
-                                    job.hasRequestedTitle shouldBe (fixedTitle != null)
+                                    val pendingTitle = "AI 생성 대기 중 - ${URI(request.url).host}"
+                                    linkRepository
+                                        .findById(response.id)!!
+                                        .title shouldBe (fixedTitle ?: pendingTitle)
                                     job.prompt shouldBe
                                         userPrompt.renderSummary(
                                             variables = emptyList(),
@@ -655,6 +659,38 @@ class UpdateLinkAiSummaryServiceTest :
                         .contains("\"id\":${otherFolder.id},\"title\":\"${otherFolder.name}\"") shouldBe
                         false
                     actualJob.status shouldBe AiJobStatus.P
+                }
+            }
+
+            When("이미 정리한 링크의 제목을 생략해 다시 요청하면") {
+                lateinit var summarizedLink: Link
+                lateinit var request: AiSummaryRequest
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    summarizedLink =
+                        linkRepository.insert(
+                            LinkFixture.createRandomLinkOf(ownerId = user.id!!, status = LinkStatus.A),
+                        )
+                    val (userProvider, model) = insertAiContext(userId = user.id!!)
+                    request =
+                        AiSummaryRequest(
+                            id = summarizedLink.id!!,
+                            userProviderId = userProvider.id!!,
+                            modelId = model.id!!,
+                            url = RandomFixture.randomUrl(),
+                        )
+                }
+
+                Then("요청 주소의 호스트로 대기 제목을 저장한다") {
+                    val response = service.updateLinkAiSummary(user.id!!, request)
+                    withTimeout(1_000) { commandChannel.receive() }
+                    val actual = linkRepository.findById(response.id)!!
+
+                    actual.id shouldBe summarizedLink.id
+                    actual.status shouldBe LinkStatus.G
+                    actual.title shouldBe "AI 생성 대기 중 - ${URI(request.url).host}"
+                    actual.summary shouldBe summarizedLink.summary
                 }
             }
 

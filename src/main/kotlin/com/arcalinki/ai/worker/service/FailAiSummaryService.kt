@@ -20,7 +20,7 @@ class FailAiSummaryService(
             val job = aiJobRepository.findById(jobId) ?: return@required
             val link = linkRepository.findByIdForUpdate(job.linkId) ?: return@required
 
-            val failedLink = link.failAiSummary(jobId = jobId, hasRequestedTitle = job.hasRequestedTitle)
+            val failedLink = link.failAiSummary(jobId)
 
             aiJobRepository.update(job.fail(completedAt = now, reasonDetail = reasonDetail))
             linkRepository.updateAiFailure(

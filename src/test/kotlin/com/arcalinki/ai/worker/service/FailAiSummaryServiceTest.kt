@@ -50,9 +50,9 @@ class FailAiSummaryServiceTest :
         val notificationRepository = koinGet<NotificationRepository>()
 
         for (hasPreviousSummary in listOf(false, true)) {
-            for (hasRequestedTitle in listOf(false, true)) {
+            for (includesTitle in listOf(false, true)) {
                 val previousSummary = if (hasPreviousSummary) "기존 정리 링크" else "새 링크"
-                val requestedTitle = if (hasRequestedTitle) "제목을 입력한" else "제목을 생략한"
+                val requestedTitle = if (includesTitle) "제목을 입력한" else "제목을 생략한"
                 Given("${previousSummary}에 $requestedTitle AI 정리 요청") {
                     lateinit var link: Link
                     lateinit var job: AiJob
@@ -76,12 +76,16 @@ class FailAiSummaryServiceTest :
                                     ownerId = user.id!!,
                                     url = url,
                                     title =
-                                        if (hasPreviousSummary || hasRequestedTitle) {
+                                        if (includesTitle) {
                                             RandomFixture.randomSentenceWithMax(100)
                                         } else {
                                             "AI 생성 대기 중 - ${URI(url).host}"
                                         },
-                                    status = if (hasPreviousSummary) LinkStatus.A else LinkStatus.G,
+                                    summary =
+                                        RandomFixture
+                                            .randomSentenceWithMax(500)
+                                            .takeIf { hasPreviousSummary },
+                                    status = LinkStatus.G,
                                 ),
                             )
                         job =
@@ -90,7 +94,6 @@ class FailAiSummaryServiceTest :
                                     link = link,
                                     userProviderId = provider.id!!,
                                     modelId = model.id!!,
-                                    hasRequestedTitle = hasRequestedTitle,
                                 ),
                             )
                     }
@@ -98,14 +101,15 @@ class FailAiSummaryServiceTest :
                     When("이번 작업이 실패하면") {
                         val fail = suspend { service.fail(jobId = job.id!!, reasonDetail = reason, now = now) }
 
-                        Then(if (hasRequestedTitle) "입력한 제목을 유지한다" else "호스트를 포함한 실패 제목을 저장한다") {
+                        Then(if (includesTitle) "입력한 제목을 유지한다" else "호스트를 포함한 실패 제목을 저장한다") {
                             shouldNotThrow<BusinessException> { fail() }
                             val actualLink = linkRepository.findById(link.id!!)!!
                             val actualJob = jobRepository.findById(job.id!!)!!
                             val failedTitle = "AI 생성 실패 - ${URI(link.url).host}"
-                            val expectedTitle = if (hasRequestedTitle) link.title else failedTitle
+                            val expectedTitle = if (includesTitle) link.title else failedTitle
 
                             actualLink.title shouldBe expectedTitle
+                            actualLink.summary shouldBe link.summary
                             actualLink.status shouldBe LinkStatus.F
                             actualLink.lastAiJobId shouldBe job.id
                             actualJob.status shouldBe AiJobStatus.F
@@ -131,11 +135,14 @@ class FailAiSummaryServiceTest :
                         availableModelRepository = koinGet<AvailableModelRepository>(),
                         userProviderRepository = koinGet<UserProviderRepository>(),
                     )
+                val url = RandomFixture.randomUrl()
                 link =
                     linkRepository.insert(
                         LinkFixture.createRandomLinkOf(
                             ownerId = user.id!!,
                             folderId = folder.id,
+                            url = url,
+                            title = "AI 생성 대기 중 - ${URI(url).host}",
                             status = LinkStatus.G,
                         ),
                     )
@@ -258,10 +265,13 @@ class FailAiSummaryServiceTest :
                         availableModelRepository = koinGet<AvailableModelRepository>(),
                         userProviderRepository = koinGet<UserProviderRepository>(),
                     )
+                val url = RandomFixture.randomUrl()
                 link =
                     linkRepository.insert(
                         LinkFixture.createRandomLinkOf(
                             ownerId = user.id!!,
+                            url = url,
+                            title = "AI 생성 대기 중 - ${URI(url).host}",
                             memo = RandomFixture.randomSentenceWithMax(1000),
                             summary = null,
                             status = LinkStatus.G,

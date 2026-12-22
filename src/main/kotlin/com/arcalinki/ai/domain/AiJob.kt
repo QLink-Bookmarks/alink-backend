@@ -23,7 +23,6 @@ class AiJob(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
     val reasonDetail: AiFailureDetail? = null,
-    val hasRequestedTitle: Boolean = false,
 ) {
     val isPending: Boolean
         get() = status == AiJobStatus.P
@@ -105,7 +104,6 @@ class AiJob(
             createdAt = createdAt,
             updatedAt = updatedAt,
             reasonDetail = reasonDetail,
-            hasRequestedTitle = hasRequestedTitle,
         )
 
     companion object {

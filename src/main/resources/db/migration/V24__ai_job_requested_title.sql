@@ -1,2 +1,0 @@
-ALTER TABLE ai_jobs
-    ADD COLUMN has_requested_title BOOLEAN NOT NULL DEFAULT FALSE;

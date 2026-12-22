@@ -117,7 +117,6 @@ object AiFixture {
         userProviderId: Long,
         modelId: Long,
         startedAt: Instant? = RandomFixture.randomPastInstant(),
-        hasRequestedTitle: Boolean = false,
     ): AiJob =
         AiJob(
             linkId = link.id!!,
@@ -126,7 +125,6 @@ object AiFixture {
             requestedUrl = link.url,
             prompt = RandomFixture.randomSentenceWithMax(1000),
             startedAt = startedAt,
-            hasRequestedTitle = hasRequestedTitle,
         )
 
     fun createAiSummaryCompletionOf(
