@@ -68,7 +68,7 @@ class UpdatePromptSpecService(
                         content = systemContent,
                         now = now,
                     )
-            val user =
+            val userPrompt =
                 currentUser?.changeContent(content = userContent, now = now)
                     ?: PromptSpec.create(
                         providerId = providerId,
@@ -84,7 +84,7 @@ class UpdatePromptSpecService(
             PromptSpecDomainService.validateVariables(variables)
             PromptSpecDomainService.validateProviderPrompts(
                 systemPrompt = system,
-                userPrompt = user,
+                userPrompt = userPrompt,
                 variables = variables,
                 commonVariables = commonVariables,
             )
@@ -100,7 +100,7 @@ class UpdatePromptSpecService(
                 }
             PromptSpecDomainService.validateOutputFields(outputFields)
             persistPrompt(current = currentSystem, prompt = system, adminId = loginId)
-            persistPrompt(current = currentUser, prompt = user, adminId = loginId)
+            persistPrompt(current = currentUser, prompt = userPrompt, adminId = loginId)
             val removedNames =
                 currentVariables.keys -
                     variables
