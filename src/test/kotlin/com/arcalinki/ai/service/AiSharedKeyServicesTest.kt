@@ -255,7 +255,7 @@ class AiSharedKeyServicesTest :
                 Then("조회와 등록에 관리자 권한이 필요하다") {
                     val loginId = normal.id!!
                     val providerId = provider.id!!
-                    val code = ErrorCode.AI_ADMIN_REQUIRED
+                    val code = ErrorCode.AUTH_ADMIN_REQUIRED
                     shouldThrowWithMessage<BusinessException>(code.message) {
                         getSharedKey.getAiSharedKey(loginId = loginId, providerId = providerId)
                     }

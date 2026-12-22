@@ -33,8 +33,7 @@ class SignInAdminService(
                     ?: throw BusinessException(ErrorCode.AUTH_ADMIN_REQUIRED)
             val user =
                 userRepository.findById(provider.userId) ?: throw BusinessException(ErrorCode.AUTH_ADMIN_REQUIRED)
-            user.role
-                .validateAdmin()
+            user.validateAdmin()
             val now =
                 Clock.System
                     .now()

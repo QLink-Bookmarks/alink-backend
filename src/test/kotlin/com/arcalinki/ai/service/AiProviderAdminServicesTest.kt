@@ -297,10 +297,16 @@ class AiProviderAdminServicesTest :
                             .updatedAt
                 }
             }
-            listOf(ErrorCode.AI_ADMIN_REQUIRED, ErrorCode.AI_ADMIN_USER_NOT_FOUND).forEach { errorCode ->
+            When("로그인하지 않고 비활성 제공자를 포함해 조회하면") {
+                val action = suspend { getProviders.getAiProviders(includesInactive = true) }
+                Then("사용자 없음 예외가 발생한다") {
+                    shouldThrowWithMessage<BusinessException>(ErrorCode.USER_NOT_FOUND.message) { action() }
+                }
+            }
+            listOf(ErrorCode.AUTH_ADMIN_REQUIRED, ErrorCode.USER_NOT_FOUND).forEach { errorCode ->
                 val loginId = {
                     if (errorCode ==
-                        ErrorCode.AI_ADMIN_REQUIRED
+                        ErrorCode.AUTH_ADMIN_REQUIRED
                     ) {
                         normal.id!!
                     } else {
