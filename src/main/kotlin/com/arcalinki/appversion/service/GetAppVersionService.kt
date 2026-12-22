@@ -15,10 +15,12 @@ class GetAppVersionService(
         tx.readOnly {
             val platform = AppPlatform.from(id)
             val version =
-                appVersionRepository.findQuery(platform) ?: throw BusinessException(ErrorCode.APP_VERSION_NOT_FOUND)
+                appVersionRepository.findByPlatform(platform)
+                    ?: throw BusinessException(ErrorCode.APP_VERSION_NOT_FOUND)
             AppVersionResponse(
-                latestVersion = version.latestVersion,
-                minimumVersion = version.minimumVersion,
+                platform = version.platform,
+                latestVersion = version.versions.latestVersion,
+                minimumVersion = version.versions.minimumVersion,
                 storeUrl = version.storeUrl,
             )
         }

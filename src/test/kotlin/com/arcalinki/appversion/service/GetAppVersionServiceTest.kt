@@ -1,7 +1,7 @@
 package com.arcalinki.appversion.service
 
 import com.arcalinki.appversion.domain.AppPlatform
-import com.arcalinki.appversion.dto.AppVersionQuery
+import com.arcalinki.appversion.domain.AppVersion
 import com.arcalinki.appversion.repository.AppVersionRepository
 import com.arcalinki.appversion.repository.table.AppVersions
 import com.arcalinki.common.error.BusinessException
@@ -28,7 +28,7 @@ class GetAppVersionServiceTest :
                     latestVersion = "2.$suffix",
                     minimumVersion = "1.$suffix",
                 )
-            lateinit var releases: Map<AppPlatform, AppVersionQuery?>
+            lateinit var releases: Map<AppPlatform, AppVersion?>
 
             beforeTest {
                 if (it.type != TestType.Test) return@beforeTest
@@ -39,21 +39,22 @@ class GetAppVersionServiceTest :
                 }
                 releases =
                     AppPlatform.entries
-                        .associateWith { repository.findQuery(it) }
+                        .associateWith { repository.findByPlatform(it) }
             }
 
             When("로그인 정보 없이 등록된 플랫폼을 조회하면") {
                 Then("해당 플랫폼의 출시 정보가 저장소와 일치하고 등록된 행이 유지된다") {
                     val response = service.getAppVersion("ios")
+                    response.platform shouldBe AppPlatform.IOS
                     response.latestVersion shouldBe ios.versions.latestVersion
                     response.minimumVersion shouldBe ios.versions.minimumVersion
                     response.storeUrl shouldBe ios.storeUrl
 
-                    service
-                        .getAppVersion("extension")
-                        .minimumVersion shouldBe null
+                    val extensionResponse = service.getAppVersion("extension")
+                    extensionResponse.platform shouldBe AppPlatform.EXTENSION
+                    extensionResponse.minimumVersion shouldBe null
                     AppPlatform.entries
-                        .associateWith { repository.findQuery(it) } shouldBe releases
+                        .associateWith { repository.findByPlatform(it) } shouldBe releases
                 }
             }
 
