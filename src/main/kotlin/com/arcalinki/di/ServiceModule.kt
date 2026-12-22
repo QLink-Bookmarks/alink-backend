@@ -28,6 +28,7 @@ import com.arcalinki.ai.service.UpdateAvailableModelService
 import com.arcalinki.ai.service.UpdateCommonPromptVariablesService
 import com.arcalinki.ai.service.UpdateLinkAiSummaryService
 import com.arcalinki.ai.service.UpdatePromptSpecService
+import com.arcalinki.appversion.service.GetAppVersionService
 import com.arcalinki.auth.service.AuthTokenService
 import com.arcalinki.auth.service.ConnectAuthProviderService
 import com.arcalinki.auth.service.RandomUserNameGenerator
@@ -93,6 +94,10 @@ import org.slf4j.LoggerFactory
 
 fun serviceModule() =
     module {
+        single {
+            GetAppVersionService(tx = get(), appVersionRepository = get())
+        }
+
         single {
             CreateAvailableModelService(
                 tx = get(),
