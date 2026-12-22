@@ -29,7 +29,7 @@ class CreatePostService(
         val post =
             tx.required {
                 val user = userRepository.findById(loginId) ?: throw BusinessException(ErrorCode.POST_AUTHOR_NOT_FOUND)
-                type.validateManageable(user.role.isAdmin)
+                type.validateManageable(user.isAdmin)
 
                 val saved =
                     postRepository.insert(

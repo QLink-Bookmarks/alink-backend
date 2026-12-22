@@ -33,11 +33,7 @@ class GetPostsService(
         tx.readOnly {
             val postType = PostType.from(type ?: DEFAULT_POST_TYPE)
             val user = loginId?.let { userRepository.findById(it) }
-            postType.validateReadable(
-                user
-                    ?.role
-                    ?.isAdmin == true,
-            )
+            postType.validateReadable(user?.isAdmin == true)
 
             val sort = PostSort.of(orderKey = orderKey, order = order)
             val cursor =
