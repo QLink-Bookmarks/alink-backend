@@ -65,7 +65,6 @@ fun workerModule(config: ApplicationConfig) =
                 tx = get(),
                 aiJobRepository = get(),
                 linkRepository = get(),
-                urlResolver = get(),
             )
         }
 

@@ -307,9 +307,20 @@ class Link(
             }
         }
 
+    fun failAiSummary(
+        jobId: Long,
+        hasRequestedTitle: Boolean,
+    ): Link =
+        copyAiStatus(
+            status = LinkStatus.F,
+            lastAiJobId = jobId,
+            title = if (hasRequestedTitle) title else failedAiTitle(),
+        )
+
     fun copyAiStatus(
         status: LinkStatus,
         lastAiJobId: Long?,
+        title: String = this.title,
     ): Link =
         Link(
             id = id,
@@ -332,6 +343,16 @@ class Link(
             turnsPublicAt = turnsPublicAt,
             forgottenExcludedAt = forgottenExcludedAt,
         )
+
+    private fun failedAiTitle(): String {
+        val host =
+            runCatching { URI(url).host }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: url
+
+        return "AI 생성 실패 - $host"
+    }
 
     private fun resolveFavoriteAt(
         isFavorite: Boolean,

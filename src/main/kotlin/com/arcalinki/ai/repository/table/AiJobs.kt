@@ -28,6 +28,7 @@ object AiJobs : Table("ai_jobs") {
             onDelete = ReferenceOption.SET_NULL,
         ).nullable()
     val requestedUrl = text("requested_url")
+    val hasRequestedTitle = bool("has_requested_title").default(false)
     val prompt = text("prompt")
     val fixedFolderId = reference("fixed_folder_id", Folders.id, onDelete = ReferenceOption.SET_NULL).nullable()
     val systemPrompt = text("system_prompt").nullable()
@@ -73,10 +74,12 @@ fun ResultRow.toAiJobDomain(): AiJob =
         createdAt = this[AiJobs.createdAt].toKotlinInstant(),
         updatedAt = this[AiJobs.updatedAt].toKotlinInstant(),
         reasonDetail = this[AiJobs.reasonDetail],
+        hasRequestedTitle = this[AiJobs.hasRequestedTitle],
     )
 
 fun UpdateBuilder<*>.fromNewDomain(aiJob: AiJob) {
     fromDomain(aiJob)
+    this[AiJobs.hasRequestedTitle] = aiJob.hasRequestedTitle
     this[AiJobs.fixedFolderId] = aiJob.fixedFolderId
     this[AiJobs.systemPrompt] = aiJob.systemPrompt
     this[AiJobs.outputSchema] = aiJob.outputSchema

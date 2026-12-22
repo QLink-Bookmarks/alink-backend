@@ -184,6 +184,7 @@ class UpdateLinkAiSummaryService(
                                     commonVariables = commonVariables,
                                 ),
                             outputSchema = provider.renderOutputSchema(outputFields),
+                            hasRequestedTitle = request.title != null,
                         ),
                     )
 
