@@ -204,6 +204,7 @@ class UpdateLinkAiSummaryServiceTest :
                                     val response = service.updateLinkAiSummary(loginId = user.id!!, request = request)
                                     val jobId = withTimeout(1_000) { commandChannel.receive() }
                                     val job = aiJobRepository.findById(jobId)!!
+                                    job.hasRequestedTitle shouldBe (fixedTitle != null)
                                     job.prompt shouldBe
                                         userPrompt.renderSummary(
                                             variables = emptyList(),
