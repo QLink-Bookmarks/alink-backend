@@ -322,6 +322,12 @@ class GetLinksService(
                         folderName = queryRow.folderName,
                         folderEmoji = queryRow.folderEmoji,
                         workModel = queryRow.workModel,
+                        aiFailure =
+                            resolveAiFailure(
+                                status = queryRow.status,
+                                reason = queryRow.aiFailureReason,
+                                providerId = queryRow.aiFailureProviderId,
+                            ),
                         url = queryRow.url,
                         title = queryRow.title,
                         thumbnailUrl = queryRow.thumbnailUrl,

@@ -30,6 +30,11 @@ import io.github.smiley4.ktoropenapi.config.ResponsesConfig
 import io.github.smiley4.ktoropenapi.config.RouteConfig
 import io.ktor.http.HttpStatusCode
 
+private const val AI_FAILURE_DESCRIPTION =
+    "소유자와 멤버에게는 status가 F일 때 aiFailure가 실패 대분류(reason)와 제공자 ID(providerId)를 제공해요. " +
+        "사유가 기록되지 않았으면 reason은 LEGACY이고, 작업이 없으면 providerId는 null이에요. " +
+        "다른 상태에서는 aiFailure가 null이에요. "
+
 internal fun createLinkDocs(): RouteConfig.() -> Unit =
     {
         summary = "링크 생성 API"
@@ -160,9 +165,7 @@ internal fun getLinkDetailDocs(): RouteConfig.() -> Unit =
             "로그인은 선택이에요. 소유자와 멤버의 응답은 access가 MEMBER예요. " +
             "본문 기록이 없으면 content가 null이고, 수집 중이면 content.isPending이 true예요. " +
             "로그인한 사용자가 링크를 소유하면 isOwner가 true예요. " +
-            "소유자와 멤버에게는 status가 F일 때 aiFailure가 실패 대분류(reason)와 제공자 ID(providerId)를 제공해요. " +
-            "사유가 기록되지 않았으면 reason은 LEGACY이고, 작업이 없으면 providerId는 null이에요. " +
-            "다른 상태에서는 aiFailure가 null이에요. " +
+            AI_FAILURE_DESCRIPTION +
             "외부 열람 응답은 access가 PUBLIC이고 원문과 폴더 정보, thumbnailUrl, faviconUrl, isVideo, content.excerpt를 제공해요. " +
             "actions는 null이고, isOwner, memo, createdAt 등은 포함하지 않아요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
@@ -275,6 +278,7 @@ internal fun getLinksDocs(): RouteConfig.() -> Unit =
             "isPublic·status·isOwner 필터를 지원해요. " +
             "전체 개인 목록은 인증이 필요해요. 개인·멤버 목록은 요청한 사용자의 최근 14일 열람 수(recentViewCount, 없으면 0)와 " +
             "마지막 열람 시각(lastViewedAt, 없으면 null)을 제공해요. " +
+            AI_FAILURE_DESCRIPTION +
             "외부 열람 목록 항목은 id, title, url, thumbnailUrl, faviconUrl, isVideo, contentExcerpt를 제공해요. " +
             "수집된 발췌나 이미지가 없으면 해당 값은 null이에요."
         protected = false

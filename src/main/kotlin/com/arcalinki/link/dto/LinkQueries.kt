@@ -114,6 +114,8 @@ data class SearchLinksQuery(
     val folderName: String?,
     val folderEmoji: String?,
     val workModel: String?,
+    val aiFailureReason: AiFailureReason?,
+    val aiFailureProviderId: Long?,
     val url: String,
     val title: String,
     val thumbnailUrl: String?,

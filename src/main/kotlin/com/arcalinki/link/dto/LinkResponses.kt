@@ -92,6 +92,7 @@ data class GetLinksContentResponse(
     val recentViewCount: Int,
     val lastViewedAt: Instant?,
     val workModel: String?,
+    val aiFailure: AiFailureResponse?,
     val actionCounts: ActionCountsResponse,
     val isFavorite: Boolean,
     val contentExcerpt: String?,

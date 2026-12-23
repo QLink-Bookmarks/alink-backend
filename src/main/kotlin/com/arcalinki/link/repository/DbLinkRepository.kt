@@ -854,18 +854,11 @@ class DbLinkRepository : LinkRepository {
         size: Int,
     ): List<SearchLinksQuery> {
         val columns = SearchColumns.withoutKeyword()
-        val lastAiJobs = lastAiJobs()
-        val joined =
-            accessibleLinks(ownerId)
-                .join(
-                    otherTable = lastAiJobs,
-                    joinType = JoinType.LEFT,
-                    additionalConstraint = { Links.lastAiJobId eq lastAiJobs[AiJobs.id] },
-                ).joinCollectedContent()
 
         return selectPage(
-            joined = joined,
-            workModel = lastAiJobs[AvailableModels.model].alias("work_model"),
+            joined =
+                accessibleLinks(ownerId)
+                    .joinCollectedContent(),
             columns = columns,
             viewColumns = viewColumns,
             condition = accessible,
@@ -922,7 +915,6 @@ class DbLinkRepository : LinkRepository {
                 .select(hitLinkId, hitIsMetadataMatched, hitContentMatched)
                 .groupBy(candidates[candidateLinkId])
                 .alias("hits")
-        val lastAiJobs = lastAiJobs()
         val joined =
             hits
                 .join(
@@ -934,10 +926,6 @@ class DbLinkRepository : LinkRepository {
                     otherTable = Folders,
                     joinType = JoinType.LEFT,
                     additionalConstraint = { Links.folderId eq Folders.id },
-                ).join(
-                    otherTable = lastAiJobs,
-                    joinType = JoinType.LEFT,
-                    additionalConstraint = { Links.lastAiJobId eq lastAiJobs[AiJobs.id] },
                 ).joinCollectedContent()
         val contentMatched = hits[hitContentMatched]
         val columns =
@@ -958,7 +946,6 @@ class DbLinkRepository : LinkRepository {
 
         return selectPage(
             joined = joined,
-            workModel = lastAiJobs[AvailableModels.model].alias("work_model"),
             columns = columns,
             viewColumns = viewColumns,
             condition = Op.TRUE,
@@ -1020,7 +1007,6 @@ class DbLinkRepository : LinkRepository {
 
     private fun selectPage(
         joined: ColumnSet,
-        workModel: Expression<String>,
         columns: SearchColumns,
         viewColumns: ViewColumns,
         condition: Op<Boolean>,
@@ -1034,15 +1020,30 @@ class DbLinkRepository : LinkRepository {
         val folderEmoji =
             Folders.emoji
                 .alias("folder_emoji")
+        val lastAiJobs = lastAiJobs()
+        val workModel =
+            lastAiJobs[AvailableModels.model]
+                .alias("work_model")
+        val failureReason = lastAiJobs[AiJobs.reason]
 
         return joined
-            .select(
+            .join(
+                otherTable = lastAiJobs,
+                joinType = JoinType.LEFT,
+                additionalConstraint = { Links.lastAiJobId eq lastAiJobs[AiJobs.id] },
+            ).join(
+                otherTable = UserProviders,
+                joinType = JoinType.LEFT,
+                additionalConstraint = { lastAiJobs[AiJobs.userProviderId] eq UserProviders.id },
+            ).select(
                 listOf(
                     Links.id,
                     Links.folderId,
                     folderName,
                     folderEmoji,
                     workModel,
+                    failureReason,
+                    UserProviders.providerId,
                     Links.url,
                     Links.title,
                     Links.thumbnailUrl,
@@ -1079,6 +1080,7 @@ class DbLinkRepository : LinkRepository {
                     folderName = folderName,
                     folderEmoji = folderEmoji,
                     workModel = workModel,
+                    failureReason = failureReason,
                     columns = columns,
                     viewColumns = viewColumns,
                 )
@@ -1555,6 +1557,7 @@ class DbLinkRepository : LinkRepository {
         folderName: Expression<String>,
         folderEmoji: Expression<String?>,
         workModel: Expression<String>,
+        failureReason: Expression<AiFailureReason?>,
         columns: SearchColumns,
         viewColumns: ViewColumns,
     ): SearchLinksQuery =
@@ -1564,6 +1567,8 @@ class DbLinkRepository : LinkRepository {
             folderName = this[folderName],
             folderEmoji = this[folderEmoji],
             workModel = this[workModel],
+            aiFailureReason = this[failureReason],
+            aiFailureProviderId = this.getOrNull(UserProviders.providerId),
             url = this[Links.url],
             title = this[Links.title],
             thumbnailUrl = this[Links.thumbnailUrl],

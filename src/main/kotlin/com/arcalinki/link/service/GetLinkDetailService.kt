@@ -77,14 +77,11 @@ class GetLinkDetailService(
             actions = actions,
             workModel = workModel,
             aiFailure =
-                if (status == LinkStatus.F) {
-                    AiFailureResponse(
-                        reason = aiFailureReason ?: AiFailureReason.LEGACY,
-                        providerId = aiFailureProviderId,
-                    )
-                } else {
-                    null
-                },
+                resolveAiFailure(
+                    status = status,
+                    reason = aiFailureReason,
+                    providerId = aiFailureProviderId,
+                ),
             isFavorite = favoriteAt != null,
             isPublic = turnsPublicAt != null,
             isOwner = isOwner,
@@ -97,3 +94,19 @@ class GetLinkDetailService(
             access = LinkAccess.MEMBER,
         )
 }
+
+internal fun resolveAiFailure(
+    status: LinkStatus,
+    reason: AiFailureReason?,
+    providerId: Long?,
+): AiFailureResponse? =
+    if (status == LinkStatus.F) {
+        AiFailureResponse(
+            reason =
+                reason
+                    ?: AiFailureReason.LEGACY,
+            providerId = providerId,
+        )
+    } else {
+        null
+    }
