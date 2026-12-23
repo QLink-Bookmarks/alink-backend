@@ -2,12 +2,10 @@ package com.arcalinki.link.service
 
 import com.arcalinki.action.dto.LinkDetailActionQuery
 import com.arcalinki.action.repository.ActionRepository
-import com.arcalinki.ai.domain.AiFailureReason
 import com.arcalinki.common.error.BusinessException
 import com.arcalinki.common.error.ErrorCode
 import com.arcalinki.common.transaction.TransactionRunner
 import com.arcalinki.link.domain.LinkAccess
-import com.arcalinki.link.domain.LinkStatus
 import com.arcalinki.link.dto.AiFailureResponse
 import com.arcalinki.link.dto.GetLinkDetailResponse
 import com.arcalinki.link.dto.LinkContentResponse
@@ -77,7 +75,7 @@ class GetLinkDetailService(
             actions = actions,
             workModel = workModel,
             aiFailure =
-                resolveAiFailure(
+                AiFailureResponse.of(
                     status = status,
                     reason = aiFailureReason,
                     providerId = aiFailureProviderId,
@@ -94,19 +92,3 @@ class GetLinkDetailService(
             access = LinkAccess.MEMBER,
         )
 }
-
-internal fun resolveAiFailure(
-    status: LinkStatus,
-    reason: AiFailureReason?,
-    providerId: Long?,
-): AiFailureResponse? =
-    if (status == LinkStatus.F) {
-        AiFailureResponse(
-            reason =
-                reason
-                    ?: AiFailureReason.LEGACY,
-            providerId = providerId,
-        )
-    } else {
-        null
-    }
