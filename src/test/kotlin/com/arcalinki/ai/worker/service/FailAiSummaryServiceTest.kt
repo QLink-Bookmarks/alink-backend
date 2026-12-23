@@ -49,6 +49,77 @@ class FailAiSummaryServiceTest :
         val actionRepository = koinGet<ActionRepository>()
         val notificationRepository = koinGet<NotificationRepository>()
 
+        for (hasPreviousSummary in listOf(false, true)) {
+            for (includesTitle in listOf(false, true)) {
+                val previousSummary = if (hasPreviousSummary) "기존 정리 링크" else "새 링크"
+                val requestedTitle = if (includesTitle) "제목을 입력한" else "제목을 생략한"
+                Given("${previousSummary}에 $requestedTitle AI 정리 요청") {
+                    lateinit var link: Link
+                    lateinit var job: AiJob
+                    val now = RandomFixture.randomPastInstant()
+                    val reason = AiFailureDetail.PROVIDER_RATE_LIMITED
+
+                    beforeTest {
+                        if (it.type != TestType.Test) return@beforeTest
+                        val user = userRepository.insert(UserFixture.createRandomValidUser())
+                        val (provider, model) =
+                            insertAiContext(
+                                userId = user.id!!,
+                                aiProviderRepository = koinGet<AiProviderRepository>(),
+                                availableModelRepository = koinGet<AvailableModelRepository>(),
+                                userProviderRepository = koinGet<UserProviderRepository>(),
+                            )
+                        val url = RandomFixture.randomUrl()
+                        link =
+                            linkRepository.insert(
+                                LinkFixture.createRandomLinkOf(
+                                    ownerId = user.id!!,
+                                    url = url,
+                                    title =
+                                        if (includesTitle) {
+                                            RandomFixture.randomSentenceWithMax(100)
+                                        } else {
+                                            "AI 생성 대기 중 - ${URI(url).host}"
+                                        },
+                                    summary =
+                                        RandomFixture
+                                            .randomSentenceWithMax(500)
+                                            .takeIf { hasPreviousSummary },
+                                    status = LinkStatus.G,
+                                ),
+                            )
+                        job =
+                            jobRepository.insert(
+                                AiFixture.createPendingAiJobOf(
+                                    link = link,
+                                    userProviderId = provider.id!!,
+                                    modelId = model.id!!,
+                                ),
+                            )
+                    }
+
+                    When("이번 작업이 실패하면") {
+                        val fail = suspend { service.fail(jobId = job.id!!, reasonDetail = reason, now = now) }
+
+                        Then(if (includesTitle) "입력한 제목을 유지한다" else "호스트를 포함한 실패 제목을 저장한다") {
+                            shouldNotThrow<BusinessException> { fail() }
+                            val actualLink = linkRepository.findById(link.id!!)!!
+                            val actualJob = jobRepository.findById(job.id!!)!!
+                            val failedTitle = "AI 생성 실패 - ${URI(link.url).host}"
+                            val expectedTitle = if (includesTitle) link.title else failedTitle
+
+                            actualLink.title shouldBe expectedTitle
+                            actualLink.summary shouldBe link.summary
+                            actualLink.status shouldBe LinkStatus.F
+                            actualLink.lastAiJobId shouldBe job.id
+                            actualJob.status shouldBe AiJobStatus.F
+                            actualJob.reasonDetail shouldBe reason
+                        }
+                    }
+                }
+            }
+        }
+
         Given("진행 중인 요약 작업과 링크") {
             lateinit var link: Link
             lateinit var job: AiJob
@@ -64,11 +135,14 @@ class FailAiSummaryServiceTest :
                         availableModelRepository = koinGet<AvailableModelRepository>(),
                         userProviderRepository = koinGet<UserProviderRepository>(),
                     )
+                val url = RandomFixture.randomUrl()
                 link =
                     linkRepository.insert(
                         LinkFixture.createRandomLinkOf(
                             ownerId = user.id!!,
                             folderId = folder.id,
+                            url = url,
+                            title = "AI 생성 대기 중 - ${URI(url).host}",
                             status = LinkStatus.G,
                         ),
                     )
@@ -191,10 +265,13 @@ class FailAiSummaryServiceTest :
                         availableModelRepository = koinGet<AvailableModelRepository>(),
                         userProviderRepository = koinGet<UserProviderRepository>(),
                     )
+                val url = RandomFixture.randomUrl()
                 link =
                     linkRepository.insert(
                         LinkFixture.createRandomLinkOf(
                             ownerId = user.id!!,
+                            url = url,
+                            title = "AI 생성 대기 중 - ${URI(url).host}",
                             memo = RandomFixture.randomSentenceWithMax(1000),
                             summary = null,
                             status = LinkStatus.G,

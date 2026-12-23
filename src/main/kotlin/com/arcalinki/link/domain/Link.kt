@@ -307,9 +307,22 @@ class Link(
             }
         }
 
+    fun failAiSummary(jobId: Long): Link =
+        copyAiStatus(
+            status = LinkStatus.F,
+            lastAiJobId = jobId,
+            title =
+                if (title == pendingAiTitle(url)) {
+                    aiPlaceholderTitle(url = url, statusText = "실패")
+                } else {
+                    title
+                },
+        )
+
     fun copyAiStatus(
         status: LinkStatus,
         lastAiJobId: Long?,
+        title: String = this.title,
     ): Link =
         Link(
             id = id,
@@ -371,6 +384,21 @@ class Link(
     }
 
     companion object {
+        fun pendingAiTitle(url: String): String = aiPlaceholderTitle(url = url, statusText = "대기 중")
+
+        private fun aiPlaceholderTitle(
+            url: String,
+            statusText: String,
+        ): String {
+            val host =
+                runCatching { URI(url).host }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: url
+
+            return "AI 생성 $statusText - $host"
+        }
+
         fun resolveNewVisibility(
             folderIsPublic: Boolean,
             isPublic: Boolean?,
