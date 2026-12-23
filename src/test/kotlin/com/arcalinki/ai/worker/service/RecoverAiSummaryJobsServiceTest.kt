@@ -203,7 +203,6 @@ class RecoverAiSummaryJobsServiceTest :
                             tx = tx,
                             aiJobRepository = failingRepository,
                             linkRepository = linkRepository,
-                            urlResolver = koinGet(),
                         )
                     val worker = createAiSummaryWorker(fail = fail, meterRegistry = registry, channel = channel)
                     val recover =
