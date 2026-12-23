@@ -21,6 +21,7 @@ import com.arcalinki.link.domain.MatchedField
 import com.arcalinki.link.domain.SearchKeyword
 import com.arcalinki.link.domain.Snippet
 import com.arcalinki.link.dto.ActionCountsResponse
+import com.arcalinki.link.dto.AiFailureResponse
 import com.arcalinki.link.dto.GetLinksContentResponse
 import com.arcalinki.link.dto.HighlightRange
 import com.arcalinki.link.dto.LinkListFiltersQuery
@@ -322,6 +323,12 @@ class GetLinksService(
                         folderName = queryRow.folderName,
                         folderEmoji = queryRow.folderEmoji,
                         workModel = queryRow.workModel,
+                        aiFailure =
+                            AiFailureResponse.of(
+                                status = queryRow.status,
+                                reason = queryRow.aiFailureReason,
+                                providerId = queryRow.aiFailureProviderId,
+                            ),
                         url = queryRow.url,
                         title = queryRow.title,
                         thumbnailUrl = queryRow.thumbnailUrl,

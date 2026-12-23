@@ -103,6 +103,7 @@ class GetLinkDetailServiceTest :
         }
 
         Given("공유 폴더의 AI 정리 링크") {
+            val failureSearchKeyword = "aiFailure"
             var ownerId = 0L
             var memberId = 0L
             lateinit var folder: Folder
@@ -144,6 +145,7 @@ class GetLinkDetailServiceTest :
                                 LinkFixture.createRandomLinkOf(
                                     ownerId = ownerId,
                                     folderId = folder.id,
+                                    title = "$failureSearchKeyword ${RandomFixture.randomSentenceWithMax(50)}",
                                     status = LinkStatus.F,
                                 ),
                             )
@@ -184,6 +186,33 @@ class GetLinkDetailServiceTest :
                                 .getValue("aiFailure")
                                 .jsonObject
                         failureJson.keys shouldBe setOf("reason", "providerId")
+                    }
+
+                    Then("소유자의 전체 목록과 멤버의 폴더 검색에 상세와 같은 실패 정보가 보인다") {
+                        val ownerList =
+                            getPublicFolderLinksService
+                                .getMemberLinks(
+                                    loginId = ownerId,
+                                    query = null,
+                                    folderId = null,
+                                    scrollRequest = ScrollRequest(),
+                                ).contents
+                                .single()
+                        val memberSearch =
+                            getPublicFolderLinksService
+                                .getMemberLinks(
+                                    loginId = memberId,
+                                    query = failureSearchKeyword,
+                                    folderId = folder.id,
+                                    scrollRequest = ScrollRequest(),
+                                ).contents
+                                .single()
+                        val detail = getLinkDetailService.getMemberLinkDetail(ownerId, link.id!!)
+
+                        ownerList.id shouldBe link.id
+                        memberSearch.id shouldBe link.id
+                        ownerList.aiFailure shouldBe detail.aiFailure
+                        memberSearch.aiFailure shouldBe detail.aiFailure
                     }
                 }
             }
