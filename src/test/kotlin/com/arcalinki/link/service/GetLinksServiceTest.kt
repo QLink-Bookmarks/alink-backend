@@ -61,6 +61,9 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.text.Normalizer
@@ -600,6 +603,7 @@ class GetLinksServiceTest :
             suspend fun getPublicLinks(
                 isOwner: Boolean,
                 status: LinkStatus? = null,
+                readerId: Long? = viewerId,
             ) = getLinksService.getPublicLinks(
                 folderId = folderId,
                 query = null,
@@ -609,7 +613,7 @@ class GetLinksServiceTest :
                 scrollRequest = ScrollRequest(),
                 status = status?.name,
                 isOwner = isOwner,
-                viewerId = viewerId,
+                viewerId = readerId,
             )
 
             When("자기 링크로 조회하면") {
@@ -626,6 +630,22 @@ class GetLinksServiceTest :
                         .contents
                         .map { it.id } shouldBe
                         listOf(publicFailed.id)
+                }
+            }
+
+            When("외부 열람자가 공개 실패 링크를 조회하면") {
+                Then("로그인 여부와 관계없이 AI 실패 정보가 보이지 않는다") {
+                    for (readerId in listOf(viewerId, null)) {
+                        val item =
+                            getPublicLinks(isOwner = false, status = LinkStatus.F, readerId = readerId)
+                                .contents
+                                .single()
+
+                        item.id shouldBe publicFailed.id
+                        Json
+                            .encodeToJsonElement(item)
+                            .jsonObject["aiFailure"] shouldBe null
+                    }
                 }
             }
         }

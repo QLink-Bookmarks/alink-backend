@@ -103,6 +103,7 @@ class GetLinkDetailServiceTest :
         }
 
         Given("공유 폴더의 AI 정리 링크") {
+            val failureSearchKeyword = "aiFailure"
             var ownerId = 0L
             var memberId = 0L
             lateinit var folder: Folder
@@ -144,6 +145,7 @@ class GetLinkDetailServiceTest :
                                 LinkFixture.createRandomLinkOf(
                                     ownerId = ownerId,
                                     folderId = folder.id,
+                                    title = "$failureSearchKeyword ${RandomFixture.randomSentenceWithMax(50)}",
                                     status = LinkStatus.F,
                                 ),
                             )
@@ -185,6 +187,34 @@ class GetLinkDetailServiceTest :
                                 .jsonObject
                         failureJson.keys shouldBe setOf("reason", "providerId")
                     }
+
+                    Then("소유자의 전체 목록과 멤버의 폴더 검색에 상세와 같은 실패 정보가 보인다") {
+                        val ownerList =
+                            getPublicFolderLinksService
+                                .getMemberLinks(
+                                    loginId = ownerId,
+                                    query = null,
+                                    folderId = null,
+                                    scrollRequest = ScrollRequest(),
+                                ).contents
+                                .single()
+                        val memberSearch =
+                            getPublicFolderLinksService
+                                .getMemberLinks(
+                                    loginId = memberId,
+                                    query = failureSearchKeyword,
+                                    folderId = folder.id,
+                                    scrollRequest = ScrollRequest(),
+                                ).contents
+                                .single()
+                        val expected = AiFailureResponse(reason = reason, providerId = requestModel.providerId)
+                        val detail = getLinkDetailService.getMemberLinkDetail(ownerId, link.id!!)
+
+                        ownerList.id shouldBe link.id
+                        memberSearch.id shouldBe link.id
+                        ownerList.aiFailure shouldBe expected
+                        memberSearch.aiFailure shouldBe detail.aiFailure
+                    }
                 }
             }
 
@@ -202,6 +232,21 @@ class GetLinkDetailServiceTest :
 
                     detail.aiFailure shouldBe AiFailureResponse(reason = AiFailureReason.LEGACY, providerId = null)
                     detail.workModel shouldBe null
+                }
+
+                Then("목록 항목에 LEGACY와 null 제공자 ID가 보인다") {
+                    val item =
+                        getPublicFolderLinksService
+                            .getMemberLinks(
+                                loginId = ownerId,
+                                query = null,
+                                folderId = null,
+                                scrollRequest = ScrollRequest(),
+                            ).contents
+                            .single()
+
+                    item.id shouldBe link.id
+                    item.aiFailure shouldBe AiFailureResponse(reason = AiFailureReason.LEGACY, providerId = null)
                 }
             }
 
@@ -295,6 +340,34 @@ class GetLinkDetailServiceTest :
                         val detail = getLinkDetailService.getMemberLinkDetail(ownerId, id)
                         detail.workModel shouldBe model
                         detail.aiFailure shouldBe failure.takeIf { detail.status == LinkStatus.F }
+                    }
+                }
+
+                Then("실패 상태가 아닌 목록 항목은 aiFailure를 null로 반환한다") {
+                    val list =
+                        getPublicFolderLinksService.getMemberLinks(
+                            loginId = ownerId,
+                            query = null,
+                            folderId = null,
+                            scrollRequest = ScrollRequest(),
+                        )
+
+                    val items =
+                        list.contents
+                            .filter { it.status != LinkStatus.F }
+                    items
+                        .map { it.status }
+                        .toSet() shouldBe setOf(LinkStatus.A, LinkStatus.G, LinkStatus.C)
+                    items.forEach { item ->
+                        val stored =
+                            linkRepository
+                                .findById(item.id)
+                                .shouldNotBeNull()
+                        item.status shouldBe stored.status
+                        Json
+                            .encodeToJsonElement(item)
+                            .jsonObject
+                            .getValue("aiFailure") shouldBe JsonNull
                     }
                 }
             }
