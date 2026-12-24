@@ -62,7 +62,25 @@ data class GetLinkDetailResponse(
 data class AiFailureResponse(
     val reason: AiFailureReason,
     val providerId: Long?,
-)
+) {
+    companion object {
+        fun of(
+            status: LinkStatus,
+            reason: AiFailureReason?,
+            providerId: Long?,
+        ): AiFailureResponse? =
+            if (status == LinkStatus.F) {
+                AiFailureResponse(
+                    reason =
+                        reason
+                            ?: AiFailureReason.LEGACY,
+                    providerId = providerId,
+                )
+            } else {
+                null
+            }
+    }
+}
 
 @Serializable
 data class LinkContentResponse(
@@ -92,6 +110,7 @@ data class GetLinksContentResponse(
     val recentViewCount: Int,
     val lastViewedAt: Instant?,
     val workModel: String?,
+    val aiFailure: AiFailureResponse?,
     val actionCounts: ActionCountsResponse,
     val isFavorite: Boolean,
     val contentExcerpt: String?,

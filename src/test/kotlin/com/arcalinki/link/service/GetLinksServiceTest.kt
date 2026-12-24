@@ -2,6 +2,8 @@ package com.arcalinki.link.service
 
 import com.arcalinki.action.domain.Action
 import com.arcalinki.action.repository.ActionRepository
+import com.arcalinki.ai.domain.AiFailureDetail
+import com.arcalinki.ai.domain.AiFailureReason
 import com.arcalinki.ai.domain.AiProvider
 import com.arcalinki.ai.domain.AiProviderType
 import com.arcalinki.ai.domain.AvailableModel
@@ -28,6 +30,7 @@ import com.arcalinki.link.domain.SearchKeyword
 import com.arcalinki.link.domain.Snippet
 import com.arcalinki.link.domain.SourceType
 import com.arcalinki.link.dto.ActionCountsResponse
+import com.arcalinki.link.dto.AiFailureResponse
 import com.arcalinki.link.dto.LinkListFiltersQuery
 import com.arcalinki.link.dto.LinkSearchCursor
 import com.arcalinki.link.dto.LinkSearchCursorValue
@@ -52,6 +55,7 @@ import com.arcalinki.support.truncatedToSecond
 import com.arcalinki.user.domain.User
 import com.arcalinki.user.repository.UserRepository
 import io.kotest.assertions.throwables.shouldThrowWithMessage
+import io.kotest.core.test.TestType
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
@@ -61,6 +65,10 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.text.Normalizer
@@ -600,6 +608,7 @@ class GetLinksServiceTest :
             suspend fun getPublicLinks(
                 isOwner: Boolean,
                 status: LinkStatus? = null,
+                readerId: Long? = viewerId,
             ) = getLinksService.getPublicLinks(
                 folderId = folderId,
                 query = null,
@@ -609,7 +618,7 @@ class GetLinksServiceTest :
                 scrollRequest = ScrollRequest(),
                 status = status?.name,
                 isOwner = isOwner,
-                viewerId = viewerId,
+                viewerId = readerId,
             )
 
             When("자기 링크로 조회하면") {
@@ -628,6 +637,22 @@ class GetLinksServiceTest :
                         listOf(publicFailed.id)
                 }
             }
+
+            When("외부 열람자가 공개 실패 링크를 조회하면") {
+                Then("로그인 여부와 관계없이 AI 실패 정보가 보이지 않는다") {
+                    for (readerId in listOf(viewerId, null)) {
+                        val item =
+                            getPublicLinks(isOwner = false, status = LinkStatus.F, readerId = readerId)
+                                .contents
+                                .single()
+
+                        item.id shouldBe publicFailed.id
+                        Json
+                            .encodeToJsonElement(item)
+                            .jsonObject["aiFailure"] shouldBe null
+                    }
+                }
+            }
         }
 
         suspend fun modelFixture(): AvailableModel {
@@ -643,6 +668,117 @@ class GetLinksServiceTest :
                 .findAllByProviderId(provider.id!!)
                 .firstOrNull()
                 ?: availableModelRepository.insert(AiFixture.createRandomAvailableModelOf(providerId = provider.id))
+        }
+
+        Given("자기 링크의 AI 정리 상태를 확인하는 사용자") {
+            var ownerId = 0L
+
+            beforeTest {
+                if (it.type != TestType.Test) return@beforeTest
+                ownerId =
+                    userRepository
+                        .insert(UserFixture.createRandomValidUser())
+                        .id!!
+            }
+
+            suspend fun listItems() =
+                getLinksService
+                    .getMemberLinks(loginId = ownerId, query = null, folderId = null, scrollRequest = ScrollRequest())
+                    .contents
+
+            When("실패 사유가 기록된 링크가 있으면") {
+                val aiJobRepository = koinGet<AiJobRepository>()
+                val userProviderRepository = koinGet<UserProviderRepository>()
+                lateinit var link: Link
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    link =
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, status = LinkStatus.F))
+                    val model = modelFixture()
+                    val key =
+                        userProviderRepository.insert(
+                            AiFixture.createUserProviderOf(userId = ownerId, providerId = model.providerId),
+                        )
+                    val job =
+                        aiJobRepository.insert(
+                            AiFixture
+                                .createPendingAiJobOf(link = link, userProviderId = key.id!!, modelId = model.id!!)
+                                .fail(
+                                    completedAt =
+                                        Clock.System
+                                            .now(),
+                                    reasonDetail = AiFailureDetail.PROVIDER_RATE_LIMITED,
+                                ),
+                        )
+                    linkRepository.updateAiStatus(linkId = link.id!!, status = LinkStatus.F, lastAiJobId = job.id!!)
+                }
+
+                Then("목록에 저장된 실패 대분류와 제공자 ID가 보인다") {
+                    val stored =
+                        linkRepository
+                            .findById(link.id!!)
+                            .shouldNotBeNull()
+                    val job =
+                        aiJobRepository
+                            .findById(stored.lastAiJobId!!)
+                            .shouldNotBeNull()
+                    val provider =
+                        userProviderRepository
+                            .findById(job.userProviderId)
+                            .shouldNotBeNull()
+                    val item =
+                        listItems()
+                            .single()
+
+                    item.id shouldBe stored.id
+                    item.aiFailure shouldBe
+                        AiFailureResponse(reason = AiFailureReason.REQUEST_REJECTED, providerId = provider.providerId)
+                }
+            }
+
+            When("실패한 링크가 작업을 가리키지 않으면") {
+                lateinit var link: Link
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    link =
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, status = LinkStatus.F))
+                }
+
+                Then("목록에 LEGACY와 null 제공자 ID가 보인다") {
+                    val item =
+                        listItems()
+                            .single()
+
+                    item.id shouldBe link.id
+                    item.aiFailure shouldBe AiFailureResponse(reason = AiFailureReason.LEGACY, providerId = null)
+                }
+            }
+
+            When("목록에 실패 상태가 아닌 링크가 있으면") {
+                val statuses = setOf(LinkStatus.A, LinkStatus.G, LinkStatus.C)
+
+                beforeTest {
+                    if (it.type != TestType.Test) return@beforeTest
+                    statuses.forEach { status ->
+                        linkRepository.insert(LinkFixture.createRandomLinkOf(ownerId = ownerId, status = status))
+                    }
+                }
+
+                Then("목록 항목은 aiFailure를 null로 반환한다") {
+                    val items = listItems()
+                    items
+                        .map { it.status }
+                        .toSet() shouldBe statuses
+                    items.forEach { item ->
+                        Json
+                            .encodeToJsonElement(item)
+                            .jsonObject
+                            .getValue("aiFailure") shouldBe JsonNull
+                    }
+                }
+            }
         }
 
         suspend fun insertContentSearchFixture(
